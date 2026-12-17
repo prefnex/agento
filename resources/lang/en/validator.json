@@ -5,7 +5,8 @@
       "fullName": "full name",
       "locale": "language",
       "password": "password",
-      "passwordConfirmation": "password confirmation"
+      "passwordConfirmation": "password confirmation",
+      "timezone": "time zone"
     },
     "messages": {
       "required": "The {field} field must be defined",
@@ -17,6 +18,7 @@
       "sameAs": "The {field} field and {otherField} field must be the same",
       "enum": "The selected {field} is invalid",
       "in": "The selected {field} is invalid",
+      "timezone": "The {field} field must be a valid time zone",
       "database": {
         "unique": "The {field} has already been taken"
       }

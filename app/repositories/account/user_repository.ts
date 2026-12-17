@@ -1,10 +1,83 @@
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type User from '#models/user'
 
+export type UserRole = 'user' | 'instance_admin'
+export type UserLocale = 'ar' | 'en'
+
+export interface CreateUserData {
+  fullName: string | null
+  email: string
+  password: string
+  role: UserRole
+  locale: UserLocale
+  timezone: string
+}
+
+export interface UpdateUserProfileData {
+  fullName?: string | null
+  locale?: UserLocale
+  timezone?: string
+}
+
 export default class UserRepository {
   async findById(userId: string, trx?: TransactionClientContract): Promise<User | null> {
     // Lazy: the mail provider loads this before hash is bound at boot, so User must load lazily.
     const { default: UserModel } = await import('#models/user')
     return UserModel.query({ client: trx }).where('id', userId).first()
+  }
+
+  async findByEmail(email: string, trx?: TransactionClientContract): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    return UserModel.query({ client: trx }).where('email', email).first()
+  }
+
+  async countAll(trx?: TransactionClientContract): Promise<number> {
+    const { default: UserModel } = await import('#models/user')
+    const rows = await UserModel.query({ client: trx }).count('* as total')
+    return Number(rows[0].$extras.total)
+  }
+
+  async acquireFirstUserLock(trx: TransactionClientContract): Promise<void> {
+    await trx.rawQuery('SELECT pg_advisory_xact_lock(?, ?)', [1001, 1])
+  }
+
+  async createUser(data: CreateUserData, trx?: TransactionClientContract): Promise<User> {
+    const { default: UserModel } = await import('#models/user')
+    return UserModel.create(
+      {
+        fullName: data.fullName,
+        email: data.email,
+        password: data.password,
+        role: data.role,
+        locale: data.locale,
+        timezone: data.timezone,
+      },
+      { client: trx }
+    )
+  }
+
+  async verifyCredentials(email: string, password: string): Promise<User> {
+    const { default: UserModel } = await import('#models/user')
+    return UserModel.verifyCredentials(email, password)
+  }
+
+  async updateProfile(
+    userId: string,
+    data: UpdateUserProfileData,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    const updates: Partial<{ fullName: string | null; locale: UserLocale; timezone: string }> = {}
+    if (data.fullName !== undefined) updates.fullName = data.fullName
+    if (data.locale !== undefined) updates.locale = data.locale
+    if (data.timezone !== undefined) updates.timezone = data.timezone
+
+    user.merge(updates)
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
   }
 }

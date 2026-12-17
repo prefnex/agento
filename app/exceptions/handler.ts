@@ -2,6 +2,9 @@ import app from '@adonisjs/core/services/app'
 import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
 import { pageMessages } from '#services/i18n/page_messages'
+import RegistrationClosedException from '#exceptions/account/registration_closed_exception'
+import RegistrationWaitlistedException from '#exceptions/account/registration_waitlisted_exception'
+import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -19,6 +22,12 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   protected renderStatusPages = app.inProduction || app.inTest
 
   /**
+   * Expected domain denials are handled with a flash + redirect and must
+   * not spam error reporting (ARC-50, WEB-33).
+   */
+  protected ignoreCodes = ['REGISTRATION_CLOSED', 'REGISTRATION_WAITLISTED', 'ACCOUNT_SUSPENDED']
+
+  /**
    * Status pages is a collection of error code range and a callback
    * to return the HTML contents to send as a response.
    */
@@ -34,19 +43,60 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       }),
   }
 
+  private hasTranslation(ctx: HttpContext, key: string): boolean {
+    return ctx.i18n.hasMessage(key) || ctx.i18n.hasFallbackMessage(key)
+  }
+
+  private translated(ctx: HttpContext, key: string, fallback: string): string {
+    if (this.hasTranslation(ctx, key)) {
+      return ctx.i18n.t(key)
+    }
+    return fallback
+  }
+
   /**
    * The method is used for handling errors and returning
    * response to the client
    */
   async handle(error: unknown, ctx: HttpContext) {
+    if (
+      error instanceof RegistrationClosedException ||
+      error instanceof RegistrationWaitlistedException ||
+      error instanceof AccountSuspendedException
+    ) {
+      let message: string
+      if (error instanceof RegistrationClosedException) {
+        message =
+          error.reasonCode === 'auth.registration.closed' ||
+          !this.hasTranslation(ctx, error.reasonCode)
+            ? this.translated(ctx, 'auth.registration.closed', 'Registration is currently closed.')
+            : ctx.i18n.t(error.reasonCode)
+      } else if (error instanceof RegistrationWaitlistedException) {
+        message =
+          error.reasonCode === 'auth.registration.waitlisted' ||
+          !this.hasTranslation(ctx, error.reasonCode)
+            ? this.translated(
+                ctx,
+                'auth.registration.waitlisted',
+                'Registration requires approval before continuing.'
+              )
+            : ctx.i18n.t(error.reasonCode)
+      } else {
+        message = this.translated(ctx, 'auth.account.suspended', 'This account has been suspended.')
+      }
+
+      if (ctx.session) {
+        ctx.session.flash('error', message)
+      }
+      return ctx.response.redirect().toRoute('session.create')
+    }
+
     return super.handle(error, ctx)
   }
 
   /**
-   * The method is used to report error to the logging service or
-   * the a third party error monitoring service.
-   *
-   * @note You should not attempt to send a response from this method.
+   * The method is used for handling errors and returning
+   * response to the client
    */
   async report(error: unknown, ctx: HttpContext) {
     return super.report(error, ctx)

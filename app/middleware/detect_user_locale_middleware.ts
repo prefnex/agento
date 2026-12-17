@@ -21,7 +21,9 @@ export default class DetectUserLocaleMiddleware {
   /**
    * Locale order (LNG-10/11): the account language first, then the
    * visitor's `locale` cookie, then `Accept-Language`, then English.
-   * R11 adds `users.locale` first; the column does not exist yet.
+   * This middleware runs in `server.use` before auth is checked, so the
+   * account language (`users.locale`) is applied afterwards by
+   * `SilentAuthMiddleware`, which overrides the detection below.
    */
   protected getRequestLocale(ctx: HttpContext) {
     const cookieLocale: unknown = ctx.request.plainCookie('locale', {

@@ -69,18 +69,34 @@ export class OutboxSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'updatedAt'] as const
+  static $columns = ['closedAt', 'createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'locale', 'password', 'pausedUntil', 'purgeAfter', 'role', 'status', 'timezone', 'updatedAt'] as const
   $columns = UserSchema.$columns
+  @column.dateTime()
+  declare closedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
   declare email: string
+  @column.dateTime()
+  declare emailVerifiedAt: DateTime | null
   @column()
   declare fullName: string | null
   @column({ isPrimary: true })
   declare id: string
+  @column()
+  declare locale: string
   @column({ serializeAs: null })
   declare password: string
+  @column.dateTime()
+  declare pausedUntil: DateTime | null
+  @column.dateTime()
+  declare purgeAfter: DateTime | null
+  @column()
+  declare role: string
+  @column()
+  declare status: string
+  @column()
+  declare timezone: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

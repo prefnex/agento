@@ -18,14 +18,11 @@ export default class UserRecipientService {
     const user = await this.userRepository.findById(userId)
     if (!user) return null
 
-    const raw = user as unknown as { locale?: unknown; timezone?: unknown }
-    const candidateLocale = typeof raw.locale === 'string' ? raw.locale : undefined
     const locale =
-      candidateLocale && i18nManager.supportedLocales().includes(candidateLocale)
-        ? candidateLocale
+      user.locale && i18nManager.supportedLocales().includes(user.locale)
+        ? user.locale
         : i18nManager.defaultLocale
-    const timezone =
-      typeof raw.timezone === 'string' && raw.timezone.trim() ? raw.timezone.trim() : 'UTC'
+    const timezone = user.timezone?.trim() ? user.timezone.trim() : 'UTC'
 
     return {
       id: user.id,

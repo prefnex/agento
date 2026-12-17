@@ -1,0 +1,138 @@
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import type User from '#models/user'
+import RegistrationGate from '#contracts/extensions/registration_gate'
+import UserRepository, {
+  type UpdateUserProfileData,
+  type UserLocale,
+} from '#repositories/account/user_repository'
+import ActivityService from '#services/activity/activity_service'
+import RegistrationSettingsService from '#services/settings/registration_settings_service'
+import type { Actor } from '#services/actor'
+import RegistrationClosedException from '#exceptions/account/registration_closed_exception'
+import RegistrationWaitlistedException from '#exceptions/account/registration_waitlisted_exception'
+import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
+import AccountNotFoundException from '#exceptions/account/account_not_found_exception'
+
+export interface RegisterAccountInput {
+  fullName: string | null
+  email: string
+  password: string
+  locale?: string
+  timezone?: string
+  token?: string | null
+}
+
+function normalizeLocale(locale?: string | null): UserLocale {
+  return locale === 'ar' || locale === 'en' ? locale : 'en'
+}
+
+function normalizeTimezone(timezone?: string | null): string {
+  const candidate = timezone?.trim()
+  if (!candidate) return 'UTC'
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: candidate })
+    return candidate
+  } catch {
+    return 'UTC'
+  }
+}
+
+@inject()
+export default class AccountService {
+  constructor(
+    private users: UserRepository,
+    private registrationGate: RegistrationGate,
+    private registrationSettings: RegistrationSettingsService,
+    private activity: ActivityService
+  ) {}
+
+  async isRegistrationAvailable(): Promise<boolean> {
+    if ((await this.users.countAll()) === 0) return true
+    return this.registrationSettings.isOpenSetting()
+  }
+
+  async register(input: RegisterAccountInput): Promise<User> {
+    const locale = normalizeLocale(input.locale)
+    const timezone = normalizeTimezone(input.timezone)
+
+    return db.transaction(async (trx) => {
+      await this.users.acquireFirstUserLock(trx)
+
+      const existingCount = await this.users.countAll(trx)
+      const isFirstUser = existingCount === 0
+
+      if (!isFirstUser) {
+        const decision = await this.registrationGate.evaluate({
+          email: input.email,
+          fullName: input.fullName,
+          token: input.token ?? null,
+          locale,
+        })
+
+        if (decision.status === 'reject') {
+          throw new RegistrationClosedException(decision.reasonCode)
+        }
+        if (decision.status === 'wait') {
+          throw new RegistrationWaitlistedException(decision.reasonCode)
+        }
+      }
+
+      const role = isFirstUser ? 'instance_admin' : 'user'
+      const user = await this.users.createUser(
+        {
+          fullName: input.fullName,
+          email: input.email,
+          password: input.password,
+          role,
+          locale,
+          timezone,
+        },
+        trx
+      )
+
+      await this.activity.append(
+        { userId: user.id, via: 'dashboard' },
+        {
+          action: 'account.registered',
+          params: { role },
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
+
+      return user
+    })
+  }
+
+  async authenticate(email: string, password: string): Promise<User> {
+    const user = await this.users.verifyCredentials(email, password)
+    if (user.status === 'suspended') {
+      throw new AccountSuspendedException()
+    }
+    return user
+  }
+
+  async updateProfile(actor: Actor, data: UpdateUserProfileData): Promise<User> {
+    return db.transaction(async (trx) => {
+      const user = await this.users.updateProfile(actor.userId, data, trx)
+      if (!user) {
+        throw new AccountNotFoundException()
+      }
+
+      await this.activity.append(
+        actor,
+        {
+          action: 'account.profile_updated',
+          params: {},
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
+
+      return user
+    })
+  }
+}

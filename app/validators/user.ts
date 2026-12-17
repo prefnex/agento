@@ -6,6 +6,24 @@ import vine from '@vinejs/vine'
 const email = () => vine.string().email().maxLength(254)
 const password = () => vine.string().minLength(8).maxLength(32)
 
+const timezoneRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value === 'string') {
+      try {
+        new Intl.DateTimeFormat(undefined, { timeZone: value })
+        return value
+      } catch {
+        // fall through to reporting below
+      }
+    }
+    field.report('The {{ field }} field must be a valid time zone', 'timezone', field)
+    return value
+  },
+  { name: 'timezone' }
+)
+
+const timezone = () => vine.string().trim().maxLength(64).use(timezoneRule()).optional()
+
 /**
  * Validator to use when performing self-signup.
  *
@@ -18,6 +36,8 @@ export const signupValidator = vine.create({
   email: email().unique({ table: 'users', column: 'email' }),
   password: password(),
   passwordConfirmation: password().sameAs('password'),
+  locale: vine.enum(['ar', 'en'] as const).optional(),
+  timezone: timezone(),
 })
 
 /**
@@ -27,4 +47,13 @@ export const signupValidator = vine.create({
 export const loginValidator = vine.create({
   email: email(),
   password: vine.string(),
+})
+
+/**
+ * Validator to use when updating the signed-in user's own profile.
+ */
+export const updateProfileValidator = vine.create({
+  fullName: vine.string().trim().maxLength(255).nullable().optional(),
+  locale: vine.enum(['ar', 'en'] as const).optional(),
+  timezone: timezone(),
 })

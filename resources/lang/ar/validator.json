@@ -5,7 +5,8 @@
       "fullName": "الاسم الكامل",
       "locale": "اللغة",
       "password": "كلمة المرور",
-      "passwordConfirmation": "تأكيد كلمة المرور"
+      "passwordConfirmation": "تأكيد كلمة المرور",
+      "timezone": "المنطقة الزمنية"
     },
     "messages": {
       "required": "حقل {field} مطلوب",
@@ -17,6 +18,7 @@
       "sameAs": "يجب أن يكون حقل {field} مساويًا لحقل {otherField}",
       "enum": "القيمة المختارة لحقل {field} غير صالحة",
       "in": "القيمة المختارة لحقل {field} غير صالحة",
+      "timezone": "يجب أن يكون حقل {field} منطقة زمنية صالحة",
       "database": {
         "unique": "تم استخدام قيمة {field} من قبل"
       }

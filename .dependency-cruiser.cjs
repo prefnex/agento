@@ -8,12 +8,6 @@ module.exports = {
         'ARC-01: Controllers must not import models or repositories directly; delegate data access to services.',
       from: {
         path: '^app/controllers/',
-        pathNot: [
-          // C1: moves to AccountService with R11 (architecture.md section 19)
-          '^app/controllers/new_account_controller\\.ts$',
-          // C1: moves to AccountService with R11 (architecture.md section 19)
-          '^app/controllers/session_controller\\.ts$',
-        ],
       },
       to: {
         path: '^app/(models|repositories)/',

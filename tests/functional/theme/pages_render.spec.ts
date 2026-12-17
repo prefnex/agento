@@ -1,8 +1,10 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import app from '@adonisjs/core/services/app'
 import i18nManager from '@adonisjs/i18n/services/main'
 import User from '#models/user'
 import HttpExceptionHandler from '#exceptions/handler'
+import RegistrationSettingsService from '#services/settings/registration_settings_service'
 
 /**
  * The `locale` cookie is a plain, unencoded cookie, so it is written to the
@@ -30,7 +32,14 @@ test.group('Pages render localized (K009)', (group) => {
         fullName: 'Render User',
         email: `render-${lang}@example.com`,
         password: 'secret-password',
+        // K014: `user.locale` has top priority for logged-in requests.
+        locale: lang,
       })
+
+      // K014: registration is closed by default once a user exists, so the
+      // sign-up page only renders while registration is open.
+      const registrationSettings = await app.container.make(RegistrationSettingsService)
+      await registrationSettings.setOpen({ userId: dashboardUser.id, via: 'admin' }, true)
 
       const pages: Array<{
         url: string
