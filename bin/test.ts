@@ -12,9 +12,20 @@
 
 process.env.NODE_ENV = 'test'
 
+import { randomBytes } from 'node:crypto'
 import 'reflect-metadata'
 import { Ignitor, prettyPrintError } from '@adonisjs/core/ignitor'
 import { configure, processCLIArgs, run } from '@japa/runner'
+
+/**
+ * Tests run on the `env` key provider with an ephemeral master key generated
+ * here, before the app boots, when none is supplied. No test key is ever
+ * committed (OPS-22); CI may provide its own per-job MASTER_KEY instead.
+ */
+process.env.KEY_PROVIDER ??= 'env'
+if (!process.env.MASTER_KEY?.trim()) {
+  process.env.MASTER_KEY = randomBytes(32).toString('base64')
+}
 
 /**
  * URL to the application root. AdonisJS need it to resolve

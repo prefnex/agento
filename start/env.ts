@@ -38,4 +38,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   REDIS_PASSWORD: Env.schema.secret.optional(),
   REDIS_DB: Env.schema.number(),
   WORKER_QUEUES: Env.schema.string.optional(),
+
+  // Keys (encryption root). KEY_PROVIDER defaults to `file` in config/keys.ts;
+  // the chosen provider's setting is validated at boot by KeysProvider.
+  KEY_PROVIDER: Env.schema.enum.optional(['file', 'env'] as const),
+  MASTER_KEY_PATH: Env.schema.string.optional(),
+  MASTER_KEY: Env.schema.secret.optional(),
 })

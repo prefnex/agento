@@ -40,7 +40,8 @@
     "#start/*": "./start/*.js",
     "#config/*": "./config/*.js",
     "#jobs/*": "./app/jobs/*.js",
-    "#integrations/*": "./app/integrations/*.js"
+    "#integrations/*": "./app/integrations/*.js",
+    "#contracts/*": "./app/contracts/*.js"
   },
   "devDependencies": {
     "@adonisjs/assembler": "^8.6.0",
@@ -88,6 +89,7 @@
     "bullmq": "^6.7.15",
     "edge.js": "^6.5.1",
     "ioredis": "^6.2.0",
+    "libsodium-wrappers": "^0.8.4",
     "lucide-react": "^1.81.0",
     "luxon": "^3.7.2",
     "pg": "^8.23.1",
