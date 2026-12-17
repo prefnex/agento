@@ -1,0 +1,107 @@
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-controller-data-access',
+      severity: 'error',
+      comment:
+        'ARC-01: Controllers must not import models or repositories directly; delegate data access to services.',
+      from: {
+        path: '^app/controllers/',
+        pathNot: [
+          // C1: moves to AccountService with R11 (architecture.md section 19)
+          '^app/controllers/new_account_controller\\.ts$',
+          // C1: moves to AccountService with R11 (architecture.md section 19)
+          '^app/controllers/session_controller\\.ts$',
+        ],
+      },
+      to: {
+        path: '^app/(models|repositories)/',
+      },
+    },
+    {
+      name: 'no-cross-module-repository',
+      severity: 'error',
+      comment:
+        'ARC-31: Code under app/<layer>/<module>/ may only import repositories owned by the same module.',
+      from: {
+        path: '^app/[^/]+/([^/]+)/',
+      },
+      to: {
+        path: '^app/repositories/',
+        pathNot: '^app/repositories/$1/',
+      },
+    },
+    // ARC-31: Models are owned by modules; add one rule per model file as new modules and models are added.
+    {
+      name: 'no-cross-module-model-user',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-activity-log',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/activity_log.ts is owned by the activity module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!activity/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/activity_log\\.ts$',
+      },
+    },
+    {
+      name: 'no-circular',
+      severity: 'error',
+      comment: 'ARC-32: Circular dependencies are forbidden.',
+      from: {},
+      to: {
+        circular: true,
+      },
+    },
+    {
+      name: 'ai-sdk-only-in-integrations',
+      severity: 'error',
+      comment:
+        'ARC-22: AI SDK packages (ai, @ai-sdk/*, openai, @anthropic-ai/*) may only be imported under app/integrations/ai/**.',
+      from: {
+        pathNot: '^app/integrations/ai/',
+      },
+      to: {
+        path: '^(node_modules/)?(ai(/|$)|@ai-sdk/|openai(/|$)|@anthropic-ai/)',
+      },
+    },
+  ],
+  options: {
+    doNotFollow: {
+      path: ['node_modules'],
+    },
+    exclude: {
+      path: ['^\\.adonisjs/', '^build/', '^tests/'],
+    },
+    tsPreCompilationDeps: true,
+    tsConfig: {
+      fileName: 'tsconfig.json',
+    },
+    webpackConfig: {
+      fileName: '.dependency-cruiser.resolve.cjs',
+    },
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default'],
+      mainFields: ['module', 'main', 'types', 'typings'],
+    },
+    reporterOptions: {
+      text: {
+        highlightFocused: true,
+      },
+    },
+  },
+}
