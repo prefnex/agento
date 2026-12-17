@@ -1,0 +1,11 @@
+{
+  "layout": {
+    "dashboardAction": "Open dashboard",
+    "securityNotice": "This email is an automated security notice from {productName}."
+  },
+  "test": {
+    "subject": "Mail settings test email — {productName}",
+    "heading": "Mail settings are working",
+    "body": "This test email confirms that system email delivery is configured properly in {productName}."
+  }
+}

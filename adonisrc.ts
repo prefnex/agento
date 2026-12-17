@@ -30,6 +30,7 @@ export default defineConfig({
     () => import('@adonisjs/lucid/commands'),
     () => import('@adonisjs/session/commands'),
     () => import('@adonisjs/inertia/commands'),
+    () => import('@adonisjs/mail/commands'),
   ],
 
   /*
@@ -62,6 +63,8 @@ export default defineConfig({
     () => import('#providers/queue_provider'),
     () => import('#providers/keys_provider'),
     () => import('@adonisjs/i18n/i18n_provider'),
+    () => import('@adonisjs/mail/mail_provider'),
+    () => import('#providers/mail_settings_provider'),
     () => import('#providers/theme_provider'),
     () => import('#providers/extensions_provider'),
   ],

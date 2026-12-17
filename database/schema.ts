@@ -36,6 +36,19 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class InstanceSettingSchema extends BaseModel {
+  static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
+  $columns = InstanceSettingSchema.$columns
+  @column({ isPrimary: true })
+  declare key: string
+  @column()
+  declare secretValueEncrypted: Buffer | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare value: any
+}
+
 export class OutboxSchema extends BaseModel {
   static $columns = ['createdAt', 'id', 'jobName', 'payload', 'payloadVersion', 'queue', 'userId'] as const
   $columns = OutboxSchema.$columns

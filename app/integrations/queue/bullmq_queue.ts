@@ -252,7 +252,14 @@ export default class BullmqQueue {
       throw new UnrecoverableError(`Invalid payload for job "${job.name}": ${message}`)
     }
 
-    await definition.handle(validatedData, { version })
+    const attempt = (job.attemptsMade ?? 0) + 1
+    const maxAttempts = job.opts.attempts ?? 1
+    await definition.handle(validatedData, {
+      version,
+      attempt,
+      maxAttempts,
+      isFinalAttempt: attempt >= maxAttempts,
+    })
   }
 
   /**

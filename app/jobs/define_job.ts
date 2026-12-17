@@ -11,6 +11,18 @@ export interface JobContext {
    * version or one of the definition's previous versions (QL-24).
    */
   version: number
+  /**
+   * 1-based attempt number currently executing.
+   */
+  attempt?: number
+  /**
+   * Total attempts configured for this job.
+   */
+  maxAttempts?: number
+  /**
+   * True when this execution is the final configured retry attempt.
+   */
+  isFinalAttempt?: boolean
 }
 
 /**

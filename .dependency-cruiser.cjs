@@ -70,6 +70,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-instance-setting',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/instance_setting.ts is owned by the settings module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!settings/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/instance_setting\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

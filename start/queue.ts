@@ -1,6 +1,7 @@
 import app from '@adonisjs/core/services/app'
 import type { JobDefinition } from '#jobs/define_job'
 import { reconcileOutboxJob } from '#jobs/queue/reconcile_outbox'
+import { sendEmailJob } from '#jobs/mail/send_email'
 
 /**
  * Registry of the application's background jobs.
@@ -13,7 +14,7 @@ import { reconcileOutboxJob } from '#jobs/queue/reconcile_outbox'
  * depends on Redis. Tests may register additional test-only definitions on
  * the same singleton via its `register()` method.
  */
-export const jobDefinitions: JobDefinition[] = [reconcileOutboxJob]
+export const jobDefinitions: JobDefinition[] = [reconcileOutboxJob, sendEmailJob]
 
 const queue = await app.container.make('queue')
 queue.register(...jobDefinitions)
