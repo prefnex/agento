@@ -11,6 +11,8 @@ export interface ExtensionProviderInstance {
   migrationsPaths?: readonly string[]
   register?(): void | Promise<void>
   boot?(): void | Promise<void>
+  start?(): void | Promise<void>
+  ready?(): void | Promise<void>
   shutdown?(): void | Promise<void>
 }
 
@@ -29,16 +31,18 @@ export interface ExtensionModule {
  * and loads every configured extension package (EXT-20, EXT-22).
  *
  * Each extension package exports an AdonisJS provider class as its default
- * export. Its `register` and `boot` run after the core's defaults are bound,
- * so its container bindings replace them. Any migration paths declared by the
- * extension are appended to Lucid's `migrations.paths` (DB-05).
+ * export. The extension's full lifecycle (`register`, `boot`, `start`,
+ * `ready`, `shutdown`) is run, with `register` and `boot` running after the
+ * core's defaults are bound, so its container bindings replace them. Any
+ * migration paths declared by the extension are appended to Lucid's
+ * `migrations.paths` (DB-05).
  *
  * Failing to import or initialize a configured extension stops the boot with
  * an error naming the package so a misconfigured deployment never runs with
  * silent fallback defaults.
  */
 export default class ExtensionsProvider {
-  private loaded: ExtensionProviderInstance[] = []
+  private loaded: { specifier: string; instance: ExtensionProviderInstance }[] = []
 
   constructor(
     protected app: ApplicationService,
@@ -75,7 +79,7 @@ export default class ExtensionsProvider {
         const detail = error instanceof Error ? error.message : String(error)
         throw new Error(`Failed to load extension "${specifier}": ${detail}`, { cause: error })
       }
-      this.loaded.push(instance)
+      this.loaded.push({ specifier, instance })
 
       const paths = [
         ...(mod.migrationsPaths ?? []),
@@ -88,8 +92,30 @@ export default class ExtensionsProvider {
     }
   }
 
+  async start(): Promise<void> {
+    for (const { specifier, instance } of this.loaded) {
+      try {
+        await instance.start?.()
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new Error(`Failed to load extension "${specifier}": ${detail}`, { cause: error })
+      }
+    }
+  }
+
+  async ready(): Promise<void> {
+    for (const { specifier, instance } of this.loaded) {
+      try {
+        await instance.ready?.()
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new Error(`Failed to load extension "${specifier}": ${detail}`, { cause: error })
+      }
+    }
+  }
+
   async shutdown(): Promise<void> {
-    for (const instance of [...this.loaded].reverse()) {
+    for (const { instance } of [...this.loaded].reverse()) {
       await instance.shutdown?.()
     }
     this.loaded = []
@@ -107,7 +133,12 @@ export default class ExtensionsProvider {
     if (!connectionConfig) return
 
     connectionConfig.migrations ??= {}
-    connectionConfig.migrations.paths ??= []
+    if (!connectionConfig.migrations.paths?.length) {
+      const coreDefault =
+        this.app.relativePath(this.app.migrationsPath()).replaceAll('\\', '/') ||
+        'database/migrations'
+      connectionConfig.migrations.paths = [coreDefault]
+    }
 
     const appRootPath = fileURLToPath(this.app.appRoot)
 

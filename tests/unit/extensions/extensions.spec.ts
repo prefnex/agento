@@ -120,4 +120,83 @@ test.group('Extension points and loader (K010)', () => {
       assert.include(changelog, contract)
     }
   })
+
+  test('K010-R6: start and ready of a loaded extension run, and an error in them names the package', async ({
+    assert,
+    cleanup,
+  }) => {
+    const originalUsageGate = await app.container.make(UsageGate)
+    const originalAdminExtensions = await app.container.make(AdminExtensions)
+
+    cleanup(async () => {
+      app.container.singleton(UsageGate, () => originalUsageGate)
+      app.container.singleton(AdminExtensions, () => originalAdminExtensions)
+    })
+
+    const lifecycleUrl = pathToFileURL(
+      app.makePath('tests/fixtures/lifecycle_extension/index.ts')
+    ).href
+    const lifecycleModule = (await import(lifecycleUrl)) as { lifecycleCalls: string[] }
+    lifecycleModule.lifecycleCalls.length = 0
+
+    const provider = new ExtensionsProvider(app, [lifecycleUrl])
+    provider.register()
+    await provider.boot()
+    await provider.start()
+    await provider.ready()
+
+    assert.deepEqual(lifecycleModule.lifecycleCalls, ['register', 'boot', 'start', 'ready'])
+    await provider.shutdown()
+
+    const throwingUrl = pathToFileURL(
+      app.makePath('tests/fixtures/throwing_extension/index.ts')
+    ).href
+    const throwingProvider = new ExtensionsProvider(app, [throwingUrl])
+    await throwingProvider.boot()
+
+    await assert.rejects(
+      async () => throwingProvider.ready(),
+      new RegExp(`Failed to load extension "${throwingUrl}"`)
+    )
+  })
+
+  test("K010-R7: an extension's migrations path keeps the core's default path when none is configured", async ({
+    assert,
+    cleanup,
+  }) => {
+    const fixtureUrl = pathToFileURL(app.makePath('tests/fixtures/test_extension/index.ts')).href
+    const expectedMigrationPath = 'tests/fixtures/test_extension/migrations'
+    const dbConfig = app.config.get<{
+      connection: string
+      connections: Record<string, { migrations: { paths?: string[] } }>
+    }>('database')
+    const connectionConfig = dbConfig.connections[dbConfig.connection]
+    const originalPaths = connectionConfig.migrations.paths
+      ? [...connectionConfig.migrations.paths]
+      : undefined
+    const originalUsageGate = await app.container.make(UsageGate)
+
+    cleanup(async () => {
+      app.container.singleton(UsageGate, () => originalUsageGate)
+      connectionConfig.migrations.paths = originalPaths
+    })
+
+    delete connectionConfig.migrations.paths
+
+    const provider = new ExtensionsProvider(app, [fixtureUrl])
+    provider.register()
+    await provider.boot()
+
+    const migrationPaths: string[] = connectionConfig.migrations.paths ?? []
+    const coreDefault =
+      app.relativePath(app.migrationsPath()).replaceAll('\\', '/') || 'database/migrations'
+
+    assert.include(migrationPaths, coreDefault)
+    assert.include(migrationPaths, expectedMigrationPath)
+    assert.isTrue(
+      migrationPaths.indexOf(coreDefault) < migrationPaths.indexOf(expectedMigrationPath)
+    )
+
+    await provider.shutdown()
+  })
 })
