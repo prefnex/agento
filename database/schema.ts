@@ -7,6 +7,35 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class ActivityLogSchema extends BaseModel {
+  static $columns = ['accountLabel', 'action', 'approvalId', 'counterparty', 'decisionSource', 'id', 'occurredAt', 'params', 'result', 'service', 'taskId', 'userId'] as const
+  $columns = ActivityLogSchema.$columns
+  @column()
+  declare accountLabel: string | null
+  @column()
+  declare action: string
+  @column()
+  declare approvalId: string | null
+  @column()
+  declare counterparty: string | null
+  @column()
+  declare decisionSource: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare occurredAt: DateTime
+  @column()
+  declare params: any
+  @column()
+  declare result: string
+  @column()
+  declare service: string | null
+  @column()
+  declare taskId: string | null
+  @column()
+  declare userId: string
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'updatedAt'] as const
   $columns = UserSchema.$columns
