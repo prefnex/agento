@@ -1,45 +1,31 @@
-import Logo from '~/components/logo'
 import { type ReactNode } from 'react'
-import FlashToasts from '~/components/flash_toasts'
-import ThemeToggle from '~/components/theme_toggle'
+import Logo from '~/components/common/logo'
+import FlashToasts from '~/components/common/flash_toasts'
+import LocaleSwitcher from '~/components/common/locale_switcher'
+import ModeSwitcher from '~/components/common/mode_switcher'
+import { useTranslation } from '~/hooks/use_translation'
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+
   return (
-    <>
-      <div className="auth">
-        <div className="auth__form-col">
+    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="flex w-full max-w-sm flex-col items-center gap-6">
+        <div className="flex items-center gap-2">
           <Logo size={28} />
-          <div className="auth__form-wrap">{children}</div>
-          <div style={{ height: 20 }} />
+          <span className="text-xl font-semibold">{t('common.product.name')}</span>
         </div>
 
-        <aside className="auth__aside">
-          <div className="auth__aside-top">
-            <ThemeToggle />
-          </div>
+        <main className="glass-thick w-full rounded-2xl p-8 text-card-foreground shadow-elevation-3">
+          {children}
+        </main>
 
-          <p className="auth__quote">
-            Auth, kept intentionally minimal so you can build it your way.
-          </p>
-
-          <div>
-            <div className="pitch__t">Looking for production-ready auth?</div>
-            <p className="pitch__p">
-              Check out Feature packs, production-ready full-stack components from the creator of
-              AdonisJS.
-            </p>
-            <a
-              className="il pitch__a"
-              href="https://plus.adonisjs.com/feature-packs"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Explore Feature packs →
-            </a>
-          </div>
-        </aside>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <LocaleSwitcher />
+          <ModeSwitcher />
+        </div>
       </div>
       <FlashToasts />
-    </>
+    </div>
   )
 }

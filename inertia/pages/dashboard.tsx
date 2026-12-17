@@ -1,24 +1,43 @@
-import Page from '~/components/page'
-import { LayoutGrid } from 'lucide-react'
+import { Head } from '@inertiajs/react'
+import { Form } from '@adonisjs/inertia/react'
 import AppLayout from '~/layouts/app'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import PageHeader from '~/components/common/page_header'
+import LocaleSwitcher from '~/components/common/locale_switcher'
+import ModeSwitcher from '~/components/common/mode_switcher'
+import { useTranslation } from '~/hooks/use_translation'
+import type { InertiaProps } from '~/types'
 
-export default function Dashboard() {
+type PageProps = InertiaProps
+
+export default function Dashboard({ user }: PageProps) {
+  const { t } = useTranslation()
+  const name = user?.fullName?.trim() || user?.email || ''
+
   return (
-    <Page title="Dashboard" hideTitle>
-      <div className="empty">
-        <div className="empty__mark">
-          <LayoutGrid size={22} />
-        </div>
-        <h1>Your dashboard is ready</h1>
-        <p>
-          It&apos;s empty on purpose. A clean starting point with nothing to undo. Add your first
-          route and component to begin.
-        </p>
-        <p className="mono" style={{ fontSize: 12.5, color: 'var(--subtle)', marginTop: 4 }}>
-          Start in <span className="kbd">inertia/pages/dashboard.tsx</span>
-        </p>
-      </div>
-    </Page>
+    <>
+      <Head title={t('dashboard.title')} />
+
+      <PageHeader
+        title={t('dashboard.title')}
+        actions={
+          <>
+            <LocaleSwitcher />
+            <ModeSwitcher />
+            <Form route="session.destroy">
+              <Button type="submit" variant="secondary">
+                {t('common.actions.signOut')}
+              </Button>
+            </Form>
+          </>
+        }
+      />
+
+      <Card>
+        <p className="text-base">{t('dashboard.welcome', { name })}</p>
+      </Card>
+    </>
   )
 }
 

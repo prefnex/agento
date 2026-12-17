@@ -1,10 +1,13 @@
 import User from '#models/user'
 import { loginValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
+import { pageMessages } from '#services/i18n/page_messages'
 
 export default class SessionController {
-  async create({ inertia }: HttpContext) {
-    return inertia.render('auth/login', {})
+  async create({ inertia, i18n }: HttpContext) {
+    return inertia.render('auth/login', {
+      ...pageMessages(i18n, 'auth'),
+    })
   }
 
   async store({ request, auth, response }: HttpContext) {

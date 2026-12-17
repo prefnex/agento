@@ -4,6 +4,8 @@
  */
 
 export const controllers = {
+  Dashboard: () => import('#controllers/dashboard_controller'),
+  Home: () => import('#controllers/home_controller'),
   locale: {
     Locale: () => import('#controllers/locale/locale_controller'),
   },

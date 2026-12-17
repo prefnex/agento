@@ -1,0 +1,8 @@
+{
+  "title": "أهلًا بك في Agento",
+  "description": "النواة مفتوحة المصدر لمساعدك.",
+  "actions": {
+    "signIn": "تسجيل الدخول",
+    "createAccount": "إنشاء حساب"
+  }
+}

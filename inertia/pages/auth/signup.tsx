@@ -1,97 +1,118 @@
-import AuthLayout from '~/layouts/auth'
+import { Head } from '@inertiajs/react'
+import { Loader2 } from 'lucide-react'
 import { Form, Link } from '@adonisjs/inertia/react'
+import AuthLayout from '~/layouts/auth'
+import { Button } from '~/components/ui/button'
+import { Input } from '~/components/ui/input'
+import { Field, FieldError, FieldLabel } from '~/components/ui/field'
+import PasswordInput from '~/components/auth/password_input'
+import { useTranslation } from '~/hooks/use_translation'
 
 export default function Signup() {
+  const { t } = useTranslation()
+
   return (
     <>
-      <h1 className="auth__title">Create your account</h1>
-      <p className="auth__sub">Start building with the starter kit.</p>
+      <Head title={t('auth.signup.title')} />
 
-      <Form route="new_account.store">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">{t('auth.signup.title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('auth.signup.subtitle')}</p>
+      </div>
+
+      <Form route="new_account.store" className="mt-6">
         {({ errors, processing }) => (
-          <div className="auth__form">
-            <div className="field">
-              <label className="field__label" htmlFor="fullName">
-                Full name
-              </label>
-              <input
+          <div className="flex flex-col gap-4">
+            <Field>
+              <FieldLabel htmlFor="fullName">{t('auth.form.fullName.label')}</FieldLabel>
+              <Input
                 id="fullName"
                 name="fullName"
                 type="text"
-                className="field__input"
+                dir="auto"
                 autoComplete="name"
-                placeholder="Ada Lovelace"
+                placeholder={t('auth.form.fullName.placeholder')}
                 aria-invalid={errors.fullName ? 'true' : 'false'}
+                aria-describedby={errors.fullName ? 'fullName-error' : undefined}
               />
-              {errors.fullName && <span className="field__error">{errors.fullName}</span>}
-            </div>
+              {errors.fullName && <FieldError id="fullName-error">{errors.fullName}</FieldError>}
+            </Field>
 
-            <div className="field">
-              <label className="field__label" htmlFor="email">
-                Email
-              </label>
-              <input
+            <Field>
+              <FieldLabel htmlFor="email">{t('auth.form.email.label')}</FieldLabel>
+              <Input
                 id="email"
                 name="email"
                 type="email"
-                className="field__input"
+                dir="auto"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder={t('auth.form.email.placeholder')}
                 aria-invalid={errors.email ? 'true' : 'false'}
+                aria-describedby={errors.email ? 'email-error' : undefined}
               />
-              {errors.email && <span className="field__error">{errors.email}</span>}
-            </div>
+              {errors.email && <FieldError id="email-error">{errors.email}</FieldError>}
+            </Field>
 
-            <div className="field">
-              <label className="field__label" htmlFor="password">
-                Password
-              </label>
-              <input
+            <Field>
+              <FieldLabel htmlFor="password">{t('auth.form.password.label')}</FieldLabel>
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
-                className="field__input"
                 autoComplete="new-password"
-                placeholder="••••••••"
                 aria-invalid={errors.password ? 'true' : 'false'}
+                aria-describedby={errors.password ? 'password-error' : undefined}
+                showLabel={t('auth.form.password.show')}
+                hideLabel={t('auth.form.password.hide')}
               />
-              {errors.password && <span className="field__error">{errors.password}</span>}
-            </div>
+              {errors.password && <FieldError id="password-error">{errors.password}</FieldError>}
+            </Field>
 
-            <div className="field">
-              <label className="field__label" htmlFor="passwordConfirmation">
-                Confirm password
-              </label>
-              <input
+            <Field>
+              <FieldLabel htmlFor="passwordConfirmation">
+                {t('auth.form.passwordConfirmation.label')}
+              </FieldLabel>
+              <PasswordInput
                 id="passwordConfirmation"
                 name="passwordConfirmation"
-                type="password"
-                className="field__input"
                 autoComplete="new-password"
-                placeholder="••••••••"
                 aria-invalid={errors.passwordConfirmation ? 'true' : 'false'}
+                aria-describedby={
+                  errors.passwordConfirmation ? 'passwordConfirmation-error' : undefined
+                }
+                showLabel={t('auth.form.password.show')}
+                hideLabel={t('auth.form.password.hide')}
               />
               {errors.passwordConfirmation && (
-                <span className="field__error">{errors.passwordConfirmation}</span>
+                <FieldError id="passwordConfirmation-error">
+                  {errors.passwordConfirmation}
+                </FieldError>
               )}
-            </div>
+            </Field>
 
-            <button
+            <Button
               type="submit"
-              className="btn btn--primary btn--block"
+              size="lg"
+              className="w-full"
               disabled={processing}
-              style={{ marginTop: 4 }}
+              aria-busy={processing}
             >
-              {processing ? 'One moment…' : 'Create account'}
-            </button>
+              {processing ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  {t('auth.signup.submitting')}
+                </>
+              ) : (
+                t('auth.signup.submit')
+              )}
+            </Button>
           </div>
         )}
       </Form>
 
-      <p className="auth__foot">
-        Already have an account?{' '}
-        <Link route="session.create" className="il">
-          Sign in
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        {t('auth.signup.hasAccount')}{' '}
+        <Link route="session.create" className="font-medium text-brand hover:underline">
+          {t('auth.signup.signIn')}
         </Link>
       </p>
     </>

@@ -90,7 +90,7 @@ test('AC4: shared Inertia messages hold only common keys on a standard visit', a
   for (const key of Object.keys(homeMessages)) {
     assert.isTrue(key.startsWith('common.'), `unexpected message key ${key}`)
   }
-  assert.equal(homeMessages['common.languages.ar'], 'Arabic')
+  assert.equal(homeMessages['common.languages.ar'], 'العربية')
 })
 
 test('AC9: a validation failure flashes the translated E_VALIDATION_ERROR message in both languages', async ({

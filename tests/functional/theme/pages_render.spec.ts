@@ -1,0 +1,124 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import i18nManager from '@adonisjs/i18n/services/main'
+import User from '#models/user'
+import HttpExceptionHandler from '#exceptions/handler'
+
+test.group('Pages render localized (K009)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  for (const lang of ['ar', 'en'] as const) {
+    const dir = lang === 'ar' ? 'rtl' : 'ltr'
+
+    test(`AC4: sign-in, sign-up, dashboard, home, 404 and 500 render in ${lang} (${dir}) with no hard-coded text`, async ({
+      assert,
+      client,
+    }) => {
+      const dashboardUser = await User.create({
+        fullName: 'Render User',
+        email: `render-${lang}@example.com`,
+        password: 'secret-password',
+      })
+
+      const pages: Array<{
+        url: string
+        component: string
+        namespace: string
+        loginAs?: boolean
+        status?: number
+      }> = [
+        { url: '/', component: 'home', namespace: 'home.' },
+        { url: '/login', component: 'auth/login', namespace: 'auth.' },
+        { url: '/signup', component: 'auth/signup', namespace: 'auth.' },
+        { url: '/dashboard', component: 'dashboard', namespace: 'dashboard.', loginAs: true },
+        { url: '/no-such-page', component: 'errors/not_found', namespace: 'errors.', status: 404 },
+      ]
+
+      for (const page of pages) {
+        const build = () => {
+          const request = client.get(page.url).header('Accept-Language', lang)
+          return page.loginAs ? request.withSession({ auth_web: dashboardUser.id }) : request
+        }
+
+        const html = await build()
+        html.assertStatus(page.status ?? 200)
+        assert.include(
+          html.text(),
+          `<html lang="${lang}" dir="${dir}"`,
+          `${page.url} should render lang=${lang} dir=${dir}`
+        )
+
+        const response = await build().withInertia()
+        response.assertStatus(page.status ?? 200)
+        response.assertInertiaComponent(page.component)
+
+        const pageMessages = response.inertiaProps.pageMessages as Record<string, string>
+        assert.isObject(pageMessages, `${page.url} should carry pageMessages`)
+        assert.isNotEmpty(Object.keys(pageMessages), `${page.url} pageMessages should not be empty`)
+        for (const key of Object.keys(pageMessages)) {
+          assert.isTrue(
+            key.startsWith(page.namespace),
+            `${page.url} unexpected pageMessage key ${key}`
+          )
+        }
+      }
+
+      /**
+       * No route throws a 500 on purpose, so the 500 page is verified
+       * through the exception handler's own status-page renderer with a
+       * real localized i18n instance and a stubbed inertia render.
+       */
+      const handler = new HttpExceptionHandler()
+      const statusPages = (
+        handler as unknown as {
+          statusPages: Record<
+            string,
+            (
+              error: unknown,
+              ctx: unknown
+            ) => Promise<{ component: string; props: Record<string, unknown> } | unknown>
+          >
+        }
+      ).statusPages
+
+      for (const locale of ['ar', 'en'] as const) {
+        let captured: { component: string; props: Record<string, unknown> } | undefined
+        const ctx = {
+          i18n: i18nManager.locale(locale),
+          request: { id: () => `req-${locale}` },
+          inertia: {
+            render: async (component: string, props: Record<string, unknown>) => {
+              captured = { component, props }
+              return captured
+            },
+          },
+        }
+
+        await statusPages['500..599'](new Error('boom'), ctx)
+        assert.equal(captured?.component, 'errors/server_error')
+        assert.equal(captured?.props.requestId, `req-${locale}`)
+        const messages = captured?.props.pageMessages as Record<string, string>
+        assert.isObject(messages)
+        for (const key of Object.keys(messages)) {
+          assert.isTrue(key.startsWith('errors.'), `unexpected 500 pageMessage key ${key}`)
+        }
+        assert.isTrue('errors.pages.server_error.title' in messages)
+      }
+    })
+  }
+
+  test('K009-R1: each language is named in its own language in the shared messages', async ({
+    assert,
+    client,
+  }) => {
+    for (const lang of ['en', 'ar'] as const) {
+      const response = await client.get('/login').header('Accept-Language', lang).withInertia()
+      response.assertStatus(200)
+      response.assertInertiaComponent('auth/login')
+
+      const messages = response.inertiaProps.messages as Record<string, string>
+      assert.equal(messages['common.languages.ar'], 'العربية', `on a ${lang} page`)
+      assert.equal(messages['common.languages.en'], 'English', `on a ${lang} page`)
+    }
+  })
+})

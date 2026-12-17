@@ -1,0 +1,8 @@
+{
+  "title": "Welcome to Agento",
+  "description": "The open-source core for your assistant.",
+  "actions": {
+    "signIn": "Sign in",
+    "createAccount": "Create account"
+  }
+}
