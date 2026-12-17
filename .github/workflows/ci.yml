@@ -33,6 +33,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     env:
       TZ: UTC
       NODE_ENV: test
@@ -46,6 +56,9 @@ jobs:
       DB_USER: agento
       DB_PASSWORD: agento
       DB_DATABASE: agento_test
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      REDIS_DB: 1
 
     steps:
       - name: Checkout

@@ -1,0 +1,66 @@
+import type { VineValidator } from '@vinejs/vine'
+import type { Infer, SchemaTypes } from '@vinejs/vine/types'
+import type { QueueName } from '#config/queue'
+
+/**
+ * Context handed to a job handler alongside the validated payload.
+ */
+export interface JobContext {
+  /**
+   * The payload version the job was enqueued with. Either the current
+   * version or one of the definition's previous versions (QL-24).
+   */
+  version: number
+}
+
+/**
+ * A background job definition: an entry point that turns input into data
+ * and calls a service (ARC-05), like a controller. No business logic
+ * belongs here; the handler resolves a service from the container, e.g.
+ * `const service = await app.container.make(SomeService)`, and delegates.
+ *
+ * `payload` is a compiled VineJS validator (ARC-42); the worker validates
+ * incoming data with it before the handler is called, so `handle` only
+ * ever receives valid data. Handlers must be safe to run twice (Q-03).
+ */
+export interface JobDefinition<Data = unknown> {
+  name: string
+  queue: QueueName
+  version: number
+  previousVersions: readonly number[]
+  payload: { validate(data: unknown): Promise<Data> }
+  handle(data: Data, context: JobContext): Promise<void>
+}
+
+/**
+ * Define a background job.
+ *
+ * @example
+ * export const sendMessageJob = defineJob({
+ *   name: 'message.send',
+ *   queue: 'outbound',
+ *   version: 1,
+ *   payload: vine.create({ channelId: vine.string() }),
+ *   async handle(data) {
+ *     const service = await app.container.make(MessageService)
+ *     await service.send(data.channelId)
+ *   },
+ * })
+ */
+export function defineJob<Schema extends SchemaTypes>(definition: {
+  name: string
+  queue: QueueName
+  version: number
+  previousVersions?: readonly number[]
+  payload: VineValidator<Schema, any>
+  handle(data: Infer<Schema>, context: JobContext): Promise<void>
+}): JobDefinition<Infer<Schema>> {
+  return {
+    name: definition.name,
+    queue: definition.queue,
+    version: definition.version,
+    previousVersions: definition.previousVersions ?? [],
+    payload: definition.payload,
+    handle: definition.handle,
+  }
+}

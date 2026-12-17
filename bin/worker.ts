@@ -1,0 +1,82 @@
+/*
+|--------------------------------------------------------------------------
+| Worker entrypoint
+|--------------------------------------------------------------------------
+|
+| The "worker.ts" file is the entrypoint for starting the background job
+| worker process. It boots the application in the console environment
+| (without the HTTP server) and serves the queues selected by the
+| WORKER_QUEUES environment variable, or all queues when it is unset.
+|
+| On SIGTERM/SIGINT the worker first finishes the job in hand
+| (stopWorkers), then closes its queues and connections, and only then
+| terminates the application (OPS-21).
+|
+*/
+
+await import('reflect-metadata')
+const { Ignitor, prettyPrintError } = await import('@adonisjs/core/ignitor')
+
+/**
+ * URL to the application root. AdonisJS need it to resolve
+ * paths to file and directories for scaffolding commands
+ */
+const APP_ROOT = new URL('../', import.meta.url)
+
+/**
+ * The importer is used to import files in context of the
+ * application.
+ */
+const IMPORTER = (filePath: string) => {
+  if (filePath.startsWith('./') || filePath.startsWith('../')) {
+    return import(new URL(filePath, APP_ROOT).href)
+  }
+  return import(filePath)
+}
+
+const ignitor = new Ignitor(APP_ROOT, { importer: IMPORTER })
+const app = ignitor
+  .tap((application) => {
+    application.booting(async () => {
+      await import('#start/env')
+    })
+  })
+  .createApp('console')
+
+try {
+  await app.init()
+  await app.boot()
+
+  const [{ default: env }, { parseWorkerQueues }] = await Promise.all([
+    import('#start/env'),
+    import('#config/queue'),
+  ])
+
+  const queue = await app.container.make('queue')
+  const logger = await app.container.make('logger')
+
+  await app.start(async () => {
+    const queueNames = parseWorkerQueues(env.get('WORKER_QUEUES'))
+    queue.startWorkers(queueNames)
+    logger.use('app').info(`Worker serving queues: ${queueNames.join(', ')}`)
+  })
+
+  let shuttingDown = false
+  const shutdown = async () => {
+    if (shuttingDown) {
+      return
+    }
+    shuttingDown = true
+    logger.use('app').info('Worker shutting down: finishing jobs in hand')
+    await queue.stopWorkers()
+    await queue.close()
+    await app.terminate()
+  }
+
+  process.on('SIGTERM', () => void shutdown())
+  process.on('SIGINT', () => void shutdown())
+} catch (error) {
+  process.exitCode = 1
+  await prettyPrintError(error)
+  await ignitor.terminate().catch(() => undefined)
+}
