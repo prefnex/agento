@@ -1,0 +1,6 @@
+{
+  "E_VALIDATION_ERROR": "The form could not be saved. Please check the errors below.",
+  "E_UNAUTHORIZED_ACCESS": "Unauthorized access",
+  "E_INVALID_CREDENTIALS": "Invalid user credentials",
+  "E_BAD_CSRF_TOKEN": "Invalid or expired CSRF token"
+}
