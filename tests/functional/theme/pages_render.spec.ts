@@ -4,6 +4,18 @@ import i18nManager from '@adonisjs/i18n/services/main'
 import User from '#models/user'
 import HttpExceptionHandler from '#exceptions/handler'
 
+/**
+ * The `locale` cookie is a plain, unencoded cookie, so it is written to the
+ * request cookie jar directly (the test client's `cookie()` helper signs
+ * values, which the server would rightly ignore).
+ */
+function withRawLocaleCookie<
+  T extends { cookiesJar: Record<string, { name: string; value: unknown }> },
+>(request: T, value: string): T {
+  request.cookiesJar['locale'] = { name: 'locale', value }
+  return request
+}
+
 test.group('Pages render localized (K009)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
@@ -106,6 +118,41 @@ test.group('Pages render localized (K009)', (group) => {
       }
     })
   }
+
+  test('K013-AC2: the landing page renders the hero, the three points and the closing line in both languages', async ({
+    assert,
+    client,
+  }) => {
+    const expected: Record<'ar' | 'en', { background: string; closing: string }> = {
+      en: {
+        background: 'Works in the background',
+        closing: 'Ready to meet your personal assistant?',
+      },
+      ar: {
+        background: 'يعمل في الخلفية',
+        closing: 'جاهز لتبدأ مع مساعدك الشخصي؟',
+      },
+    }
+
+    for (const lang of ['en', 'ar'] as const) {
+      const response = await withRawLocaleCookie(client.get('/'), lang).withInertia()
+      response.assertStatus(200)
+      response.assertInertiaComponent('home')
+
+      const pageMessages = response.inertiaProps.pageMessages as Record<string, string>
+      assert.isObject(pageMessages, `/ should carry pageMessages in ${lang}`)
+      assert.equal(
+        pageMessages['home.points.background.title'],
+        expected[lang].background,
+        `home.points.background.title should render in ${lang}`
+      )
+      assert.equal(
+        pageMessages['home.closing.title'],
+        expected[lang].closing,
+        `home.closing.title should render in ${lang}`
+      )
+    }
+  })
 
   test('K009-R1: each language is named in its own language in the shared messages', async ({
     assert,
