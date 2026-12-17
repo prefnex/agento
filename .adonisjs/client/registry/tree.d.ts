@@ -16,4 +16,10 @@ export interface ApiDefinition {
     destroy: typeof routes['session.destroy']
   }
   dashboard: typeof routes['dashboard']
+  terms: {
+    accept: {
+      show: typeof routes['terms.accept.show']
+      store: typeof routes['terms.accept.store']
+    }
+  }
 }

@@ -60,6 +60,7 @@ test.group('Registration availability (K014)', (group) => {
         email: 'blocked@test.local',
         password: 'secret-password',
         passwordConfirmation: 'secret-password',
+        ageConfirmed: true,
       })
       .withCsrfToken()
       .redirects(0)
@@ -103,6 +104,7 @@ test.group('Registration availability (K014)', (group) => {
         email: 'second-open@test.local',
         password: 'secret-password',
         passwordConfirmation: 'secret-password',
+        ageConfirmed: true,
       })
       .withCsrfToken()
       .redirects(0)
@@ -142,6 +144,7 @@ test.group('Registration availability (K014)', (group) => {
         email: 'third-blocked@test.local',
         password: 'secret-password',
         passwordConfirmation: 'secret-password',
+        ageConfirmed: true,
       })
       .withCsrfToken()
       .redirects(0)

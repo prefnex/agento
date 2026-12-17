@@ -8,11 +8,15 @@ import UserRepository, {
 } from '#repositories/account/user_repository'
 import ActivityService from '#services/activity/activity_service'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
+import LegalSettingsService, { type LegalSettings } from '#services/settings/legal_settings_service'
+import TermsAcceptanceRepository from '#repositories/account/terms_acceptance_repository'
 import type { Actor } from '#services/actor'
 import RegistrationClosedException from '#exceptions/account/registration_closed_exception'
 import RegistrationWaitlistedException from '#exceptions/account/registration_waitlisted_exception'
 import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
 import AccountNotFoundException from '#exceptions/account/account_not_found_exception'
+import AgeConfirmationRequiredException from '#exceptions/account/age_confirmation_required_exception'
+import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptance_required_exception'
 
 export interface RegisterAccountInput {
   fullName: string | null
@@ -21,6 +25,8 @@ export interface RegisterAccountInput {
   locale?: string
   timezone?: string
   token?: string | null
+  ageConfirmed: boolean
+  termsAccepted?: boolean
 }
 
 function normalizeLocale(locale?: string | null): UserLocale {
@@ -44,7 +50,9 @@ export default class AccountService {
     private users: UserRepository,
     private registrationGate: RegistrationGate,
     private registrationSettings: RegistrationSettingsService,
-    private activity: ActivityService
+    private activity: ActivityService,
+    private legalSettings: LegalSettingsService,
+    private termsAcceptances: TermsAcceptanceRepository
   ) {}
 
   async isRegistrationAvailable(): Promise<boolean> {
@@ -53,6 +61,10 @@ export default class AccountService {
   }
 
   async register(input: RegisterAccountInput): Promise<User> {
+    if (input.ageConfirmed !== true) {
+      throw new AgeConfirmationRequiredException()
+    }
+
     const locale = normalizeLocale(input.locale)
     const timezone = normalizeTimezone(input.timezone)
 
@@ -78,6 +90,12 @@ export default class AccountService {
         }
       }
 
+      const legal = await this.legalSettings.getSettings(trx)
+      const termsRequired = legal.requireTerms && Boolean(legal.termsVersion)
+      if (termsRequired && input.termsAccepted !== true) {
+        throw new TermsAcceptanceRequiredException()
+      }
+
       const role = isFirstUser ? 'instance_admin' : 'user'
       const user = await this.users.createUser(
         {
@@ -91,6 +109,10 @@ export default class AccountService {
         trx
       )
 
+      if (termsRequired && legal.termsVersion) {
+        await this.termsAcceptances.recordAcceptance(user.id, legal.termsVersion, trx)
+      }
+
       await this.activity.append(
         { userId: user.id, via: 'dashboard' },
         {
@@ -103,6 +125,49 @@ export default class AccountService {
       )
 
       return user
+    })
+  }
+
+  async needsTermsReacceptance(
+    userId: string
+  ): Promise<{ required: boolean; legal: LegalSettings }> {
+    const legal = await this.legalSettings.getSettings()
+    if (!legal.requireTerms || !legal.termsVersion) {
+      return { required: false, legal }
+    }
+
+    const accepted = await this.termsAcceptances.hasAcceptedVersion(userId, legal.termsVersion)
+    return { required: !accepted, legal }
+  }
+
+  async acceptCurrentTerms(actor: Actor): Promise<void> {
+    await db.transaction(async (trx) => {
+      const legal = await this.legalSettings.getSettings(trx)
+      if (!legal.requireTerms || !legal.termsVersion) {
+        return
+      }
+
+      const accepted = await this.termsAcceptances.hasAcceptedVersion(
+        actor.userId,
+        legal.termsVersion,
+        trx
+      )
+      if (accepted) {
+        return
+      }
+
+      await this.termsAcceptances.recordAcceptance(actor.userId, legal.termsVersion, trx)
+
+      await this.activity.append(
+        actor,
+        {
+          action: 'account.terms_accepted',
+          params: { termsVersion: legal.termsVersion },
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
     })
   }
 

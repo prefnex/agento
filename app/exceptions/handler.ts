@@ -5,6 +5,8 @@ import { pageMessages } from '#services/i18n/page_messages'
 import RegistrationClosedException from '#exceptions/account/registration_closed_exception'
 import RegistrationWaitlistedException from '#exceptions/account/registration_waitlisted_exception'
 import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
+import AgeConfirmationRequiredException from '#exceptions/account/age_confirmation_required_exception'
+import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptance_required_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -25,7 +27,13 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * Expected domain denials are handled with a flash + redirect and must
    * not spam error reporting (ARC-50, WEB-33).
    */
-  protected ignoreCodes = ['REGISTRATION_CLOSED', 'REGISTRATION_WAITLISTED', 'ACCOUNT_SUSPENDED']
+  protected ignoreCodes = [
+    'REGISTRATION_CLOSED',
+    'REGISTRATION_WAITLISTED',
+    'ACCOUNT_SUSPENDED',
+    'AGE_CONFIRMATION_REQUIRED',
+    'TERMS_ACCEPTANCE_REQUIRED',
+  ]
 
   /**
    * Status pages is a collection of error code range and a callback
@@ -89,6 +97,27 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ctx.session.flash('error', message)
       }
       return ctx.response.redirect().toRoute('session.create')
+    }
+
+    if (
+      error instanceof AgeConfirmationRequiredException ||
+      error instanceof TermsAcceptanceRequiredException
+    ) {
+      const message =
+        error instanceof AgeConfirmationRequiredException
+          ? this.translated(
+              ctx,
+              'auth.signup.ageRequired',
+              'You must confirm that you meet the minimum age to create an account.'
+            )
+          : this.translated(
+              ctx,
+              'auth.signup.termsRequired',
+              'You must accept the current terms before continuing.'
+            )
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
     }
 
     return super.handle(error, ctx)

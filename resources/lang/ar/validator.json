@@ -1,11 +1,19 @@
 {
   "shared": {
     "fields": {
+      "ageConfirmed": "تأكيد العمر",
+      "changeSummary": "ملخص التغيير",
       "email": "البريد الإلكتروني",
       "fullName": "الاسم الكامل",
       "locale": "اللغة",
+      "minimumAge": "الحد الأدنى للعمر",
       "password": "كلمة المرور",
       "passwordConfirmation": "تأكيد كلمة المرور",
+      "privacyUrl": "رابط سياسة الخصوصية",
+      "requireTerms": "اشتراط الشروط",
+      "termsAccepted": "قبول الشروط",
+      "termsUrl": "رابط الشروط",
+      "termsVersion": "إصدار الشروط",
       "timezone": "المنطقة الزمنية"
     },
     "messages": {
@@ -18,6 +26,14 @@
       "sameAs": "يجب أن يكون حقل {field} مساويًا لحقل {otherField}",
       "enum": "القيمة المختارة لحقل {field} غير صالحة",
       "in": "القيمة المختارة لحقل {field} غير صالحة",
+      "accepted": "يجب قبول حقل {field}",
+      "url": "يجب أن يكون حقل {field} رابطًا صالحًا",
+      "boolean": "يجب أن يكون حقل {field} صحيحًا أو خاطئًا",
+      "number": "يجب أن يكون حقل {field} رقمًا",
+      "min": "يجب أن يكون حقل {field} على الأقل {min}",
+      "max": "يجب ألا يتجاوز حقل {field} {max}",
+      "withoutDecimals": "يجب أن يكون حقل {field} رقمًا صحيحًا",
+      "object": "يجب أن يكون حقل {field} كائنًا",
       "timezone": "يجب أن يكون حقل {field} منطقة زمنية صالحة",
       "database": {
         "unique": "تم استخدام قيمة {field} من قبل"

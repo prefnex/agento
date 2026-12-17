@@ -27,7 +27,16 @@ router
 
 router
   .group(() => {
-    router.get('/dashboard', [controllers.Dashboard, 'index']).as('dashboard')
+    router
+      .get('/dashboard', [controllers.Dashboard, 'index'])
+      .as('dashboard')
+      .use(middleware.requireTerms())
+    router
+      .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
+      .as('terms.accept.show')
+    router
+      .post('/terms/accept', [controllers.account.TermsAcceptance, 'store'])
+      .as('terms.accept.store')
     router.post('logout', [controllers.Session, 'destroy'])
   })
   .use(middleware.auth())

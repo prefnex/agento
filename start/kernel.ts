@@ -50,4 +50,5 @@ router.use([
 export const middleware = router.named({
   guest: () => import('#middleware/guest_middleware'),
   auth: () => import('#middleware/auth_middleware'),
+  requireTerms: () => import('#middleware/require_terms_acceptance_middleware'),
 })

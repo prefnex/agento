@@ -68,6 +68,19 @@ export class OutboxSchema extends BaseModel {
   declare userId: string | null
 }
 
+export class TermsAcceptanceSchema extends BaseModel {
+  static $columns = ['acceptedAt', 'id', 'termsVersion', 'userId'] as const
+  $columns = TermsAcceptanceSchema.$columns
+  @column.dateTime()
+  declare acceptedAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare termsVersion: string
+  @column()
+  declare userId: string
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['closedAt', 'createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'locale', 'password', 'pausedUntil', 'purgeAfter', 'role', 'status', 'timezone', 'updatedAt'] as const
   $columns = UserSchema.$columns

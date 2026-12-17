@@ -76,6 +76,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-terms-acceptance',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/terms_acceptance.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/terms_acceptance\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

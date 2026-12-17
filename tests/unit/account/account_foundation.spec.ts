@@ -195,6 +195,7 @@ test.group('Account foundation (K014)', (group) => {
       fullName: 'First Admin',
       email: 'first-admin@test.local',
       password: 'secret-password',
+      ageConfirmed: true,
     })
 
     assert.equal(user.role, 'instance_admin')
@@ -229,6 +230,7 @@ test.group('Account foundation (K014)', (group) => {
         fullName: 'Second User',
         email: 'second-wait@test.local',
         password: 'secret-password',
+        ageConfirmed: true,
       })
     } catch (error) {
       caught = error
@@ -285,6 +287,7 @@ test.group('Account foundation (K014)', (group) => {
       password: 'secret-password',
       locale: 'en',
       timezone: 'UTC',
+      ageConfirmed: true,
     })
 
     const updated = await service.updateProfile(
@@ -317,6 +320,7 @@ test.group('Account foundation (K014)', (group) => {
       fullName: 'Soon Suspended',
       email: 'suspended@test.local',
       password: 'secret-password',
+      ageConfirmed: true,
     })
 
     const authenticated = await service.authenticate('suspended@test.local', 'secret-password')
@@ -397,25 +401,33 @@ test.group('Account foundation (K014)', (group) => {
   test('K014-R3: signup and profile validators accept valid IANA timezones and reject invalid ones', async ({
     assert,
   }) => {
-    const validSignup = await signupValidator.validate({
-      fullName: 'Timezone User',
-      email: 'timezone-valid@test.local',
-      password: 'secret-password',
-      passwordConfirmation: 'secret-password',
-      locale: 'en',
-      timezone: 'Africa/Cairo',
-    })
+    const validSignup = await signupValidator.validate(
+      {
+        fullName: 'Timezone User',
+        email: 'timezone-valid@test.local',
+        password: 'secret-password',
+        passwordConfirmation: 'secret-password',
+        locale: 'en',
+        timezone: 'Africa/Cairo',
+        ageConfirmed: true,
+      },
+      { meta: { requireTerms: false } }
+    )
     assert.equal(validSignup.timezone, 'Africa/Cairo')
     assert.equal(validSignup.locale, 'en')
 
     const invalidSignupMessages = await captureValidationMessages(async () => {
-      await signupValidator.validate({
-        fullName: 'Timezone User',
-        email: 'timezone-invalid@test.local',
-        password: 'secret-password',
-        passwordConfirmation: 'secret-password',
-        timezone: 'Not/A_Zone',
-      })
+      await signupValidator.validate(
+        {
+          fullName: 'Timezone User',
+          email: 'timezone-invalid@test.local',
+          password: 'secret-password',
+          passwordConfirmation: 'secret-password',
+          timezone: 'Not/A_Zone',
+          ageConfirmed: true,
+        },
+        { meta: { requireTerms: false } }
+      )
     })
     const signupTimezoneError = invalidSignupMessages.find(
       (entry) => entry.field === 'timezone' && entry.rule === 'timezone'
@@ -468,11 +480,13 @@ test.group('Account foundation concurrency (K014)', (group) => {
         fullName: 'Racer A',
         email: 'racer-a@test.local',
         password: 'secret-password',
+        ageConfirmed: true,
       }),
       service.register({
         fullName: 'Racer B',
         email: 'racer-b@test.local',
         password: 'secret-password',
+        ageConfirmed: true,
       }),
     ])
 

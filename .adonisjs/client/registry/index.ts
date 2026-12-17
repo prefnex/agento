@@ -50,6 +50,18 @@ const routes = {
     tokens: [[0,"dashboard"]],
     types: placeholder as Registry['dashboard']['types'],
   },
+  'terms.accept.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/terms/accept',
+    tokens: [[0,"terms"],[0,"accept"]],
+    types: placeholder as Registry['terms.accept.show']['types'],
+  },
+  'terms.accept.store': {
+    methods: ["POST"],
+    pattern: '/terms/accept',
+    tokens: [[0,"terms"],[0,"accept"]],
+    types: placeholder as Registry['terms.accept.store']['types'],
+  },
   'session.destroy': {
     methods: ["POST"],
     pattern: '/logout',

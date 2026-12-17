@@ -16,6 +16,7 @@ test.group('Sign-up and sign-in with a UUID user id (K001)', (group) => {
         email: 'new@example.com',
         password: 'secret-password',
         passwordConfirmation: 'secret-password',
+        ageConfirmed: true,
       })
       .withCsrfToken()
       .redirects(0)
