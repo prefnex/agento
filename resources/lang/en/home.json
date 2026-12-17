@@ -1,8 +1,136 @@
 {
-  "title": "Welcome to Agento",
-  "description": "The open-source core for your assistant.",
+  "title": "Your Personal AI Assistant",
+  "description": "One personal assistant working in the background on Telegram, asking your approval before any sensitive step.",
+  "nav": {
+    "label": "Primary navigation",
+    "howItWorks": "How it works",
+    "capabilities": "Capabilities",
+    "privacy": "Privacy"
+  },
   "actions": {
     "signIn": "Sign in",
-    "createAccount": "Create account"
+    "createAccount": "Get started"
+  },
+  "hero": {
+    "badge": "Telegram-first · Open source",
+    "title": "A personal assistant that works for you, while you stay in control",
+    "description": "Message your assistant on Telegram by text or voice. It handles tasks, reminders, and files in the background, and never takes a sensitive action without your explicit approval."
+  },
+  "preview": {
+    "assistantName": "Agento Assistant",
+    "assistantRole": "Running in background · Activity log on",
+    "channelBadge": "Telegram",
+    "userMessage": "Check my inbox this morning and send a polite reply confirming tomorrow's 11 AM meeting.",
+    "assistantReply": "I read the thread and drafted your reply. Waiting for your approval before sending via Gmail.",
+    "approval": {
+      "title": "Approval required",
+      "statusPending": "Waiting for you",
+      "statusApproved": "Approved",
+      "statusRejected": "Rejected",
+      "summary": "Send an email to the project team confirming tomorrow's meeting at 11:00 AM.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "loggedApproved": "Action executed and recorded in your activity log.",
+      "loggedRejected": "Action cancelled and your decision recorded in the activity log.",
+      "reset": "Try again"
+    }
+  },
+  "taste": {
+    "title": "Try the live theme engine",
+    "hint": "The same semantic tokens drive the landing page and dashboard with zero rebuild.",
+    "accentsLabel": "Choose accent color",
+    "glassOn": "Glass",
+    "glassReduced": "Solid",
+    "accents": {
+      "blue": "Blue",
+      "violet": "Violet",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "graphite": "Graphite"
+    }
+  },
+  "steps": {
+    "eyebrow": "How it works",
+    "title": "Three calm steps from message to done",
+    "subtitle": "Start from a natural chat and finish with a verified result under your control.",
+    "items": {
+      "step1": {
+        "title": "Talk on Telegram",
+        "description": "Send a text or voice message in any language; your assistant understands context and gets to work."
+      },
+      "step2": {
+        "title": "Works in the background",
+        "description": "Remembers what matters, tracks tasks and reminders, and keeps running after you close the chat."
+      },
+      "step3": {
+        "title": "Asks first, logs every trace",
+        "description": "Every sensitive action pauses on an explicit approval card, and every step is saved to your activity log."
+      }
+    }
+  },
+  "capabilities": {
+    "eyebrow": "Core capabilities",
+    "title": "Everything your assistant needs in one place",
+    "subtitle": "Built as a dependable personal agent, not a one-off chat window.",
+    "items": {
+      "approvals": {
+        "tag": "Full control",
+        "title": "Explicit approval layer",
+        "description": "Sending messages, modifying records, or any external action waits for your confirmation."
+      },
+      "memory": {
+        "tag": "Semantic memory",
+        "title": "Remembers what matters, forgets on command",
+        "description": "Semantic memory learns your preferences and context, with full edit and forget controls."
+      },
+      "vault": {
+        "tag": "Encrypted",
+        "title": "Encrypted file vault",
+        "description": "Store documents and images in an isolated encrypted vault your assistant can reference."
+      },
+      "connectors": {
+        "tag": "Least privilege",
+        "title": "Scoped app connectors",
+        "description": "Connect email, calendar, drive, and notes with granular per-service permissions."
+      },
+      "spaces": {
+        "tag": "Organized",
+        "title": "Spaces, tasks, and monitoring",
+        "description": "Group each topic into a dedicated space with its files, tasks, reminders, and alerts."
+      },
+      "activity": {
+        "tag": "Transparent",
+        "title": "Complete activity log",
+        "description": "Inspect everything your assistant did or attempted, with timestamps and decision sources."
+      }
+    }
+  },
+  "trust": {
+    "eyebrow": "Privacy and ownership",
+    "title": "Your data belongs to you",
+    "subtitle": "Engineered around isolation and transparency from day one.",
+    "items": {
+      "ownership": {
+        "title": "Strict isolation, zero training",
+        "description": "Your data is strictly isolated from other users and never used to train AI models."
+      },
+      "secrets": {
+        "title": "Encrypted secrets that never leak",
+        "description": "Connector tokens and secrets stay encrypted and never appear in logs or UI responses."
+      },
+      "openSource": {
+        "title": "AGPL open source",
+        "description": "Self-host on your own server and bring your own AI providers and keys freely."
+      }
+    }
+  },
+  "cta": {
+    "title": "Ready to meet your personal assistant?",
+    "subtitle": "Create your account, link Telegram in a minute, and enjoy a calm workspace under your control."
+  },
+  "footer": {
+    "tagline": "The open-source core for your personal AI assistant."
   }
 }

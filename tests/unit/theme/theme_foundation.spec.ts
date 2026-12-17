@@ -104,6 +104,34 @@ test('K009 review fixes: error icon, touch targets, glass-thick auth, reactive t
   assert.isFalse(edgeLayout.includes('AdonisJS'))
 })
 
+test('K012: public landing page uses tokens, shared components, and zero Cloud pricing copy', async ({
+  assert,
+}) => {
+  const publicLayout = await readFile(app.makePath('inertia/layouts/public.tsx'), 'utf8')
+  const heroPreview = await readFile(
+    app.makePath('inertia/components/landing/hero_preview.tsx'),
+    'utf8'
+  )
+  const featureGrid = await readFile(
+    app.makePath('inertia/components/landing/feature_grid.tsx'),
+    'utf8'
+  )
+  const arHome = await readFile(app.makePath('resources/lang/ar/home.json'), 'utf8')
+  const enHome = await readFile(app.makePath('resources/lang/en/home.json'), 'utf8')
+
+  assert.include(publicLayout, 'glass-regular')
+  assert.include(heroPreview, 'glass-thick')
+  assert.isFalse(featureGrid.includes('glass-'), 'repeated feature cards must stay flat (UI-31)')
+  assert.isFalse(
+    /\b(plans|pricing|subscription|billing|waitlist|invites)\b/i.test(enHome),
+    'core landing copy must stay free of Cloud pricing/waitlist terms (OSS-02)'
+  )
+  assert.isFalse(
+    /(باقات|اشتراك|تسعير|قائمة انتظار|دعوات|دفع)/.test(arHome),
+    'Arabic core landing copy must stay free of Cloud pricing/waitlist terms (OSS-02)'
+  )
+})
+
 test('AC3: defaults.ts drives the render', ({ assert }) => {
   assert.deepEqual(themeDefaults, {
     accent: 'blue',
