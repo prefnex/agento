@@ -62,6 +62,7 @@ export default defineConfig({
     () => import('#providers/queue_provider'),
     () => import('#providers/keys_provider'),
     () => import('@adonisjs/i18n/i18n_provider'),
+    () => import('#providers/theme_provider'),
   ],
 
   /*

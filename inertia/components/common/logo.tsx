@@ -1,11 +1,14 @@
 import { Link } from '@adonisjs/inertia/react'
+import { useTranslation } from '~/hooks/use_translation'
 
 export default function Logo({ size = 26 }: { size?: number }) {
+  const { t } = useTranslation()
+
   return (
     <Link
       route="home"
-      aria-label="AdonisJS"
-      style={{ display: 'inline-flex', color: 'var(--ink)' }}
+      aria-label={t('common.product.name')}
+      className="inline-flex items-center text-foreground"
     >
       <svg
         width={size}

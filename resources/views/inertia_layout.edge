@@ -1,10 +1,17 @@
+@let(theme = resolvedTheme(request.plainCookie('app_theme', { defaultValue: 'system', encoded: false })))
 <!DOCTYPE html>
-<html lang="{{ i18n.locale }}" dir="{{ i18n.locale === 'ar' ? 'rtl' : 'ltr' }}" data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
+<html lang="{{ i18n.locale }}" dir="{{ i18n.locale === 'ar' ? 'rtl' : 'ltr' }}" data-mode="{{ theme.attributes['data-mode'] }}" data-scheme="{{ theme.attributes['data-scheme'] }}" data-accent="{{ theme.attributes['data-accent'] }}" data-glass="{{ theme.attributes['data-glass'] }}" style="{{ theme.style }}">
   <head>
+    <script>
+      (() => {
+        const r = document.documentElement, m = r.dataset.mode
+        if (m === 'system') r.dataset.scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      })()
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title data-inertia>
-      AdonisJS
+      Agento
     </title>
 
     @viteReactRefresh()

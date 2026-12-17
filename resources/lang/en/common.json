@@ -1,6 +1,17 @@
 {
   "languages": {
-    "ar": "Arabic",
+    "ar": "العربية",
     "en": "English"
+  },
+  "product": {
+    "name": "Agento"
+  },
+  "actions": {
+    "signOut": "Sign out"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
   }
 }

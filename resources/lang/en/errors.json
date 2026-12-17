@@ -2,5 +2,19 @@
   "E_VALIDATION_ERROR": "The form could not be saved. Please check the errors below.",
   "E_UNAUTHORIZED_ACCESS": "Unauthorized access",
   "E_INVALID_CREDENTIALS": "Invalid user credentials",
-  "E_BAD_CSRF_TOKEN": "Invalid or expired CSRF token"
+  "E_BAD_CSRF_TOKEN": "Invalid or expired CSRF token",
+  "pages": {
+    "not_found": {
+      "title": "Page not found",
+      "message": "The page you are looking for does not exist.",
+      "back": "Back to home"
+    },
+    "server_error": {
+      "title": "Something went wrong",
+      "message": "An unexpected error occurred on our side.",
+      "retry": "Try again",
+      "back": "Back to home",
+      "reference": "Reference: {id}"
+    }
+  }
 }

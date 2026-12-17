@@ -4,6 +4,8 @@ import i18nManager from '@adonisjs/i18n/services/main'
 import UserTransformer from '#transformers/user_transformer'
 import { messagesForLocale } from '#services/i18n/page_messages'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
+import { resolveTheme } from '#theme/resolve_theme'
+import { themeDefaults } from '#theme/defaults'
 
 function localeFromContext(ctx: Partial<HttpContext>): string {
   const { i18n } = ctx
@@ -24,11 +26,11 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      */
     const { auth, request } = ctx as Partial<HttpContext>
 
-    const theme: 'light' | 'dark' =
-      request?.plainCookie('app_theme', {
-        defaultValue: 'light',
-        encoded: false,
-      }) ?? 'light'
+    const cookieMode = request?.plainCookie('app_theme', {
+      defaultValue: themeDefaults.mode,
+      encoded: false,
+    })
+    const resolved = resolveTheme(cookieMode).theme
 
     const locale = localeFromContext(ctx as Partial<HttpContext>)
     const direction: 'rtl' | 'ltr' = locale === 'ar' ? 'rtl' : 'ltr'
@@ -47,7 +49,18 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
-      preferences: ctx.inertia.always({ theme }),
+      preferences: ctx.inertia.always({
+        mode: resolved.mode,
+        scheme: resolved.scheme,
+        accent: resolved.accent,
+        preset: resolved.preset,
+        glass: resolved.glass,
+        radius: resolved.radius,
+        density: resolved.density,
+        spacingDensity: resolved.spacingDensity,
+        font: resolved.font,
+        appFont: resolved.appFont,
+      }),
       locale: ctx.inertia.always(locale),
       direction: ctx.inertia.always(direction),
       messages: ctx.inertia.always(messages),
