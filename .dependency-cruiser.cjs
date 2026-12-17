@@ -79,6 +79,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-service-imports-integration',
+      severity: 'error',
+      comment:
+        'ARC-21: Services must take contracts from the container and never import implementations under app/integrations/; only providers bind them.',
+      from: {
+        path: '^app/services/',
+      },
+      to: {
+        path: '^app/integrations/',
+      },
+    },
+    {
       name: 'ai-sdk-only-in-integrations',
       severity: 'error',
       comment:

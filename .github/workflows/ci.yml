@@ -78,6 +78,11 @@ jobs:
           cp .env.example .env
           node ace generate:key
 
+      # Ephemeral per-job test master key for KEY_PROVIDER=env (.env.test).
+      # Generated inside the job only: no GitHub secret, nothing stored.
+      - name: Generate ephemeral test master key
+        run: echo "MASTER_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Lint
         run: npm run lint
 
