@@ -44,4 +44,19 @@ export default await Env.create(new URL('../', import.meta.url), {
   KEY_PROVIDER: Env.schema.enum.optional(['file', 'env'] as const),
   MASTER_KEY_PATH: Env.schema.string.optional(),
   MASTER_KEY: Env.schema.secret.optional(),
+
+  // Extensions: comma-separated list of extension package specifiers (EXT-20).
+  EXTENSIONS: Env.schema.string.optional(),
+
+  // System email (optional overrides; when MAIL_TRANSPORT and MAIL_FROM_ADDRESS
+  // are set, environment variables win over instance_settings, EML-02).
+  MAIL_TRANSPORT: Env.schema.enum.optional(['smtp', 'resend', 'brevo'] as const),
+  MAIL_FROM_NAME: Env.schema.string.optional(),
+  MAIL_FROM_ADDRESS: Env.schema.string.optional({ format: 'email' }),
+  MAIL_HOST: Env.schema.string.optional({ format: 'host' }),
+  MAIL_PORT: Env.schema.number.optional(),
+  MAIL_SECURE: Env.schema.boolean.optional(),
+  MAIL_USER: Env.schema.string.optional(),
+  MAIL_BASE_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+  MAIL_SECRET: Env.schema.secret.optional(),
 })

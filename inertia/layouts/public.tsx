@@ -21,29 +21,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
             <span className="text-lg font-semibold tracking-tight">{t('common.product.name')}</span>
           </div>
 
-          <nav aria-label={t('home.nav.label')} className="hidden items-center gap-1 md:flex">
-            <a
-              href="#how-it-works"
-              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
-            >
-              {t('home.nav.howItWorks')}
-            </a>
-            <a
-              href="#capabilities"
-              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
-            >
-              {t('home.nav.capabilities')}
-            </a>
-            <a href="#privacy" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}>
-              {t('home.nav.privacy')}
-            </a>
-          </nav>
-
           <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-2 lg:flex">
-              <LocaleSwitcher />
-              <ModeSwitcher />
-            </div>
             <Link
               route="session.create"
               className={cn(buttonVariants({ variant: 'ghost', size: 'default' }))}
@@ -60,7 +38,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
         </header>
       </div>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-4 py-10 sm:px-6 sm:py-14">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-4 py-10 sm:px-6 sm:py-14 lg:gap-24">
         {children}
       </main>
 

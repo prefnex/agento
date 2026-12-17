@@ -8,7 +8,7 @@ export default function Logo({ size = 26 }: { size?: number }) {
     <Link
       route="home"
       aria-label={t('common.product.name')}
-      className="inline-flex items-center text-foreground"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center text-foreground"
     >
       <svg
         width={size}

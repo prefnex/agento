@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { readdir, readFile } from 'node:fs/promises'
+import { access, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import app from '@adonisjs/core/services/app'
 import { themeDefaults } from '#theme/defaults'
@@ -112,8 +112,8 @@ test('K012: public landing page uses tokens, shared components, and zero Cloud p
     app.makePath('inertia/components/landing/hero_preview.tsx'),
     'utf8'
   )
-  const featureGrid = await readFile(
-    app.makePath('inertia/components/landing/feature_grid.tsx'),
+  const keyPoints = await readFile(
+    app.makePath('inertia/components/landing/key_points.tsx'),
     'utf8'
   )
   const arHome = await readFile(app.makePath('resources/lang/ar/home.json'), 'utf8')
@@ -121,7 +121,7 @@ test('K012: public landing page uses tokens, shared components, and zero Cloud p
 
   assert.include(publicLayout, 'glass-regular')
   assert.include(heroPreview, 'glass-thick')
-  assert.isFalse(featureGrid.includes('glass-'), 'repeated feature cards must stay flat (UI-31)')
+  assert.isFalse(keyPoints.includes('glass-'), 'the key points card must stay flat (UI-31)')
   assert.isFalse(
     /\b(plans|pricing|subscription|billing|waitlist|invites)\b/i.test(enHome),
     'core landing copy must stay free of Cloud pricing/waitlist terms (OSS-02)'
@@ -130,6 +130,86 @@ test('K012: public landing page uses tokens, shared components, and zero Cloud p
     /(باقات|اشتراك|تسعير|قائمة انتظار|دعوات|دفع)/.test(arHome),
     'Arabic core landing copy must stay free of Cloud pricing/waitlist terms (OSS-02)'
   )
+})
+
+test('K013-AC1: the top bar holds only the logo and the two sign-in links; switchers live in the footer', async ({
+  assert,
+}) => {
+  const source = await readFile(app.makePath('inertia/layouts/public.tsx'), 'utf8')
+  const header = source.slice(
+    source.indexOf('<header'),
+    source.indexOf('</header>') + '</header>'.length
+  )
+  const footer = source.slice(
+    source.indexOf('<footer'),
+    source.indexOf('</footer>') + '</footer>'.length
+  )
+
+  assert.isFalse(header.includes('LocaleSwitcher'), 'top bar must not hold LocaleSwitcher')
+  assert.isFalse(header.includes('ModeSwitcher'), 'top bar must not hold ModeSwitcher')
+  assert.isFalse(header.includes('href="#'), 'top bar must not hold section links')
+  assert.include(footer, 'LocaleSwitcher')
+  assert.include(footer, 'ModeSwitcher')
+})
+
+test('K013-AC3: no badge outside the hero preview, no theme strip, removed section files are gone', async ({
+  assert,
+}) => {
+  const home = await readFile(app.makePath('inertia/pages/home.tsx'), 'utf8')
+  const keyPoints = await readFile(
+    app.makePath('inertia/components/landing/key_points.tsx'),
+    'utf8'
+  )
+
+  assert.isFalse(home.includes("from '~/components/ui/badge'"), 'home page must not import Badge')
+  assert.isFalse(
+    keyPoints.includes("from '~/components/ui/badge'"),
+    'key points must not import Badge'
+  )
+
+  for (const deleted of ['theme_taste_bar.tsx', 'feature_grid.tsx', 'trust_section.tsx']) {
+    await assert.rejects(async () => {
+      await access(app.makePath(`inertia/components/landing/${deleted}`))
+    })
+  }
+})
+
+test('K013-AC5: home.json has the same keys in ar and en and every key is used', async ({
+  assert,
+}) => {
+  const flatten = (value: unknown, prefix = ''): string[] => {
+    if (value === null || typeof value !== 'object') return [prefix]
+    return Object.entries(value as Record<string, unknown>).flatMap(([key, nested]) =>
+      flatten(nested, prefix ? `${prefix}.${key}` : key)
+    )
+  }
+
+  const enHome = JSON.parse(
+    await readFile(app.makePath('resources/lang/en/home.json'), 'utf8')
+  ) as Record<string, unknown>
+  const arHome = JSON.parse(
+    await readFile(app.makePath('resources/lang/ar/home.json'), 'utf8')
+  ) as Record<string, unknown>
+
+  const enKeys = flatten(enHome).sort()
+  const arKeys = flatten(arHome).sort()
+  assert.deepEqual(arKeys, enKeys)
+
+  const inertiaFiles = await sourceFiles(app.makePath('inertia'))
+  const inertiaContents = await Promise.all(inertiaFiles.map((file) => readFile(file, 'utf8')))
+  const inertiaSources = inertiaContents.join('\n')
+
+  for (const key of enKeys) {
+    if (key === 'title' || key === 'description') continue
+    assert.include(inertiaSources, `home.${key}`, `home.${key} is not used in inertia/`)
+  }
+})
+
+test('K013-AC6: the logo link has a 44px minimum hit area', async ({ assert }) => {
+  const logo = await readFile(app.makePath('inertia/components/common/logo.tsx'), 'utf8')
+
+  assert.include(logo, 'min-h-11')
+  assert.include(logo, 'min-w-11')
 })
 
 test('AC3: defaults.ts drives the render', ({ assert }) => {

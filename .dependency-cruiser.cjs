@@ -70,6 +70,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-instance-setting',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/instance_setting.ts is owned by the settings module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!settings/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/instance_setting\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',
@@ -102,13 +114,25 @@ module.exports = {
         path: '^(node_modules/)?(ai(/|$)|@ai-sdk/|openai(/|$)|@anthropic-ai/)',
       },
     },
+    {
+      name: 'no-cloud-or-fixture-import',
+      severity: 'error',
+      comment:
+        'EXT-23: Core code under app/, start/, providers/, bin/ or inertia/ must never import from cloud/ or tests/fixtures/.',
+      from: {
+        path: '^(app|start|providers|bin|inertia)/',
+      },
+      to: {
+        path: '(^|/)(\\.\\./)*cloud(/|$)|(^|/)tests/fixtures(/|$)|agento-cloud',
+      },
+    },
   ],
   options: {
     doNotFollow: {
-      path: ['node_modules'],
+      path: ['node_modules', '^tests/'],
     },
     exclude: {
-      path: ['^\\.adonisjs/', '^build/', '^tests/'],
+      path: ['^\\.adonisjs/', '^build/'],
     },
     tsPreCompilationDeps: true,
     tsConfig: {
