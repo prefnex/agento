@@ -58,6 +58,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-outbox-entry',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/outbox_entry.ts is owned by the queue module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!queue/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/outbox_entry\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

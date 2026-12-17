@@ -47,7 +47,7 @@ try {
   await app.init()
   await app.boot()
 
-  const [{ default: env }, { parseWorkerQueues }] = await Promise.all([
+  const [{ default: env }, { default: queueConfig, parseWorkerQueues }] = await Promise.all([
     import('#start/env'),
     import('#config/queue'),
   ])
@@ -58,6 +58,9 @@ try {
   await app.start(async () => {
     const queueNames = parseWorkerQueues(env.get('WORKER_QUEUES'))
     queue.startWorkers(queueNames)
+    if (queueNames.includes('maintenance')) {
+      await queue.schedule('queue.reconcile', queueConfig.outbox.reconcileEveryMs)
+    }
     logger.use('app').info(`Worker serving queues: ${queueNames.join(', ')}`)
   })
 

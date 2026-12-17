@@ -36,6 +36,25 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class OutboxSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'jobName', 'payload', 'payloadVersion', 'queue', 'userId'] as const
+  $columns = OutboxSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare jobName: string
+  @column()
+  declare payload: any
+  @column()
+  declare payloadVersion: number
+  @column()
+  declare queue: string
+  @column()
+  declare userId: string | null
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'updatedAt'] as const
   $columns = UserSchema.$columns

@@ -17,12 +17,24 @@ export interface QueuePayload {
   data: unknown
 }
 
+/**
+ * How long an enqueue (or schedule) waits for the shared queue connection
+ * to become ready before failing fast. BullMQ waits for a `ready` event
+ * that never arrives when a queue is created while Redis is unreachable,
+ * regardless of the client's offline-queue settings, so the wait is
+ * bounded here and later attempts fail immediately for a short window
+ * instead of each waiting out the full timeout.
+ */
+const QUEUE_READY_TIMEOUT_MS = 1000
+const QUEUE_UNAVAILABLE_WINDOW_MS = 1000
+
 export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ as the job id. A later task uses it to dedupe
    * enqueues of the same unit of work.
    */
   jobId?: string
+  version?: number
   attempts?: number
   backoff?: BackoffOptions
 }
@@ -46,6 +58,7 @@ export default class BullmqQueue {
   private queueConnection: Redis | undefined
   private definitions = new Map<string, JobDefinition>()
   private closed = false
+  private queueUnavailableUntil = 0
 
   constructor(config: QueueConfig = queueConfig) {
     this.config = config
@@ -71,6 +84,14 @@ export default class BullmqQueue {
   }
 
   /**
+   * The registered definition for a job name, or `undefined` when no
+   * definition is registered for it.
+   */
+  getDefinition(jobName: string): JobDefinition | undefined {
+    return this.definitions.get(jobName)
+  }
+
+  /**
    * Enqueue a registered job on the queue its definition names, stamped
    * with the definition's current payload version. Attempts and backoff
    * come from the queue config unless overridden per call.
@@ -86,14 +107,49 @@ export default class BullmqQueue {
     }
 
     const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
 
     return queue.add(
       jobName,
-      { v: definition.version, data: payload },
+      { v: options.version ?? definition.version, data: payload },
       {
         jobId: options.jobId,
         attempts: options.attempts ?? this.config.defaultJobOptions.attempts,
         backoff: options.backoff ?? this.config.defaultJobOptions.backoff,
+      }
+    )
+  }
+
+  /**
+   * Create or update a repeating schedule for a registered job. The
+   * scheduler id is the job name, so calling this again with the same job
+   * updates the existing scheduler instead of creating a duplicate
+   * (https://docs.bullmq.io/guide/job-schedulers):
+   *
+   * `queue.upsertJobScheduler(jobName, { every: everyMs }, { name: jobName, data, opts })`
+   *
+   * Scheduled jobs carry an empty payload, stamped with the definition's
+   * current version.
+   */
+  async schedule(jobName: string, everyMs: number): Promise<Job<QueuePayload>> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+
+    return queue.upsertJobScheduler(
+      jobName,
+      { every: everyMs },
+      {
+        name: jobName,
+        data: { v: definition.version, data: {} },
+        opts: {
+          attempts: this.config.defaultJobOptions.attempts,
+          backoff: this.config.defaultJobOptions.backoff,
+        },
       }
     )
   }
@@ -200,11 +256,47 @@ export default class BullmqQueue {
   }
 
   /**
+   * Wait (boundedly) for a queue's connection to be ready, so enqueues and
+   * schedules fail fast while Redis is unreachable instead of waiting for a
+   * reconnection that may never come. The underlying client keeps retrying
+   * in the background, so it recovers on its own once Redis is back.
+   */
+  private async waitForQueueReady(queue: Queue<QueuePayload>): Promise<void> {
+    if (Date.now() < this.queueUnavailableUntil) {
+      throw new Error('Redis is unreachable: queue connection is not ready')
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([
+        queue.waitUntilReady(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('Redis is unreachable: queue connection is not ready')),
+            QUEUE_READY_TIMEOUT_MS
+          )
+        }),
+      ])
+      this.queueUnavailableUntil = 0
+    } catch (error) {
+      this.queueUnavailableUntil = Date.now() + QUEUE_UNAVAILABLE_WINDOW_MS
+      throw error
+    } finally {
+      if (timer) {
+        clearTimeout(timer)
+      }
+    }
+  }
+
+  /**
    * The single ioredis client shared by all BullMQ `Queue`s, created lazily
    * on first use.
    */
   private getQueueConnection(): Redis {
-    this.queueConnection ??= this.createConnection()
+    // The shared queue client fails fast when Redis is unreachable, so an
+    // enqueue rejects instead of waiting forever. Worker clients keep
+    // `maxRetriesPerRequest: null`, which BullMQ requires for workers.
+    this.queueConnection ??= this.createConnection({ failFast: true })
     return this.queueConnection
   }
 
@@ -217,13 +309,14 @@ export default class BullmqQueue {
    * tracks every client it creates and disconnects them in `close()` (and,
    * for worker clients, in `stopWorkers()`).
    */
-  private createConnection(): Redis {
+  private createConnection(options: { failFast?: boolean } = {}): Redis {
     const connection = new Redis({
       host: this.config.connection.host,
       port: this.config.connection.port,
       password: this.config.connection.password,
       db: this.config.connection.db,
-      maxRetriesPerRequest: null,
+      maxRetriesPerRequest: options.failFast ? 1 : null,
+      ...(options.failFast ? { enableOfflineQueue: false } : {}),
     })
     // BullMQ surfaces connection failures through its own queue/worker
     // error events; this only prevents an unhandled ioredis 'error' event
