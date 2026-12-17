@@ -68,6 +68,14 @@ const queueConfig = {
     backoff: { type: 'exponential' as const, delay: 1000 },
   },
 
+  // Transactional outbox reconciler settings. Provisional like the queue
+  // numbers above, until load testing replaces them.
+  outbox: {
+    reconcileEveryMs: 60_000,
+    graceMs: 30_000,
+    batchCap: 500,
+  },
+
   queues: {
     interactive: { concurrency: 20 },
     outbound: { concurrency: 10 },
