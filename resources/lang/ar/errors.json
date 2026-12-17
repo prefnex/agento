@@ -1,0 +1,6 @@
+{
+  "E_VALIDATION_ERROR": "تعذر حفظ النموذج. يرجى التحقق من الأخطاء أدناه.",
+  "E_UNAUTHORIZED_ACCESS": "تم رفض الوصول",
+  "E_INVALID_CREDENTIALS": "بيانات تسجيل الدخول غير صالحة",
+  "E_BAD_CSRF_TOKEN": "رمز CSRF غير صالح أو منتهي الصلاحية"
+}

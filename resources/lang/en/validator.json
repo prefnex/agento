@@ -1,0 +1,25 @@
+{
+  "shared": {
+    "fields": {
+      "email": "email address",
+      "fullName": "full name",
+      "locale": "language",
+      "password": "password",
+      "passwordConfirmation": "password confirmation"
+    },
+    "messages": {
+      "required": "The {field} field must be defined",
+      "string": "The {field} field must be a string",
+      "email": "The {field} field must be a valid email address",
+      "minLength": "The {field} field must have at least {min} characters",
+      "maxLength": "The {field} field must not be greater than {max} characters",
+      "confirmed": "The {originalField} field and {otherField} field must be the same",
+      "sameAs": "The {field} field and {otherField} field must be the same",
+      "enum": "The selected {field} is invalid",
+      "in": "The selected {field} is invalid",
+      "database": {
+        "unique": "The {field} has already been taken"
+      }
+    }
+  }
+}

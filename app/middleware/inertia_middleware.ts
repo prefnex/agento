@@ -1,7 +1,16 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
+import i18nManager from '@adonisjs/i18n/services/main'
 import UserTransformer from '#transformers/user_transformer'
+import { messagesForLocale } from '#services/i18n/page_messages'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
+
+function localeFromContext(ctx: Partial<HttpContext>): string {
+  const { i18n } = ctx
+  return i18n?.locale && i18nManager.supportedLocales().includes(i18n.locale)
+    ? i18n.locale
+    : i18nManager.defaultLocale
+}
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   share(ctx: HttpContext) {
@@ -21,6 +30,16 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         encoded: false,
       }) ?? 'light'
 
+    const locale = localeFromContext(ctx as Partial<HttpContext>)
+    const direction: 'rtl' | 'ltr' = locale === 'ar' ? 'rtl' : 'ltr'
+
+    /**
+     * `share()` does not know the page being rendered, so only the
+     * `common` messages are shared. A controller adds its own namespace
+     * with `pageMessages(ctx.i18n, namespace)` when it renders a page.
+     */
+    const messages = messagesForLocale(locale, 'common')
+
     /**
      * Data shared with all Inertia pages. Make sure you are using
      * transformers for rich data-types like Models.
@@ -29,6 +48,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       preferences: ctx.inertia.always({ theme }),
+      locale: ctx.inertia.always(locale),
+      direction: ctx.inertia.always(direction),
+      messages: ctx.inertia.always(messages),
     }
   }
 

@@ -1,0 +1,25 @@
+{
+  "shared": {
+    "fields": {
+      "email": "البريد الإلكتروني",
+      "fullName": "الاسم الكامل",
+      "locale": "اللغة",
+      "password": "كلمة المرور",
+      "passwordConfirmation": "تأكيد كلمة المرور"
+    },
+    "messages": {
+      "required": "حقل {field} مطلوب",
+      "string": "يجب أن يكون حقل {field} نصًا",
+      "email": "يجب أن يكون حقل {field} بريدًا إلكترونيًا صالحًا",
+      "minLength": "يجب أن يتكون حقل {field} من {min} أحرف على الأقل",
+      "maxLength": "يجب أن يكون طول حقل {field} {max} حرفًا على الأكثر",
+      "confirmed": "يجب أن يتطابق حقل {originalField} مع حقل {otherField}",
+      "sameAs": "يجب أن يكون حقل {field} مساويًا لحقل {otherField}",
+      "enum": "القيمة المختارة لحقل {field} غير صالحة",
+      "in": "القيمة المختارة لحقل {field} غير صالحة",
+      "database": {
+        "unique": "تم استخدام قيمة {field} من قبل"
+      }
+    }
+  }
+}
