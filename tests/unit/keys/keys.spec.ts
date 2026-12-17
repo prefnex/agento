@@ -20,7 +20,10 @@ function randomKeyBase64(bytes = 32): string {
 }
 
 async function removeTree(path: string): Promise<void> {
-  await chmod(path, 0o600).catch(() => undefined)
+  // Deleting entries needs write+execute on the directory (0o700);
+  // 0o600 would strip execute and make unlinking children fail with
+  // EACCES on POSIX. File modes do not govern deletion.
+  await chmod(path, 0o700).catch(() => undefined)
   await rm(path, { recursive: true, force: true })
 }
 
