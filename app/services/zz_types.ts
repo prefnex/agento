@@ -1,1 +1,1 @@
-export const n: number = "not a number"
+export const n: number = 'not a number'
