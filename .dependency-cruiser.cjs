@@ -102,13 +102,25 @@ module.exports = {
         path: '^(node_modules/)?(ai(/|$)|@ai-sdk/|openai(/|$)|@anthropic-ai/)',
       },
     },
+    {
+      name: 'no-cloud-or-fixture-import',
+      severity: 'error',
+      comment:
+        'EXT-23: Core code under app/, start/, providers/, bin/ or inertia/ must never import from cloud/ or tests/fixtures/.',
+      from: {
+        path: '^(app|start|providers|bin|inertia)/',
+      },
+      to: {
+        path: '(^|/)(\\.\\./)*cloud(/|$)|(^|/)tests/fixtures(/|$)|agento-cloud',
+      },
+    },
   ],
   options: {
     doNotFollow: {
-      path: ['node_modules'],
+      path: ['node_modules', '^tests/'],
     },
     exclude: {
-      path: ['^\\.adonisjs/', '^build/', '^tests/'],
+      path: ['^\\.adonisjs/', '^build/'],
     },
     tsPreCompilationDeps: true,
     tsConfig: {

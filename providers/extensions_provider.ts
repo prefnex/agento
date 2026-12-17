@@ -1,0 +1,135 @@
+import { isAbsolute, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { ApplicationService } from '@adonisjs/core/types'
+import UsageGate from '#contracts/extensions/usage_gate'
+import AdminExtensions from '#contracts/extensions/admin_extensions'
+import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage_gate'
+import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
+import extensionsConfig from '#config/extensions'
+
+export interface ExtensionProviderInstance {
+  migrationsPaths?: readonly string[]
+  register?(): void | Promise<void>
+  boot?(): void | Promise<void>
+  shutdown?(): void | Promise<void>
+}
+
+export interface ExtensionProviderConstructor {
+  new (app: ApplicationService): ExtensionProviderInstance
+  migrationsPaths?: readonly string[]
+}
+
+export interface ExtensionModule {
+  default?: ExtensionProviderConstructor
+  migrationsPaths?: readonly string[]
+}
+
+/**
+ * Binds the core's default extension-point implementations (ARC-21, K010-Q1)
+ * and loads every configured extension package (EXT-20, EXT-22).
+ *
+ * Each extension package exports an AdonisJS provider class as its default
+ * export. Its `register` and `boot` run after the core's defaults are bound,
+ * so its container bindings replace them. Any migration paths declared by the
+ * extension are appended to Lucid's `migrations.paths` (DB-05).
+ *
+ * Failing to import or initialize a configured extension stops the boot with
+ * an error naming the package so a misconfigured deployment never runs with
+ * silent fallback defaults.
+ */
+export default class ExtensionsProvider {
+  private loaded: ExtensionProviderInstance[] = []
+
+  constructor(
+    protected app: ApplicationService,
+    private packages: readonly string[] = extensionsConfig.packages
+  ) {}
+
+  register(): void {
+    this.app.container.singleton(UsageGate, () => new AllowAllUsageGate())
+    this.app.container.singleton(AdminExtensions, () => new EmptyAdminExtensions())
+  }
+
+  async boot(): Promise<void> {
+    for (const specifier of this.packages) {
+      let mod: ExtensionModule
+      try {
+        mod = (await import(specifier)) as ExtensionModule
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new Error(`Failed to load extension "${specifier}": ${detail}`, { cause: error })
+      }
+
+      const ProviderClass = mod.default
+      if (typeof ProviderClass !== 'function') {
+        throw new Error(
+          `Failed to load extension "${specifier}": default export must be a provider class`
+        )
+      }
+
+      const instance = new ProviderClass(this.app)
+      try {
+        await instance.register?.()
+        await instance.boot?.()
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new Error(`Failed to load extension "${specifier}": ${detail}`, { cause: error })
+      }
+      this.loaded.push(instance)
+
+      const paths = [
+        ...(mod.migrationsPaths ?? []),
+        ...(ProviderClass.migrationsPaths ?? []),
+        ...(instance.migrationsPaths ?? []),
+      ]
+      if (paths.length > 0) {
+        this.registerMigrationPaths(paths)
+      }
+    }
+  }
+
+  async shutdown(): Promise<void> {
+    for (const instance of [...this.loaded].reverse()) {
+      await instance.shutdown?.()
+    }
+    this.loaded = []
+  }
+
+  private registerMigrationPaths(paths: readonly string[]): void {
+    const dbConfig = this.app.config.get<{
+      connection?: string
+      connections?: Record<string, { migrations?: { paths?: string[] } }>
+    }>('database')
+    const defaultConnection = dbConfig?.connection
+    if (!defaultConnection) return
+
+    const connectionConfig = dbConfig.connections?.[defaultConnection]
+    if (!connectionConfig) return
+
+    connectionConfig.migrations ??= {}
+    connectionConfig.migrations.paths ??= []
+
+    const appRootPath = fileURLToPath(this.app.appRoot)
+
+    for (const rawPath of paths) {
+      const normalized = this.normalizeMigrationPath(rawPath, appRootPath)
+      if (!connectionConfig.migrations.paths.includes(normalized)) {
+        connectionConfig.migrations.paths.push(normalized)
+      }
+    }
+  }
+
+  /**
+   * Lucid's `MigrationSource` resolves each entry via `new URL(dir, app.appRoot)`
+   * and stores `join(dir, file)` in `adonis_schema`. Convert `file://` URLs and
+   * absolute OS paths into POSIX paths relative to `app.appRoot` so migration
+   * resolution works identically on Windows and POSIX (EXT-22, DB-05).
+   */
+  private normalizeMigrationPath(rawPath: string, appRootPath: string): string {
+    const fsPath = rawPath.startsWith('file://') ? fileURLToPath(rawPath) : rawPath
+    if (isAbsolute(fsPath)) {
+      return relative(appRootPath, fsPath).replaceAll('\\', '/')
+    }
+    return fsPath.replaceAll('\\', '/')
+  }
+}

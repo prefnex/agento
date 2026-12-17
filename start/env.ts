@@ -44,4 +44,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   KEY_PROVIDER: Env.schema.enum.optional(['file', 'env'] as const),
   MASTER_KEY_PATH: Env.schema.string.optional(),
   MASTER_KEY: Env.schema.secret.optional(),
+
+  // Extensions: comma-separated list of extension package specifiers (EXT-20).
+  EXTENSIONS: Env.schema.string.optional(),
 })
