@@ -3,7 +3,32 @@
   "saved": "Settings saved.",
   "nav": {
     "account": "Account",
-    "security": "Security"
+    "security": "Security",
+    "assistant": "Assistant"
+  },
+  "assistant": {
+    "title": "Assistant",
+    "name": {
+      "label": "Assistant name"
+    },
+    "personality": {
+      "label": "Personality"
+    },
+    "style": {
+      "label": "Communication style"
+    },
+    "description": {
+      "label": "Custom description",
+      "hint": "Tell your assistant how it should sound, beyond the presets."
+    },
+    "noPreset": "None",
+    "save": "Save changes",
+    "errors": {
+      "invalidPreset": "The selected preset is not available for this choice.",
+      "presetNotFound": "The selected preset was not found.",
+      "descriptionNotAllowed": "Custom assistant descriptions are currently disabled by the administrator.",
+      "descriptionTooLong": "The custom description is too long."
+    }
   },
   "security": {
     "title": "Security",

@@ -148,6 +148,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-assistant-preset',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/assistant_preset.ts is owned by the personalization module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!personalization/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/assistant_preset\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-assistant-profile',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/assistant_profile.ts is owned by the personalization module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!personalization/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/assistant_profile\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

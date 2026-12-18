@@ -57,6 +57,13 @@ export type ScannedRoutes = {
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -75,6 +82,8 @@ export type ScannedRoutes = {
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -93,6 +102,8 @@ export type ScannedRoutes = {
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'locale.store': { paramsTuple?: []; params?: {} }
@@ -122,6 +133,7 @@ export type ScannedRoutes = {
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
     'settings.account.update': { paramsTuple?: []; params?: {} }
@@ -131,11 +143,15 @@ export type ScannedRoutes = {
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

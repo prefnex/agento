@@ -13,6 +13,7 @@ type ExtractProps<T> =
 declare module '@adonisjs/inertia/types' {
   export interface InertiaPages {
     'account/closed': ExtractProps<(typeof import('../../inertia/pages/account/closed.tsx'))['default']>
+    'admin/assistant_presets': ExtractProps<(typeof import('../../inertia/pages/admin/assistant_presets.tsx'))['default']>
     'admin/instance': ExtractProps<(typeof import('../../inertia/pages/admin/instance.tsx'))['default']>
     'auth/accept_terms': ExtractProps<(typeof import('../../inertia/pages/auth/accept_terms.tsx'))['default']>
     'auth/forgot_password': ExtractProps<(typeof import('../../inertia/pages/auth/forgot_password.tsx'))['default']>
@@ -27,6 +28,7 @@ declare module '@adonisjs/inertia/types' {
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.tsx'))['default']>
     'home': ExtractProps<(typeof import('../../inertia/pages/home.tsx'))['default']>
     'settings/account': ExtractProps<(typeof import('../../inertia/pages/settings/account.tsx'))['default']>
+    'settings/assistant': ExtractProps<(typeof import('../../inertia/pages/settings/assistant.tsx'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.tsx'))['default']>
   }
 }

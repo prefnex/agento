@@ -18,6 +18,10 @@ import InvalidPasskeyException from '#exceptions/account/invalid_passkey_excepti
 import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
 import AccountNotClosedException from '#exceptions/account/account_not_closed_exception'
 import AccountClosureExpiredException from '#exceptions/account/account_closure_expired_exception'
+import AssistantPresetNotFoundException from '#exceptions/personalization/assistant_preset_not_found_exception'
+import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
+import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
+import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -55,6 +59,10 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'MAIL_NOT_CONFIGURED',
     'ACCOUNT_NOT_CLOSED',
     'ACCOUNT_CLOSURE_EXPIRED',
+    'ASSISTANT_PRESET_NOT_FOUND',
+    'INVALID_ASSISTANT_PRESET',
+    'CUSTOM_DESCRIPTION_NOT_ALLOWED',
+    'CUSTOM_DESCRIPTION_TOO_LONG',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -350,6 +358,45 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ...pageMessages(ctx.i18n, 'errors'),
       })
       return ctx.response.status(404).send(page)
+    }
+
+    if (
+      error instanceof AssistantPresetNotFoundException ||
+      error instanceof InvalidAssistantPresetException ||
+      error instanceof CustomDescriptionNotAllowedException ||
+      error instanceof CustomDescriptionTooLongException
+    ) {
+      const message =
+        error instanceof AssistantPresetNotFoundException
+          ? this.translated(
+              ctx,
+              'settings.assistant.errors.presetNotFound',
+              'The selected preset was not found.'
+            )
+          : error instanceof CustomDescriptionNotAllowedException
+            ? this.translated(
+                ctx,
+                'settings.assistant.errors.descriptionNotAllowed',
+                'Custom assistant descriptions are currently disabled by the administrator.'
+              )
+            : error instanceof CustomDescriptionTooLongException
+              ? this.translated(
+                  ctx,
+                  'settings.assistant.errors.descriptionTooLong',
+                  'The custom description is too long.'
+                )
+              : this.translated(
+                  ctx,
+                  'settings.assistant.errors.invalidPreset',
+                  'The selected preset is not available for this choice.'
+                )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
     }
 
     return super.handle(error, ctx)

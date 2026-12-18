@@ -4,11 +4,84 @@
   "saved": "Settings saved.",
   "nav": {
     "title": "Administration",
-    "instanceSettings": "Instance settings"
+    "instanceSettings": "Instance settings",
+    "assistantPresets": "Assistant presets"
   },
   "breadcrumb": {
     "admin": "Admin",
-    "instance": "Instance settings"
+    "instance": "Instance settings",
+    "assistantPresets": "Assistant presets"
+  },
+  "assistantPresets": {
+    "title": "Assistant presets",
+    "subtitle": "Personality and communication style presets, plus the defaults every new user starts with.",
+    "personality": {
+      "title": "Personality presets",
+      "add": "Add personality preset"
+    },
+    "style": {
+      "title": "Communication style presets",
+      "add": "Add style preset"
+    },
+    "noPreset": "None",
+    "edit": "Edit",
+    "delete": "Delete",
+    "disabled": "Disabled",
+    "editor": {
+      "createTitle": "New preset",
+      "editTitle": "Edit preset",
+      "kind": {
+        "label": "Kind",
+        "personality": "Personality",
+        "style": "Communication style"
+      },
+      "labelAr": {
+        "label": "Label (Arabic)"
+      },
+      "labelEn": {
+        "label": "Label (English)"
+      },
+      "instructions": {
+        "label": "Instructions"
+      },
+      "enabled": {
+        "label": "Enabled",
+        "hint": "Disabled presets cannot be selected by users."
+      },
+      "sortOrder": {
+        "label": "Sort order"
+      },
+      "save": "Save preset",
+      "cancel": "Cancel"
+    },
+    "deleteConfirm": {
+      "title": "Delete this preset?",
+      "body": "Users who picked this preset will fall back to no preset. This cannot be undone.",
+      "confirm": "Delete preset"
+    },
+    "defaults": {
+      "title": "Default assistant & customization bounds",
+      "defaultName": {
+        "label": "Default assistant name"
+      },
+      "defaultPersonality": {
+        "label": "Default personality preset"
+      },
+      "defaultStyle": {
+        "label": "Default communication style preset"
+      },
+      "defaultAvatarPreset": {
+        "label": "Default avatar preset"
+      },
+      "allowCustomDescription": {
+        "label": "Allow custom descriptions",
+        "hint": "When off, users cannot save a new description; descriptions already saved stay unchanged."
+      },
+      "maxCustomDescriptionLength": {
+        "label": "Maximum custom description length"
+      },
+      "save": "Save defaults"
+    }
   },
   "mailNotConfigured": "System mail is not configured yet. Password resets and other account emails cannot be sent until mail settings are saved below.",
   "general": {

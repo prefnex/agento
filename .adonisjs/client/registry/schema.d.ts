@@ -697,6 +697,97 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'settings.assistant.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/assistant'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['show']>>>
+    }
+  }
+  'settings.assistant.update': {
+    methods: ["PATCH"]
+    pattern: '/settings/assistant'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').updateAssistantProfileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').updateAssistantProfileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.assistantPresets.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/assistant-presets'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['show']>>>
+    }
+  }
+  'admin.assistantPresets.store': {
+    methods: ["POST"]
+    pattern: '/admin/assistant-presets'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').presetFormValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').presetFormValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.assistantPresets.defaults.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/assistant-presets/defaults'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDefaultsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDefaultsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['updateDefaults']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['updateDefaults']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['updateDefaults']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.assistantPresets.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/assistant-presets/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').presetFormValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').presetFormValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.assistantPresets.destroy': {
+    methods: ["DELETE"]
+    pattern: '/admin/assistant-presets/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
+    }
+  }
 }
 
 export namespace Route {

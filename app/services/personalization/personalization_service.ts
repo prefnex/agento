@@ -1,0 +1,339 @@
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import AssistantPresetRepository from '#repositories/personalization/assistant_preset_repository'
+import AssistantProfileRepository from '#repositories/personalization/assistant_profile_repository'
+import type AssistantPreset from '#models/assistant_preset'
+import type { AssistantPresetKind } from '#models/assistant_preset'
+import type AssistantProfile from '#models/assistant_profile'
+import ActivityService from '#services/activity/activity_service'
+import AssistantDefaultsSettingsService, {
+  type AssistantDefaults,
+} from '#services/settings/assistant_defaults_settings_service'
+import type { Actor } from '#services/actor'
+import AssistantPresetNotFoundException from '#exceptions/personalization/assistant_preset_not_found_exception'
+import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
+import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
+import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
+import {
+  assistantDefaultsValidator,
+  presetValidator,
+  updateAssistantProfileValidator,
+  updatePresetValidator,
+} from '#validators/personalization/assistant_validators'
+
+export type { AssistantDefaults }
+
+export interface SaveAssistantPresetInput {
+  kind: AssistantPresetKind
+  label: { ar: string; en: string }
+  instructions: string
+  enabled: boolean
+  sortOrder?: number
+}
+
+export interface UpdateAssistantProfilePatch {
+  assistantName?: string
+  personalityPresetId?: string | null
+  stylePresetId?: string | null
+  customDescription?: string | null
+}
+
+/**
+ * Assistant personalization (ACC-20..27): one service API behind the
+ * dashboard and the future chat tool (R23, ACC-25). The actor carries
+ * `via`, so dashboard vs. channel updates stay distinguishable in the log.
+ */
+@inject()
+export default class PersonalizationService {
+  constructor(
+    private presets: AssistantPresetRepository,
+    private profiles: AssistantProfileRepository,
+    private activityService: ActivityService,
+    private assistantDefaults: AssistantDefaultsSettingsService
+  ) {}
+
+  /**
+   * Defaults with preset references resolved: an id that no longer points
+   * at an enabled preset of the right kind (deleted, disabled, or a
+   * starter preset removed by the admin) reads as `null`.
+   */
+  async getDefaults(trx?: TransactionClientContract): Promise<AssistantDefaults> {
+    const defaults = await this.assistantDefaults.getSettings(trx)
+    return {
+      ...defaults,
+      defaultPersonalityPresetId: await this.resolveDefaultPresetId(
+        defaults.defaultPersonalityPresetId,
+        'personality',
+        trx
+      ),
+      defaultStylePresetId: await this.resolveDefaultPresetId(
+        defaults.defaultStylePresetId,
+        'style',
+        trx
+      ),
+    }
+  }
+
+  private async resolveDefaultPresetId(
+    presetId: string | null,
+    kind: AssistantPresetKind,
+    trx?: TransactionClientContract
+  ): Promise<string | null> {
+    if (!presetId) {
+      return null
+    }
+    const preset = await this.presets.findById(presetId, trx)
+    return preset && preset.kind === kind && preset.enabled ? preset.id : null
+  }
+
+  async getOrProvisionProfile(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<AssistantProfile> {
+    const existing = await this.profiles.findByUserId(userId, trx)
+    if (existing) {
+      return existing
+    }
+
+    const defaults = await this.getDefaults(trx)
+    return this.profiles.upsertForUser(
+      userId,
+      {
+        assistantName: defaults.defaultName,
+        personalityPresetId: defaults.defaultPersonalityPresetId,
+        stylePresetId: defaults.defaultStylePresetId,
+        customDescription: '',
+        avatarPreset: defaults.defaultAvatarPreset,
+        avatarFileId: null,
+      },
+      trx
+    )
+  }
+
+  async updateProfile(actor: Actor, patch: UpdateAssistantProfilePatch): Promise<AssistantProfile> {
+    const validated = await updateAssistantProfileValidator.validate(patch)
+
+    return db.transaction(async (trx) => {
+      const profile = await this.getOrProvisionProfile(actor.userId, trx)
+      const next = {
+        assistantName: profile.assistantName,
+        personalityPresetId: profile.personalityPresetId,
+        stylePresetId: profile.stylePresetId,
+        customDescription: profile.customDescription,
+        avatarPreset: profile.avatarPreset,
+        avatarFileId: profile.avatarFileId,
+      }
+
+      if (validated.assistantName !== undefined) {
+        next.assistantName = validated.assistantName
+      }
+      if (validated.personalityPresetId !== undefined) {
+        next.personalityPresetId = await this.requireUsablePreset(
+          validated.personalityPresetId,
+          'personality',
+          trx
+        )
+      }
+      if (validated.stylePresetId !== undefined) {
+        next.stylePresetId = await this.requireUsablePreset(validated.stylePresetId, 'style', trx)
+      }
+      if (validated.customDescription !== undefined) {
+        const description = validated.customDescription ?? ''
+        if (description !== profile.customDescription) {
+          const defaults = await this.getDefaults(trx)
+          if (!defaults.allowCustomDescription) {
+            throw new CustomDescriptionNotAllowedException()
+          }
+          if (description.length > defaults.maxCustomDescriptionLength) {
+            throw new CustomDescriptionTooLongException(defaults.maxCustomDescriptionLength)
+          }
+        }
+        next.customDescription = description
+      }
+
+      const saved = await this.profiles.upsertForUser(actor.userId, next, trx)
+
+      await this.activityService.append(
+        actor,
+        {
+          action: 'assistant.profile_updated',
+          params: { assistantName: saved.assistantName, via: actor.via },
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
+
+      return saved
+    })
+  }
+
+  private async requireUsablePreset(
+    presetId: string | null,
+    kind: AssistantPresetKind,
+    trx?: TransactionClientContract
+  ): Promise<string | null> {
+    if (presetId === null) {
+      return null
+    }
+    const preset = await this.presets.findById(presetId, trx)
+    if (!preset || preset.kind !== kind || !preset.enabled) {
+      throw new InvalidAssistantPresetException()
+    }
+    return preset.id
+  }
+
+  listPresets(trx?: TransactionClientContract): Promise<AssistantPreset[]> {
+    return this.presets.listAll(trx)
+  }
+
+  listEnabledPresets(
+    kind?: AssistantPresetKind,
+    trx?: TransactionClientContract
+  ): Promise<AssistantPreset[]> {
+    return this.presets.listEnabled(kind, trx)
+  }
+
+  async createPreset(actor: Actor, input: SaveAssistantPresetInput): Promise<AssistantPreset> {
+    const validated = await presetValidator.validate(input)
+
+    return db.transaction(async (trx) => {
+      const preset = await this.presets.create(
+        {
+          kind: validated.kind,
+          label: validated.label,
+          instructions: validated.instructions,
+          enabled: validated.enabled,
+          sortOrder: validated.sortOrder ?? 0,
+        },
+        trx
+      )
+
+      await this.activityService.append(
+        actor,
+        {
+          action: 'settings.assistant_preset_saved',
+          params: { kind: preset.kind, presetId: preset.id },
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
+
+      return preset
+    })
+  }
+
+  async updatePreset(
+    actor: Actor,
+    presetId: string,
+    input: Partial<SaveAssistantPresetInput>
+  ): Promise<AssistantPreset> {
+    const validated = await updatePresetValidator.validate(input)
+
+    return db.transaction(async (trx) => {
+      const existing = await this.presets.findById(presetId, trx)
+      if (!existing) {
+        throw new AssistantPresetNotFoundException()
+      }
+
+      // K024-R4: a preset's kind is immutable after creation — profiles
+      // and defaults reference presets by kind-specific slots.
+      if (validated.kind !== undefined && validated.kind !== existing.kind) {
+        throw new InvalidAssistantPresetException('A preset kind cannot be changed after creation.')
+      }
+
+      const preset = await this.presets.update(
+        presetId,
+        {
+          kind: validated.kind as AssistantPresetKind | undefined,
+          label: validated.label,
+          instructions: validated.instructions,
+          enabled: validated.enabled,
+          sortOrder: validated.sortOrder,
+        },
+        trx
+      )
+      if (!preset) {
+        throw new AssistantPresetNotFoundException()
+      }
+
+      await this.activityService.append(
+        actor,
+        {
+          action: 'settings.assistant_preset_saved',
+          params: { kind: preset.kind, presetId: preset.id },
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
+
+      return preset
+    })
+  }
+
+  async deletePreset(actor: Actor, presetId: string): Promise<void> {
+    await db.transaction(async (trx) => {
+      const preset = await this.presets.findById(presetId, trx)
+      if (!preset) {
+        throw new AssistantPresetNotFoundException()
+      }
+
+      await this.presets.delete(presetId, trx)
+
+      const defaults = await this.assistantDefaults.getSettings(trx)
+      if (
+        defaults.defaultPersonalityPresetId === presetId ||
+        defaults.defaultStylePresetId === presetId
+      ) {
+        await this.assistantDefaults.writeValue(
+          {
+            ...defaults,
+            defaultPersonalityPresetId:
+              defaults.defaultPersonalityPresetId === presetId
+                ? null
+                : defaults.defaultPersonalityPresetId,
+            defaultStylePresetId:
+              defaults.defaultStylePresetId === presetId ? null : defaults.defaultStylePresetId,
+          },
+          trx
+        )
+      }
+
+      await this.activityService.append(
+        actor,
+        {
+          action: 'settings.assistant_preset_deleted',
+          params: { kind: preset.kind, presetId: preset.id },
+          decisionSource: 'user',
+          result: 'success',
+        },
+        trx
+      )
+    })
+  }
+
+  async updateDefaults(actor: Actor, input: AssistantDefaults): Promise<AssistantDefaults> {
+    const validated = await assistantDefaultsValidator.validate(input)
+    const value: AssistantDefaults = {
+      defaultName: validated.defaultName,
+      defaultPersonalityPresetId: validated.defaultPersonalityPresetId ?? null,
+      defaultStylePresetId: validated.defaultStylePresetId ?? null,
+      defaultAvatarPreset: validated.defaultAvatarPreset ?? '',
+      allowCustomDescription: validated.allowCustomDescription,
+      maxCustomDescriptionLength: validated.maxCustomDescriptionLength,
+    }
+
+    if (value.defaultPersonalityPresetId !== null) {
+      await this.requireUsablePreset(value.defaultPersonalityPresetId, 'personality')
+    }
+    if (value.defaultStylePresetId !== null) {
+      await this.requireUsablePreset(value.defaultStylePresetId, 'style')
+    }
+
+    await this.assistantDefaults.save(actor, value)
+    return this.getDefaults()
+  }
+}

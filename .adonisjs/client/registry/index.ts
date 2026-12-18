@@ -326,6 +326,48 @@ const routes = {
     tokens: [[0,"admin"],[0,"instance"],[0,"lifecycle"]],
     types: placeholder as Registry['admin.instance.lifecycle.update']['types'],
   },
+  'settings.assistant.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/assistant',
+    tokens: [[0,"settings"],[0,"assistant"]],
+    types: placeholder as Registry['settings.assistant.show']['types'],
+  },
+  'settings.assistant.update': {
+    methods: ["PATCH"],
+    pattern: '/settings/assistant',
+    tokens: [[0,"settings"],[0,"assistant"]],
+    types: placeholder as Registry['settings.assistant.update']['types'],
+  },
+  'admin.assistantPresets.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/assistant-presets',
+    tokens: [[0,"admin"],[0,"assistant-presets"]],
+    types: placeholder as Registry['admin.assistantPresets.show']['types'],
+  },
+  'admin.assistantPresets.store': {
+    methods: ["POST"],
+    pattern: '/admin/assistant-presets',
+    tokens: [[0,"admin"],[0,"assistant-presets"]],
+    types: placeholder as Registry['admin.assistantPresets.store']['types'],
+  },
+  'admin.assistantPresets.defaults.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/assistant-presets/defaults',
+    tokens: [[0,"admin"],[0,"assistant-presets"],[0,"defaults"]],
+    types: placeholder as Registry['admin.assistantPresets.defaults.update']['types'],
+  },
+  'admin.assistantPresets.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/assistant-presets/:id',
+    tokens: [[0,"admin"],[0,"assistant-presets"],[1,"id"]],
+    types: placeholder as Registry['admin.assistantPresets.update']['types'],
+  },
+  'admin.assistantPresets.destroy': {
+    methods: ["DELETE"],
+    pattern: '/admin/assistant-presets/:id',
+    tokens: [[0,"admin"],[0,"assistant-presets"],[1,"id"]],
+    types: placeholder as Registry['admin.assistantPresets.destroy']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

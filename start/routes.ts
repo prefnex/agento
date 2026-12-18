@@ -242,6 +242,45 @@ router
       .as('admin.instance.lifecycle.update')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+    router
+      .get('/settings/assistant', [controllers.settings.AssistantSettings, 'show'])
+      .as('settings.assistant.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/assistant', [controllers.settings.AssistantSettings, 'update'])
+      .as('settings.assistant.update')
+      .use(middleware.requireTerms())
+    router
+      .get('/admin/assistant-presets', [controllers.admin.AssistantPresets, 'show'])
+      .as('admin.assistantPresets.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/assistant-presets', [controllers.admin.AssistantPresets, 'store'])
+      .as('admin.assistantPresets.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    // Registered before `/:id` so `defaults` is never captured as an id.
+    router
+      .patch('/admin/assistant-presets/defaults', [
+        controllers.admin.AssistantPresets,
+        'updateDefaults',
+      ])
+      .as('admin.assistantPresets.defaults.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/assistant-presets/:id', [controllers.admin.AssistantPresets, 'update'])
+      .as('admin.assistantPresets.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .delete('/admin/assistant-presets/:id', [controllers.admin.AssistantPresets, 'destroy'])
+      .as('admin.assistantPresets.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())
   .use(middleware.requireActiveAccount())

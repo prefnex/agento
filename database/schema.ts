@@ -36,6 +36,48 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AssistantPresetSchema extends BaseModel {
+  static $columns = ['createdAt', 'enabled', 'id', 'instructions', 'kind', 'label', 'sortOrder', 'updatedAt'] as const
+  $columns = AssistantPresetSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare instructions: string
+  @column()
+  declare kind: string
+  @column()
+  declare label: any
+  @column()
+  declare sortOrder: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class AssistantProfileSchema extends BaseModel {
+  static $columns = ['assistantName', 'avatarFileId', 'avatarPreset', 'customDescription', 'personalityPresetId', 'stylePresetId', 'updatedAt', 'userId'] as const
+  $columns = AssistantProfileSchema.$columns
+  @column()
+  declare assistantName: string
+  @column()
+  declare avatarFileId: string | null
+  @column()
+  declare avatarPreset: string
+  @column()
+  declare customDescription: string
+  @column()
+  declare personalityPresetId: string | null
+  @column()
+  declare stylePresetId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column({ isPrimary: true })
+  declare userId: string
+}
+
 export class AuthTokenSchema extends BaseModel {
   static $columns = ['expiresAt', 'id', 'newEmail', 'purpose', 'tokenHash', 'usedAt', 'userId'] as const
   $columns = AuthTokenSchema.$columns

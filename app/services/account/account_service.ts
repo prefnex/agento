@@ -21,6 +21,7 @@ import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptan
 import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
 import EmailVerificationService from '#services/account/email_verification_service'
 import MailService from '#services/mail/mail_service'
+import PersonalizationService from '#services/personalization/personalization_service'
 
 export type RegisterAccountResult =
   | { status: 'created'; user: User; requiresEmailVerification: boolean }
@@ -64,7 +65,8 @@ export default class AccountService {
     private legalSettings: LegalSettingsService,
     private termsAcceptances: TermsAcceptanceRepository,
     private emailVerification: EmailVerificationService,
-    private mail: MailService
+    private mail: MailService,
+    private personalization: PersonalizationService
   ) {}
 
   async isRegistrationAvailable(): Promise<boolean> {
@@ -139,6 +141,10 @@ export default class AccountService {
       if (termsRequired && legal.termsVersion) {
         await this.termsAcceptances.recordAcceptance(user.id, legal.termsVersion, trx)
       }
+
+      // ACC-27: every new user starts with the admin's default assistant
+      // profile. DB-only provisioning inside this transaction (DAC-20).
+      await this.personalization.getOrProvisionProfile(user.id, trx)
 
       await this.activity.append(
         { userId: user.id, via: 'dashboard' },

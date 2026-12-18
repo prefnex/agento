@@ -85,6 +85,10 @@ export interface ApiDefinition {
         revokeOthers: typeof routes['settings.security.devices.revokeOthers']
       }
     }
+    assistant: {
+      show: typeof routes['settings.assistant.show']
+      update: typeof routes['settings.assistant.update']
+    }
   }
   account: {
     closed: {
@@ -114,6 +118,15 @@ export interface ApiDefinition {
       lifecycle: {
         update: typeof routes['admin.instance.lifecycle.update']
       }
+    }
+    assistantPresets: {
+      show: typeof routes['admin.assistantPresets.show']
+      store: typeof routes['admin.assistantPresets.store']
+      defaults: {
+        update: typeof routes['admin.assistantPresets.defaults.update']
+      }
+      update: typeof routes['admin.assistantPresets.update']
+      destroy: typeof routes['admin.assistantPresets.destroy']
     }
   }
 }

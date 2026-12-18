@@ -3,7 +3,32 @@
   "saved": "تم حفظ الإعدادات.",
   "nav": {
     "account": "الحساب",
-    "security": "الأمان"
+    "security": "الأمان",
+    "assistant": "المساعد"
+  },
+  "assistant": {
+    "title": "المساعد",
+    "name": {
+      "label": "اسم المساعد"
+    },
+    "personality": {
+      "label": "الشخصية"
+    },
+    "style": {
+      "label": "أسلوب التواصل"
+    },
+    "description": {
+      "label": "وصف مخصص",
+      "hint": "أخبر مساعدك كيف يجب أن يبدو أسلوبه، إلى جانب الإعدادات الجاهزة."
+    },
+    "noPreset": "بلا",
+    "save": "حفظ التغييرات",
+    "errors": {
+      "invalidPreset": "الإعداد المحدد غير متاح لهذا الاختيار.",
+      "presetNotFound": "لم يتم العثور على الإعداد المحدد.",
+      "descriptionNotAllowed": "الأوصاف المخصصة للمساعد معطّلة حاليًا من قبل المشرف.",
+      "descriptionTooLong": "الوصف المخصص طويل جدًا."
+    }
   },
   "security": {
     "title": "الأمان",
