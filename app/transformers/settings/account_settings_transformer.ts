@@ -2,10 +2,14 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 
 export interface AccountSettingsResource {
   timezones: string[]
+  reauthFresh: boolean
+  mailConfigured: boolean
 }
 
 export interface AccountSettingsData {
   timezones: string[]
+  reauthFresh: boolean
+  mailConfigured: boolean
 }
 
 /**
@@ -15,6 +19,8 @@ export default class AccountSettingsTransformer extends BaseTransformer<AccountS
   toObject(): AccountSettingsData {
     return {
       timezones: [...this.resource.timezones],
+      reauthFresh: this.resource.reauthFresh,
+      mailConfigured: this.resource.mailConfigured,
     }
   }
 }

@@ -67,6 +67,8 @@ export default class NewAccountController {
     }
 
     await auth.use('web').login(result.user)
+    // IAM-14: a fresh sign-up opens the 15-minute re-authentication window.
+    session.put('reauthenticatedAt', Date.now())
 
     return response.redirect().withQs(false).toRoute('dashboard')
   }

@@ -74,6 +74,38 @@ export default class UserRepository {
     return user
   }
 
+  async updatePassword(
+    userId: string,
+    newPassword: string,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    // `withAuthFinder(hash)` hashes the plain password on save.
+    user.merge({ password: newPassword })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
+  async updateEmail(
+    userId: string,
+    newEmail: string,
+    verifiedAt: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    user.merge({ email: newEmail, emailVerifiedAt: verifiedAt })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
   async verifyCredentials(email: string, password: string): Promise<User> {
     const { default: UserModel } = await import('#models/user')
     return UserModel.verifyCredentials(email, password)

@@ -32,6 +32,12 @@ const routes = {
     tokens: [[0,"verify-email"],[0,"confirm"],[1,"token"]],
     types: placeholder as Registry['email_verification.confirm']['types'],
   },
+  'email_change.confirm': {
+    methods: ["GET","HEAD"],
+    pattern: '/confirm-email-change/:token',
+    tokens: [[0,"confirm-email-change"],[1,"token"]],
+    types: placeholder as Registry['email_change.confirm']['types'],
+  },
   'new_account.create': {
     methods: ["GET","HEAD"],
     pattern: '/signup',
@@ -55,6 +61,30 @@ const routes = {
     pattern: '/login',
     tokens: [[0,"login"]],
     types: placeholder as Registry['session.store']['types'],
+  },
+  'password_reset.forgot': {
+    methods: ["GET","HEAD"],
+    pattern: '/forgot-password',
+    tokens: [[0,"forgot-password"]],
+    types: placeholder as Registry['password_reset.forgot']['types'],
+  },
+  'password_reset.send': {
+    methods: ["POST"],
+    pattern: '/forgot-password',
+    tokens: [[0,"forgot-password"]],
+    types: placeholder as Registry['password_reset.send']['types'],
+  },
+  'password_reset.edit': {
+    methods: ["GET","HEAD"],
+    pattern: '/reset-password/:token',
+    tokens: [[0,"reset-password"],[1,"token"]],
+    types: placeholder as Registry['password_reset.edit']['types'],
+  },
+  'password_reset.update': {
+    methods: ["POST"],
+    pattern: '/reset-password',
+    tokens: [[0,"reset-password"]],
+    types: placeholder as Registry['password_reset.update']['types'],
   },
   'dashboard': {
     methods: ["GET","HEAD"],
@@ -97,6 +127,30 @@ const routes = {
     pattern: '/settings/account',
     tokens: [[0,"settings"],[0,"account"]],
     types: placeholder as Registry['settings.account.update']['types'],
+  },
+  'settings.reauth.store': {
+    methods: ["POST"],
+    pattern: '/settings/reauth',
+    tokens: [[0,"settings"],[0,"reauth"]],
+    types: placeholder as Registry['settings.reauth.store']['types'],
+  },
+  'settings.security.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/security',
+    tokens: [[0,"settings"],[0,"security"]],
+    types: placeholder as Registry['settings.security.show']['types'],
+  },
+  'settings.security.password.update': {
+    methods: ["POST"],
+    pattern: '/settings/security/password',
+    tokens: [[0,"settings"],[0,"security"],[0,"password"]],
+    types: placeholder as Registry['settings.security.password.update']['types'],
+  },
+  'settings.account.email.request': {
+    methods: ["POST"],
+    pattern: '/settings/account/email',
+    tokens: [[0,"settings"],[0,"account"],[0,"email"]],
+    types: placeholder as Registry['settings.account.email.request']['types'],
   },
   'admin': {
     methods: ["GET","HEAD"],

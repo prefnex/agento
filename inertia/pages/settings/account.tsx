@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { Head, usePage } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
+import { Loader2 } from 'lucide-react'
 import AppLayout from '~/layouts/app'
 import SettingsShell from '~/components/common/settings_shell'
+import ReauthDialog from '~/components/auth/reauth_dialog'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
 import { Avatar } from '~/components/ui/avatar'
@@ -18,10 +21,15 @@ import {
 import { useTranslation } from '~/hooks/use_translation'
 import type { Data } from '@generated/data'
 
-export default function AccountSettings({ timezones }: Data.Settings.AccountSettings) {
+export default function AccountSettings({
+  timezones,
+  reauthFresh = false,
+  mailConfigured = false,
+}: Data.Settings.AccountSettings) {
   const { t } = useTranslation()
   const page = usePage()
   const user = page.props.user
+  const [reauthOpen, setReauthOpen] = useState(false)
 
   return (
     <>
@@ -147,6 +155,81 @@ export default function AccountSettings({ timezones }: Data.Settings.AccountSett
             </div>
           )}
         </Form>
+
+        {mailConfigured ? (
+          reauthFresh ? (
+            <Form route="settings.account.email.request">
+              {({ errors, processing }) => (
+                <div className="flex flex-col gap-6">
+                  <GroupedList title={t('settings.account.email.title')}>
+                    <GroupedListRow>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm text-muted-foreground">
+                          {t('settings.account.email.hint')}
+                        </span>
+                      </div>
+                    </GroupedListRow>
+
+                    <GroupedListRow>
+                      <Field>
+                        <FieldLabel htmlFor="newEmail">
+                          {t('settings.account.email.newEmail.label')}
+                        </FieldLabel>
+                        <Input
+                          id="newEmail"
+                          name="newEmail"
+                          type="email"
+                          dir="auto"
+                          autoComplete="email"
+                          aria-invalid={errors.newEmail ? 'true' : 'false'}
+                          aria-describedby={errors.newEmail ? 'newEmail-error' : undefined}
+                        />
+                        {errors.newEmail && (
+                          <FieldError id="newEmail-error">{errors.newEmail}</FieldError>
+                        )}
+                      </Field>
+                    </GroupedListRow>
+                  </GroupedList>
+
+                  <div className="flex justify-end">
+                    <Button type="submit" disabled={processing} aria-busy={processing}>
+                      {processing ? (
+                        <>
+                          <Loader2 className="animate-spin" />
+                          {t('settings.account.email.submitting')}
+                        </>
+                      ) : (
+                        t('settings.account.email.submit')
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Form>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <GroupedList title={t('settings.account.email.title')}>
+                <GroupedListRow>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm text-muted-foreground">
+                      {t('settings.account.email.hint')}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {t('settings.security.reauthPrompt')}
+                    </span>
+                  </div>
+                </GroupedListRow>
+              </GroupedList>
+              <div className="flex justify-end">
+                <Button type="button" onClick={() => setReauthOpen(true)}>
+                  {t('settings.security.reauthButton')}
+                </Button>
+              </div>
+            </div>
+          )
+        ) : null}
+
+        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} />
       </SettingsShell>
     </>
   )

@@ -10,6 +10,7 @@ import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptan
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
 import EmailNotVerifiedException from '#exceptions/account/email_not_verified_exception'
 import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
+import ReauthRequiredException from '#exceptions/account/reauth_required_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -39,6 +40,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'INVALID_AUTH_TOKEN',
     'EMAIL_NOT_VERIFIED',
     'EMAIL_ALREADY_REGISTERED',
+    'REAUTH_REQUIRED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -221,6 +223,21 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       )
       ctx.session?.flash('error', message)
       return ctx.response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    if (error instanceof ReauthRequiredException) {
+      const message = this.translated(
+        ctx,
+        'auth.reauth.required',
+        'Please confirm your password to continue.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(423).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
     }
 
     if (error instanceof EmailAlreadyRegisteredException) {

@@ -8,7 +8,12 @@
 */
 
 import { middleware } from '#start/kernel'
-import { authLoginLimiter, authSignupLimiter, emailVerificationResendLimiter } from '#start/limiter'
+import {
+  authLoginLimiter,
+  authSignupLimiter,
+  emailVerificationResendLimiter,
+  passwordResetLimiter,
+} from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
 
@@ -22,6 +27,12 @@ router
 router
   .get('/verify-email/confirm/:token', [controllers.account.EmailVerification, 'confirm'])
   .as('email_verification.confirm')
+router
+  .get('/confirm-email-change/:token', [
+    controllers.settings.SecuritySettings,
+    'confirmEmailChange',
+  ])
+  .as('email_change.confirm')
 
 router
   .group(() => {
@@ -30,6 +41,20 @@ router
 
     router.get('login', [controllers.Session, 'create'])
     router.post('login', [controllers.Session, 'store']).use(authLoginLimiter)
+
+    router
+      .get('forgot-password', [controllers.account.PasswordReset, 'forgot'])
+      .as('password_reset.forgot')
+    router
+      .post('forgot-password', [controllers.account.PasswordReset, 'send'])
+      .as('password_reset.send')
+      .use(passwordResetLimiter)
+    router
+      .get('reset-password/:token', [controllers.account.PasswordReset, 'edit'])
+      .as('password_reset.edit')
+    router
+      .post('reset-password', [controllers.account.PasswordReset, 'update'])
+      .as('password_reset.update')
   })
   .use(middleware.guest())
 
@@ -57,6 +82,28 @@ router
     router
       .patch('/settings/account', [controllers.settings.AccountSettings, 'update'])
       .as('settings.account.update')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/reauth', [controllers.account.Reauth, 'store'])
+      .as('settings.reauth.store')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/security', [controllers.settings.SecuritySettings, 'show'])
+      .as('settings.security.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/password', [
+        controllers.settings.SecuritySettings,
+        'updatePassword',
+      ])
+      .as('settings.security.password.update')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/account/email', [
+        controllers.settings.SecuritySettings,
+        'requestEmailChange',
+      ])
+      .as('settings.account.email.request')
       .use(middleware.requireTerms())
     router.get('/admin', [controllers.Admin, 'index']).as('admin').use(middleware.admin())
     router
