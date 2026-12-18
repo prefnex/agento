@@ -5,9 +5,10 @@ import TwoFactorService from '#services/account/two_factor_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
 
 /**
- * ACC-08: accounts that must have 2FA — `instance_admin` always, and
- * every user while the instance setting is on — are funnelled to the
- * security settings until setup is done. The security section itself,
+ * ACC-08: accounts that must have 2FA — every user while the instance
+ * setting is on, and instance admins while the admins mandate is on
+ * (default) — are funnelled to the security settings until setup is
+ * done. The security section itself,
  * re-auth, logout, and terms acceptance (which the security pages
  * require first) stay reachable; everything else is walled off.
  */
@@ -28,9 +29,11 @@ export default class RequireMandatoryTwoFactorMiddleware {
       return next()
     }
 
-    const mandatory =
-      user.role === 'instance_admin' || (await this.securitySettings.requireTwoFactorForAll())
-    if (!mandatory || (await this.twoFactor.isEnabled(user.id))) {
+    if (!(await this.securitySettings.isMandatoryForRole(user.role))) {
+      return next()
+    }
+
+    if (await this.twoFactor.isEnabled(user.id)) {
       return next()
     }
 

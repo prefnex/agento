@@ -10,6 +10,7 @@ import RecoveryCode from '#models/recovery_code'
 import ActivityLog from '#models/activity_log'
 import TwoFactorService from '#services/account/two_factor_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
+import InstanceSettingRepository from '#repositories/settings/instance_setting_repository'
 import MailSettingsService from '#services/settings/mail_settings_service'
 import TotpRepository from '#repositories/account/totp_repository'
 import RecoveryCodeRepository from '#repositories/account/recovery_code_repository'
@@ -362,6 +363,42 @@ test.group('Two-factor service (K020)', (group) => {
       .where('user_id', regular.id)
       .where('action', 'account.totp_disabled')
     assert.lengthOf(disableLogs, 1)
+
+    // Back-compat (K020-R8): a pre-amendment row without the admins key
+    // normalizes to the mandate staying on for admins.
+    const instanceSettings = await app.container.make(InstanceSettingRepository)
+    await instanceSettings.upsert({
+      key: 'security',
+      value: { requireTwoFactorForAll: true },
+      secretValueEncrypted: null,
+    })
+    const legacySettings = await securitySettings.getSettings()
+    assert.isTrue(legacySettings.requireTwoFactorForAdmins)
+    assert.isTrue(await securitySettings.isMandatoryForRole('instance_admin'))
+
+    // Back-compat (K020-R8): saving without the admins field preserves
+    // the stored value instead of resetting it to the default.
+    await securitySettings.save(actorFor(admin.id), {
+      requireTwoFactorForAll: false,
+      requireTwoFactorForAdmins: false,
+    })
+    await securitySettings.save(actorFor(admin.id), { requireTwoFactorForAll: true })
+    const preservedSettings = await securitySettings.getSettings()
+    assert.isFalse(preservedSettings.requireTwoFactorForAdmins)
+    await securitySettings.save(actorFor(admin.id), {
+      requireTwoFactorForAll: false,
+      requireTwoFactorForAdmins: false,
+    })
+
+    // ACC-08 as amended (2026-12-18): the super admin can make the admin
+    // mandate optional; with it off, an admin may disable 2FA like anyone.
+    await securitySettings.save(actorFor(admin.id), {
+      requireTwoFactorForAll: false,
+      requireTwoFactorForAdmins: false,
+    })
+    assert.isFalse(await securitySettings.isMandatoryForRole('instance_admin'))
+    await service.disable(actorFor(admin.id), Date.now())
+    assert.isFalse(await service.isEnabled(admin.id))
 
     // Disabling again is a domain error, not a silent no-op.
     const again = await captureRejection(() => service.disable(actorFor(regular.id), Date.now()))

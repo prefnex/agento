@@ -34,6 +34,9 @@ export default function InstanceSettings({
   const [requireTwoFactorForAll, setRequireTwoFactorForAll] = useState(
     security.requireTwoFactorForAll
   )
+  const [requireTwoFactorForAdmins, setRequireTwoFactorForAdmins] = useState(
+    security.requireTwoFactorForAdmins ?? true
+  )
   const [requireTerms, setRequireTerms] = useState(legal.requireTerms)
   const mailValue = mail.configured ? mail : null
   const [mailSecure, setMailSecure] = useState(mailValue?.secure ?? false)
@@ -162,6 +165,38 @@ export default function InstanceSettings({
                       aria-describedby={
                         allErrors.requireTwoFactorForAll
                           ? 'requireTwoFactorForAll-error'
+                          : undefined
+                      }
+                    />
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FieldLabel htmlFor="requireTwoFactorForAdmins">
+                        {t('admin.security.requireTwoFactorForAdmins.label')}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {t('admin.security.requireTwoFactorForAdmins.hint')}
+                      </FieldDescription>
+                      {allErrors.requireTwoFactorForAdmins && (
+                        <FieldError id="requireTwoFactorForAdmins-error">
+                          {allErrors.requireTwoFactorForAdmins}
+                        </FieldError>
+                      )}
+                    </div>
+                    <input
+                      type="hidden"
+                      name="requireTwoFactorForAdmins"
+                      value={requireTwoFactorForAdmins ? 'true' : 'false'}
+                    />
+                    <Switch
+                      id="requireTwoFactorForAdmins"
+                      checked={requireTwoFactorForAdmins}
+                      onCheckedChange={(checked) => setRequireTwoFactorForAdmins(checked)}
+                      aria-invalid={allErrors.requireTwoFactorForAdmins ? 'true' : 'false'}
+                      aria-describedby={
+                        allErrors.requireTwoFactorForAdmins
+                          ? 'requireTwoFactorForAdmins-error'
                           : undefined
                       }
                     />

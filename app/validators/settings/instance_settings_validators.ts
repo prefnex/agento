@@ -11,6 +11,7 @@ export const registrationSettingsValidator = vine.create({
 
 export const securitySettingsValidator = vine.create({
   requireTwoFactorForAll: vine.boolean(),
+  requireTwoFactorForAdmins: vine.boolean().optional(),
 })
 
 export const testMailValidator = vine.create({

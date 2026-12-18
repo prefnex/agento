@@ -43,6 +43,11 @@ export default await Env.create(new URL('../', import.meta.url), {
   // config/limiter.ts when unset.
   LIMITER_STORE: Env.schema.enum.optional(['redis', 'memory'] as const),
 
+  // Mandatory 2FA enforcement (ACC-08): enforced by default. Set to
+  // `false` in development to bypass the mandatory funnel and the
+  // disable lockout (e.g. local testing without an authenticator app).
+  TWO_FACTOR_MANDATE_ENABLED: Env.schema.boolean.optional(),
+
   // Keys (encryption root). KEY_PROVIDER defaults to `file` in config/keys.ts;
   // the chosen provider's setting is validated at boot by KeysProvider.
   KEY_PROVIDER: Env.schema.enum.optional(['file', 'env'] as const),

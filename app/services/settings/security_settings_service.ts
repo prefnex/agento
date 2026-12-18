@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import env from '#start/env'
 import InstanceSettingRepository from '#repositories/settings/instance_setting_repository'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
@@ -9,10 +10,12 @@ const SECURITY_SETTING_KEY = 'security'
 
 export interface SecuritySettings {
   requireTwoFactorForAll: boolean
+  requireTwoFactorForAdmins: boolean
 }
 
 const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
   requireTwoFactorForAll: false,
+  requireTwoFactorForAdmins: true,
 }
 
 function normalizeSecuritySettings(raw: unknown): SecuritySettings {
@@ -26,6 +29,10 @@ function normalizeSecuritySettings(raw: unknown): SecuritySettings {
       typeof value.requireTwoFactorForAll === 'boolean'
         ? value.requireTwoFactorForAll
         : DEFAULT_SECURITY_SETTINGS.requireTwoFactorForAll,
+    requireTwoFactorForAdmins:
+      typeof value.requireTwoFactorForAdmins === 'boolean'
+        ? value.requireTwoFactorForAdmins
+        : DEFAULT_SECURITY_SETTINGS.requireTwoFactorForAdmins,
   }
 }
 
@@ -49,16 +56,45 @@ export default class SecuritySettingsService {
     return normalizeSecuritySettings(row?.value)
   }
 
-  async requireTwoFactorForAll(): Promise<boolean> {
-    const settings = await this.getSettings()
-    return settings.requireTwoFactorForAll
+  /**
+   * Whether the mandatory-2FA mandate is enforced at all (ACC-08).
+   * Defaults to enforced; `TWO_FACTOR_MANDATE_ENABLED=false` bypasses
+   * the funnel and the disable lockout, intended for development.
+   */
+  isMandateEnforced(): boolean {
+    return env.get('TWO_FACTOR_MANDATE_ENABLED', true) !== false
   }
 
-  async save(actor: Actor, input: { requireTwoFactorForAll: boolean }): Promise<SecuritySettings> {
+  /**
+   * The single mandatory-2FA decision (ACC-08, as amended 2026-12-18):
+   * enforced only when the env switch is on, and then when the instance
+   * mandate covers everyone or the account is an instance admin whose
+   * own mandate setting is still on. Read fresh from the database on
+   * every call (DAC-45) — this decides access.
+   */
+  async isMandatoryForRole(role: string): Promise<boolean> {
+    if (!this.isMandateEnforced()) {
+      return false
+    }
+
+    const settings = await this.getSettings()
+    return (
+      settings.requireTwoFactorForAll ||
+      (role === 'instance_admin' && settings.requireTwoFactorForAdmins)
+    )
+  }
+
+  async save(
+    actor: Actor,
+    input: { requireTwoFactorForAll: boolean; requireTwoFactorForAdmins?: boolean }
+  ): Promise<SecuritySettings> {
     const validated = await securitySettingsValidator.validate(input)
+    const current = await this.getSettings()
 
     const value: SecuritySettings = {
       requireTwoFactorForAll: validated.requireTwoFactorForAll,
+      requireTwoFactorForAdmins:
+        validated.requireTwoFactorForAdmins ?? current.requireTwoFactorForAdmins,
     }
 
     await db.transaction(async (trx) => {
@@ -75,7 +111,10 @@ export default class SecuritySettingsService {
         actor,
         {
           action: 'settings.security_updated',
-          params: { requireTwoFactorForAll: value.requireTwoFactorForAll },
+          params: {
+            requireTwoFactorForAll: value.requireTwoFactorForAll,
+            requireTwoFactorForAdmins: value.requireTwoFactorForAdmins,
+          },
           decisionSource: 'user',
           result: 'success',
         },

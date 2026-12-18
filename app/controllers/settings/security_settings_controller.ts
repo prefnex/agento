@@ -37,7 +37,7 @@ export default class SecuritySettingsController {
 
     const user = ctx.auth.getUserOrFail()
     const twoFactorStatus = await this.twoFactor.getStatus(user.id)
-    const requireForAll = await this.securitySettings.requireTwoFactorForAll()
+    const mandatory = await this.securitySettings.isMandatoryForRole(user.role)
 
     const setupFlash: unknown = ctx.session.get('twoFactorSetup')
     let setup: { qrSvg: string; manualSecret: string } | null = null
@@ -63,7 +63,7 @@ export default class SecuritySettingsController {
       reauthFresh: this.reauth.isFresh(ctx.session.get('reauthenticatedAt')),
       twoFactorEnabled: twoFactorStatus.enabled,
       remainingRecoveryCodes: twoFactorStatus.remainingRecoveryCodes,
-      twoFactorMandatory: user.role === 'instance_admin' || requireForAll,
+      twoFactorMandatory: mandatory,
       twoFactorSetup: setup,
       twoFactorRecoveryCodes: recoveryCodes,
     }).toObject()

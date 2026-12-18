@@ -278,8 +278,9 @@ export default class TwoFactorService {
    * Turns 2FA off: removes the TOTP row and every recovery code, logs
    * `account.totp_disabled` (P018), and queues the security alert
    * (EML-07). Requires fresh re-auth (IAM-14) and is forbidden while 2FA
-   * is mandatory for the actor — instance admins always, everyone when
-   * the instance setting is on (ACC-08).
+   * is mandatory for the actor under `SecuritySettingsService`'s
+   * centralized decision (ACC-08 as amended: instance-wide mandate, or
+   * the admins mandate while it is on).
    */
   async disable(actor: Actor, reauthenticatedAtMs: unknown): Promise<void> {
     this.reauth.assertFresh(reauthenticatedAtMs)
@@ -294,8 +295,7 @@ export default class TwoFactorService {
       throw new TwoFactorNotEnabledException()
     }
 
-    const mandatory =
-      user.role === 'instance_admin' || (await this.securitySettings.requireTwoFactorForAll())
+    const mandatory = await this.securitySettings.isMandatoryForRole(user.role)
     if (mandatory) {
       throw new TwoFactorMandatoryException()
     }

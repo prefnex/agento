@@ -261,7 +261,8 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
       .withCsrfToken()
       .redirects(0)
     patched.assertStatus(302)
-    assert.isTrue(await securitySettings.requireTwoFactorForAll())
+    const settingsAfterPatch = await securitySettings.getSettings()
+    assert.isTrue(settingsAfterPatch.requireTwoFactorForAll)
 
     const regularFunnelled = await client
       .get('/dashboard')
@@ -282,6 +283,35 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     disable.assertStatus(302)
     disable.assertFlashMessage('error', MANDATORY_MESSAGE)
     assert.isTrue(await service.isEnabled(regular.id))
+
+    // ACC-08 as amended (2026-12-18): the super admin can turn the admin
+    // mandate off; a second admin without 2FA is then funnelled no more.
+    const secondAdmin = await User.create({
+      fullName: 'Second Admin',
+      email: 'mandatory-admin-2@test.local',
+      password: PASSWORD,
+      role: 'instance_admin',
+      emailVerifiedAt: DateTime.now(),
+    })
+    const secondFunnelled = await client
+      .get('/dashboard')
+      .withSession({ auth_web: secondAdmin.id })
+      .redirects(0)
+    secondFunnelled.assertStatus(302)
+    secondFunnelled.assertHeader('location', '/settings/security')
+
+    const patchedOff = await client
+      .patch('/admin/instance/security')
+      .withSession({ auth_web: admin.id, reauthenticatedAt: Date.now() })
+      .header('referer', '/admin/instance')
+      .form({ requireTwoFactorForAll: false, requireTwoFactorForAdmins: false })
+      .withCsrfToken()
+      .redirects(0)
+    patchedOff.assertStatus(302)
+    assert.isFalse(await securitySettings.isMandatoryForRole('instance_admin'))
+
+    const allowedSecond = await client.get('/dashboard').withSession({ auth_web: secondAdmin.id })
+    allowedSecond.assertStatus(200)
   })
 
   test('AC5: setup requires a fresh re-auth window, then enables 2FA end to end over HTTP', async ({
