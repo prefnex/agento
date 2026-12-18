@@ -1,11 +1,20 @@
 {
   "shared": {
     "fields": {
+      "ageConfirmed": "age confirmation",
+      "changeSummary": "change summary",
       "email": "email address",
       "fullName": "full name",
       "locale": "language",
+      "minimumAge": "minimum age",
       "password": "password",
-      "passwordConfirmation": "password confirmation"
+      "passwordConfirmation": "password confirmation",
+      "privacyUrl": "privacy URL",
+      "requireTerms": "terms requirement",
+      "termsAccepted": "terms acceptance",
+      "termsUrl": "terms URL",
+      "termsVersion": "terms version",
+      "timezone": "time zone"
     },
     "messages": {
       "required": "The {field} field must be defined",
@@ -17,6 +26,15 @@
       "sameAs": "The {field} field and {otherField} field must be the same",
       "enum": "The selected {field} is invalid",
       "in": "The selected {field} is invalid",
+      "accepted": "The {field} field must be accepted",
+      "url": "The {field} field must be a valid URL",
+      "boolean": "The {field} field must be true or false",
+      "number": "The {field} field must be a number",
+      "min": "The {field} field must be at least {min}",
+      "max": "The {field} field must not be greater than {max}",
+      "withoutDecimals": "The {field} field must be a whole number",
+      "object": "The {field} field must be an object",
+      "timezone": "The {field} field must be a valid time zone",
       "database": {
         "unique": "The {field} has already been taken"
       }

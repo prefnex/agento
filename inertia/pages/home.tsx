@@ -8,7 +8,7 @@ import { buttonVariants } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
 
-export default function Home() {
+export default function Home({ registrationOpen = true }: { registrationOpen?: boolean }) {
   const { t } = useTranslation()
 
   return (
@@ -25,16 +25,20 @@ export default function Home() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              route="new_account.create"
-              className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
-            >
-              {t('home.actions.createAccount')}
-              <ArrowRight className="rtl:-scale-x-100" aria-hidden="true" />
-            </Link>
+            {registrationOpen ? (
+              <Link
+                route="new_account.create"
+                className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
+              >
+                {t('home.actions.createAccount')}
+                <ArrowRight className="rtl:-scale-x-100" aria-hidden="true" />
+              </Link>
+            ) : null}
             <Link
               route="session.create"
-              className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
+              className={cn(
+                buttonVariants({ variant: registrationOpen ? 'secondary' : 'default', size: 'lg' })
+              )}
             >
               {t('home.actions.signIn')}
             </Link>
@@ -50,12 +54,21 @@ export default function Home() {
 
       <section className="flex flex-col items-center gap-5 text-center">
         <h2 className="text-2xl font-semibold">{t('home.closing.title')}</h2>
-        <Link
-          route="new_account.create"
-          className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
-        >
-          {t('home.actions.createAccount')}
-        </Link>
+        {registrationOpen ? (
+          <Link
+            route="new_account.create"
+            className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
+          >
+            {t('home.actions.createAccount')}
+          </Link>
+        ) : (
+          <Link
+            route="session.create"
+            className={cn(buttonVariants({ variant: 'default', size: 'lg' }))}
+          >
+            {t('home.actions.signIn')}
+          </Link>
+        )}
       </section>
     </>
   )

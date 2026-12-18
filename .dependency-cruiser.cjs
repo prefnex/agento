@@ -8,12 +8,6 @@ module.exports = {
         'ARC-01: Controllers must not import models or repositories directly; delegate data access to services.',
       from: {
         path: '^app/controllers/',
-        pathNot: [
-          // C1: moves to AccountService with R11 (architecture.md section 19)
-          '^app/controllers/new_account_controller\\.ts$',
-          // C1: moves to AccountService with R11 (architecture.md section 19)
-          '^app/controllers/session_controller\\.ts$',
-        ],
       },
       to: {
         path: '^app/(models|repositories)/',
@@ -79,6 +73,30 @@ module.exports = {
       },
       to: {
         path: '^app/models/instance_setting\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-terms-acceptance',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/terms_acceptance.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/terms_acceptance\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-auth-token',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/auth_token.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/auth_token\\.ts$',
       },
     },
     {

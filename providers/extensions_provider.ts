@@ -3,8 +3,11 @@ import { fileURLToPath } from 'node:url'
 import type { ApplicationService } from '@adonisjs/core/types'
 import UsageGate from '#contracts/extensions/usage_gate'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
+import RegistrationGate from '#contracts/extensions/registration_gate'
 import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage_gate'
 import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
+import InstanceSettingRegistrationGate from '#integrations/extensions/defaults/instance_setting_registration_gate'
+import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import extensionsConfig from '#config/extensions'
 
 export interface ExtensionProviderInstance {
@@ -52,6 +55,10 @@ export default class ExtensionsProvider {
   register(): void {
     this.app.container.singleton(UsageGate, () => new AllowAllUsageGate())
     this.app.container.singleton(AdminExtensions, () => new EmptyAdminExtensions())
+    this.app.container.singleton(RegistrationGate, async () => {
+      const registrationSettings = await this.app.container.make(RegistrationSettingsService)
+      return new InstanceSettingRegistrationGate(registrationSettings)
+    })
   }
 
   async boot(): Promise<void> {

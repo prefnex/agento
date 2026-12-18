@@ -6,9 +6,19 @@ import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import PasswordInput from '~/components/auth/password_input'
+import { Checkbox } from '~/components/ui/checkbox'
 import { useTranslation } from '~/hooks/use_translation'
 
-export default function Signup() {
+interface SignupLegalProps {
+  legal?: {
+    minimumAge: number
+    requireTerms: boolean
+    termsUrl: string | null
+    privacyUrl: string | null
+  }
+}
+
+export default function Signup({ legal }: SignupLegalProps) {
   const { t } = useTranslation()
 
   return (
@@ -88,6 +98,74 @@ export default function Signup() {
                 </FieldError>
               )}
             </Field>
+
+            <Field>
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="ageConfirmed"
+                  name="ageConfirmed"
+                  value="true"
+                  className="mt-0.5"
+                  aria-invalid={errors.ageConfirmed ? 'true' : 'false'}
+                  aria-describedby={errors.ageConfirmed ? 'ageConfirmed-error' : undefined}
+                />
+                <FieldLabel htmlFor="ageConfirmed" className="font-normal leading-snug">
+                  {t('auth.form.ageConfirmed.label', { age: legal?.minimumAge ?? 18 })}
+                </FieldLabel>
+              </div>
+              {errors.ageConfirmed && (
+                <FieldError id="ageConfirmed-error">{errors.ageConfirmed}</FieldError>
+              )}
+            </Field>
+
+            {legal?.requireTerms === true && (
+              <Field>
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="termsAccepted"
+                    name="termsAccepted"
+                    value="true"
+                    className="mt-0.5"
+                    aria-invalid={errors.termsAccepted ? 'true' : 'false'}
+                    aria-describedby={errors.termsAccepted ? 'termsAccepted-error' : undefined}
+                  />
+                  <FieldLabel htmlFor="termsAccepted" className="font-normal leading-snug">
+                    {t('auth.form.termsAccepted.prefix')}{' '}
+                    {legal.termsUrl ? (
+                      <a
+                        href={legal.termsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-brand underline-offset-4 hover:underline"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {t('auth.form.termsAccepted.termsLink')}
+                      </a>
+                    ) : (
+                      t('auth.form.termsAccepted.termsLink')
+                    )}{' '}
+                    {t('auth.form.termsAccepted.and')}{' '}
+                    {legal.privacyUrl ? (
+                      <a
+                        href={legal.privacyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-brand underline-offset-4 hover:underline"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {t('auth.form.termsAccepted.privacyLink')}
+                      </a>
+                    ) : (
+                      t('auth.form.termsAccepted.privacyLink')
+                    )}
+                    {t('auth.form.termsAccepted.suffix')}
+                  </FieldLabel>
+                </div>
+                {errors.termsAccepted && (
+                  <FieldError id="termsAccepted-error">{errors.termsAccepted}</FieldError>
+                )}
+              </Field>
+            )}
 
             <Button
               type="submit"

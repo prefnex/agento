@@ -5,7 +5,10 @@ import User from '#models/user'
 test.group('Sign-up and sign-in with a UUID user id (K001)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
-  test('signing up creates the user and stores its UUID in the session', async ({ client }) => {
+  test('signing up creates the user and stores its UUID in the session', async ({
+    client,
+    assert,
+  }) => {
     const response = await client
       .post('/signup')
       .form({
@@ -13,6 +16,7 @@ test.group('Sign-up and sign-in with a UUID user id (K001)', (group) => {
         email: 'new@example.com',
         password: 'secret-password',
         passwordConfirmation: 'secret-password',
+        ageConfirmed: true,
       })
       .withCsrfToken()
       .redirects(0)
@@ -21,6 +25,8 @@ test.group('Sign-up and sign-in with a UUID user id (K001)', (group) => {
     response.assertHeader('location', '/dashboard')
 
     const user = await User.findByOrFail('email', 'new@example.com')
+    // K014: the first account on an empty instance is the instance admin
+    assert.equal(user.role, 'instance_admin')
     // `auth_web` is the `web` guard's session key
     response.assertSession('auth_web', user.id)
   })

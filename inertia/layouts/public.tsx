@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { usePage } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
 import Logo from '~/components/common/logo'
 import FlashToasts from '~/components/common/flash_toasts'
@@ -11,6 +12,8 @@ import { cn } from '~/lib/utils'
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const page = usePage<{ registrationOpen?: boolean }>()
+  const registrationOpen = page.props.registrationOpen ?? true
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -24,16 +27,20 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2">
             <Link
               route="session.create"
-              className={cn(buttonVariants({ variant: 'ghost', size: 'default' }))}
+              className={cn(
+                buttonVariants({ variant: registrationOpen ? 'ghost' : 'default', size: 'default' })
+              )}
             >
               {t('home.actions.signIn')}
             </Link>
-            <Link
-              route="new_account.create"
-              className={cn(buttonVariants({ variant: 'default', size: 'default' }))}
-            >
-              {t('home.actions.createAccount')}
-            </Link>
+            {registrationOpen ? (
+              <Link
+                route="new_account.create"
+                className={cn(buttonVariants({ variant: 'default', size: 'default' }))}
+              >
+                {t('home.actions.createAccount')}
+              </Link>
+            ) : null}
           </div>
         </header>
       </div>

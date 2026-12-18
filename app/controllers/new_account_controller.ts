@@ -1,20 +1,75 @@
-import User from '#models/user'
+import { inject } from '@adonisjs/core'
 import { signupValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
+import AccountService from '#services/account/account_service'
+import LegalSettingsService from '#services/settings/legal_settings_service'
 import { pageMessages } from '#services/i18n/page_messages'
 
+@inject()
 export default class NewAccountController {
-  async create({ inertia, i18n }: HttpContext) {
+  constructor(
+    private accountService: AccountService,
+    private legalSettings: LegalSettingsService
+  ) {}
+
+  async create({ inertia, i18n, session, response }: HttpContext) {
+    if (!(await this.accountService.isRegistrationAvailable())) {
+      const message = i18n.t('auth.registration.closed')
+      session.flash(
+        'error',
+        message === 'auth.registration.closed' ? 'Registration is currently closed.' : message
+      )
+      return response.redirect().toRoute('session.create')
+    }
+
+    const legal = await this.legalSettings.getSettings()
+
     return inertia.render('auth/signup', {
       ...pageMessages(i18n, 'auth'),
+      legal: {
+        minimumAge: legal.minimumAge,
+        requireTerms: Boolean(legal.requireTerms && legal.termsVersion),
+        termsUrl: legal.termsUrl,
+        privacyUrl: legal.privacyUrl,
+      },
     })
   }
 
-  async store({ request, response, auth }: HttpContext) {
-    const { fullName, email, password } = await request.validateUsing(signupValidator)
-    const user = await User.create({ fullName, email, password })
+  async store({ request, response, auth, i18n, session }: HttpContext) {
+    const legal = await this.legalSettings.getSettings()
+    const requireTerms = Boolean(legal.requireTerms && legal.termsVersion)
 
-    await auth.use('web').login(user)
-    response.redirect().toRoute('dashboard')
+    const payload = await request.validateUsing(signupValidator, {
+      meta: { requireTerms },
+    })
+    const result = await this.accountService.register({
+      fullName: payload.fullName,
+      email: payload.email,
+      password: payload.password,
+      locale: payload.locale ?? (i18n.locale === 'ar' ? 'ar' : 'en'),
+      timezone: payload.timezone,
+      ageConfirmed: true,
+      termsAccepted: Boolean(payload.termsAccepted),
+    })
+
+    if (result.status === 'pending_verification') {
+      session.flash('success', i18n.t('auth.verifyEmail.resent'))
+      return response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    // ACC-14/AC4: with mail configured, a new signup lands on /verify-email in
+    // the exact same unauthenticated state as a duplicate-email signup; the
+    // user signs in afterwards to reach /dashboard and resend. Only log in
+    // (and go to /dashboard) when no verification is required.
+    if (result.requiresEmailVerification) {
+      session.flash('success', i18n.t('auth.verifyEmail.resent'))
+      return response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    await auth.use('web').login(result.user)
+    // IAM-14: a fresh sign-up opens the 15-minute re-authentication window.
+    session.put('reauthenticatedAt', Date.now())
+
+    return response.redirect().withQs(false).toRoute('dashboard')
   }
 }

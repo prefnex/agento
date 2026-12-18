@@ -2,6 +2,16 @@ import app from '@adonisjs/core/services/app'
 import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
 import { pageMessages } from '#services/i18n/page_messages'
+import RegistrationClosedException from '#exceptions/account/registration_closed_exception'
+import RegistrationWaitlistedException from '#exceptions/account/registration_waitlisted_exception'
+import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
+import AgeConfirmationRequiredException from '#exceptions/account/age_confirmation_required_exception'
+import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptance_required_exception'
+import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
+import EmailNotVerifiedException from '#exceptions/account/email_not_verified_exception'
+import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
+import ReauthRequiredException from '#exceptions/account/reauth_required_exception'
+import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -19,10 +29,33 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   protected renderStatusPages = app.inProduction || app.inTest
 
   /**
+   * Expected domain denials are handled with a flash + redirect and must
+   * not spam error reporting (ARC-50, WEB-33).
+   */
+  protected ignoreCodes = [
+    'REGISTRATION_CLOSED',
+    'REGISTRATION_WAITLISTED',
+    'ACCOUNT_SUSPENDED',
+    'AGE_CONFIRMATION_REQUIRED',
+    'TERMS_ACCEPTANCE_REQUIRED',
+    'INVALID_AUTH_TOKEN',
+    'EMAIL_NOT_VERIFIED',
+    'EMAIL_ALREADY_REGISTERED',
+    'REAUTH_REQUIRED',
+    'MAIL_NOT_CONFIGURED',
+    'E_TOO_MANY_REQUESTS',
+    'E_AUTHORIZATION_FAILURE',
+  ]
+
+  /**
    * Status pages is a collection of error code range and a callback
    * to return the HTML contents to send as a response.
    */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
+    '403': (_, ctx) =>
+      ctx.inertia.render('errors/forbidden', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      }),
     '404': (_, ctx) =>
       ctx.inertia.render('errors/not_found', {
         ...pageMessages(ctx.i18n, 'errors'),
@@ -34,19 +67,216 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       }),
   }
 
+  private hasTranslation(ctx: HttpContext, key: string): boolean {
+    return ctx.i18n.hasMessage(key) || ctx.i18n.hasFallbackMessage(key)
+  }
+
+  private translated(ctx: HttpContext, key: string, fallback: string): string {
+    if (this.hasTranslation(ctx, key)) {
+      return ctx.i18n.t(key)
+    }
+    return fallback
+  }
+
+  private errorCode(error: unknown): string | undefined {
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+      const code = (error as { code?: unknown }).code
+      return typeof code === 'string' ? code : undefined
+    }
+    return undefined
+  }
+
+  private isInertiaRequest(ctx: HttpContext): boolean {
+    return Boolean(ctx.request.header('X-Inertia'))
+  }
+
+  private acceptsJson(ctx: HttpContext): boolean {
+    const accepted = ctx.request.accepts(['html', 'json', 'application/vnd.api+json'])
+    return accepted === 'json' || accepted === 'application/vnd.api+json'
+  }
+
   /**
    * The method is used for handling errors and returning
    * response to the client
    */
   async handle(error: unknown, ctx: HttpContext) {
+    /**
+     * Authorization denials (IAM-10) render the localized 403 page for
+     * Inertia/HTML requests. This runs before super.handle because the
+     * bouncer exception self-handles plain-text responses, which would
+     * bypass the status pages.
+     */
+    if (this.errorCode(error) === 'E_AUTHORIZATION_FAILURE') {
+      const message = this.translated(
+        ctx,
+        'errors.E_AUTHORIZATION_FAILURE',
+        'You are not allowed to access this page.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(403).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/forbidden', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(403).send(page)
+    }
+
+    /**
+     * Rate limit denials (IAM-20) redirect back with a translated flash
+     * error on Inertia/browser form submissions; API callers receive a
+     * 429 JSON response instead.
+     */
+    if (this.errorCode(error) === 'E_TOO_MANY_REQUESTS') {
+      const message = this.translated(
+        ctx,
+        'errors.E_TOO_MANY_REQUESTS',
+        'Too many attempts. Please wait a moment and try again.'
+      )
+
+      const throttle = error as {
+        headers?: Record<string, unknown>
+        getDefaultHeaders?: () => Record<string, unknown>
+      }
+      const headers = throttle.headers ?? throttle.getDefaultHeaders?.()
+      if (headers) {
+        for (const [name, value] of Object.entries(headers)) {
+          ctx.response.header(name, String(value))
+        }
+      }
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(429).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (
+      error instanceof RegistrationClosedException ||
+      error instanceof RegistrationWaitlistedException ||
+      error instanceof AccountSuspendedException
+    ) {
+      let message: string
+      if (error instanceof RegistrationClosedException) {
+        message =
+          error.reasonCode === 'auth.registration.closed' ||
+          !this.hasTranslation(ctx, error.reasonCode)
+            ? this.translated(ctx, 'auth.registration.closed', 'Registration is currently closed.')
+            : ctx.i18n.t(error.reasonCode)
+      } else if (error instanceof RegistrationWaitlistedException) {
+        message =
+          error.reasonCode === 'auth.registration.waitlisted' ||
+          !this.hasTranslation(ctx, error.reasonCode)
+            ? this.translated(
+                ctx,
+                'auth.registration.waitlisted',
+                'Registration requires approval before continuing.'
+              )
+            : ctx.i18n.t(error.reasonCode)
+      } else {
+        message = this.translated(ctx, 'auth.account.suspended', 'This account has been suspended.')
+      }
+
+      if (ctx.session) {
+        ctx.session.flash('error', message)
+      }
+      return ctx.response.redirect().toRoute('session.create')
+    }
+
+    if (
+      error instanceof AgeConfirmationRequiredException ||
+      error instanceof TermsAcceptanceRequiredException
+    ) {
+      const message =
+        error instanceof AgeConfirmationRequiredException
+          ? this.translated(
+              ctx,
+              'auth.signup.ageRequired',
+              'You must confirm that you meet the minimum age to create an account.'
+            )
+          : this.translated(
+              ctx,
+              'auth.signup.termsRequired',
+              'You must accept the current terms before continuing.'
+            )
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidAuthTokenException) {
+      const message = this.translated(
+        ctx,
+        'auth.verifyEmail.invalidLink',
+        'This verification link is invalid or has expired.'
+      )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    if (error instanceof EmailNotVerifiedException) {
+      const message = this.translated(
+        ctx,
+        'auth.verifyEmail.required',
+        'Please verify your email address to continue.'
+      )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    if (error instanceof ReauthRequiredException) {
+      const message = this.translated(
+        ctx,
+        'auth.reauth.required',
+        'Please confirm your password to continue.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(423).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof EmailAlreadyRegisteredException) {
+      const message = this.translated(
+        ctx,
+        'auth.signup.emailAlreadyRegistered',
+        'An account with this email already exists.'
+      )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof MailNotConfiguredException) {
+      // EML-09: mail-dependent flows do not exist without configured mail,
+      // so they answer with the localized 404 page (like password reset).
+      const message = this.translated(
+        ctx,
+        'errors.pages.not_found.message',
+        'The page you are looking for does not exist.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
     return super.handle(error, ctx)
   }
 
   /**
-   * The method is used to report error to the logging service or
-   * the a third party error monitoring service.
-   *
-   * @note You should not attempt to send a response from this method.
+   * The method is used for handling errors and returning
+   * response to the client
    */
   async report(error: unknown, ctx: HttpContext) {
     return super.report(error, ctx)

@@ -1,0 +1,60 @@
+import { Link } from '@adonisjs/inertia/react'
+import { usePage } from '@inertiajs/react'
+import { LayoutDashboard, Settings, ShieldCheck } from 'lucide-react'
+import { buttonVariants } from '~/components/ui/button'
+import { useTranslation } from '~/hooks/use_translation'
+import { cn } from '~/lib/utils'
+
+function isActive(url: string, path: string): boolean {
+  const pathname = url.split('?')[0]
+  return pathname === path || pathname.startsWith(`${path}/`)
+}
+
+export default function BottomBar() {
+  const { t } = useTranslation()
+  const page = usePage()
+  const manageInstance = page.props.can?.manageInstance === true
+  const url = page.url ?? ''
+
+  const linkClassName = (active: boolean) =>
+    cn(
+      buttonVariants({ variant: 'ghost', size: 'icon' }),
+      'size-11 rounded-full',
+      active && 'bg-brand-soft text-brand shadow-elevation-1'
+    )
+
+  return (
+    <nav
+      data-slot="bottom-bar"
+      aria-label={t('common.nav.primary')}
+      className="glass-regular fixed inset-x-4 bottom-4 z-20 flex items-center justify-around rounded-pill px-2 py-1.5 md:hidden"
+    >
+      <Link
+        route="dashboard"
+        aria-label={t('common.nav.dashboard')}
+        aria-current={isActive(url, '/dashboard') ? 'page' : undefined}
+        className={linkClassName(isActive(url, '/dashboard'))}
+      >
+        <LayoutDashboard aria-hidden="true" />
+      </Link>
+      <Link
+        route="settings.account.show"
+        aria-label={t('common.nav.settings')}
+        aria-current={isActive(url, '/settings/account') ? 'page' : undefined}
+        className={linkClassName(isActive(url, '/settings/account'))}
+      >
+        <Settings aria-hidden="true" />
+      </Link>
+      {manageInstance ? (
+        <Link
+          route="admin.instance.show"
+          aria-label={t('common.nav.admin')}
+          aria-current={isActive(url, '/admin/instance') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/admin/instance'))}
+        >
+          <ShieldCheck aria-hidden="true" />
+        </Link>
+      ) : null}
+    </nav>
+  )
+}

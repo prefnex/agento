@@ -8,7 +8,13 @@ import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import PasswordInput from '~/components/auth/password_input'
 import { useTranslation } from '~/hooks/use_translation'
 
-export default function Login() {
+export default function Login({
+  registrationOpen = true,
+  mailConfigured = false,
+}: {
+  registrationOpen?: boolean
+  mailConfigured?: boolean
+}) {
   const { t } = useTranslation()
 
   return (
@@ -52,6 +58,17 @@ export default function Login() {
               {errors.password && <FieldError id="password-error">{errors.password}</FieldError>}
             </Field>
 
+            {mailConfigured ? (
+              <div className="flex justify-end">
+                <Link
+                  route="password_reset.forgot"
+                  className="text-sm font-medium text-brand hover:underline"
+                >
+                  {t('auth.login.forgotPassword')}
+                </Link>
+              </div>
+            ) : null}
+
             <Button
               type="submit"
               size="lg"
@@ -72,12 +89,14 @@ export default function Login() {
         )}
       </Form>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        {t('auth.login.noAccount')}{' '}
-        <Link route="new_account.create" className="font-medium text-brand hover:underline">
-          {t('auth.login.createAccount')}
-        </Link>
-      </p>
+      {registrationOpen ? (
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          {t('auth.login.noAccount')}{' '}
+          <Link route="new_account.create" className="font-medium text-brand hover:underline">
+            {t('auth.login.createAccount')}
+          </Link>
+        </p>
+      ) : null}
     </>
   )
 }

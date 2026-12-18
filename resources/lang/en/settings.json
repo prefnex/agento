@@ -1,0 +1,53 @@
+{
+  "title": "Settings",
+  "saved": "Settings saved.",
+  "nav": {
+    "account": "Account",
+    "security": "Security"
+  },
+  "security": {
+    "title": "Security",
+    "passwordChanged": "Your password has been changed.",
+    "password": {
+      "title": "Password",
+      "currentPassword": {
+        "label": "Current password"
+      },
+      "submit": "Change password",
+      "submitting": "Changing…"
+    },
+    "reauthPrompt": "For your security, confirm your password before changing it.",
+    "reauthButton": "Confirm password"
+  },
+  "account": {
+    "emailChangeRequested": "We sent a confirmation link to your new email address.",
+    "emailChanged": "Your email address has been changed.",
+    "emailChangeInvalidLink": "This email change link is invalid or has expired.",
+    "emailReauthPrompt": "For your security, confirm your password before changing your email address.",
+    "email": {
+      "title": "Email address",
+      "newEmail": {
+        "label": "New email"
+      },
+      "submit": "Request email change",
+      "submitting": "Sending…",
+      "hint": "We will email a confirmation link to the new address and a warning to your current address."
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "fullName": {
+      "label": "Full name"
+    },
+    "email": {
+      "label": "Email"
+    },
+    "locale": {
+      "label": "Language"
+    },
+    "timezone": {
+      "label": "Time zone"
+    },
+    "save": "Save changes"
+  }
+}

@@ -12,6 +12,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import env from '#start/env'
 import UserRecipientService from '#services/account/user_recipient_service'
 import OutboxService from '#services/queue/outbox_service'
+import GeneralSettingsService from '#services/settings/general_settings_service'
 import MailSettingsService, {
   type ResolvedMailSettings,
 } from '#services/settings/mail_settings_service'
@@ -79,7 +80,8 @@ export default class MailService {
   constructor(
     private mailSettingsService: MailSettingsService,
     private outboxService: OutboxService,
-    private userRecipientService: UserRecipientService
+    private userRecipientService: UserRecipientService,
+    private generalSettingsService: GeneralSettingsService
   ) {}
 
   setTransportFactoryForTesting(
@@ -209,7 +211,12 @@ export default class MailService {
     const dir: 'rtl' | 'ltr' = resolvedLocale === 'ar' ? 'rtl' : 'ltr'
     const i18n = i18nManager.locale(resolvedLocale)
 
-    const productName = i18n.t('common.product.name')
+    let productName = i18n.t('common.product.name')
+    try {
+      productName = await this.generalSettingsService.getProductName()
+    } catch {
+      productName = i18n.t('common.product.name')
+    }
     const templateParams = {
       productName,
       ...formatLocalizedParams(input.params, resolvedLocale, resolvedTimezone),
@@ -218,11 +225,20 @@ export default class MailService {
     const subject = i18n.t(`emails.${input.messageKey}.subject`, templateParams)
     const heading = i18n.t(`emails.${input.messageKey}.heading`, templateParams)
     const body = i18n.t(`emails.${input.messageKey}.body`, templateParams)
-    const actionLabel = i18n.t('emails.layout.dashboardAction', templateParams)
+    const messageActionKey = `emails.${input.messageKey}.action`
+    const actionLabel =
+      i18n.hasMessage(messageActionKey) || i18n.hasFallbackMessage(messageActionKey)
+        ? i18n.t(messageActionKey, templateParams)
+        : i18n.t('emails.layout.dashboardAction', templateParams)
     const footerNotice = i18n.t('emails.layout.securityNotice', templateParams)
     const baseUrl = env.get('APP_URL').replace(/\/$/, '')
     const actionPath = input.actionPath ?? '/dashboard'
-    const actionUrl = `${baseUrl}${actionPath.startsWith('/') ? actionPath : `/${actionPath}`}`
+    const providedActionUrl =
+      typeof input.params?.actionUrl === 'string' && input.params.actionUrl.length > 0
+        ? input.params.actionUrl
+        : null
+    const actionUrl =
+      providedActionUrl ?? `${baseUrl}${actionPath.startsWith('/') ? actionPath : `/${actionPath}`}`
 
     const compose: MessageComposeCallback = (message) => {
       message

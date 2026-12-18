@@ -7,8 +7,16 @@
     "name": "Agento"
   },
   "actions": {
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "close": "إغلاق"
   },
+  "nav": {
+    "primary": "التنقل الرئيسي",
+    "dashboard": "لوحة التحكم",
+    "settings": "الإعدادات",
+    "admin": "الإدارة"
+  },
+  "breadcrumb": "مسار التنقل",
   "theme": {
     "light": "فاتح",
     "dark": "غامق",

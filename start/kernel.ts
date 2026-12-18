@@ -41,6 +41,7 @@ router.use([
   () => import('@adonisjs/shield/shield_middleware'),
   () => import('@adonisjs/auth/initialize_auth_middleware'),
   () => import('#middleware/silent_auth_middleware'),
+  () => import('#middleware/initialize_bouncer_middleware'),
 ])
 
 /**
@@ -50,4 +51,7 @@ router.use([
 export const middleware = router.named({
   guest: () => import('#middleware/guest_middleware'),
   auth: () => import('#middleware/auth_middleware'),
+  admin: () => import('#middleware/require_admin_middleware'),
+  requireTerms: () => import('#middleware/require_terms_acceptance_middleware'),
+  verifiedEmail: () => import('#middleware/require_verified_email_middleware'),
 })

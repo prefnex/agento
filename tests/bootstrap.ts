@@ -11,6 +11,7 @@ import { sessionBrowserClient } from '@adonisjs/session/plugins/browser_client'
 import { shieldApiClient } from '@adonisjs/shield/plugins/api_client'
 import { authApiClient } from '@adonisjs/auth/plugins/api_client'
 import { sessionApiClient } from '@adonisjs/session/plugins/api_client'
+import limiter from '@adonisjs/limiter/services/main'
 import { inertiaApiClient } from '@adonisjs/inertia/plugins/api_client'
 
 /**
@@ -44,7 +45,13 @@ export const plugins: Config['plugins'] = [
  */
 export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
   setup: [() => testUtils.db().migrate()],
-  teardown: [],
+  teardown: [
+    async () => {
+      // Rate-limit counters live in Redis (IAM-20); never leak them into a
+      // following test run.
+      await limiter.clear()
+    },
+  ],
 }
 
 /**
@@ -53,6 +60,19 @@ export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
  */
 export const configureSuite: Config['configureSuite'] = (suite) => {
   if (['browser', 'functional', 'e2e'].includes(suite.name)) {
-    return suite.setup(() => testUtils.httpServer().start())
+    suite.setup(() => testUtils.httpServer().start())
+
+    // Functional tests all share one IP, so limiter counters must not leak
+    // across tests (the signup/login limiters are keyed by IP). Grouped
+    // tests are tapped via onGroup; suite.onTest only sees ungrouped tests.
+    const clearLimiter = async () => {
+      await limiter.clear()
+    }
+    suite.onGroup((group) => {
+      group.each.setup(clearLimiter)
+    })
+    suite.onTest((test) => {
+      test.setup(clearLimiter)
+    })
   }
 }

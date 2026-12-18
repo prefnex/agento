@@ -10,9 +10,7 @@
     </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title data-inertia>
-      Agento
-    </title>
+    <title data-inertia>{{ productName || 'Agento' }}</title>
 
     @viteReactRefresh()
     @vite(['inertia/app.tsx'])

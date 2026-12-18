@@ -6,6 +6,14 @@ export interface ApiDefinition {
   locale: {
     store: typeof routes['locale.store']
   }
+  emailVerification: {
+    notice: typeof routes['email_verification.notice']
+    confirm: typeof routes['email_verification.confirm']
+    resend: typeof routes['email_verification.resend']
+  }
+  emailChange: {
+    confirm: typeof routes['email_change.confirm']
+  }
   newAccount: {
     create: typeof routes['new_account.create']
     store: typeof routes['new_account.store']
@@ -15,5 +23,53 @@ export interface ApiDefinition {
     store: typeof routes['session.store']
     destroy: typeof routes['session.destroy']
   }
+  passwordReset: {
+    forgot: typeof routes['password_reset.forgot']
+    send: typeof routes['password_reset.send']
+    edit: typeof routes['password_reset.edit']
+    update: typeof routes['password_reset.update']
+  }
   dashboard: typeof routes['dashboard']
+  terms: {
+    accept: {
+      show: typeof routes['terms.accept.show']
+      store: typeof routes['terms.accept.store']
+    }
+  }
+  settings: {
+    account: {
+      show: typeof routes['settings.account.show']
+      update: typeof routes['settings.account.update']
+      email: {
+        request: typeof routes['settings.account.email.request']
+      }
+    }
+    reauth: {
+      store: typeof routes['settings.reauth.store']
+    }
+    security: {
+      show: typeof routes['settings.security.show']
+      password: {
+        update: typeof routes['settings.security.password.update']
+      }
+    }
+  }
+  admin: typeof routes['admin'] & {
+    instance: {
+      show: typeof routes['admin.instance.show']
+      general: {
+        update: typeof routes['admin.instance.general.update']
+      }
+      registration: {
+        update: typeof routes['admin.instance.registration.update']
+      }
+      legal: {
+        update: typeof routes['admin.instance.legal.update']
+      }
+      mail: {
+        update: typeof routes['admin.instance.mail.update']
+        test: typeof routes['admin.instance.mail.test']
+      }
+    }
+  }
 }

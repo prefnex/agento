@@ -36,6 +36,25 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AuthTokenSchema extends BaseModel {
+  static $columns = ['expiresAt', 'id', 'newEmail', 'purpose', 'tokenHash', 'usedAt', 'userId'] as const
+  $columns = AuthTokenSchema.$columns
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare newEmail: string | null
+  @column()
+  declare purpose: string
+  @column()
+  declare tokenHash: Buffer
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns
@@ -68,19 +87,48 @@ export class OutboxSchema extends BaseModel {
   declare userId: string | null
 }
 
+export class TermsAcceptanceSchema extends BaseModel {
+  static $columns = ['acceptedAt', 'id', 'termsVersion', 'userId'] as const
+  $columns = TermsAcceptanceSchema.$columns
+  @column.dateTime()
+  declare acceptedAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare termsVersion: string
+  @column()
+  declare userId: string
+}
+
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'updatedAt'] as const
+  static $columns = ['closedAt', 'createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'locale', 'password', 'pausedUntil', 'purgeAfter', 'role', 'status', 'timezone', 'updatedAt'] as const
   $columns = UserSchema.$columns
+  @column.dateTime()
+  declare closedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
   declare email: string
+  @column.dateTime()
+  declare emailVerifiedAt: DateTime | null
   @column()
   declare fullName: string | null
   @column({ isPrimary: true })
   declare id: string
+  @column()
+  declare locale: string
   @column({ serializeAs: null })
   declare password: string
+  @column.dateTime()
+  declare pausedUntil: DateTime | null
+  @column.dateTime()
+  declare purgeAfter: DateTime | null
+  @column()
+  declare role: string
+  @column()
+  declare status: string
+  @column()
+  declare timezone: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
