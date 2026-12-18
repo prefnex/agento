@@ -1,0 +1,23 @@
+{
+  "title": "Settings",
+  "saved": "Settings saved.",
+  "nav": {
+    "account": "Account"
+  },
+  "profile": {
+    "title": "Profile",
+    "fullName": {
+      "label": "Full name"
+    },
+    "email": {
+      "label": "Email"
+    },
+    "locale": {
+      "label": "Language"
+    },
+    "timezone": {
+      "label": "Time zone"
+    },
+    "save": "Save changes"
+  }
+}

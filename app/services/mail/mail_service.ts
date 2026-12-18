@@ -12,6 +12,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import env from '#start/env'
 import UserRecipientService from '#services/account/user_recipient_service'
 import OutboxService from '#services/queue/outbox_service'
+import GeneralSettingsService from '#services/settings/general_settings_service'
 import MailSettingsService, {
   type ResolvedMailSettings,
 } from '#services/settings/mail_settings_service'
@@ -79,7 +80,8 @@ export default class MailService {
   constructor(
     private mailSettingsService: MailSettingsService,
     private outboxService: OutboxService,
-    private userRecipientService: UserRecipientService
+    private userRecipientService: UserRecipientService,
+    private generalSettingsService: GeneralSettingsService
   ) {}
 
   setTransportFactoryForTesting(
@@ -209,7 +211,12 @@ export default class MailService {
     const dir: 'rtl' | 'ltr' = resolvedLocale === 'ar' ? 'rtl' : 'ltr'
     const i18n = i18nManager.locale(resolvedLocale)
 
-    const productName = i18n.t('common.product.name')
+    let productName = i18n.t('common.product.name')
+    try {
+      productName = await this.generalSettingsService.getProductName()
+    } catch {
+      productName = i18n.t('common.product.name')
+    }
     const templateParams = {
       productName,
       ...formatLocalizedParams(input.params, resolvedLocale, resolvedTimezone),

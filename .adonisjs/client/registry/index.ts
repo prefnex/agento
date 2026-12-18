@@ -68,11 +68,59 @@ const routes = {
     tokens: [[0,"logout"]],
     types: placeholder as Registry['session.destroy']['types'],
   },
+  'settings.account.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/account',
+    tokens: [[0,"settings"],[0,"account"]],
+    types: placeholder as Registry['settings.account.show']['types'],
+  },
+  'settings.account.update': {
+    methods: ["PATCH"],
+    pattern: '/settings/account',
+    tokens: [[0,"settings"],[0,"account"]],
+    types: placeholder as Registry['settings.account.update']['types'],
+  },
   'admin': {
     methods: ["GET","HEAD"],
     pattern: '/admin',
     tokens: [[0,"admin"]],
     types: placeholder as Registry['admin']['types'],
+  },
+  'admin.instance.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/instance',
+    tokens: [[0,"admin"],[0,"instance"]],
+    types: placeholder as Registry['admin.instance.show']['types'],
+  },
+  'admin.instance.general.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/general',
+    tokens: [[0,"admin"],[0,"instance"],[0,"general"]],
+    types: placeholder as Registry['admin.instance.general.update']['types'],
+  },
+  'admin.instance.registration.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/registration',
+    tokens: [[0,"admin"],[0,"instance"],[0,"registration"]],
+    types: placeholder as Registry['admin.instance.registration.update']['types'],
+  },
+  'admin.instance.legal.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/legal',
+    tokens: [[0,"admin"],[0,"instance"],[0,"legal"]],
+    types: placeholder as Registry['admin.instance.legal.update']['types'],
+  },
+  'admin.instance.mail.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/mail',
+    tokens: [[0,"admin"],[0,"instance"],[0,"mail"]],
+    types: placeholder as Registry['admin.instance.mail.update']['types'],
+  },
+  'admin.instance.mail.test': {
+    methods: ["POST"],
+    pattern: '/admin/instance/mail/test',
+    tokens: [[0,"admin"],[0,"instance"],[0,"mail"],[0,"test"]],
+    types: placeholder as Registry['admin.instance.mail.test']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

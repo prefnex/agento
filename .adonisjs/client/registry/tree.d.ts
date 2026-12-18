@@ -22,5 +22,28 @@ export interface ApiDefinition {
       store: typeof routes['terms.accept.store']
     }
   }
-  admin: typeof routes['admin']
+  settings: {
+    account: {
+      show: typeof routes['settings.account.show']
+      update: typeof routes['settings.account.update']
+    }
+  }
+  admin: typeof routes['admin'] & {
+    instance: {
+      show: typeof routes['admin.instance.show']
+      general: {
+        update: typeof routes['admin.instance.general.update']
+      }
+      registration: {
+        update: typeof routes['admin.instance.registration.update']
+      }
+      legal: {
+        update: typeof routes['admin.instance.legal.update']
+      }
+      mail: {
+        update: typeof routes['admin.instance.mail.update']
+        test: typeof routes['admin.instance.mail.test']
+      }
+    }
+  }
 }

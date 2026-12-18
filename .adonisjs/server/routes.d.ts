@@ -14,7 +14,15 @@ export type ScannedRoutes = {
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+    'settings.account.show': { paramsTuple?: []; params?: {} }
+    'settings.account.update': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
+    'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'admin.instance.general.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -22,7 +30,9 @@ export type ScannedRoutes = {
     'session.create': { paramsTuple?: []; params?: {} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
+    'settings.account.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
+    'admin.instance.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -30,7 +40,9 @@ export type ScannedRoutes = {
     'session.create': { paramsTuple?: []; params?: {} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
+    'settings.account.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
+    'admin.instance.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'locale.store': { paramsTuple?: []; params?: {} }
@@ -38,6 +50,14 @@ export type ScannedRoutes = {
     'session.store': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+    'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+  }
+  PATCH: {
+    'settings.account.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.general.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

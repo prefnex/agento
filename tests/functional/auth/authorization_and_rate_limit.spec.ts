@@ -224,9 +224,17 @@ test.group('Authorization and rate limiting (K016)', (group) => {
       'You do not have permission to view this page.'
     )
 
-    const allowed = await client.get('/admin').withSession({ auth_web: adminUser.id }).withInertia()
+    // K017: /admin redirects to the instance settings screen.
+    const redirect = await client.get('/admin').withSession({ auth_web: adminUser.id }).redirects(0)
+    redirect.assertStatus(302)
+    redirect.assertHeader('location', '/admin/instance')
+
+    const allowed = await client
+      .get('/admin/instance')
+      .withSession({ auth_web: adminUser.id })
+      .withInertia()
     allowed.assertStatus(200)
-    allowed.assertInertiaComponent('dashboard')
+    allowed.assertInertiaComponent('admin/instance')
 
     const suspendedDenied = await client
       .get('/admin')

@@ -1,0 +1,101 @@
+{
+  "title": "Instance settings",
+  "subtitle": "Manage how this instance behaves for everyone.",
+  "saved": "Settings saved.",
+  "nav": {
+    "title": "Administration",
+    "instanceSettings": "Instance settings"
+  },
+  "breadcrumb": {
+    "admin": "Admin",
+    "instance": "Instance settings"
+  },
+  "mailNotConfigured": "System mail is not configured yet. Password resets and other account emails cannot be sent until mail settings are saved below.",
+  "general": {
+    "title": "General",
+    "productName": {
+      "label": "Product name",
+      "hint": "Shown across the instance, for example in emails and page titles."
+    },
+    "save": "Save general settings"
+  },
+  "registration": {
+    "title": "Registration",
+    "open": {
+      "label": "Open public registration",
+      "hint": "When closed, only the first account can be created."
+    },
+    "save": "Save registration settings"
+  },
+  "legal": {
+    "title": "Legal & age",
+    "minimumAge": {
+      "label": "Minimum age"
+    },
+    "requireTerms": {
+      "label": "Require terms acceptance",
+      "hint": "When enabled, users must accept the current terms version."
+    },
+    "termsVersion": {
+      "label": "Terms version"
+    },
+    "termsUrl": {
+      "label": "Terms URL"
+    },
+    "privacyUrl": {
+      "label": "Privacy URL"
+    },
+    "changeSummaryAr": {
+      "label": "Change summary (Arabic)"
+    },
+    "changeSummaryEn": {
+      "label": "Change summary (English)"
+    },
+    "save": "Save legal settings"
+  },
+  "mail": {
+    "title": "System mail",
+    "envNotice": "Mail is managed by environment variables, so these settings are read-only here. Remove the environment overrides to edit them in the dashboard.",
+    "transport": {
+      "label": "Transport",
+      "smtp": "SMTP",
+      "resend": "Resend",
+      "brevo": "Brevo"
+    },
+    "host": {
+      "label": "Host"
+    },
+    "port": {
+      "label": "Port"
+    },
+    "secure": {
+      "label": "Use a secure connection"
+    },
+    "user": {
+      "label": "Username"
+    },
+    "secret": {
+      "label": "Password or API key",
+      "placeholder": "Enter a new secret",
+      "keptPlaceholder": "Leave blank to keep the current secret"
+    },
+    "fromName": {
+      "label": "From name"
+    },
+    "fromAddress": {
+      "label": "From address"
+    },
+    "baseUrl": {
+      "label": "Provider base URL"
+    },
+    "save": "Save mail settings",
+    "test": {
+      "title": "Send test email",
+      "toAddress": {
+        "label": "Recipient address"
+      },
+      "submit": "Send test email",
+      "sent": "Test email sent."
+    }
+  }
+}

@@ -1,0 +1,122 @@
+import vine from '@vinejs/vine'
+import { MAIL_TRANSPORTS } from '#validators/settings/mail_settings_validator'
+
+export const generalSettingsValidator = vine.create({
+  productName: vine.string().trim().minLength(1).maxLength(64),
+})
+
+export const registrationSettingsValidator = vine.create({
+  open: vine.boolean(),
+})
+
+export const testMailValidator = vine.create({
+  toAddress: vine.string().trim().email().maxLength(254),
+})
+
+/**
+ * Form rules shared by the admin screens: HTML forms submit every field,
+ * so optional inputs arrive as empty strings. Empty values are allowed
+ * here and normalized away by `.transform()` so the domain validators in
+ * the services still see clean `null` / `undefined` values.
+ */
+const emptyOrUrlRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return
+    }
+    try {
+      const url = new URL(value.trim())
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new Error('Unsupported protocol')
+      }
+    } catch {
+      field.report('The {{ field }} field must be a valid URL', 'url', field)
+    }
+  },
+  { name: 'emptyOrUrl' }
+)
+
+const emptyOrPortRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return
+    }
+    const port = Number(value.trim())
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      field.report('The port field must be between 1 and 65535', 'emptyOrPort', field)
+    }
+  },
+  { name: 'emptyOrPort' }
+)
+
+const optionalUrlField = () =>
+  vine
+    .string()
+    .trim()
+    .maxLength(2048)
+    .use(emptyOrUrlRule())
+    .nullable()
+    .optional()
+    .transform((value) => value || null)
+
+const optionalTextField = (maxLength: number) =>
+  vine
+    .string()
+    .trim()
+    .maxLength(maxLength)
+    .optional()
+    .transform((value) => (value ? value : undefined))
+
+/**
+ * Request shape for the legal settings form (flat change-summary fields).
+ * The controller maps it to the nested domain shape validated again by
+ * `LegalSettingsService` with `legalSettingsValidator`.
+ */
+export const legalSettingsFormValidator = vine.create({
+  minimumAge: vine.number().withoutDecimals().min(1).max(120),
+  requireTerms: vine.boolean(),
+  termsVersion: vine
+    .string()
+    .trim()
+    .maxLength(255)
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+  termsUrl: optionalUrlField(),
+  privacyUrl: optionalUrlField(),
+  changeSummaryAr: optionalTextField(1000),
+  changeSummaryEn: optionalTextField(1000),
+})
+
+/**
+ * Request shape for the mail settings form. The controller passes the
+ * validated payload to `MailSettingsService.save`, which re-validates it
+ * with `mailSettingsValidator` (including the SMTP host requirement).
+ */
+export const mailSettingsFormValidator = vine.create({
+  transport: vine.enum(MAIL_TRANSPORTS),
+  fromName: vine.string().trim().minLength(1).maxLength(120),
+  fromAddress: vine.string().trim().email().maxLength(254),
+  host: optionalTextField(255),
+  port: vine
+    .string()
+    .trim()
+    .maxLength(5)
+    .use(emptyOrPortRule())
+    .optional()
+    .transform((value) => (value ? Number(value) : undefined)),
+  secure: vine.boolean().optional(),
+  user: optionalTextField(255),
+  baseUrl: vine
+    .string()
+    .trim()
+    .maxLength(2048)
+    .use(emptyOrUrlRule())
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  secret: vine
+    .string()
+    .maxLength(2048)
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+})

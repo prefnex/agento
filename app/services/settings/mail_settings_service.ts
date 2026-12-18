@@ -102,9 +102,19 @@ export default class MailSettingsService {
   }
 
   /**
+   * Public read used by admin controllers: the same secret-free shape as
+   * `getSettings()` (EML-10, WEB-52). Kept as the named entry point for
+   * read-only callers so the write-only secret rule stays obvious.
+   */
+  async readPublic(): Promise<PublicMailSettings> {
+    return this.getSettings()
+  }
+
+  /**
    * Public read operation for admin/status callers: never exposes the password
    * or API key (EML-10).
    */
+
   async getSettings(): Promise<PublicMailSettings> {
     const resolved = await this.resolveForSend()
     if (!resolved) {

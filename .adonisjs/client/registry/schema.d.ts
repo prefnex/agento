@@ -138,6 +138,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/session_controller').default['destroy']>>>
     }
   }
+  'settings.account.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/account'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['show']>>>
+    }
+  }
+  'settings.account.update': {
+    methods: ["PATCH"]
+    pattern: '/settings/account'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/user').updateProfileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/user').updateProfileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'admin': {
     methods: ["GET","HEAD"]
     pattern: '/admin'
@@ -149,6 +175,84 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_controller').default['index']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_controller').default['index']>>>
+    }
+  }
+  'admin.instance.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/instance'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['show']>>>
+    }
+  }
+  'admin.instance.general.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/general'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').generalSettingsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').generalSettingsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateGeneral']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateGeneral']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateGeneral']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.registration.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/registration'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').registrationSettingsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').registrationSettingsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateRegistration']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateRegistration']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateRegistration']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.legal.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/legal'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').legalSettingsFormValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').legalSettingsFormValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLegal']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLegal']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLegal']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.mail.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/mail'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').mailSettingsFormValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').mailSettingsFormValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateMail']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateMail']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateMail']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.mail.test': {
+    methods: ["POST"]
+    pattern: '/admin/instance/mail/test'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').testMailValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').testMailValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['sendTestMail']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['sendTestMail']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['sendTestMail']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

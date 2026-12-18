@@ -39,6 +39,47 @@ router
       .post('/terms/accept', [controllers.account.TermsAcceptance, 'store'])
       .as('terms.accept.store')
     router.post('logout', [controllers.Session, 'destroy'])
+    router
+      .get('/settings/account', [controllers.settings.AccountSettings, 'show'])
+      .as('settings.account.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/account', [controllers.settings.AccountSettings, 'update'])
+      .as('settings.account.update')
+      .use(middleware.requireTerms())
     router.get('/admin', [controllers.Admin, 'index']).as('admin').use(middleware.admin())
+    router
+      .get('/admin/instance', [controllers.admin.InstanceSettings, 'show'])
+      .as('admin.instance.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/general', [controllers.admin.InstanceSettings, 'updateGeneral'])
+      .as('admin.instance.general.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/registration', [
+        controllers.admin.InstanceSettings,
+        'updateRegistration',
+      ])
+      .as('admin.instance.registration.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/legal', [controllers.admin.InstanceSettings, 'updateLegal'])
+      .as('admin.instance.legal.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/mail', [controllers.admin.InstanceSettings, 'updateMail'])
+      .as('admin.instance.mail.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/instance/mail/test', [controllers.admin.InstanceSettings, 'sendTestMail'])
+      .as('admin.instance.mail.test')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())

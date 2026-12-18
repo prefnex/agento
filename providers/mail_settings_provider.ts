@@ -4,6 +4,7 @@ import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import MailService from '#services/mail/mail_service'
 import OutboxService from '#services/queue/outbox_service'
+import GeneralSettingsService from '#services/settings/general_settings_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
 
 /**
@@ -25,7 +26,8 @@ export default class MailSettingsProvider {
       const settings = await resolver.make(MailSettingsService)
       const outbox = await resolver.make(OutboxService)
       const recipients = await resolver.make(UserRecipientService)
-      return new MailService(settings, outbox, recipients)
+      const generalSettings = await resolver.make(GeneralSettingsService)
+      return new MailService(settings, outbox, recipients, generalSettings)
     })
   }
 }

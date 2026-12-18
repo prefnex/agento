@@ -9,6 +9,19 @@ import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/rea
 
 const appName = import.meta.env.VITE_APP_NAME || 'Agento'
 
+/**
+ * The configured instance product name (OVR-04), kept in sync from the
+ * shared Inertia prop on every visit so document titles follow the
+ * instance setting instead of the build-time fallback.
+ */
+let currentProductName = appName
+
+function syncProductName(value: unknown): void {
+  if (typeof value === 'string' && value.trim()) {
+    currentProductName = value
+  }
+}
+
 type Direction = 'rtl' | 'ltr'
 
 function directionFrom(locale: string | undefined, direction: unknown): Direction {
@@ -38,7 +51,12 @@ function LocaleSync({
   const [state, setState] = useState({ locale: initialLocale, direction: initialDirection })
 
   useEffect(() => {
-    const syncFromPage = (rawProps: { locale?: unknown; direction?: unknown }) => {
+    const syncFromPage = (rawProps: {
+      locale?: unknown
+      direction?: unknown
+      productName?: unknown
+    }) => {
+      syncProductName(rawProps.productName)
       setState((prev) => {
         const locale =
           typeof rawProps.locale === 'string' && rawProps.locale ? rawProps.locale : prev.locale
@@ -47,10 +65,14 @@ function LocaleSync({
     }
 
     const offSuccess = router.on('success', (event) => {
-      syncFromPage(event.detail.page.props as { locale?: unknown; direction?: unknown })
+      syncFromPage(
+        event.detail.page.props as { locale?: unknown; direction?: unknown; productName?: unknown }
+      )
     })
     const offNavigate = router.on('navigate', (event) => {
-      syncFromPage(event.detail.page.props as { locale?: unknown; direction?: unknown })
+      syncFromPage(
+        event.detail.page.props as { locale?: unknown; direction?: unknown; productName?: unknown }
+      )
     })
 
     return () => {
@@ -68,7 +90,7 @@ function LocaleSync({
 }
 
 createInertiaApp({
-  title: (title) => (title ? `${title} - ${appName}` : appName),
+  title: (title) => (title ? `${title} - ${currentProductName}` : currentProductName),
   resolve: async (name) => {
     const page = await resolvePageComponent(
       `./pages/${name}.tsx`,
@@ -77,7 +99,12 @@ createInertiaApp({
     return page.default
   },
   setup({ el, App, props }) {
-    const initialProps = props.initialPage.props as { locale?: unknown; direction?: unknown }
+    const initialProps = props.initialPage.props as {
+      locale?: unknown
+      direction?: unknown
+      productName?: unknown
+    }
+    syncProductName(initialProps.productName)
     const initialLocale =
       typeof initialProps.locale === 'string' && initialProps.locale
         ? initialProps.locale

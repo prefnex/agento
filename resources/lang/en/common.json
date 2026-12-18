@@ -7,8 +7,16 @@
     "name": "Agento"
   },
   "actions": {
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "close": "Close"
   },
+  "nav": {
+    "primary": "Primary",
+    "dashboard": "Dashboard",
+    "settings": "Settings",
+    "admin": "Admin"
+  },
+  "breadcrumb": "Breadcrumb",
   "theme": {
     "light": "Light",
     "dark": "Dark",

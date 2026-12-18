@@ -8,6 +8,9 @@ export const controllers = {
     TermsAcceptance: () => import('#controllers/account/terms_acceptance_controller'),
   },
   Admin: () => import('#controllers/admin_controller'),
+  admin: {
+    InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
+  },
   Dashboard: () => import('#controllers/dashboard_controller'),
   Home: () => import('#controllers/home_controller'),
   locale: {
@@ -15,4 +18,7 @@ export const controllers = {
   },
   NewAccount: () => import('#controllers/new_account_controller'),
   Session: () => import('#controllers/session_controller'),
+  settings: {
+    AccountSettings: () => import('#controllers/settings/account_settings_controller'),
+  },
 }

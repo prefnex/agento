@@ -1,0 +1,566 @@
+import { useState } from 'react'
+import { Head } from '@inertiajs/react'
+import { Form } from '@adonisjs/inertia/react'
+import AdminLayout from '~/layouts/admin'
+import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
+import PageHeader from '~/components/common/page_header'
+import { Alert, AlertDescription } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '~/components/ui/select'
+import { Switch } from '~/components/ui/switch'
+import { Textarea } from '~/components/ui/textarea'
+import { useTranslation } from '~/hooks/use_translation'
+import type { Data } from '@generated/data'
+
+const MAIL_TRANSPORTS = ['smtp', 'resend', 'brevo'] as const
+
+export default function InstanceSettings({
+  general,
+  registration,
+  legal,
+  mail,
+}: Data.Settings.AdminInstanceSettings) {
+  const { t } = useTranslation()
+  const [registrationOpen, setRegistrationOpen] = useState(registration.open)
+  const [requireTerms, setRequireTerms] = useState(legal.requireTerms)
+  const mailValue = mail.configured ? mail : null
+  const [mailSecure, setMailSecure] = useState(mailValue?.secure ?? false)
+  const mailFromEnv = mail.configured && mail.source === 'env'
+
+  return (
+    <>
+      <Head title={t('admin.title')} />
+
+      <PageHeader title={t('admin.title')} />
+      <p className="text-sm text-muted-foreground">{t('admin.subtitle')}</p>
+
+      <div className="flex flex-col gap-8">
+        <Form route="admin.instance.general.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.general.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="productName">
+                        {t('admin.general.productName.label')}
+                      </FieldLabel>
+                      <Input
+                        id="productName"
+                        name="productName"
+                        type="text"
+                        dir="auto"
+                        defaultValue={general.productName}
+                        aria-invalid={allErrors.productName ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.productName ? 'productName-error' : 'productName-hint'
+                        }
+                      />
+                      <FieldDescription id="productName-hint">
+                        {t('admin.general.productName.hint')}
+                      </FieldDescription>
+                      {allErrors.productName && (
+                        <FieldError id="productName-error">{allErrors.productName}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.general.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.registration.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.registration.title')}>
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FieldLabel htmlFor="registrationOpen">
+                        {t('admin.registration.open.label')}
+                      </FieldLabel>
+                      <FieldDescription>{t('admin.registration.open.hint')}</FieldDescription>
+                      {allErrors.open && (
+                        <FieldError id="registrationOpen-error">{allErrors.open}</FieldError>
+                      )}
+                    </div>
+                    <input type="hidden" name="open" value={registrationOpen ? 'true' : 'false'} />
+                    <Switch
+                      id="registrationOpen"
+                      checked={registrationOpen}
+                      onCheckedChange={(checked) => setRegistrationOpen(checked)}
+                      aria-invalid={allErrors.open ? 'true' : 'false'}
+                      aria-describedby={allErrors.open ? 'registrationOpen-error' : undefined}
+                    />
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.registration.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.legal.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+            const summaryArError = allErrors['changeSummary.ar'] ?? allErrors.changeSummaryAr
+            const summaryEnError = allErrors['changeSummary.en'] ?? allErrors.changeSummaryEn
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.legal.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="minimumAge">
+                        {t('admin.legal.minimumAge.label')}
+                      </FieldLabel>
+                      <Input
+                        id="minimumAge"
+                        name="minimumAge"
+                        type="number"
+                        min={1}
+                        max={120}
+                        defaultValue={legal.minimumAge}
+                        aria-invalid={allErrors.minimumAge ? 'true' : 'false'}
+                        aria-describedby={allErrors.minimumAge ? 'minimumAge-error' : undefined}
+                      />
+                      {allErrors.minimumAge && (
+                        <FieldError id="minimumAge-error">{allErrors.minimumAge}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FieldLabel htmlFor="requireTerms">
+                        {t('admin.legal.requireTerms.label')}
+                      </FieldLabel>
+                      <FieldDescription>{t('admin.legal.requireTerms.hint')}</FieldDescription>
+                      {allErrors.requireTerms && (
+                        <FieldError id="requireTerms-error">{allErrors.requireTerms}</FieldError>
+                      )}
+                    </div>
+                    <input
+                      type="hidden"
+                      name="requireTerms"
+                      value={requireTerms ? 'true' : 'false'}
+                    />
+                    <Switch
+                      id="requireTerms"
+                      checked={requireTerms}
+                      onCheckedChange={(checked) => setRequireTerms(checked)}
+                      aria-invalid={allErrors.requireTerms ? 'true' : 'false'}
+                      aria-describedby={allErrors.requireTerms ? 'requireTerms-error' : undefined}
+                    />
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="termsVersion">
+                        {t('admin.legal.termsVersion.label')}
+                      </FieldLabel>
+                      <Input
+                        id="termsVersion"
+                        name="termsVersion"
+                        type="text"
+                        dir="ltr"
+                        defaultValue={legal.termsVersion ?? ''}
+                        aria-invalid={allErrors.termsVersion ? 'true' : 'false'}
+                        aria-describedby={allErrors.termsVersion ? 'termsVersion-error' : undefined}
+                      />
+                      {allErrors.termsVersion && (
+                        <FieldError id="termsVersion-error">{allErrors.termsVersion}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="termsUrl">{t('admin.legal.termsUrl.label')}</FieldLabel>
+                      <Input
+                        id="termsUrl"
+                        name="termsUrl"
+                        type="url"
+                        dir="ltr"
+                        placeholder="https://example.com/terms"
+                        defaultValue={legal.termsUrl ?? ''}
+                        aria-invalid={allErrors.termsUrl ? 'true' : 'false'}
+                        aria-describedby={allErrors.termsUrl ? 'termsUrl-error' : undefined}
+                      />
+                      {allErrors.termsUrl && (
+                        <FieldError id="termsUrl-error">{allErrors.termsUrl}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="privacyUrl">
+                        {t('admin.legal.privacyUrl.label')}
+                      </FieldLabel>
+                      <Input
+                        id="privacyUrl"
+                        name="privacyUrl"
+                        type="url"
+                        dir="ltr"
+                        placeholder="https://example.com/privacy"
+                        defaultValue={legal.privacyUrl ?? ''}
+                        aria-invalid={allErrors.privacyUrl ? 'true' : 'false'}
+                        aria-describedby={allErrors.privacyUrl ? 'privacyUrl-error' : undefined}
+                      />
+                      {allErrors.privacyUrl && (
+                        <FieldError id="privacyUrl-error">{allErrors.privacyUrl}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="changeSummaryAr">
+                        {t('admin.legal.changeSummaryAr.label')}
+                      </FieldLabel>
+                      <Textarea
+                        id="changeSummaryAr"
+                        name="changeSummaryAr"
+                        dir="auto"
+                        defaultValue={legal.changeSummary?.ar ?? ''}
+                        aria-invalid={summaryArError ? 'true' : 'false'}
+                        aria-describedby={summaryArError ? 'changeSummaryAr-error' : undefined}
+                      />
+                      {summaryArError && (
+                        <FieldError id="changeSummaryAr-error">{summaryArError}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="changeSummaryEn">
+                        {t('admin.legal.changeSummaryEn.label')}
+                      </FieldLabel>
+                      <Textarea
+                        id="changeSummaryEn"
+                        name="changeSummaryEn"
+                        dir="auto"
+                        defaultValue={legal.changeSummary?.en ?? ''}
+                        aria-invalid={summaryEnError ? 'true' : 'false'}
+                        aria-describedby={summaryEnError ? 'changeSummaryEn-error' : undefined}
+                      />
+                      {summaryEnError && (
+                        <FieldError id="changeSummaryEn-error">{summaryEnError}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.legal.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <div className="flex flex-col gap-4">
+          {mailFromEnv ? (
+            <Alert variant="info">
+              <AlertDescription>{t('admin.mail.envNotice')}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <Form route="admin.instance.mail.update">
+            {({ errors, processing }) => {
+              const allErrors = errors as Record<string, string>
+
+              return (
+                <div className="flex flex-col gap-4">
+                  <GroupedList title={t('admin.mail.title')}>
+                    <fieldset disabled={mailFromEnv} className="contents">
+                      <GroupedListRow>
+                        <Field>
+                          <FieldLabel htmlFor="mailTransport">
+                            {t('admin.mail.transport.label')}
+                          </FieldLabel>
+                          <Select
+                            name="transport"
+                            defaultValue={mailValue?.transport ?? 'smtp'}
+                            disabled={mailFromEnv}
+                            items={MAIL_TRANSPORTS.map((transport) => ({
+                              value: transport,
+                              label: t(`admin.mail.transport.${transport}`),
+                            }))}
+                          >
+                            <SelectTrigger
+                              id="mailTransport"
+                              disabled={mailFromEnv}
+                              aria-invalid={allErrors.transport ? 'true' : 'false'}
+                              aria-describedby={
+                                allErrors.transport ? 'mailTransport-error' : undefined
+                              }
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {MAIL_TRANSPORTS.map((transport) => (
+                                <SelectItem key={transport} value={transport}>
+                                  {t(`admin.mail.transport.${transport}`)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {allErrors.transport && (
+                            <FieldError id="mailTransport-error">{allErrors.transport}</FieldError>
+                          )}
+                        </Field>
+                      </GroupedListRow>
+
+                      <GroupedListRow>
+                        <div className="grid w-full gap-4 sm:grid-cols-2">
+                          <Field>
+                            <FieldLabel htmlFor="mailHost">{t('admin.mail.host.label')}</FieldLabel>
+                            <Input
+                              id="mailHost"
+                              name="host"
+                              type="text"
+                              dir="ltr"
+                              defaultValue={mailValue?.host ?? ''}
+                              aria-invalid={allErrors.host ? 'true' : 'false'}
+                              aria-describedby={allErrors.host ? 'mailHost-error' : undefined}
+                            />
+                            {allErrors.host && (
+                              <FieldError id="mailHost-error">{allErrors.host}</FieldError>
+                            )}
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor="mailPort">{t('admin.mail.port.label')}</FieldLabel>
+                            <Input
+                              id="mailPort"
+                              name="port"
+                              type="number"
+                              dir="ltr"
+                              min={1}
+                              max={65535}
+                              defaultValue={mailValue?.port ?? ''}
+                              aria-invalid={allErrors.port ? 'true' : 'false'}
+                              aria-describedby={allErrors.port ? 'mailPort-error' : undefined}
+                            />
+                            {allErrors.port && (
+                              <FieldError id="mailPort-error">{allErrors.port}</FieldError>
+                            )}
+                          </Field>
+                        </div>
+                      </GroupedListRow>
+
+                      <GroupedListRow>
+                        <FieldLabel htmlFor="mailSecure">{t('admin.mail.secure.label')}</FieldLabel>
+                        <input type="hidden" name="secure" value={mailSecure ? 'true' : 'false'} />
+                        <Switch
+                          id="mailSecure"
+                          checked={mailSecure}
+                          disabled={mailFromEnv}
+                          onCheckedChange={(checked) => setMailSecure(checked)}
+                          aria-invalid={allErrors.secure ? 'true' : 'false'}
+                          aria-describedby={allErrors.secure ? 'mailSecure-error' : undefined}
+                        />
+                      </GroupedListRow>
+
+                      <GroupedListRow>
+                        <Field>
+                          <FieldLabel htmlFor="mailUser">{t('admin.mail.user.label')}</FieldLabel>
+                          <Input
+                            id="mailUser"
+                            name="user"
+                            type="text"
+                            dir="auto"
+                            autoComplete="username"
+                            defaultValue={mailValue?.user ?? ''}
+                            aria-invalid={allErrors.user ? 'true' : 'false'}
+                            aria-describedby={allErrors.user ? 'mailUser-error' : undefined}
+                          />
+                          {allErrors.user && (
+                            <FieldError id="mailUser-error">{allErrors.user}</FieldError>
+                          )}
+                        </Field>
+                      </GroupedListRow>
+
+                      <GroupedListRow>
+                        <Field>
+                          <FieldLabel htmlFor="mailSecret">
+                            {t('admin.mail.secret.label')}
+                          </FieldLabel>
+                          <Input
+                            id="mailSecret"
+                            name="secret"
+                            type="password"
+                            dir="ltr"
+                            autoComplete="new-password"
+                            placeholder={
+                              mailValue?.hasSecret
+                                ? t('admin.mail.secret.keptPlaceholder')
+                                : t('admin.mail.secret.placeholder')
+                            }
+                            aria-invalid={allErrors.secret ? 'true' : 'false'}
+                            aria-describedby={allErrors.secret ? 'mailSecret-error' : undefined}
+                          />
+                          {allErrors.secret && (
+                            <FieldError id="mailSecret-error">{allErrors.secret}</FieldError>
+                          )}
+                        </Field>
+                      </GroupedListRow>
+
+                      <GroupedListRow>
+                        <div className="grid w-full gap-4 sm:grid-cols-2">
+                          <Field>
+                            <FieldLabel htmlFor="mailFromName">
+                              {t('admin.mail.fromName.label')}
+                            </FieldLabel>
+                            <Input
+                              id="mailFromName"
+                              name="fromName"
+                              type="text"
+                              dir="auto"
+                              defaultValue={mailValue?.fromName ?? ''}
+                              aria-invalid={allErrors.fromName ? 'true' : 'false'}
+                              aria-describedby={
+                                allErrors.fromName ? 'mailFromName-error' : undefined
+                              }
+                            />
+                            {allErrors.fromName && (
+                              <FieldError id="mailFromName-error">{allErrors.fromName}</FieldError>
+                            )}
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor="mailFromAddress">
+                              {t('admin.mail.fromAddress.label')}
+                            </FieldLabel>
+                            <Input
+                              id="mailFromAddress"
+                              name="fromAddress"
+                              type="email"
+                              dir="ltr"
+                              defaultValue={mailValue?.fromAddress ?? ''}
+                              aria-invalid={allErrors.fromAddress ? 'true' : 'false'}
+                              aria-describedby={
+                                allErrors.fromAddress ? 'mailFromAddress-error' : undefined
+                              }
+                            />
+                            {allErrors.fromAddress && (
+                              <FieldError id="mailFromAddress-error">
+                                {allErrors.fromAddress}
+                              </FieldError>
+                            )}
+                          </Field>
+                        </div>
+                      </GroupedListRow>
+
+                      <GroupedListRow>
+                        <Field>
+                          <FieldLabel htmlFor="mailBaseUrl">
+                            {t('admin.mail.baseUrl.label')}
+                          </FieldLabel>
+                          <Input
+                            id="mailBaseUrl"
+                            name="baseUrl"
+                            type="url"
+                            dir="ltr"
+                            defaultValue={mailValue?.baseUrl ?? ''}
+                            aria-invalid={allErrors.baseUrl ? 'true' : 'false'}
+                            aria-describedby={allErrors.baseUrl ? 'mailBaseUrl-error' : undefined}
+                          />
+                          {allErrors.baseUrl && (
+                            <FieldError id="mailBaseUrl-error">{allErrors.baseUrl}</FieldError>
+                          )}
+                        </Field>
+                      </GroupedListRow>
+                    </fieldset>
+                  </GroupedList>
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="submit"
+                      disabled={processing || mailFromEnv}
+                      aria-busy={processing}
+                    >
+                      {t('admin.mail.save')}
+                    </Button>
+                  </div>
+                </div>
+              )
+            }}
+          </Form>
+
+          <Form route="admin.instance.mail.test">
+            {({ errors, processing }) => {
+              const allErrors = errors as Record<string, string>
+
+              return (
+                <div className="flex flex-col gap-4">
+                  <GroupedList title={t('admin.mail.test.title')}>
+                    <GroupedListRow>
+                      <Field>
+                        <FieldLabel htmlFor="testToAddress">
+                          {t('admin.mail.test.toAddress.label')}
+                        </FieldLabel>
+                        <Input
+                          id="testToAddress"
+                          name="toAddress"
+                          type="email"
+                          dir="ltr"
+                          autoComplete="email"
+                          aria-invalid={allErrors.toAddress ? 'true' : 'false'}
+                          aria-describedby={allErrors.toAddress ? 'testToAddress-error' : undefined}
+                        />
+                        {allErrors.toAddress && (
+                          <FieldError id="testToAddress-error">{allErrors.toAddress}</FieldError>
+                        )}
+                      </Field>
+                    </GroupedListRow>
+                  </GroupedList>
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      disabled={processing}
+                      aria-busy={processing}
+                    >
+                      {t('admin.mail.test.submit')}
+                    </Button>
+                  </div>
+                </div>
+              )
+            }}
+          </Form>
+        </div>
+      </div>
+    </>
+  )
+}
+
+InstanceSettings.layout = [AdminLayout]
