@@ -51,10 +51,16 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 
     /**
      * `share()` does not know the page being rendered, so only the
-     * `common` messages are shared. A controller adds its own namespace
-     * with `pageMessages(ctx.i18n, namespace)` when it renders a page.
+     * `common` messages are shared by default. A controller adds its own
+     * namespace with `pageMessages(ctx.i18n, namespace)` when it renders
+     * a page. Authenticated responses additionally carry the `settings`
+     * and `auth` namespaces here (below, with `settingsData`): the
+     * Settings overlay panels and the reauth dialog can open over any
+     * host page whose controller never merges those namespaces, and
+     * `t()` falls back to this shared `messages` prop when the page's
+     * own `pageMessages` lacks a key.
      */
-    const messages = messagesForLocale(locale, 'common')
+    let messages = messagesForLocale(locale, 'common')
 
     /**
      * The instance product name (OVR-04) is read through the cached
@@ -141,6 +147,11 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
           security: await settings.securityData(sharedUser, session, passkeyRows),
           assistant: await settings.assistantData(sharedUser, locale, assistantProfile),
           appearance: await settings.appearanceData(sharedUser),
+        }
+        messages = {
+          ...messages,
+          ...messagesForLocale(locale, 'settings'),
+          ...messagesForLocale(locale, 'auth'),
         }
       } catch {
         settingsData = undefined

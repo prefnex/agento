@@ -83,6 +83,13 @@ test.group('Global settings overlay (K031)', (group) => {
     assert.isArray(page.inertiaProps.settingsData.security.devices)
     assert.equal(page.inertiaProps.settingsData.assistant.profile.assistantName, 'Assistant')
     assert.property(page.inertiaProps.settingsData.appearance, 'appearance')
+    // K033-R3 (live i18n defect): the shared `messages` prop must carry the
+    // settings + auth namespaces so panels opened in place localize on
+    // pages whose controller only merges its own namespace. Pre-fix this
+    // failed: share sent `common` only, so `settings.title` was absent.
+    assert.equal(page.inertiaProps.messages['settings.title'], 'Settings')
+    assert.equal(page.inertiaProps.messages['settings.nav.account'], 'Account')
+    assert.equal(page.inertiaProps.messages['auth.reauth.title'], 'Confirm your password')
   })
 
   test('K033 AC1/AC5: GET /admin/instance carries full settingsData in shared props', async ({
@@ -102,6 +109,11 @@ test.group('Global settings overlay (K031)', (group) => {
     assert.isArray(page.inertiaProps.settingsData.security.passkeys)
     assert.isArray(page.inertiaProps.settingsData.assistant.personalityPresets)
     assert.property(page.inertiaProps.settingsData.appearance, 'allow')
+    // K033-R3: same namespaces on admin pages, whose controller merges
+    // only `admin` into pageMessages.
+    assert.equal(page.inertiaProps.messages['settings.title'], 'Settings')
+    assert.equal(page.inertiaProps.messages['settings.nav.account'], 'Account')
+    assert.equal(page.inertiaProps.messages['auth.reauth.title'], 'Confirm your password')
   })
 
   test('K033 AC3: appearance PATCH opened from the admin host page redirects back to that host page with refreshed settingsData', async ({
