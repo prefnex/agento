@@ -194,10 +194,11 @@ export default function SettingsShell({
     <>
       {titleHead}
       <Dialog open={open} onOpenChange={onOpenChange}>
-        {/* bg-card!/backdrop-blur-none! override the shared DialogContent base glass surface so Settings stays solid (T106 UI-31 settings exception). */}
+        {/* K032: the panel surface is the shared DialogContent base glass-thick
+            (T106 UI-31 as amended); the flat dim backdrop from K028 stays. */}
         <DialogContent
           data-slot="settings-shell"
-          className="bg-card! backdrop-blur-none! h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-xl p-0 shadow-elevation-3"
+          className="h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-xl p-0 shadow-elevation-3"
         >
           <DialogTitle className="sr-only">{t('settings.title')}</DialogTitle>
           <div className="grid h-full md:grid-cols-[14rem_1fr]">

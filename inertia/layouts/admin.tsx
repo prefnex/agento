@@ -6,6 +6,7 @@ import BottomBar from '~/components/common/bottom_bar'
 import Breadcrumb from '~/components/common/breadcrumb'
 import FlashToasts from '~/components/common/flash_toasts'
 import Rail from '~/components/common/rail'
+import SettingsOverlayProvider from '~/components/common/settings_overlay_provider'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { useTranslation } from '~/hooks/use_translation'
 import type { Data } from '@generated/data'
@@ -29,104 +30,106 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const appearanceActive = url.split('?')[0] === '/admin/appearance'
 
   return (
-    <div className="flex min-h-dvh w-full">
-      <Rail />
+    <SettingsOverlayProvider>
+      <div className="flex min-h-dvh w-full">
+        <Rail />
 
-      <aside
-        data-slot="admin-sub-sidebar"
-        className="glass-regular sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 px-3 py-5 md:flex"
-      >
-        <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {t('admin.nav.title')}
-        </p>
-        <nav aria-label={t('admin.nav.title')} className="flex flex-col gap-1">
-          <Link
-            route="admin.instance.show"
-            aria-current={instanceActive ? 'page' : undefined}
-            className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
-              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              instanceActive
-                ? 'bg-brand-soft text-brand shadow-elevation-1'
-                : 'text-foreground hover:bg-accent hover:text-accent-foreground'
-            )}
-          >
-            <Settings aria-hidden="true" className="size-4 shrink-0" />
-            {t('admin.nav.instanceSettings')}
-          </Link>
-          <Link
-            route="admin.assistantPresets.show"
-            aria-current={assistantPresetsActive ? 'page' : undefined}
-            className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
-              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              assistantPresetsActive
-                ? 'bg-brand-soft text-brand shadow-elevation-1'
-                : 'text-foreground hover:bg-accent hover:text-accent-foreground'
-            )}
-          >
-            <Bot aria-hidden="true" className="size-4 shrink-0" />
-            {t('admin.nav.assistantPresets')}
-          </Link>
-
-          <Link
-            route="admin.appearance.show"
-            aria-current={appearanceActive ? 'page' : undefined}
-            className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
-              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              appearanceActive
-                ? 'bg-brand-soft text-brand shadow-elevation-1'
-                : 'text-foreground hover:bg-accent hover:text-accent-foreground'
-            )}
-          >
-            <Palette aria-hidden="true" className="size-4 shrink-0" />
-            {t('admin.nav.appearance')}
-          </Link>
-
-          {extensionPages.map((extensionPage) => (
+        <aside
+          data-slot="admin-sub-sidebar"
+          className="glass-regular sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-4 px-3 py-5 md:flex"
+        >
+          <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            {t('admin.nav.title')}
+          </p>
+          <nav aria-label={t('admin.nav.title')} className="flex flex-col gap-1">
             <Link
-              key={extensionPage.key}
-              route={extensionPage.routeName as 'admin.instance.show'}
+              route="admin.instance.show"
+              aria-current={instanceActive ? 'page' : undefined}
               className={cn(
                 'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
                 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                'text-foreground hover:bg-accent hover:text-accent-foreground'
+                instanceActive
+                  ? 'bg-brand-soft text-brand shadow-elevation-1'
+                  : 'text-foreground hover:bg-accent hover:text-accent-foreground'
               )}
             >
-              {extensionIcon(extensionPage.icon)}
-              {t(extensionPage.labelKey)}
+              <Settings aria-hidden="true" className="size-4 shrink-0" />
+              {t('admin.nav.instanceSettings')}
             </Link>
-          ))}
-        </nav>
-      </aside>
+            <Link
+              route="admin.assistantPresets.show"
+              aria-current={assistantPresetsActive ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
+                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                assistantPresetsActive
+                  ? 'bg-brand-soft text-brand shadow-elevation-1'
+                  : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+              )}
+            >
+              <Bot aria-hidden="true" className="size-4 shrink-0" />
+              {t('admin.nav.assistantPresets')}
+            </Link>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-10">
-          <Breadcrumb
-            ariaLabel={t('common.breadcrumb')}
-            items={[
-              { label: t('admin.breadcrumb.admin'), route: 'admin.instance.show' },
-              appearanceActive
-                ? { label: t('admin.breadcrumb.appearance') }
-                : assistantPresetsActive
-                  ? { label: t('admin.breadcrumb.assistantPresets') }
-                  : { label: t('admin.breadcrumb.instance') },
-            ]}
-          />
+            <Link
+              route="admin.appearance.show"
+              aria-current={appearanceActive ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
+                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                appearanceActive
+                  ? 'bg-brand-soft text-brand shadow-elevation-1'
+                  : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+              )}
+            >
+              <Palette aria-hidden="true" className="size-4 shrink-0" />
+              {t('admin.nav.appearance')}
+            </Link>
 
-          {mailConfigured === false ? (
-            <Alert variant="warning">
-              <AlertDescription>{t('admin.mailNotConfigured')}</AlertDescription>
-            </Alert>
-          ) : null}
+            {extensionPages.map((extensionPage) => (
+              <Link
+                key={extensionPage.key}
+                route={extensionPage.routeName as 'admin.instance.show'}
+                className={cn(
+                  'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
+                  'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  'text-foreground hover:bg-accent hover:text-accent-foreground'
+                )}
+              >
+                {extensionIcon(extensionPage.icon)}
+                {t(extensionPage.labelKey)}
+              </Link>
+            ))}
+          </nav>
+        </aside>
 
-          {children}
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
+          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-10">
+            <Breadcrumb
+              ariaLabel={t('common.breadcrumb')}
+              items={[
+                { label: t('admin.breadcrumb.admin'), route: 'admin.instance.show' },
+                appearanceActive
+                  ? { label: t('admin.breadcrumb.appearance') }
+                  : assistantPresetsActive
+                    ? { label: t('admin.breadcrumb.assistantPresets') }
+                    : { label: t('admin.breadcrumb.instance') },
+              ]}
+            />
+
+            {mailConfigured === false ? (
+              <Alert variant="warning">
+                <AlertDescription>{t('admin.mailNotConfigured')}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {children}
+          </main>
+        </div>
+
+        <BottomBar />
+        <FlashToasts />
       </div>
-
-      <BottomBar />
-      <FlashToasts />
-    </div>
+    </SettingsOverlayProvider>
   )
 }
