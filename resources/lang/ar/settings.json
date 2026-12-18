@@ -4,7 +4,8 @@
   "nav": {
     "account": "الحساب",
     "security": "الأمان",
-    "assistant": "المساعد"
+    "assistant": "المساعد",
+    "appearance": "المظهر"
   },
   "assistant": {
     "title": "المساعد",
@@ -31,6 +32,44 @@
       "presetNotFound": "لم يتم العثور على الإعداد المحدد.",
       "descriptionNotAllowed": "الأوصاف المخصصة للمساعد معطّلة حاليًا من قبل المشرف.",
       "descriptionTooLong": "الوصف المخصص طويل جدًا."
+    }
+  },
+  "appearance": {
+    "title": "المظهر",
+    "saved": "تم حفظ المظهر.",
+    "mode": {
+      "title": "الوضع"
+    },
+    "accent": {
+      "title": "اللون المميّز",
+      "fromAvatar": "من صورة المساعد",
+      "adminSetNotice": "المظهر يحدّده مشرف النسخة"
+    },
+    "accents": {
+      "blue": "أزرق",
+      "violet": "بنفسجي",
+      "teal": "فيروزي",
+      "green": "أخضر",
+      "orange": "برتقالي",
+      "pink": "وردي",
+      "graphite": "غرافيتي"
+    },
+    "style": {
+      "title": "الأسلوب",
+      "soft": "ناعم",
+      "round": "مدوّر",
+      "compact": "مضغوط",
+      "sharp": "حاد"
+    },
+    "accessibility": {
+      "title": "إمكانية الوصول",
+      "reduceTransparency": "تقليل الشفافية",
+      "reduceTransparencyHint": "تصبح الأسطح الزجاجية صلبة من دون ضبابية.",
+      "reduceMotion": "تقليل الحركة",
+      "reduceMotionHint": "تُعطَّل الحركات."
+    },
+    "errors": {
+      "choiceNotAllowed": "هذا الاختيار غير متاح حاليًا."
     }
   },
   "security": {

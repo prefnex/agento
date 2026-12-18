@@ -5,12 +5,14 @@
   "nav": {
     "title": "Administration",
     "instanceSettings": "Instance settings",
-    "assistantPresets": "Assistant presets"
+    "assistantPresets": "Assistant presets",
+    "appearance": "Appearance"
   },
   "breadcrumb": {
     "admin": "Admin",
     "instance": "Instance settings",
-    "assistantPresets": "Assistant presets"
+    "assistantPresets": "Assistant presets",
+    "appearance": "Appearance"
   },
   "assistantPresets": {
     "title": "Assistant presets",
@@ -81,6 +83,71 @@
         "label": "Maximum custom description length"
       },
       "save": "Save defaults"
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "subtitle": "Defaults every visitor starts with, and what users may change.",
+    "saved": "Appearance saved.",
+    "defaultAccent": {
+      "title": "Default accent",
+      "custom": "Custom",
+      "customLight": "Custom accent (light)",
+      "customDark": "Custom accent (dark)",
+      "contrastOk": "Contrast {ratio}:1 in both modes",
+      "contrastTooLow": "Custom accent text contrast is too low."
+    },
+    "accents": {
+      "blue": "Blue",
+      "violet": "Violet",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "graphite": "Graphite",
+      "fromAvatar": "From assistant avatar"
+    },
+    "style": {
+      "title": "Default style",
+      "preset": "Preset",
+      "custom": "Custom",
+      "soft": "Soft",
+      "round": "Round",
+      "compact": "Compact",
+      "sharp": "Sharp",
+      "radius": "Corner radius",
+      "density": {
+        "title": "Density",
+        "compact": "Compact",
+        "comfortable": "Comfortable",
+        "spacious": "Spacious"
+      },
+      "font": {
+        "title": "Font",
+        "plex": "IBM Plex",
+        "readex": "Readex Pro",
+        "system": "System"
+      }
+    },
+    "defaultMode": {
+      "title": "Default mode"
+    },
+    "allow": {
+      "title": "What users may choose",
+      "userChoice": "Users may choose",
+      "userChoiceHint": "When off, everyone uses the defaults above.",
+      "accents": "Allowed accents",
+      "presets": "Allowed styles"
+    },
+    "preview": {
+      "title": "Live preview"
+    },
+    "save": "Save appearance",
+    "errors": {
+      "contrastTooLow": "Custom accent text contrast is too low.",
+      "too_light_in_light_mode": "The custom accent is too light for light mode.",
+      "too_dark_in_dark_mode": "The custom accent is too dark for dark mode.",
+      "invalid_color": "The custom accent color is invalid."
     }
   },
   "mailNotConfigured": "System mail is not configured yet. Password resets and other account emails cannot be sent until mail settings are saved below.",

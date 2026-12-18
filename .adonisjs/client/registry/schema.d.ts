@@ -723,6 +723,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'settings.appearance.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/appearance'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['show']>>>
+    }
+  }
+  'settings.appearance.update': {
+    methods: ["PATCH"]
+    pattern: '/settings/appearance'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/appearance/theme_validators').updateUserAppearanceValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/appearance/theme_validators').updateUserAppearanceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.appearance.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/appearance'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/appearance_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/appearance_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/appearance_controller').default['show']>>>
+    }
+  }
+  'admin.appearance.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/appearance'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/appearance/theme_validators').adminThemeValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/appearance/theme_validators').adminThemeValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/appearance_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/appearance_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/appearance_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'admin.assistantPresets.show': {
     methods: ["GET","HEAD"]
     pattern: '/admin/assistant-presets'

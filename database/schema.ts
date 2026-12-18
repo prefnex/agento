@@ -201,6 +201,45 @@ export class UserDeviceSchema extends BaseModel {
   declare userId: string
 }
 
+export class UserPreferenceSchema extends BaseModel {
+  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2faOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
+  $columns = UserPreferenceSchema.$columns
+  @column()
+  declare aiSignature: boolean
+  @column()
+  declare autoMemory: boolean
+  @column()
+  declare defaultAskLevel: string
+  @column()
+  declare messageRetentionDays: number | null
+  @column()
+  declare quietEnd: string | null
+  @column()
+  declare quietStart: string | null
+  @column()
+  declare reduceMotion: boolean
+  @column()
+  declare reduceTransparency: boolean
+  @column()
+  declare reminderSuggestions: boolean
+  @column()
+  declare require2faOverride: boolean
+  @column()
+  declare themeAccent: string | null
+  @column()
+  declare themeMode: string
+  @column()
+  declare themePreset: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column({ isPrimary: true })
+  declare userId: string
+  @column()
+  declare voiceReplies: boolean
+  @column()
+  declare webAccess: string
+}
+
 export class UserTotpSchema extends BaseModel {
   static $columns = ['enabledAt', 'lastUsedStep', 'secretEncrypted', 'userId'] as const
   $columns = UserTotpSchema.$columns

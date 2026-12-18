@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { Bot, Puzzle, Settings } from 'lucide-react'
+import { Bot, Palette, Puzzle, Settings } from 'lucide-react'
 import BottomBar from '~/components/common/bottom_bar'
 import Breadcrumb from '~/components/common/breadcrumb'
 import FlashToasts from '~/components/common/flash_toasts'
@@ -26,6 +26,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const url = page.url ?? ''
   const instanceActive = url.split('?')[0] === '/admin/instance'
   const assistantPresetsActive = url.split('?')[0] === '/admin/assistant-presets'
+  const appearanceActive = url.split('?')[0] === '/admin/appearance'
 
   return (
     <div className="flex min-h-dvh w-full">
@@ -68,6 +69,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             {t('admin.nav.assistantPresets')}
           </Link>
 
+          <Link
+            route="admin.appearance.show"
+            aria-current={appearanceActive ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
+              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              appearanceActive
+                ? 'bg-brand-soft text-brand shadow-elevation-1'
+                : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+            )}
+          >
+            <Palette aria-hidden="true" className="size-4 shrink-0" />
+            {t('admin.nav.appearance')}
+          </Link>
+
           {extensionPages.map((extensionPage) => (
             <Link
               key={extensionPage.key}
@@ -91,9 +107,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             ariaLabel={t('common.breadcrumb')}
             items={[
               { label: t('admin.breadcrumb.admin'), route: 'admin.instance.show' },
-              assistantPresetsActive
-                ? { label: t('admin.breadcrumb.assistantPresets') }
-                : { label: t('admin.breadcrumb.instance') },
+              appearanceActive
+                ? { label: t('admin.breadcrumb.appearance') }
+                : assistantPresetsActive
+                  ? { label: t('admin.breadcrumb.assistantPresets') }
+                  : { label: t('admin.breadcrumb.instance') },
             ]}
           />
 

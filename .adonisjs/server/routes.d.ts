@@ -59,6 +59,10 @@ export type ScannedRoutes = {
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.appearance.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
@@ -83,6 +87,8 @@ export type ScannedRoutes = {
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
@@ -103,6 +109,8 @@ export type ScannedRoutes = {
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
@@ -144,6 +152,8 @@ export type ScannedRoutes = {
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.appearance.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }

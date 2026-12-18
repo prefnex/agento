@@ -172,6 +172,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-user-preference',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_preference.ts is owned by the appearance module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!appearance/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_preference\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

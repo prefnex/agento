@@ -89,6 +89,10 @@ export interface ApiDefinition {
       show: typeof routes['settings.assistant.show']
       update: typeof routes['settings.assistant.update']
     }
+    appearance: {
+      show: typeof routes['settings.appearance.show']
+      update: typeof routes['settings.appearance.update']
+    }
   }
   account: {
     closed: {
@@ -118,6 +122,10 @@ export interface ApiDefinition {
       lifecycle: {
         update: typeof routes['admin.instance.lifecycle.update']
       }
+    }
+    appearance: {
+      show: typeof routes['admin.appearance.show']
+      update: typeof routes['admin.appearance.update']
     }
     assistantPresets: {
       show: typeof routes['admin.assistantPresets.show']

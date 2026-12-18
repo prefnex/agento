@@ -1,0 +1,254 @@
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import UserPreferenceRepository, {
+  type UpsertAppearancePreferencesData,
+} from '#repositories/appearance/user_preference_repository'
+import ThemeSettingsService, {
+  type AdminThemeInput,
+  type InstanceThemeSettings,
+} from '#services/settings/theme_settings_service'
+import ActivityService from '#services/activity/activity_service'
+import type { Actor } from '#services/actor'
+import ThemeChoiceNotAllowedException from '#exceptions/appearance/theme_choice_not_allowed_exception'
+import { updateUserAppearanceValidator } from '#validators/appearance/theme_validators'
+import {
+  themeDefaults,
+  type Mode,
+  type PresetName,
+  type Theme,
+  type ThemeBrand,
+} from '#theme/defaults'
+import { normalizeThemeMode, resolveTheme, type ResolveThemeResult } from '#theme/resolve_theme'
+import { avatarPalettes, parseAvatarPreset, type AvatarPaletteColor } from '#theme/avatar_parts'
+import { readableAvatarAccent } from '#theme/contrast'
+
+export interface ResolveThemeInput {
+  userId?: string | null
+  guestMode?: unknown
+  /** Serialized `assistant_profiles.avatar_preset` of the signed-in user. */
+  avatarPreset?: string | null
+}
+
+export interface UserAppearancePatch {
+  themeMode?: Mode
+  themeAccent?: string | null
+  themePreset?: string | null
+  reduceTransparency?: boolean
+  reduceMotion?: boolean
+}
+
+export interface UserAppearanceState {
+  preference: {
+    themeMode: Mode
+    themeAccent: string | null
+    themePreset: string | null
+    reduceTransparency: boolean
+    reduceMotion: boolean
+  } | null
+  instance: InstanceThemeSettings
+}
+
+/**
+ * Brand hexes for "From assistant avatar" (THM-11): the avatar palette's
+ * strong stop adjusted per scheme to a WCAG-readable shade. When the
+ * avatar's color part is `'accent'` there is no fixed hex to derive
+ * from, so this returns null and the caller keeps the admin-default
+ * accent (K026-Q1=A).
+ */
+export function resolveFromAvatarBrand(avatarPresetRaw: unknown): ThemeBrand | null {
+  const color = parseAvatarPreset(avatarPresetRaw).color
+  if (color === 'accent') {
+    return null
+  }
+  return readableAvatarAccent(avatarPalettes[color as AvatarPaletteColor])
+}
+
+/**
+ * The three-layer Theme Engine service (UI-12, UI-13): merges code
+ * defaults -> admin `instance_settings.theme` -> signed-in user
+ * `user_preferences` (or the guest `app_theme` cookie mode) into one
+ * source theme and feeds it into `resolveTheme`, the single place that
+ * produces `<html>` attributes and CSS variables.
+ *
+ * Reads are fresh from the database on every call (no cache):
+ * revoking an accent or locking user choice must apply on the next
+ * request, with a clean fallback to the admin default and no database
+ * mutation of the stored preference (THM-04, UI-12).
+ */
+@inject()
+export default class ThemeService {
+  constructor(
+    private themeSettings: ThemeSettingsService,
+    private userPreferenceRepository: UserPreferenceRepository,
+    private activityService: ActivityService
+  ) {}
+
+  async getInstanceTheme(trx?: TransactionClientContract): Promise<InstanceThemeSettings> {
+    return this.themeSettings.getSettings(trx)
+  }
+
+  async saveInstanceTheme(
+    actor: Actor,
+    input: AdminThemeInput,
+    trx?: TransactionClientContract
+  ): Promise<InstanceThemeSettings> {
+    return this.themeSettings.save(actor, input, trx)
+  }
+
+  async getUserAppearanceState(userId: string): Promise<UserAppearanceState> {
+    const [preference, instance] = await Promise.all([
+      this.userPreferenceRepository.findByUserId(userId),
+      this.themeSettings.getSettings(),
+    ])
+    return {
+      preference: preference
+        ? {
+            themeMode: normalizeThemeMode(preference.themeMode),
+            themeAccent: preference.themeAccent,
+            themePreset: preference.themePreset as PresetName | null,
+            reduceTransparency: preference.reduceTransparency,
+            reduceMotion: preference.reduceMotion,
+          }
+        : null,
+      instance,
+    }
+  }
+
+  async resolve(input: ResolveThemeInput = {}): Promise<ResolveThemeResult> {
+    const instance = await this.themeSettings.getSettings()
+
+    const source: Theme = {
+      ...themeDefaults,
+      accent: instance.default.accent,
+      preset: instance.default.preset,
+      glass: instance.default.glass,
+      mode: instance.default.mode,
+      motion: 'on',
+      custom: instance.custom,
+      brand:
+        instance.default.accent === 'custom' && instance.customAccent
+          ? instance.customAccent
+          : null,
+    }
+
+    if (input.userId) {
+      const preference = await this.userPreferenceRepository.findByUserId(input.userId)
+      if (preference) {
+        source.mode = normalizeThemeMode(preference.themeMode, instance.default.mode)
+        // Accessibility switches always apply, even when user choice is locked (THM-08, THM-10).
+        if (preference.reduceTransparency) {
+          source.glass = 'reduced'
+        }
+        if (preference.reduceMotion) {
+          source.motion = 'reduced'
+        }
+        if (instance.allow.userChoice) {
+          if (preference.themeAccent) {
+            if (preference.themeAccent === 'from_avatar') {
+              if (instance.allow.accents.includes('from_avatar')) {
+                const brand = resolveFromAvatarBrand(input.avatarPreset)
+                if (brand) {
+                  source.brand = brand
+                  source.accent = 'custom'
+                }
+                // 'accent' avatar part: keep the admin-default accent (K026-Q1=A).
+              }
+            } else if (instance.allow.accents.includes(preference.themeAccent)) {
+              source.accent = preference.themeAccent as Theme['accent']
+              source.brand = null
+            }
+            // Revoked accent: clean fallback to the admin default, row untouched.
+          }
+          if (
+            preference.themePreset &&
+            instance.allow.presets.includes(preference.themePreset as PresetName)
+          ) {
+            source.preset = preference.themePreset as PresetName
+          }
+        }
+      }
+    } else {
+      // Guests: admin default plus the cookie mode only (THM-06, UI-61).
+      source.mode = normalizeThemeMode(input.guestMode, instance.default.mode)
+    }
+
+    return resolveTheme(source.mode, source)
+  }
+
+  async saveUserAppearance(
+    actor: Actor,
+    patch: UserAppearancePatch,
+    trx?: TransactionClientContract
+  ): Promise<UserAppearanceState> {
+    const validated = await updateUserAppearanceValidator.validate(patch)
+    const instance = await this.themeSettings.getSettings(trx)
+
+    if (validated.themeAccent) {
+      if (!instance.allow.userChoice || !instance.allow.accents.includes(validated.themeAccent)) {
+        throw new ThemeChoiceNotAllowedException()
+      }
+    }
+    if (validated.themePreset) {
+      if (!instance.allow.userChoice || !instance.allow.presets.includes(validated.themePreset)) {
+        throw new ThemeChoiceNotAllowedException()
+      }
+    }
+
+    const data: UpsertAppearancePreferencesData = {}
+    if (validated.themeMode !== undefined) {
+      data.themeMode = validated.themeMode
+    }
+    if (validated.themeAccent !== undefined) {
+      data.themeAccent = validated.themeAccent
+    }
+    if (validated.themePreset !== undefined) {
+      data.themePreset = validated.themePreset
+    }
+    if (validated.reduceTransparency !== undefined) {
+      data.reduceTransparency = validated.reduceTransparency
+    }
+    if (validated.reduceMotion !== undefined) {
+      data.reduceMotion = validated.reduceMotion
+    }
+
+    const params: Record<string, string | number | boolean> = {}
+    if (data.themeMode !== undefined) {
+      params.themeMode = data.themeMode
+    }
+    if (data.themeAccent !== undefined) {
+      params.themeAccent = data.themeAccent ?? ''
+    }
+    if (data.themePreset !== undefined) {
+      params.themePreset = data.themePreset ?? ''
+    }
+    if (data.reduceTransparency !== undefined) {
+      params.reduceTransparency = data.reduceTransparency
+    }
+    if (data.reduceMotion !== undefined) {
+      params.reduceMotion = data.reduceMotion
+    }
+
+    const write = async (client: TransactionClientContract) => {
+      await this.userPreferenceRepository.upsertAppearance(actor.userId, data, client)
+      await this.activityService.append(
+        actor,
+        {
+          action: 'account.appearance_updated',
+          params,
+          decisionSource: 'user',
+          result: 'success',
+        },
+        client
+      )
+    }
+
+    if (trx) {
+      await write(trx)
+    } else {
+      await db.transaction(write)
+    }
+
+    return this.getUserAppearanceState(actor.userId)
+  }
+}

@@ -251,6 +251,24 @@ router
       .as('settings.assistant.update')
       .use(middleware.requireTerms())
     router
+      .get('/settings/appearance', [controllers.settings.AppearanceSettings, 'show'])
+      .as('settings.appearance.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/appearance', [controllers.settings.AppearanceSettings, 'update'])
+      .as('settings.appearance.update')
+      .use(middleware.requireTerms())
+    router
+      .get('/admin/appearance', [controllers.admin.Appearance, 'show'])
+      .as('admin.appearance.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/appearance', [controllers.admin.Appearance, 'update'])
+      .as('admin.appearance.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .get('/admin/assistant-presets', [controllers.admin.AssistantPresets, 'show'])
       .as('admin.assistantPresets.show')
       .use(middleware.requireTerms())

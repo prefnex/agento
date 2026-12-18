@@ -16,6 +16,7 @@ export const controllers = {
   },
   Admin: () => import('#controllers/admin_controller'),
   admin: {
+    Appearance: () => import('#controllers/admin/appearance_controller'),
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
   },
@@ -28,6 +29,7 @@ export const controllers = {
   Session: () => import('#controllers/session_controller'),
   settings: {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),
+    AppearanceSettings: () => import('#controllers/settings/appearance_settings_controller'),
     AssistantSettings: () => import('#controllers/settings/assistant_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
   },

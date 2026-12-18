@@ -4,7 +4,8 @@
   "nav": {
     "account": "Account",
     "security": "Security",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "appearance": "Appearance"
   },
   "assistant": {
     "title": "Assistant",
@@ -31,6 +32,44 @@
       "presetNotFound": "The selected preset was not found.",
       "descriptionNotAllowed": "Custom assistant descriptions are currently disabled by the administrator.",
       "descriptionTooLong": "The custom description is too long."
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "saved": "Appearance saved.",
+    "mode": {
+      "title": "Mode"
+    },
+    "accent": {
+      "title": "Accent",
+      "fromAvatar": "From assistant avatar",
+      "adminSetNotice": "Appearance is set by the instance administrator"
+    },
+    "accents": {
+      "blue": "Blue",
+      "violet": "Violet",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "graphite": "Graphite"
+    },
+    "style": {
+      "title": "Style",
+      "soft": "Soft",
+      "round": "Round",
+      "compact": "Compact",
+      "sharp": "Sharp"
+    },
+    "accessibility": {
+      "title": "Accessibility",
+      "reduceTransparency": "Reduce transparency",
+      "reduceTransparencyHint": "Glass surfaces become solid without blur.",
+      "reduceMotion": "Reduce motion",
+      "reduceMotionHint": "Animations are turned off."
+    },
+    "errors": {
+      "choiceNotAllowed": "That appearance choice is not available."
     }
   },
   "security": {

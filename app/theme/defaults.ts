@@ -29,16 +29,40 @@ export const themeDefaults: Theme = {
 }
 
 export type Accent = keyof typeof accents
+/** `custom` is the admin-only accent carried by explicit brand hexes (UI-10). */
+export type ThemeAccent = Accent | 'custom'
 export type FontName = keyof typeof fonts
 export type PresetName = keyof typeof presets
 export type Density = (typeof presets)[PresetName]['density']
 export type Glass = 'on' | 'reduced'
+export type Motion = 'on' | 'reduced'
 export type Mode = 'light' | 'dark' | 'system'
 export type Scheme = 'light' | 'dark'
 
+export const accentNames = Object.keys(accents) as Accent[]
+export const presetNames = Object.keys(presets) as PresetName[]
+export const fontNames = Object.keys(fonts) as FontName[]
+export const densityNames: Density[] = ['compact', 'comfortable', 'spacious']
+
+/** Admin custom knobs overriding the active preset (tokens.md section 1.2). */
+export interface ThemeCustom {
+  radius: number
+  density: Density
+  font: FontName
+}
+
+/** Explicit brand hexes for a custom or avatar-derived accent (UI-15/16). */
+export interface ThemeBrand {
+  light: string
+  dark: string
+}
+
 export interface Theme {
-  accent: Accent
+  accent: ThemeAccent
   preset: PresetName
   glass: Glass
   mode: Mode
+  motion?: Motion
+  custom?: ThemeCustom | null
+  brand?: ThemeBrand | null
 }

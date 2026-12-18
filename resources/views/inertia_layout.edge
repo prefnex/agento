@@ -1,6 +1,6 @@
-@let(theme = resolvedTheme(request.plainCookie('app_theme', { defaultValue: 'system', encoded: false })))
+@let(theme = resolvedTheme(request))
 <!DOCTYPE html>
-<html lang="{{ i18n.locale }}" dir="{{ i18n.locale === 'ar' ? 'rtl' : 'ltr' }}" data-mode="{{ theme.attributes['data-mode'] }}" data-scheme="{{ theme.attributes['data-scheme'] }}" data-accent="{{ theme.attributes['data-accent'] }}" data-glass="{{ theme.attributes['data-glass'] }}" style="{{ theme.style }}">
+<html lang="{{ i18n.locale }}" dir="{{ i18n.locale === 'ar' ? 'rtl' : 'ltr' }}" data-mode="{{ theme.attributes['data-mode'] }}" data-scheme="{{ theme.attributes['data-scheme'] }}" data-accent="{{ theme.attributes['data-accent'] }}" data-glass="{{ theme.attributes['data-glass'] }}" data-motion="{{ theme.attributes['data-motion'] }}" style="{{ theme.style }}">
   <head>
     <script>
       (() => {

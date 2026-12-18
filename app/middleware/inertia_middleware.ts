@@ -15,6 +15,8 @@ import { themeDefaults } from '#theme/defaults'
 import GeneralSettingsService from '#services/settings/general_settings_service'
 import AccountLifecycleService from '#services/account/account_lifecycle_service'
 import AdminPolicy from '#policies/admin_policy'
+import ThemeService from '#services/appearance/theme_service'
+import { stashThemeResolution } from '#theme/request_theme'
 
 function localeFromContext(ctx: Partial<HttpContext>): string {
   const { i18n } = ctx
@@ -39,7 +41,6 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       defaultValue: themeDefaults.mode,
       encoded: false,
     })
-    const resolved = resolveTheme(cookieMode).theme
 
     const locale = localeFromContext(ctx as Partial<HttpContext>)
     const direction: 'rtl' | 'ltr' = locale === 'ar' ? 'rtl' : 'ltr'
@@ -95,11 +96,13 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * summary; a database failure on early errors falls back undefined.
      */
     let assistantSummary: AssistantSummaryData | undefined
+    let assistantAvatarPreset: string | null = null
     if (sharedUser) {
       try {
         const personalization = await ctx.containerResolver.make(PersonalizationService)
         const statuses = await ctx.containerResolver.make(AssistantStatusService)
         const profile = await personalization.getOrProvisionProfile(sharedUser.id)
+        assistantAvatarPreset = profile.avatarPreset
         assistantSummary = new AssistantSummaryTransformer({
           name: profile.assistantName,
           avatarPreset: profile.avatarPreset,
@@ -108,6 +111,30 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       } catch {
         assistantSummary = undefined
       }
+    }
+
+    /**
+     * Three-layer theme (THM-03..06, UI-12/13): resolved fresh from the
+     * database per request through `ThemeService` (admin instance layer
+     * + signed-in user layer, or the guest cookie mode). A database
+     * failure on early errors falls back to the code defaults + cookie.
+     */
+    let resolution = resolveTheme(cookieMode)
+    try {
+      const themeService = await ctx.containerResolver.make(ThemeService)
+      resolution = await themeService.resolve({
+        userId: sharedUser?.id ?? null,
+        guestMode: cookieMode,
+        avatarPreset: assistantAvatarPreset,
+      })
+    } catch {
+      resolution = resolveTheme(cookieMode)
+    }
+    const resolved = resolution.theme
+    // The Edge layout helper is synchronous but receives the same
+    // request object, so stash this request's resolution for it.
+    if (request) {
+      stashThemeResolution(request, resolution)
     }
 
     const { bouncer } = ctx as Partial<HttpContext>
@@ -128,6 +155,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         accent: resolved.accent,
         preset: resolved.preset,
         glass: resolved.glass,
+        motion: resolved.motion,
         radius: resolved.radius,
         density: resolved.density,
         spacingDensity: resolved.spacingDensity,

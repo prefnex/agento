@@ -22,6 +22,8 @@ import AssistantPresetNotFoundException from '#exceptions/personalization/assist
 import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
 import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
 import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
+import ThemeChoiceNotAllowedException from '#exceptions/appearance/theme_choice_not_allowed_exception'
+import CustomAccentContrastException from '#exceptions/appearance/custom_accent_contrast_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -63,6 +65,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'INVALID_ASSISTANT_PRESET',
     'CUSTOM_DESCRIPTION_NOT_ALLOWED',
     'CUSTOM_DESCRIPTION_TOO_LONG',
+    'THEME_CHOICE_NOT_ALLOWED',
+    'CUSTOM_ACCENT_CONTRAST',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -390,6 +394,40 @@ export default class HttpExceptionHandler extends ExceptionHandler {
                   'settings.assistant.errors.invalidPreset',
                   'The selected preset is not available for this choice.'
                 )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof ThemeChoiceNotAllowedException) {
+      const message = this.translated(
+        ctx,
+        'settings.appearance.errors.choiceNotAllowed',
+        'That appearance choice is not available.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof CustomAccentContrastException) {
+      const base = this.translated(
+        ctx,
+        'admin.appearance.errors.contrastTooLow',
+        'Custom accent text contrast is too low.'
+      )
+      const localizedReasons = error.reasons
+        .map((reason) => this.translated(ctx, `admin.appearance.errors.${reason}`, ''))
+        .filter((text) => text.length > 0)
+      const message = [base, ...localizedReasons].join(' ')
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
         return ctx.response.status(error.status).send({ errors: [{ message }] })

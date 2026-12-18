@@ -338,6 +338,30 @@ const routes = {
     tokens: [[0,"settings"],[0,"assistant"]],
     types: placeholder as Registry['settings.assistant.update']['types'],
   },
+  'settings.appearance.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/appearance',
+    tokens: [[0,"settings"],[0,"appearance"]],
+    types: placeholder as Registry['settings.appearance.show']['types'],
+  },
+  'settings.appearance.update': {
+    methods: ["PATCH"],
+    pattern: '/settings/appearance',
+    tokens: [[0,"settings"],[0,"appearance"]],
+    types: placeholder as Registry['settings.appearance.update']['types'],
+  },
+  'admin.appearance.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/appearance',
+    tokens: [[0,"admin"],[0,"appearance"]],
+    types: placeholder as Registry['admin.appearance.show']['types'],
+  },
+  'admin.appearance.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/appearance',
+    tokens: [[0,"admin"],[0,"appearance"]],
+    types: placeholder as Registry['admin.appearance.update']['types'],
+  },
   'admin.assistantPresets.show': {
     methods: ["GET","HEAD"],
     pattern: '/admin/assistant-presets',
