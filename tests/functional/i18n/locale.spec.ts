@@ -1,4 +1,8 @@
 import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
+import testUtils from '@adonisjs/core/services/test_utils'
+import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 
 /**
  * The `locale` cookie is a plain, unencoded cookie (like `app_theme`), so
@@ -137,5 +141,149 @@ test('AC7: a validation error is returned in the request language', async ({ ass
   failed.assertStatus(302)
   assert.deepEqual(failed.flashMessage('inputErrorsBag'), {
     locale: ['القيمة المختارة لحقل اللغة غير صالحة'],
+  })
+})
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
+}
+
+async function createLocaleUser(email: string, locale: 'ar' | 'en' = 'en'): Promise<User> {
+  return User.create({
+    fullName: 'Locale User',
+    email,
+    password: 'secret-password',
+    locale,
+    timezone: 'UTC',
+  })
+}
+
+test.group('Locale switcher persists to the account (K029)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('K029 AC1: signed-in POST /locale persists users.locale and renders the new language', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createLocaleUser('k029-ac1@test.local', 'en')
+
+    const response = await client
+      .post('/locale')
+      .withSession(await authSessionFor(user))
+      .form({ locale: 'ar' })
+      .withCsrfToken()
+      .header('referer', '/')
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', '/')
+    const setCookie = response.header('set-cookie') as unknown as string[]
+    assert.isTrue(
+      setCookie.some((cookie) => cookie.startsWith('locale=ar;')),
+      `expected a locale=ar cookie, got ${JSON.stringify(setCookie)}`
+    )
+
+    await user.refresh()
+    assert.equal(user.locale, 'ar')
+
+    // The stored account locale wins over an opposing cookie (silent_auth),
+    // so Arabic here proves the DB-backed value, not the cookie just set.
+    const rendered = await withRawLocaleCookie(
+      client.get('/').withSession(await authSessionFor(user)),
+      'en'
+    )
+    rendered.assertStatus(200)
+    assert.include(rendered.text(), '<html lang="ar" dir="rtl"')
+  })
+
+  test('K029 AC2: the switch persists across a fresh sign-in/device and matches Settings → Account', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createLocaleUser('k029-ac2@test.local', 'en')
+
+    const response = await client
+      .post('/locale')
+      .withSession(await authSessionFor(user))
+      .form({ locale: 'ar' })
+      .withCsrfToken()
+      .header('referer', '/')
+      .redirects(0)
+    response.assertStatus(302)
+
+    // A fresh session (new device registration) with an English cookie and
+    // Accept-Language still renders Arabic from the stored account locale.
+    const freshSession = await authSessionFor(user)
+    const home = await withRawLocaleCookie(
+      client.get('/').withSession(freshSession).header('Accept-Language', 'en'),
+      'en'
+    )
+    home.assertStatus(200)
+    assert.include(home.text(), '<html lang="ar" dir="rtl"')
+
+    const settings = await client.get('/settings/account').withSession(freshSession).withInertia()
+    settings.assertStatus(200)
+    settings.assertInertiaComponent('settings/account')
+    assert.equal(settings.inertiaProps.locale, 'ar')
+
+    await user.refresh()
+    assert.equal(user.locale, 'ar')
+  })
+
+  test('K029 AC3: guest POST /locale sets the cookie only and touches no user row', async ({
+    assert,
+    client,
+  }) => {
+    const bystander = await createLocaleUser('k029-ac3@test.local', 'en')
+
+    const response = await client
+      .post('/locale')
+      .form({ locale: 'ar' })
+      .withCsrfToken()
+      .header('referer', '/')
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', '/')
+    const setCookie = response.header('set-cookie') as unknown as string[]
+    assert.isTrue(
+      setCookie.some((cookie) => cookie.startsWith('locale=ar;')),
+      `expected a locale=ar cookie, got ${JSON.stringify(setCookie)}`
+    )
+
+    await bystander.refresh()
+    assert.equal(bystander.locale, 'en')
+
+    const rendered = await withRawLocaleCookie(client.get('/'), 'ar')
+    rendered.assertStatus(200)
+    assert.include(rendered.text(), '<html lang="ar" dir="rtl"')
+  })
+
+  test('K029 AC4: invalid locale for a signed-in user fails validation with no DB write', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createLocaleUser('k029-ac4@test.local', 'en')
+
+    const response = await client
+      .post('/locale')
+      .withSession(await authSessionFor(user))
+      .form({ locale: 'fr' })
+      .withCsrfToken()
+      .header('referer', '/')
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', '/')
+    response.assertCookieMissing('locale')
+    assert.property(response.flashMessage('inputErrorsBag'), 'locale')
+
+    await user.refresh()
+    assert.equal(user.locale, 'en')
   })
 })
