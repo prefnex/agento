@@ -321,3 +321,29 @@ test('AC5: no font or asset from an outside host', async ({ assert }) => {
   assert.isFalse(/https?:\/\//.test(css), 'app.css references an outside host')
   assert.isFalse(/url\(\s*['"]?https?:/.test(css))
 })
+
+test('K030: select popup disables alignItemWithTrigger so side placement anchors it in dialogs', async ({
+  assert,
+}) => {
+  const select = await readFile(app.makePath('inertia/components/ui/select.tsx'), 'utf8')
+
+  // Mechanism: Base UI's default align-with-trigger mode ignores
+  // side/align/sideOffset and, with this wrapper's Popup-level max-h-72
+  // scrollport, pinned long-list popups (selected item at the end, e.g.
+  // UTC) to the viewport top inside the Settings dialog. The wrapper must
+  // default it off and forward it to the Positioner (overridable by callers).
+  assert.include(select, 'alignItemWithTrigger = false')
+  assert.include(select, 'alignItemWithTrigger={alignItemWithTrigger}')
+
+  // Declared placement defaults stay: below the trigger, start-aligned,
+  // 4px offset — Floating UI flips above the trigger when space is short.
+  assert.include(select, "side = 'bottom'")
+  assert.include(select, "align = 'start'")
+  assert.include(select, 'sideOffset = 4')
+
+  // Visual classes unchanged: portal at body, z-60 positioner, glass popup.
+  assert.include(select, '<SelectPrimitive.Portal>')
+  assert.include(select, 'className="z-60"')
+  assert.include(select, 'glass-thick max-h-72')
+  assert.include(select, 'shadow-elevation-2')
+})
