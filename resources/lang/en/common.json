@@ -19,6 +19,58 @@
     "admin": "Admin"
   },
   "breadcrumb": "Breadcrumb",
+  "assistant": {
+    "avatar": {
+      "label": "Assistant avatar"
+    },
+    "status": {
+      "idle": "Idle",
+      "working": "Working",
+      "workingOn": "Working on {task}",
+      "paused": "Paused"
+    },
+    "builder": {
+      "random": "Random",
+      "shape": {
+        "title": "Shape",
+        "round": "Round",
+        "drop": "Drop",
+        "blob": "Soft",
+        "squircle": "Squircle"
+      },
+      "eyes": {
+        "title": "Eyes",
+        "dots": "Calm",
+        "happy": "Happy",
+        "curious": "Curious",
+        "sleepy": "Sleepy"
+      },
+      "mouth": {
+        "title": "Mouth",
+        "smile": "Smile",
+        "grin": "Grin",
+        "open": "Surprised",
+        "flat": "Serious"
+      },
+      "accessory": {
+        "title": "Accessory",
+        "none": "None",
+        "glasses": "Glasses",
+        "headset": "Headset",
+        "sprout": "Sprout",
+        "bow": "Bow"
+      },
+      "color": {
+        "title": "Color",
+        "accent": "Match theme accent",
+        "sky": "Sky",
+        "mint": "Mint",
+        "peach": "Peach",
+        "lilac": "Lilac",
+        "sun": "Sun"
+      }
+    }
+  },
   "theme": {
     "light": "Light",
     "dark": "Dark",

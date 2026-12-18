@@ -181,6 +181,31 @@
   &:active:not(:disabled) { scale: 0.98; }
 }
 
+/* Assistant avatar status motion (ACC-28, UI-42): idle breath, working
+   float + spinning ring, paused still. Stopped completely under
+   prefers-reduced-motion and the `[data-motion="reduced"]` selector
+   (the latter emitted by K026's theme engine once it lands). */
+.assistant-avatar { display: block; overflow: visible; }
+.assistant-avatar .agav-eyes { transform-origin: 50px 50px; transform-box: view-box; animation: agav-blink 5s infinite; }
+.assistant-avatar .agav-float { animation: agav-breath 4s ease-in-out infinite; }
+.assistant-avatar.working .agav-float { animation-name: agav-float; }
+.assistant-avatar .agav-ring { transform-origin: 50px 52px; transform-box: view-box; animation: agav-spin 2.4s linear infinite; }
+.assistant-avatar.paused .agav-eyes,
+.assistant-avatar.paused .agav-float,
+.assistant-avatar.paused .agav-ring { animation: none; }
+@keyframes agav-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes agav-breath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+@keyframes agav-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes agav-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-avatar .agav-eyes,
+  .assistant-avatar .agav-float,
+  .assistant-avatar .agav-ring { animation: none !important; }
+}
+[data-motion="reduced"] .assistant-avatar .agav-eyes,
+[data-motion="reduced"] .assistant-avatar .agav-float,
+[data-motion="reduced"] .assistant-avatar .agav-ring { animation: none !important; }
+
 @layer base {
   * { @apply border-border; }
   html { background: var(--backdrop); background-attachment: fixed; }

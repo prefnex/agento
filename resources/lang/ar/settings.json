@@ -8,6 +8,9 @@
   },
   "assistant": {
     "title": "المساعد",
+    "avatar": {
+      "title": "صورة المساعد"
+    },
     "name": {
       "label": "اسم المساعد"
     },

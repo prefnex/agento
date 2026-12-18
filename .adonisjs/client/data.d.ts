@@ -11,6 +11,7 @@ import type AccountPasskeyTransformer from '#transformers/account/passkey_transf
 import type AccountUserDeviceTransformer from '#transformers/account/user_device_transformer'
 import type AdminAssistantPresetsTransformer from '#transformers/admin/assistant_presets_transformer'
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
+import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
@@ -42,6 +43,10 @@ export namespace Data {
     export type AssistantProfile = InferData<PersonalizationAssistantProfileTransformer>
     export namespace AssistantProfile {
       export type Variants = InferVariants<PersonalizationAssistantProfileTransformer>
+    }
+    export type AssistantSummary = InferData<PersonalizationAssistantSummaryTransformer>
+    export namespace AssistantSummary {
+      export type Variants = InferVariants<PersonalizationAssistantSummaryTransformer>
     }
   }
   export namespace Settings {

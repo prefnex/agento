@@ -282,7 +282,8 @@ test.group('Assistant settings (K024)', (group) => {
         defaultName: 'Nova',
         defaultPersonalityPresetId: '',
         defaultStylePresetId: '',
-        defaultAvatarPreset: 'avatar-opaque',
+        defaultAvatarPreset:
+          '{"shape":"round","eyes":"happy","mouth":"grin","accessory":"bow","color":"sky"}',
         allowCustomDescription: 'false',
         maxCustomDescriptionLength: '250',
       })
@@ -295,7 +296,10 @@ test.group('Assistant settings (K024)', (group) => {
     assert.isNull(defaults.defaultPersonalityPresetId)
     assert.equal(defaults.maxCustomDescriptionLength, 250)
     assert.equal(defaults.allowCustomDescription, false)
-    assert.equal(defaults.defaultAvatarPreset, 'avatar-opaque')
+    assert.equal(
+      defaults.defaultAvatarPreset,
+      '{"shape":"round","eyes":"happy","mouth":"grin","accessory":"bow","color":"sky"}'
+    )
 
     const deleted = await client
       .delete(`/admin/assistant-presets/${warm.id}`)

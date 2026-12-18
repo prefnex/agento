@@ -8,6 +8,9 @@
   },
   "assistant": {
     "title": "Assistant",
+    "avatar": {
+      "title": "Assistant avatar"
+    },
     "name": {
       "label": "Assistant name"
     },

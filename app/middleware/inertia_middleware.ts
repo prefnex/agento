@@ -3,6 +3,11 @@ import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import { DateTime } from 'luxon'
 import UserTransformer from '#transformers/user_transformer'
+import AssistantSummaryTransformer, {
+  type AssistantSummaryData,
+} from '#transformers/personalization/assistant_summary_transformer'
+import PersonalizationService from '#services/personalization/personalization_service'
+import AssistantStatusService from '#services/personalization/assistant_status_service'
 import { messagesForLocale } from '#services/i18n/page_messages'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import { resolveTheme } from '#theme/resolve_theme'
@@ -83,6 +88,28 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       }
     }
 
+    /**
+     * ACC-28: the assistant avatar + live status ride on every
+     * authenticated page so the rail/mobile bar update immediately after
+     * a save (props are read from the DB per request). Guests get no
+     * summary; a database failure on early errors falls back undefined.
+     */
+    let assistantSummary: AssistantSummaryData | undefined
+    if (sharedUser) {
+      try {
+        const personalization = await ctx.containerResolver.make(PersonalizationService)
+        const statuses = await ctx.containerResolver.make(AssistantStatusService)
+        const profile = await personalization.getOrProvisionProfile(sharedUser.id)
+        assistantSummary = new AssistantSummaryTransformer({
+          name: profile.assistantName,
+          avatarPreset: profile.avatarPreset,
+          status: statuses.forUser(sharedUser),
+        }).toObject()
+      } catch {
+        assistantSummary = undefined
+      }
+    }
+
     const { bouncer } = ctx as Partial<HttpContext>
     const manageInstance = bouncer
       ? await bouncer.with(AdminPolicy).allows('manageInstance')
@@ -114,6 +141,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         manageInstance,
       }),
       productName: ctx.inertia.always(productName),
+      assistantSummary: ctx.inertia.always(assistantSummary),
     }
   }
 

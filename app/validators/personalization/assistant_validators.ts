@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { avatarPresetField } from '#validators/personalization/avatar_validator'
 
 const emptyPresetIdRule = vine.createRule((value) => value, { name: 'emptyPresetId' })
 
@@ -54,19 +55,14 @@ export const assistantDefaultsValidator = vine.create({
   defaultName: vine.string().trim().minLength(1).maxLength(64),
   defaultPersonalityPresetId: presetIdField(),
   defaultStylePresetId: presetIdField(),
-  defaultAvatarPreset: vine
-    .string()
-    .trim()
-    .maxLength(512)
-    .nullable()
-    .optional()
-    .transform((value) => value ?? ''),
+  defaultAvatarPreset: avatarPresetField(),
   allowCustomDescription: vine.boolean(),
   maxCustomDescriptionLength: vine.number().withoutDecimals().min(1).max(10000),
 })
 
 export const updateAssistantProfileValidator = vine.create({
   assistantName: vine.string().trim().minLength(1).maxLength(64).optional(),
+  avatarPreset: avatarPresetField(),
   personalityPresetId: presetIdField(),
   stylePresetId: presetIdField(),
   customDescription: vine.string().trim().maxLength(10000).nullable().optional(),

@@ -37,6 +37,7 @@ export interface UpdateAssistantProfilePatch {
   personalityPresetId?: string | null
   stylePresetId?: string | null
   customDescription?: string | null
+  avatarPreset?: string
 }
 
 /**
@@ -127,6 +128,9 @@ export default class PersonalizationService {
 
       if (validated.assistantName !== undefined) {
         next.assistantName = validated.assistantName
+      }
+      if (validated.avatarPreset !== undefined) {
+        next.avatarPreset = validated.avatarPreset
       }
       if (validated.personalityPresetId !== undefined) {
         next.personalityPresetId = await this.requireUsablePreset(

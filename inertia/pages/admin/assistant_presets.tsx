@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import AdminLayout from '~/layouts/admin'
 import { PresetPicker } from '~/components/common/segmented'
+import AvatarBuilder from '~/components/assistant/avatar_builder'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
 import {
@@ -200,19 +201,16 @@ export default function AssistantPresets({ presets, defaults }: Data.Admin.Assis
                   />
                 </GroupedListRow>
 
-                <GroupedListRow>
-                  <Field>
-                    <FieldLabel htmlFor="defaultAvatarPreset">
-                      {t('admin.assistantPresets.defaults.defaultAvatarPreset.label')}
-                    </FieldLabel>
-                    <Input
-                      id="defaultAvatarPreset"
-                      name="defaultAvatarPreset"
-                      type="text"
-                      dir="ltr"
-                      defaultValue={defaults.defaultAvatarPreset}
-                    />
-                  </Field>
+                <GroupedListRow className="flex-col items-stretch">
+                  <FieldLabel>
+                    {t('admin.assistantPresets.defaults.defaultAvatarPreset.label')}
+                  </FieldLabel>
+                  <AvatarBuilder name="defaultAvatarPreset" value={defaults.defaultAvatarPreset} />
+                  {errors.defaultAvatarPreset && (
+                    <FieldError id="defaultAvatarPreset-error">
+                      {errors.defaultAvatarPreset}
+                    </FieldError>
+                  )}
                 </GroupedListRow>
 
                 <GroupedListRow>
