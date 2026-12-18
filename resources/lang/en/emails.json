@@ -29,7 +29,7 @@
   "security_notice": {
     "subject": "A security change was made to your account — {productName}",
     "heading": "Security settings changed",
-    "body": "A security change was just made to your account in {productName}, such as two-factor authentication being turned on, turned off, or your recovery codes being regenerated. If this was you, you can ignore this message. If not, secure your account immediately.",
+    "body": "A security change was just made to your account in {productName}, such as two-factor authentication or a passkey being turned on or off, or your recovery codes being regenerated. If this was you, you can ignore this message. If not, secure your account immediately.",
     "action": "Open dashboard"
   },
   "email_change_confirm": {

@@ -6,6 +6,7 @@
 /// <reference path="./manifest.d.ts" />
 import type { InferData, InferVariants } from '@adonisjs/core/types/transformers'
 import type { InferSharedProps, InferFlashData } from '@adonisjs/inertia/types'
+import type AccountPasskeyTransformer from '#transformers/account/passkey_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
@@ -13,6 +14,12 @@ import type UserTransformer from '#transformers/user_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
 export namespace Data {
+  export namespace Account {
+    export type Passkey = InferData<AccountPasskeyTransformer>
+    export namespace Passkey {
+      export type Variants = InferVariants<AccountPasskeyTransformer>
+    }
+  }
   export namespace Settings {
     export type AccountSettings = InferData<SettingsAccountSettingsTransformer>
     export namespace AccountSettings {

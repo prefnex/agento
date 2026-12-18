@@ -1,7 +1,13 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 
-const ALLOWED_PATHS = ['/login/2fa', '/logout']
+const ALLOWED_PATHS = [
+  '/login/2fa',
+  '/logout',
+  // ACC-09: a Passkey sign-in may finish a pending-2FA session.
+  '/login/passkey/options',
+  '/login/passkey/verify',
+]
 
 /**
  * IAM-08: a password sign-in for a user with 2FA enabled does not open a

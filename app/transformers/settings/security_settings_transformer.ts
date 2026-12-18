@@ -1,4 +1,5 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type { PasskeyData } from '#transformers/account/passkey_transformer'
 
 export interface TwoFactorSetupDisplay {
   qrSvg: string
@@ -12,6 +13,7 @@ export interface SecuritySettingsResource {
   twoFactorMandatory: boolean
   twoFactorSetup: TwoFactorSetupDisplay | null
   twoFactorRecoveryCodes: string[] | null
+  passkeys: PasskeyData[]
 }
 
 export interface SecuritySettingsData {
@@ -21,6 +23,8 @@ export interface SecuritySettingsData {
   twoFactorMandatory: boolean
   twoFactorSetup: TwoFactorSetupDisplay | null
   twoFactorRecoveryCodes: string[] | null
+  passkeys: PasskeyData[]
+  hasPasskeys: boolean
 }
 
 /**
@@ -37,6 +41,8 @@ export default class SecuritySettingsTransformer extends BaseTransformer<Securit
       twoFactorRecoveryCodes: this.resource.twoFactorRecoveryCodes
         ? [...this.resource.twoFactorRecoveryCodes]
         : null,
+      passkeys: this.resource.passkeys.map((passkey) => ({ ...passkey })),
+      hasPasskeys: this.resource.passkeys.length > 0,
     }
   }
 }

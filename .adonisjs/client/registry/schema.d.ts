@@ -151,6 +151,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['verify']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'login.passkey.options': {
+    methods: ["POST"]
+    pattern: '/login/passkey/options'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['authenticationOptions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['authenticationOptions']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['authenticationOptions']>>>
+    }
+  }
+  'login.passkey.verify': {
+    methods: ["POST"]
+    pattern: '/login/passkey/verify'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/passkey_validators').verifyPasskeyAuthenticationValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/passkey_validators').verifyPasskeyAuthenticationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['verifyAuthentication']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['verifyAuthentication']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['verifyAuthentication']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'password_reset.forgot': {
     methods: ["GET","HEAD"]
     pattern: '/forgot-password'
@@ -396,6 +422,71 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['disable']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['disable']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['disable']>>>
+    }
+  }
+  'settings.security.passkeys.options': {
+    methods: ["POST"]
+    pattern: '/settings/security/passkeys/options'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['registrationOptions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['registrationOptions']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['registrationOptions']>>>
+    }
+  }
+  'settings.security.passkeys.store': {
+    methods: ["POST"]
+    pattern: '/settings/security/passkeys'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/passkey_validators').verifyPasskeyRegistrationValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/passkey_validators').verifyPasskeyRegistrationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['register']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['register']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['register']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.security.passkeys.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/security/passkeys/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['destroy']>>>
+    }
+  }
+  'settings.reauth.passkey.options': {
+    methods: ["POST"]
+    pattern: '/settings/reauth/passkey/options'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['reauthOptions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['reauthOptions']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['reauthOptions']>>>
+    }
+  }
+  'settings.reauth.passkey.verify': {
+    methods: ["POST"]
+    pattern: '/settings/reauth/passkey/verify'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/passkey_validators').verifyPasskeyAuthenticationValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/passkey_validators').verifyPasskeyAuthenticationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['verifyReauth']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['verifyReauth']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['verifyReauth']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin': {

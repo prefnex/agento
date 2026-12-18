@@ -5,10 +5,12 @@ import CredentialChangeService from '#services/account/credential_change_service
 import PasswordResetService from '#services/account/password_reset_service'
 import ReauthService from '#services/account/reauth_service'
 import TwoFactorService from '#services/account/two_factor_service'
+import PasskeyService from '#services/account/passkey_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
 import { messagesForLocale, pageMessages } from '#services/i18n/page_messages'
 import SecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
+import PasskeyTransformer from '#transformers/account/passkey_transformer'
 import {
   changeEmailValidator,
   changePasswordValidator,
@@ -21,7 +23,8 @@ export default class SecuritySettingsController {
     private passwordReset: PasswordResetService,
     private reauth: ReauthService,
     private twoFactor: TwoFactorService,
-    private securitySettings: SecuritySettingsService
+    private securitySettings: SecuritySettingsService,
+    private passkeys: PasskeyService
   ) {}
 
   async show(ctx: HttpContext) {
@@ -36,6 +39,7 @@ export default class SecuritySettingsController {
     }
 
     const user = ctx.auth.getUserOrFail()
+    const passkeyRows = await this.passkeys.listForUser(user.id)
     const twoFactorStatus = await this.twoFactor.getStatus(user.id)
     const mandatory = await this.securitySettings.isMandatoryForRole(user.role)
 
@@ -66,6 +70,7 @@ export default class SecuritySettingsController {
       twoFactorMandatory: mandatory,
       twoFactorSetup: setup,
       twoFactorRecoveryCodes: recoveryCodes,
+      passkeys: passkeyRows.map((passkey) => new PasskeyTransformer(passkey).toObject()),
     }).toObject()
 
     return ctx.inertia.render('settings/security', {

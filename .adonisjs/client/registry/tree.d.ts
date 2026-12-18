@@ -27,6 +27,12 @@ export interface ApiDefinition {
     challenge: typeof routes['two_factor.challenge']
     verify: typeof routes['two_factor.verify']
   }
+  login: {
+    passkey: {
+      options: typeof routes['login.passkey.options']
+      verify: typeof routes['login.passkey.verify']
+    }
+  }
   passwordReset: {
     forgot: typeof routes['password_reset.forgot']
     send: typeof routes['password_reset.send']
@@ -50,6 +56,10 @@ export interface ApiDefinition {
     }
     reauth: {
       store: typeof routes['settings.reauth.store']
+      passkey: {
+        options: typeof routes['settings.reauth.passkey.options']
+        verify: typeof routes['settings.reauth.passkey.verify']
+      }
     }
     security: {
       show: typeof routes['settings.security.show']
@@ -61,6 +71,11 @@ export interface ApiDefinition {
         confirm: typeof routes['settings.security.twoFactor.confirm']
         recoveryCodes: typeof routes['settings.security.twoFactor.recoveryCodes']
         destroy: typeof routes['settings.security.twoFactor.destroy']
+      }
+      passkeys: {
+        options: typeof routes['settings.security.passkeys.options']
+        store: typeof routes['settings.security.passkeys.store']
+        destroy: typeof routes['settings.security.passkeys.destroy']
       }
     }
   }

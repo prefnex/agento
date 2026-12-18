@@ -15,6 +15,8 @@ export type ScannedRoutes = {
     'session.store': { paramsTuple?: []; params?: {} }
     'two_factor.challenge': { paramsTuple?: []; params?: {} }
     'two_factor.verify': { paramsTuple?: []; params?: {} }
+    'login.passkey.options': { paramsTuple?: []; params?: {} }
+    'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -34,6 +36,11 @@ export type ScannedRoutes = {
     'settings.security.twoFactor.confirm': { paramsTuple?: []; params?: {} }
     'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.instance.general.update': { paramsTuple?: []; params?: {} }
@@ -82,6 +89,8 @@ export type ScannedRoutes = {
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
     'two_factor.verify': { paramsTuple?: []; params?: {} }
+    'login.passkey.options': { paramsTuple?: []; params?: {} }
+    'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
@@ -93,6 +102,10 @@ export type ScannedRoutes = {
     'settings.security.twoFactor.setup': { paramsTuple?: []; params?: {} }
     'settings.security.twoFactor.confirm': { paramsTuple?: []; params?: {} }
     'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
@@ -105,6 +118,7 @@ export type ScannedRoutes = {
   }
   DELETE: {
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

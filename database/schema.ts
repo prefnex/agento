@@ -87,6 +87,29 @@ export class OutboxSchema extends BaseModel {
   declare userId: string | null
 }
 
+export class PasskeySchema extends BaseModel {
+  static $columns = ['createdAt', 'credentialId', 'id', 'lastUsedAt', 'name', 'publicKey', 'signCount', 'transports', 'userId'] as const
+  $columns = PasskeySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare credentialId: Buffer
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare publicKey: Buffer
+  @column()
+  declare signCount: bigint | number
+  @column()
+  declare transports: any
+  @column()
+  declare userId: string
+}
+
 export class RecoveryCodeSchema extends BaseModel {
   static $columns = ['codeHash', 'id', 'usedAt', 'userId'] as const
   $columns = RecoveryCodeSchema.$columns

@@ -6,6 +6,7 @@
 export const controllers = {
   account: {
     EmailVerification: () => import('#controllers/account/email_verification_controller'),
+    Passkey: () => import('#controllers/account/passkey_controller'),
     PasswordReset: () => import('#controllers/account/password_reset_controller'),
     Reauth: () => import('#controllers/account/reauth_controller'),
     TermsAcceptance: () => import('#controllers/account/terms_acceptance_controller'),

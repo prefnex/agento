@@ -49,6 +49,14 @@ router
       .post('login/2fa', [controllers.account.TwoFactor, 'verify'])
       .as('two_factor.verify')
       .use(twoFactorLimiter)
+    router
+      .post('login/passkey/options', [controllers.account.Passkey, 'authenticationOptions'])
+      .as('login.passkey.options')
+      .use(authLoginLimiter)
+    router
+      .post('login/passkey/verify', [controllers.account.Passkey, 'verifyAuthentication'])
+      .as('login.passkey.verify')
+      .use(authLoginLimiter)
 
     router
       .get('forgot-password', [controllers.account.PasswordReset, 'forgot'])
@@ -134,6 +142,32 @@ router
       .delete('/settings/security/2fa', [controllers.account.TwoFactor, 'disable'])
       .as('settings.security.twoFactor.destroy')
       .use(middleware.requireTerms())
+    router
+      .post('/settings/security/passkeys/options', [
+        controllers.account.Passkey,
+        'registrationOptions',
+      ])
+      .as('settings.security.passkeys.options')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/passkeys', [controllers.account.Passkey, 'register'])
+      .as('settings.security.passkeys.store')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/security/passkeys/:id', [controllers.account.Passkey, 'destroy'])
+      .as('settings.security.passkeys.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/reauth/passkey/options', [controllers.account.Passkey, 'reauthOptions'])
+      .as('settings.reauth.passkey.options')
+      .use(middleware.requireTerms())
+      .use(reauthLimiter)
+    router
+      .post('/settings/reauth/passkey/verify', [controllers.account.Passkey, 'verifyReauth'])
+      .as('settings.reauth.passkey.verify')
+      .use(middleware.requireTerms())
+      .use(reauthLimiter)
     router.get('/admin', [controllers.Admin, 'index']).as('admin').use(middleware.admin())
     router
       .get('/admin/instance', [controllers.admin.InstanceSettings, 'show'])

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Head } from '@inertiajs/react'
-import { Form } from '@adonisjs/inertia/react'
-import { Loader2 } from 'lucide-react'
+import { Fingerprint, Loader2 } from 'lucide-react'
+import { Form, useRouter } from '@adonisjs/inertia/react'
 import AuthLayout from '~/layouts/auth'
+import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import { isPasskeySupported, passkeyErrorKey, signInWithPasskey } from '~/lib/passkey'
 import { Input } from '~/components/ui/input'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import OtpInput from '~/components/auth/otp_input'
@@ -11,7 +13,28 @@ import { useTranslation } from '~/hooks/use_translation'
 
 export default function TwoFactor() {
   const { t } = useTranslation()
+  const router = useRouter()
   const [mode, setMode] = useState<'totp' | 'recovery'>('totp')
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const [passkeyError, setPasskeyError] = useState<string | null>(null)
+
+  const handlePasskey = async () => {
+    setPasskeyError(null)
+    if (!isPasskeySupported()) {
+      setPasskeyError(t('auth.passkey.unsupported'))
+      return
+    }
+
+    setPasskeyBusy(true)
+    try {
+      await signInWithPasskey()
+      router.visit({ route: 'dashboard' })
+    } catch (error) {
+      setPasskeyError(t(`auth.passkey.${passkeyErrorKey(error)}`))
+    } finally {
+      setPasskeyBusy(false)
+    }
+  }
 
   return (
     <>
@@ -76,6 +99,25 @@ export default function TwoFactor() {
                 t('auth.twoFactor.submit')
               )}
             </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={passkeyBusy}
+              aria-busy={passkeyBusy}
+              onClick={handlePasskey}
+            >
+              <Fingerprint aria-hidden="true" />
+              {t('auth.passkey.button')}
+            </Button>
+
+            {passkeyError ? (
+              <Alert variant="destructive">
+                <AlertDescription>{passkeyError}</AlertDescription>
+              </Alert>
+            ) : null}
 
             <div className="flex justify-center">
               <Button

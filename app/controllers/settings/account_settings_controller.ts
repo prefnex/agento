@@ -5,6 +5,7 @@ import AccountPolicy from '#policies/account_policy'
 import AccountService from '#services/account/account_service'
 import PasswordResetService from '#services/account/password_reset_service'
 import ReauthService from '#services/account/reauth_service'
+import PasskeyService from '#services/account/passkey_service'
 import { messagesForLocale } from '#services/i18n/page_messages'
 import AccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import { updateProfileValidator } from '#validators/user'
@@ -20,16 +21,21 @@ export default class AccountSettingsController {
   constructor(
     private accountService: AccountService,
     private passwordReset: PasswordResetService,
-    private reauth: ReauthService
+    private reauth: ReauthService,
+    private passkeys: PasskeyService
   ) {}
 
-  async show({ bouncer, inertia, i18n, session }: HttpContext) {
+  async show({ auth, bouncer, inertia, i18n, session }: HttpContext) {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+
+    const user = auth.getUserOrFail()
+    const passkeyRows = await this.passkeys.listForUser(user.id)
 
     const data = new AccountSettingsTransformer({
       timezones: supportedTimezones(),
       reauthFresh: this.reauth.isFresh(session.get('reauthenticatedAt')),
       mailConfigured: await this.passwordReset.isAvailable(),
+      hasPasskeys: passkeyRows.length > 0,
     }).toObject()
 
     // The re-auth dialog (auth.reauth.*) renders on this page too.

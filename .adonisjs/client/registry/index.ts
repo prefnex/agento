@@ -74,6 +74,18 @@ const routes = {
     tokens: [[0,"login"],[0,"2fa"]],
     types: placeholder as Registry['two_factor.verify']['types'],
   },
+  'login.passkey.options': {
+    methods: ["POST"],
+    pattern: '/login/passkey/options',
+    tokens: [[0,"login"],[0,"passkey"],[0,"options"]],
+    types: placeholder as Registry['login.passkey.options']['types'],
+  },
+  'login.passkey.verify': {
+    methods: ["POST"],
+    pattern: '/login/passkey/verify',
+    tokens: [[0,"login"],[0,"passkey"],[0,"verify"]],
+    types: placeholder as Registry['login.passkey.verify']['types'],
+  },
   'password_reset.forgot': {
     methods: ["GET","HEAD"],
     pattern: '/forgot-password',
@@ -187,6 +199,36 @@ const routes = {
     pattern: '/settings/security/2fa',
     tokens: [[0,"settings"],[0,"security"],[0,"2fa"]],
     types: placeholder as Registry['settings.security.twoFactor.destroy']['types'],
+  },
+  'settings.security.passkeys.options': {
+    methods: ["POST"],
+    pattern: '/settings/security/passkeys/options',
+    tokens: [[0,"settings"],[0,"security"],[0,"passkeys"],[0,"options"]],
+    types: placeholder as Registry['settings.security.passkeys.options']['types'],
+  },
+  'settings.security.passkeys.store': {
+    methods: ["POST"],
+    pattern: '/settings/security/passkeys',
+    tokens: [[0,"settings"],[0,"security"],[0,"passkeys"]],
+    types: placeholder as Registry['settings.security.passkeys.store']['types'],
+  },
+  'settings.security.passkeys.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/security/passkeys/:id',
+    tokens: [[0,"settings"],[0,"security"],[0,"passkeys"],[1,"id"]],
+    types: placeholder as Registry['settings.security.passkeys.destroy']['types'],
+  },
+  'settings.reauth.passkey.options': {
+    methods: ["POST"],
+    pattern: '/settings/reauth/passkey/options',
+    tokens: [[0,"settings"],[0,"reauth"],[0,"passkey"],[0,"options"]],
+    types: placeholder as Registry['settings.reauth.passkey.options']['types'],
+  },
+  'settings.reauth.passkey.verify': {
+    methods: ["POST"],
+    pattern: '/settings/reauth/passkey/verify',
+    tokens: [[0,"settings"],[0,"reauth"],[0,"passkey"],[0,"verify"]],
+    types: placeholder as Registry['settings.reauth.passkey.verify']['types'],
   },
   'admin': {
     methods: ["GET","HEAD"],

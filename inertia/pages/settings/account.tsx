@@ -25,6 +25,7 @@ export default function AccountSettings({
   timezones,
   reauthFresh = false,
   mailConfigured = false,
+  hasPasskeys = false,
 }: Data.Settings.AccountSettings) {
   const { t } = useTranslation()
   const page = usePage()
@@ -229,7 +230,7 @@ export default function AccountSettings({
           )
         ) : null}
 
-        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} />
+        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} hasPasskeys={hasPasskeys} />
       </SettingsShell>
     </>
   )

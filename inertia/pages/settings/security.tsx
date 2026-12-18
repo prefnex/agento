@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Head } from '@inertiajs/react'
+import { Head, router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Copy, Download, Loader2 } from 'lucide-react'
 import AppLayout from '~/layouts/app'
@@ -28,9 +28,14 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import OtpInput from '~/components/auth/otp_input'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { formatDate } from '~/lib/format'
+import { isPasskeySupported, passkeyErrorKey, registerPasskey } from '~/lib/passkey'
 import PasswordInput from '~/components/auth/password_input'
 import { useTranslation } from '~/hooks/use_translation'
 import type { Data } from '@generated/data'
+
+type PasskeyRow = Data.Settings.SecuritySettings['passkeys'][number]
 
 export default function SecuritySettings({
   reauthFresh = false,
@@ -39,9 +44,53 @@ export default function SecuritySettings({
   twoFactorMandatory = false,
   twoFactorSetup = null,
   twoFactorRecoveryCodes = null,
+  passkeys = [],
+  hasPasskeys = false,
 }: Data.Settings.SecuritySettings) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const [reauthOpen, setReauthOpen] = useState(false)
+  const [addPasskeyOpen, setAddPasskeyOpen] = useState(false)
+  const [passkeyName, setPasskeyName] = useState('')
+  const [addPasskeyBusy, setAddPasskeyBusy] = useState(false)
+  const [addPasskeyError, setAddPasskeyError] = useState<string | null>(null)
+  const [passkeyToDelete, setPasskeyToDelete] = useState<PasskeyRow | null>(null)
+
+  const openAddPasskey = () => {
+    if (!reauthFresh) {
+      setReauthOpen(true)
+      return
+    }
+    setAddPasskeyError(null)
+    setAddPasskeyOpen(true)
+  }
+
+  const submitAddPasskey = async () => {
+    setAddPasskeyError(null)
+    if (!isPasskeySupported()) {
+      setAddPasskeyError(t('auth.passkey.unsupported'))
+      return
+    }
+
+    setAddPasskeyBusy(true)
+    try {
+      await registerPasskey(passkeyName)
+      setAddPasskeyOpen(false)
+      setPasskeyName('')
+      router.reload()
+    } catch (error) {
+      setAddPasskeyError(t(`auth.passkey.${passkeyErrorKey(error)}`))
+    } finally {
+      setAddPasskeyBusy(false)
+    }
+  }
+
+  const requestDeletePasskey = (passkey: PasskeyRow) => {
+    if (!reauthFresh) {
+      setReauthOpen(true)
+      return
+    }
+    setPasskeyToDelete(passkey)
+  }
   const [disableOpen, setDisableOpen] = useState(false)
   const [setupDismissed, setSetupDismissed] = useState(false)
   const [previousSetup, setPreviousSetup] = useState(twoFactorSetup)
@@ -284,6 +333,155 @@ export default function SecuritySettings({
           </GroupedList>
         </div>
 
+        <div className="flex flex-col gap-6">
+          <GroupedList title={t('settings.security.passkeys.title')}>
+            {passkeys.length === 0 ? (
+              <GroupedListRow>
+                <p className="text-sm text-muted-foreground">
+                  {t('settings.security.passkeys.empty')}
+                </p>
+              </GroupedListRow>
+            ) : (
+              passkeys.map((passkey) => (
+                <GroupedListRow key={passkey.id}>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span dir="auto" className="truncate font-medium">
+                      {passkey.name}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {t('settings.security.passkeys.added', {
+                        date: formatDate(passkey.createdAt, locale),
+                      })}
+                      {' · '}
+                      {passkey.lastUsedAt
+                        ? t('settings.security.passkeys.lastUsed', {
+                            date: formatDate(passkey.lastUsedAt, locale),
+                          })
+                        : t('settings.security.passkeys.neverUsed')}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => requestDeletePasskey(passkey)}
+                  >
+                    {t('settings.security.passkeys.delete')}
+                  </Button>
+                </GroupedListRow>
+              ))
+            )}
+
+            <GroupedListRow>
+              <div className="flex w-full justify-end">
+                <Button type="button" onClick={openAddPasskey}>
+                  {t('settings.security.passkeys.add')}
+                </Button>
+              </div>
+            </GroupedListRow>
+          </GroupedList>
+        </div>
+
+        <Dialog open={addPasskeyOpen} onOpenChange={setAddPasskeyOpen}>
+          <DialogContent className="glass-thick max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t('settings.security.passkeys.add')}</DialogTitle>
+              <DialogDescription>{t('settings.security.passkeys.addSubtitle')}</DialogDescription>
+            </DialogHeader>
+
+            <div className="mt-4 flex flex-col gap-4">
+              <Field>
+                <FieldLabel htmlFor="passkey-name">
+                  {t('settings.security.passkeys.nameLabel')}
+                </FieldLabel>
+                <Input
+                  id="passkey-name"
+                  type="text"
+                  dir="auto"
+                  value={passkeyName}
+                  placeholder={t('settings.security.passkeys.namePlaceholder')}
+                  disabled={addPasskeyBusy}
+                  onChange={(event) => setPasskeyName(event.target.value)}
+                />
+              </Field>
+
+              {addPasskeyError ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{addPasskeyError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={addPasskeyBusy}
+                  onClick={() => setAddPasskeyOpen(false)}
+                >
+                  {t('settings.security.passkeys.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={addPasskeyBusy}
+                  aria-busy={addPasskeyBusy}
+                  onClick={submitAddPasskey}
+                >
+                  {addPasskeyBusy ? (
+                    <>
+                      <Loader2 className="animate-spin" />
+                      {t('settings.security.passkeys.adding')}
+                    </>
+                  ) : (
+                    t('settings.security.passkeys.addConfirm')
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog
+          open={passkeyToDelete !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPasskeyToDelete(null)
+            }
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('settings.security.passkeys.deleteTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('settings.security.passkeys.deleteBody')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            {passkeyToDelete ? (
+              <Form
+                route="settings.security.passkeys.destroy"
+                routeParams={{ id: passkeyToDelete.id }}
+                method="delete"
+              >
+                {({ processing }) => (
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={processing}>
+                      {t('settings.security.passkeys.cancel')}
+                    </AlertDialogCancel>
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      disabled={processing}
+                      aria-busy={processing}
+                    >
+                      {t('settings.security.passkeys.delete')}
+                    </Button>
+                  </AlertDialogFooter>
+                )}
+              </Form>
+            ) : null}
+          </AlertDialogContent>
+        </AlertDialog>
+
         <Dialog
           open={setupOpen}
           onOpenChange={(open) => {
@@ -452,7 +650,7 @@ export default function SecuritySettings({
           </AlertDialogContent>
         </AlertDialog>
 
-        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} />
+        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} hasPasskeys={hasPasskeys} />
       </SettingsShell>
     </>
   )

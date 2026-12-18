@@ -14,6 +14,7 @@ import ReauthRequiredException from '#exceptions/account/reauth_required_excepti
 import InvalidTwoFactorCodeException from '#exceptions/account/invalid_two_factor_code_exception'
 import TwoFactorMandatoryException from '#exceptions/account/two_factor_mandatory_exception'
 import TwoFactorNotEnabledException from '#exceptions/account/two_factor_not_enabled_exception'
+import InvalidPasskeyException from '#exceptions/account/invalid_passkey_exception'
 import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
@@ -48,6 +49,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'INVALID_TWO_FACTOR_CODE',
     'TWO_FACTOR_MANDATORY',
     'TWO_FACTOR_NOT_ENABLED',
+    'INVALID_PASSKEY',
     'MAIL_NOT_CONFIGURED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
@@ -265,6 +267,21 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         'settings.security.twoFactorMandatory',
         'Two-factor authentication is required for your account and cannot be turned off.'
       )
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidPasskeyException) {
+      const message = this.translated(
+        ctx,
+        'auth.passkey.invalid',
+        'That passkey response is invalid or has expired. Try again.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(400).send({ errors: [{ message }] })
+      }
 
       ctx.session?.flash('error', message)
       return ctx.response.redirect().back()

@@ -1,5 +1,7 @@
+import { useState } from 'react'
+import { router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
-import { Loader2 } from 'lucide-react'
+import { Fingerprint, Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogClose,
@@ -8,19 +10,44 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
+import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import PasswordInput from '~/components/auth/password_input'
+import { isPasskeySupported, passkeyErrorKey, reauthWithPasskey } from '~/lib/passkey'
 import { useTranslation } from '~/hooks/use_translation'
 
 export default function ReauthDialog({
   open,
   onOpenChange,
+  hasPasskeys = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  hasPasskeys?: boolean
 }) {
   const { t } = useTranslation()
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const [passkeyError, setPasskeyError] = useState<string | null>(null)
+
+  const handlePasskey = async () => {
+    setPasskeyError(null)
+    if (!isPasskeySupported()) {
+      setPasskeyError(t('auth.passkey.unsupported'))
+      return
+    }
+
+    setPasskeyBusy(true)
+    try {
+      await reauthWithPasskey()
+      onOpenChange(false)
+      router.reload()
+    } catch (error) {
+      setPasskeyError(t(`auth.passkey.${passkeyErrorKey(error)}`))
+    } finally {
+      setPasskeyBusy(false)
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -65,6 +92,28 @@ export default function ReauthDialog({
             </div>
           )}
         </Form>
+
+        {hasPasskeys ? (
+          <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              disabled={passkeyBusy}
+              aria-busy={passkeyBusy}
+              onClick={handlePasskey}
+            >
+              <Fingerprint aria-hidden="true" />
+              {t('auth.passkey.verifyButton')}
+            </Button>
+
+            {passkeyError ? (
+              <Alert variant="destructive">
+                <AlertDescription>{passkeyError}</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   )
