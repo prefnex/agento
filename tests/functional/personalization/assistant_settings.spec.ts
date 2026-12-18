@@ -47,7 +47,7 @@ async function createUser(email: string, overrides: Partial<User> = {}) {
 test.group('Assistant settings (K024)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
-  test('AC1/AC2: settings page renders localized presets and PATCH persists the profile', async ({
+  test('AC1/AC2: settings overlay renders localized presets and PATCH persists the profile', async ({
     assert,
     client,
   }) => {
@@ -62,7 +62,8 @@ test.group('Assistant settings (K024)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('settings/assistant')
+    page.assertInertiaComponent('dashboard')
+    assert.equal(page.inertiaProps.settingsSection, 'assistant')
     assert.equal(page.inertiaProps.profile.assistantName, 'Assistant')
     assert.include(
       page.inertiaProps.personalityPresets.map((preset: { label: string }) => preset.label),

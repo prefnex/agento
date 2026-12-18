@@ -228,7 +228,8 @@ test.group('Locale switcher persists to the account (K029)', (group) => {
 
     const settings = await client.get('/settings/account').withSession(freshSession).withInertia()
     settings.assertStatus(200)
-    settings.assertInertiaComponent('settings/account')
+    settings.assertInertiaComponent('dashboard')
+    assert.equal(settings.inertiaProps.settingsSection, 'account')
     assert.equal(settings.inertiaProps.locale, 'ar')
 
     await user.refresh()

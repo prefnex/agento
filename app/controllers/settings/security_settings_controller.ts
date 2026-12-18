@@ -36,6 +36,7 @@ export default class SecuritySettingsController {
     // The re-auth dialog (auth.reauth.*) renders on this page too.
     const messages = {
       pageMessages: {
+        ...messagesForLocale(ctx.i18n.locale, 'dashboard'),
         ...messagesForLocale(ctx.i18n.locale, 'settings'),
         ...messagesForLocale(ctx.i18n.locale, 'auth'),
       },
@@ -85,9 +86,10 @@ export default class SecuritySettingsController {
       ),
     }).toObject()
 
-    return ctx.inertia.render('settings/security', {
+    return ctx.inertia.render('dashboard', {
       ...messages,
       ...data,
+      settingsSection: 'security',
     })
   }
 

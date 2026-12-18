@@ -49,9 +49,13 @@ export default class AssistantSettingsController {
       locale: i18n.locale === 'ar' ? 'ar' : 'en',
     }).toObject()
 
-    return inertia.render('settings/assistant', {
-      ...pageMessages(i18n, 'settings'),
+    return inertia.render('dashboard', {
+      pageMessages: {
+        ...pageMessages(i18n, 'dashboard').pageMessages,
+        ...pageMessages(i18n, 'settings').pageMessages,
+      },
       ...data,
+      settingsSection: 'assistant',
     })
   }
 

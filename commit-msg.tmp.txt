@@ -1,0 +1,7 @@
+K031: Global Settings overlay opened in place from any page (Muse-style more menu)
+
+- SettingsOverlayProvider mounted once in AppLayout: controlled open/section state, pre-open path capture, preserveState+preserveScroll+replace section visits, server-prop sync (derived-during-render), Ctrl+,/Cmd+, toggle
+- settings_shell rewritten as controlled dialog (desktop visuals unchanged from K028 solid panel; mobile full-screen fixed overlay); rail gear + standalone logout replaced by Muse-style more menu (Settings opens overlay, Log out posts session.destroy); bottom_bar gains the same menu; admin shield link preserved
+- Section GETs render dashboard + settingsSection (deep links land on the dashboard with the overlay open); all PATCH handlers/redirects untouched so saves return to the open overlay at the right section; per-section document titles rendered by the shell while open (K031-R1)
+- Tests: 7 existing specs updated to dashboard+settingsSection assertions without weakening (account_profile strengthened) + new global_overlay spec (deep-link, no-section dashboard, appearance save round-trip, logout); full suite 283 passed, 2 skipped (mandate-on)
+- Review round 1 approved (no Blocking); panels remain in inertia/pages/settings/ as route-less components (K031-R2 follow-up recorded)

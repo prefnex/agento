@@ -173,7 +173,8 @@ test.group('Assistant pause and account closure (K023)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('settings/account')
+    page.assertInertiaComponent('dashboard')
+    assert.equal(page.inertiaProps.settingsSection, 'account')
     assert.equal(page.inertiaProps.status, 'active')
     assert.isNull(page.inertiaProps.pausedUntil)
 

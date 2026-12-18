@@ -1,7 +1,8 @@
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { LayoutDashboard, Settings, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, ShieldCheck } from 'lucide-react'
 import { buttonVariants } from '~/components/ui/button'
+import MoreMenu from '~/components/common/more_menu'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import AssistantStatusBadge from '~/components/assistant/assistant_status_badge'
 import { useTranslation } from '~/hooks/use_translation'
@@ -54,14 +55,6 @@ export default function BottomBar() {
       >
         <LayoutDashboard aria-hidden="true" />
       </Link>
-      <Link
-        route="settings.account.show"
-        aria-label={t('common.nav.settings')}
-        aria-current={isActive(url, '/settings/account') ? 'page' : undefined}
-        className={linkClassName(isActive(url, '/settings/account'))}
-      >
-        <Settings aria-hidden="true" />
-      </Link>
       {manageInstance ? (
         <Link
           route="admin.instance.show"
@@ -72,6 +65,7 @@ export default function BottomBar() {
           <ShieldCheck aria-hidden="true" />
         </Link>
       ) : null}
+      <MoreMenu triggerClassName={linkClassName(false)} />
     </nav>
   )
 }

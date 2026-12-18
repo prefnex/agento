@@ -100,7 +100,8 @@ test.group('Appearance settings & admin theme (K026)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('settings/appearance')
+    page.assertInertiaComponent('dashboard')
+    assert.equal(page.inertiaProps.settingsSection, 'appearance')
     assert.equal(page.inertiaProps.appearance.accent, null)
     assert.equal(page.inertiaProps.allow.userChoice, true)
 

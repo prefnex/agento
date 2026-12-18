@@ -16,7 +16,8 @@
     "primary": "Primary",
     "dashboard": "Dashboard",
     "settings": "Settings",
-    "admin": "Admin"
+    "admin": "Admin",
+    "more": "More"
   },
   "breadcrumb": "Breadcrumb",
   "assistant": {

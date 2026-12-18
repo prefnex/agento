@@ -54,14 +54,16 @@ export default class AccountSettingsController {
     // The re-auth dialog (auth.reauth.*) renders on this page too.
     const messages = {
       pageMessages: {
+        ...messagesForLocale(i18n.locale, 'dashboard'),
         ...messagesForLocale(i18n.locale, 'settings'),
         ...messagesForLocale(i18n.locale, 'auth'),
       },
     }
 
-    return inertia.render('settings/account', {
+    return inertia.render('dashboard', {
       ...messages,
       ...data,
+      settingsSection: 'account',
     })
   }
 

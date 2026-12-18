@@ -317,7 +317,8 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
       .withSession(await authSessionFor(user, { reauthenticatedAt: staleAt }))
       .withInertia()
     securityPage.assertStatus(200)
-    securityPage.assertInertiaComponent('settings/security')
+    securityPage.assertInertiaComponent('dashboard')
+    assert.equal(securityPage.inertiaProps.settingsSection, 'security')
     assert.isFalse(securityPage.inertiaProps.reauthFresh)
 
     const accountPage = await client

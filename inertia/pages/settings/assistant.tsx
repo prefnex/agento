@@ -1,8 +1,5 @@
 import { useState } from 'react'
-import { Head } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
-import AppLayout from '~/layouts/app'
-import SettingsShell from '~/components/common/settings_shell'
 import { PresetPicker } from '~/components/common/segmented'
 import AvatarBuilder from '~/components/assistant/avatar_builder'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
@@ -28,133 +25,125 @@ export default function AssistantSettings({
 
   return (
     <>
-      <Head title={t('settings.assistant.title')} />
+      <PageHeader title={t('settings.assistant.title')} />
 
-      <SettingsShell>
-        <PageHeader title={t('settings.assistant.title')} />
+      <Form route="settings.assistant.update">
+        {({ errors, processing }) => (
+          <div className="flex flex-col gap-6">
+            <GroupedList title={t('settings.assistant.avatar.title')}>
+              <GroupedListRow className="flex-col items-stretch">
+                <AvatarBuilder name="avatarPreset" value={profile.avatarPreset} />
+                {errors.avatarPreset && (
+                  <FieldError id="avatarPreset-error">{errors.avatarPreset}</FieldError>
+                )}
+              </GroupedListRow>
+            </GroupedList>
 
-        <Form route="settings.assistant.update">
-          {({ errors, processing }) => (
-            <div className="flex flex-col gap-6">
-              <GroupedList title={t('settings.assistant.avatar.title')}>
-                <GroupedListRow className="flex-col items-stretch">
-                  <AvatarBuilder name="avatarPreset" value={profile.avatarPreset} />
-                  {errors.avatarPreset && (
-                    <FieldError id="avatarPreset-error">{errors.avatarPreset}</FieldError>
+            <GroupedList title={t('settings.assistant.title')}>
+              <GroupedListRow>
+                <Field>
+                  <FieldLabel htmlFor="assistantName">
+                    {t('settings.assistant.name.label')}
+                  </FieldLabel>
+                  <Input
+                    id="assistantName"
+                    name="assistantName"
+                    type="text"
+                    dir="auto"
+                    defaultValue={profile.assistantName}
+                    aria-invalid={errors.assistantName ? 'true' : 'false'}
+                    aria-describedby={errors.assistantName ? 'assistantName-error' : undefined}
+                  />
+                  {errors.assistantName && (
+                    <FieldError id="assistantName-error">{errors.assistantName}</FieldError>
                   )}
-                </GroupedListRow>
-              </GroupedList>
+                </Field>
+              </GroupedListRow>
 
-              <GroupedList title={t('settings.assistant.title')}>
+              <GroupedListRow>
+                <PresetPicker
+                  id="personalityPresetId"
+                  name="personalityPresetId"
+                  label={t('settings.assistant.personality.label')}
+                  value={personalityPresetId}
+                  onChange={setPersonalityPresetId}
+                  options={personalityPresets}
+                  noneLabel={t('settings.assistant.noPreset')}
+                />
+              </GroupedListRow>
+
+              <GroupedListRow>
+                <PresetPicker
+                  id="stylePresetId"
+                  name="stylePresetId"
+                  label={t('settings.assistant.style.label')}
+                  value={stylePresetId}
+                  onChange={setStylePresetId}
+                  options={stylePresets}
+                  noneLabel={t('settings.assistant.noPreset')}
+                />
+              </GroupedListRow>
+
+              {allowCustomDescription ? (
                 <GroupedListRow>
                   <Field>
-                    <FieldLabel htmlFor="assistantName">
-                      {t('settings.assistant.name.label')}
+                    <FieldLabel htmlFor="customDescription">
+                      {t('settings.assistant.description.label')}
                     </FieldLabel>
-                    <Input
-                      id="assistantName"
-                      name="assistantName"
-                      type="text"
+                    <FieldDescription>{t('settings.assistant.description.hint')}</FieldDescription>
+                    <Textarea
+                      id="customDescription"
+                      name="customDescription"
                       dir="auto"
-                      defaultValue={profile.assistantName}
-                      aria-invalid={errors.assistantName ? 'true' : 'false'}
-                      aria-describedby={errors.assistantName ? 'assistantName-error' : undefined}
+                      value={customDescription}
+                      onChange={(event) => setCustomDescription(event.target.value)}
+                      aria-invalid={errors.customDescription ? 'true' : 'false'}
+                      aria-describedby={
+                        errors.customDescription
+                          ? 'customDescription-error'
+                          : 'customDescription-counter'
+                      }
                     />
-                    {errors.assistantName && (
-                      <FieldError id="assistantName-error">{errors.assistantName}</FieldError>
-                    )}
+                    <div className="flex items-center justify-between gap-4">
+                      {errors.customDescription ? (
+                        <FieldError id="customDescription-error">
+                          {errors.customDescription}
+                        </FieldError>
+                      ) : (
+                        <span />
+                      )}
+                      <span
+                        id="customDescription-counter"
+                        aria-live="polite"
+                        className="text-xs text-muted-foreground"
+                      >
+                        {customDescription.length} / {maxCustomDescriptionLength}
+                      </span>
+                    </div>
                   </Field>
                 </GroupedListRow>
-
+              ) : profile.customDescription ? (
                 <GroupedListRow>
-                  <PresetPicker
-                    id="personalityPresetId"
-                    name="personalityPresetId"
-                    label={t('settings.assistant.personality.label')}
-                    value={personalityPresetId}
-                    onChange={setPersonalityPresetId}
-                    options={personalityPresets}
-                    noneLabel={t('settings.assistant.noPreset')}
-                  />
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">
+                      {t('settings.assistant.description.label')}
+                    </span>
+                    <p dir="auto" className="text-base text-muted-foreground">
+                      {profile.customDescription}
+                    </p>
+                  </div>
                 </GroupedListRow>
+              ) : null}
+            </GroupedList>
 
-                <GroupedListRow>
-                  <PresetPicker
-                    id="stylePresetId"
-                    name="stylePresetId"
-                    label={t('settings.assistant.style.label')}
-                    value={stylePresetId}
-                    onChange={setStylePresetId}
-                    options={stylePresets}
-                    noneLabel={t('settings.assistant.noPreset')}
-                  />
-                </GroupedListRow>
-
-                {allowCustomDescription ? (
-                  <GroupedListRow>
-                    <Field>
-                      <FieldLabel htmlFor="customDescription">
-                        {t('settings.assistant.description.label')}
-                      </FieldLabel>
-                      <FieldDescription>
-                        {t('settings.assistant.description.hint')}
-                      </FieldDescription>
-                      <Textarea
-                        id="customDescription"
-                        name="customDescription"
-                        dir="auto"
-                        value={customDescription}
-                        onChange={(event) => setCustomDescription(event.target.value)}
-                        aria-invalid={errors.customDescription ? 'true' : 'false'}
-                        aria-describedby={
-                          errors.customDescription
-                            ? 'customDescription-error'
-                            : 'customDescription-counter'
-                        }
-                      />
-                      <div className="flex items-center justify-between gap-4">
-                        {errors.customDescription ? (
-                          <FieldError id="customDescription-error">
-                            {errors.customDescription}
-                          </FieldError>
-                        ) : (
-                          <span />
-                        )}
-                        <span
-                          id="customDescription-counter"
-                          aria-live="polite"
-                          className="text-xs text-muted-foreground"
-                        >
-                          {customDescription.length} / {maxCustomDescriptionLength}
-                        </span>
-                      </div>
-                    </Field>
-                  </GroupedListRow>
-                ) : profile.customDescription ? (
-                  <GroupedListRow>
-                    <div className="flex flex-col gap-1">
-                      <span className="text-sm font-medium">
-                        {t('settings.assistant.description.label')}
-                      </span>
-                      <p dir="auto" className="text-base text-muted-foreground">
-                        {profile.customDescription}
-                      </p>
-                    </div>
-                  </GroupedListRow>
-                ) : null}
-              </GroupedList>
-
-              <div className="flex justify-end">
-                <Button type="submit" disabled={processing} aria-busy={processing}>
-                  {t('settings.assistant.save')}
-                </Button>
-              </div>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={processing} aria-busy={processing}>
+                {t('settings.assistant.save')}
+              </Button>
             </div>
-          )}
-        </Form>
-      </SettingsShell>
+          </div>
+        )}
+      </Form>
     </>
   )
 }
-
-AssistantSettings.layout = [AppLayout]

@@ -17,9 +17,13 @@ export default class AppearanceSettingsController {
     const state = await this.themeService.getUserAppearanceState(user.id)
     const data = new UserAppearanceTransformer({ state }).toObject()
 
-    return inertia.render('settings/appearance', {
-      ...pageMessages(i18n, 'settings'),
+    return inertia.render('dashboard', {
+      pageMessages: {
+        ...pageMessages(i18n, 'dashboard').pageMessages,
+        ...pageMessages(i18n, 'settings').pageMessages,
+      },
       ...data,
+      settingsSection: 'appearance',
     })
   }
 
