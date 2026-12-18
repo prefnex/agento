@@ -25,6 +25,8 @@
     "twoFactorDisabled": "Two-factor authentication is now off.",
     "recoveryCodesRegenerated": "New recovery codes were created. The old codes no longer work.",
     "passkeyRemoved": "Passkey removed.",
+    "deviceRevoked": "Device signed out.",
+    "otherDevicesRevoked": "All other devices have been signed out.",
     "passkeys": {
       "title": "Passkeys",
       "empty": "No passkeys yet. Add one to sign in with your fingerprint, face, or security key.",
@@ -42,6 +44,20 @@
       "lastUsed": "Last used {date}",
       "neverUsed": "Never used",
       "defaultName": "Passkey"
+    },
+    "devices": {
+      "title": "Devices",
+      "current": "Current device",
+      "unknown": "Unknown",
+      "signedIn": "Signed in {date}",
+      "signOut": "Sign out",
+      "signOutTitle": "Sign out of this device?",
+      "signOutBody": "This device will be signed out and will no longer be able to access your account.",
+      "revokeOthers": "Sign out of all other devices",
+      "revokeOthersTitle": "Sign out of all other devices?",
+      "revokeOthersBody": "Every other device will be signed out immediately. This device will stay signed in.",
+      "cancel": "Cancel",
+      "attribution": "IP Geolocation by DB-IP"
     },
     "twoFactor": {
       "title": "Two-factor authentication",

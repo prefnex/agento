@@ -77,6 +77,10 @@ export interface ApiDefinition {
         store: typeof routes['settings.security.passkeys.store']
         destroy: typeof routes['settings.security.passkeys.destroy']
       }
+      devices: {
+        destroy: typeof routes['settings.security.devices.destroy']
+        revokeOthers: typeof routes['settings.security.devices.revokeOthers']
+      }
     }
   }
   admin: typeof routes['admin'] & {

@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import { loginValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountService from '#services/account/account_service'
+import DeviceService from '#services/account/device_service'
 import PasswordResetService from '#services/account/password_reset_service'
 import TwoFactorService from '#services/account/two_factor_service'
 import { pageMessages } from '#services/i18n/page_messages'
@@ -11,7 +12,8 @@ export default class SessionController {
   constructor(
     private accountService: AccountService,
     private passwordReset: PasswordResetService,
-    private twoFactor: TwoFactorService
+    private twoFactor: TwoFactorService,
+    private devices: DeviceService
   ) {}
 
   async create({ inertia, i18n }: HttpContext) {
@@ -38,13 +40,27 @@ export default class SessionController {
       return response.redirect().withQs(false).toRoute('two_factor.challenge')
     }
 
+    const deviceId = await this.devices.registerSignIn(user.id, {
+      userAgent: request.header('user-agent') ?? null,
+      ip: request.ip() ?? null,
+    })
+
     await auth.use('web').login(user)
+    session.put('deviceId', deviceId)
     // IAM-14: a fresh sign-in opens the 15-minute re-authentication window.
     session.put('reauthenticatedAt', Date.now())
     response.redirect().toRoute('dashboard')
   }
 
-  async destroy({ auth, response }: HttpContext) {
+  async destroy({ auth, response, session }: HttpContext) {
+    const user = auth.user
+    const deviceId = session.get('deviceId')
+    if (user) {
+      await this.devices.revokeCurrentOnLogout(
+        user.id,
+        typeof deviceId === 'string' ? deviceId : null
+      )
+    }
     await auth.use('web').logout()
     response.redirect().toRoute('session.create')
   }

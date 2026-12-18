@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import mail from '@adonisjs/mail/services/main'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import ActivityLog from '#models/activity_log'
 import InstanceSetting from '#models/instance_setting'
 import AdminExtensions, { type AdminExtensionPage } from '#contracts/extensions/admin_extensions'
@@ -39,6 +40,15 @@ async function enableTwoFactor(user: User): Promise<void> {
   )
 }
 
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
+}
+
 test.group('Instance settings admin (K017)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
@@ -62,7 +72,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const page = await client
       .get('/admin/instance')
-      .withSession({ auth_web: regularUser.id })
+      .withSession(await authSessionFor(regularUser))
       .withInertia()
     page.assertStatus(403)
     page.assertInertiaComponent('errors/forbidden')
@@ -96,7 +106,7 @@ test.group('Instance settings admin (K017)', (group) => {
     for (const { url, form } of patches) {
       const response = await client
         .patch(url)
-        .withSession({ auth_web: regularUser.id })
+        .withSession(await authSessionFor(regularUser))
         .form(form)
         .withCsrfToken()
         .redirects(0)
@@ -105,7 +115,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const testMail = await client
       .post('/admin/instance/mail/test')
-      .withSession({ auth_web: regularUser.id })
+      .withSession(await authSessionFor(regularUser))
       .form({ toAddress: 'probe@example.test' })
       .withCsrfToken()
       .redirects(0)
@@ -127,7 +137,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const initial = await client
       .get('/admin/instance')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     initial.assertStatus(200)
     initial.assertInertiaComponent('admin/instance')
@@ -138,7 +148,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const general = await client
       .patch('/admin/instance/general')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .form({ productName: 'Acme HQ' })
       .withCsrfToken()
       .redirects(0)
@@ -155,13 +165,13 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const afterGeneral = await client
       .get('/admin/instance')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     assert.equal(afterGeneral.inertiaProps.productName, 'Acme HQ')
 
     const registration = await client
       .patch('/admin/instance/registration')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .form({ open: true })
       .withCsrfToken()
       .redirects(0)
@@ -178,7 +188,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const legal = await client
       .patch('/admin/instance/legal')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .form({
         minimumAge: 21,
         requireTerms: true,
@@ -223,7 +233,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const unconfigured = await client
       .get('/admin/instance')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     unconfigured.assertStatus(200)
     assert.equal(unconfigured.inertiaProps.mailConfigured, false)
@@ -234,7 +244,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const saved = await client
       .patch('/admin/instance/mail')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .form({
         transport: 'smtp',
         host: 'smtp.example.test',
@@ -256,7 +266,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const configured = await client
       .get('/admin/instance')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     configured.assertStatus(200)
     assert.equal(configured.inertiaProps.mailConfigured, true)
@@ -271,13 +281,13 @@ test.group('Instance settings admin (K017)', (group) => {
     )
     assert.notProperty(configured.inertiaProps.mail, 'secret')
 
-    const rendered = await client.get('/admin/instance').withSession({ auth_web: admin.id })
+    const rendered = await client.get('/admin/instance').withSession(await authSessionFor(admin))
     rendered.assertStatus(200)
     assert.isFalse(rendered.text().includes(rawSecret), 'mail secret leaked into HTML')
 
     const testMail = await client
       .post('/admin/instance/mail/test')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .form({ toAddress: 'probe@example.test' })
       .withCsrfToken()
       .redirects(0)
@@ -319,7 +329,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const page = await client
       .get('/admin/instance')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     page.assertStatus(200)
     assert.deepEqual(page.inertiaProps.extensionPages, customPages)
@@ -337,7 +347,10 @@ test.group('Instance settings admin (K017)', (group) => {
     })
     await enableTwoFactor(admin)
 
-    const response = await client.get('/admin').withSession({ auth_web: admin.id }).redirects(0)
+    const response = await client
+      .get('/admin')
+      .withSession(await authSessionFor(admin))
+      .redirects(0)
     response.assertStatus(302)
     response.assertHeader('location', '/admin/instance')
   })
@@ -370,7 +383,7 @@ test.group('Instance settings admin (K017)', (group) => {
 
     const page = await client
       .get('/admin/instance')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     page.assertStatus(200)
     assert.equal(page.inertiaProps.mailConfigured, true)

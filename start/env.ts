@@ -43,6 +43,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   // config/limiter.ts when unset.
   LIMITER_STORE: Env.schema.enum.optional(['redis', 'memory'] as const),
 
+  // Offline GeoIP database (IAM-16): local DB-IP Lite City MMDB path.
+  // Defaults to storage/geoip/dbip-city-lite.mmdb when unset.
+  DBIP_MMDB_PATH: Env.schema.string.optional(),
+
   // Mandatory 2FA enforcement (ACC-08): enforced by default. Set to
   // `false` in development to bypass the mandatory funnel and the
   // disable lockout (e.g. local testing without an authenticator app).

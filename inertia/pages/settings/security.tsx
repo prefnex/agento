@@ -36,6 +36,32 @@ import { useTranslation } from '~/hooks/use_translation'
 import type { Data } from '@generated/data'
 
 type PasskeyRow = Data.Settings.SecuritySettings['passkeys'][number]
+type DeviceRow = Data.Settings.SecuritySettings['devices'][number]
+
+function formatRelativeTime(iso: string, locale: string): string {
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  if (seconds < 60) {
+    return formatter.format(-seconds, 'second')
+  }
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) {
+    return formatter.format(-minutes, 'minute')
+  }
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) {
+    return formatter.format(-hours, 'hour')
+  }
+  const days = Math.round(hours / 24)
+  if (days < 30) {
+    return formatter.format(-days, 'day')
+  }
+  const months = Math.round(days / 30)
+  if (months < 12) {
+    return formatter.format(-months, 'month')
+  }
+  return formatter.format(-Math.round(months / 12), 'year')
+}
 
 export default function SecuritySettings({
   reauthFresh = false,
@@ -46,6 +72,7 @@ export default function SecuritySettings({
   twoFactorRecoveryCodes = null,
   passkeys = [],
   hasPasskeys = false,
+  devices = [],
 }: Data.Settings.SecuritySettings) {
   const { t, locale } = useTranslation()
   const [reauthOpen, setReauthOpen] = useState(false)
@@ -54,6 +81,24 @@ export default function SecuritySettings({
   const [addPasskeyBusy, setAddPasskeyBusy] = useState(false)
   const [addPasskeyError, setAddPasskeyError] = useState<string | null>(null)
   const [passkeyToDelete, setPasskeyToDelete] = useState<PasskeyRow | null>(null)
+  const [deviceToSignOut, setDeviceToSignOut] = useState<DeviceRow | null>(null)
+  const [revokeOthersOpen, setRevokeOthersOpen] = useState(false)
+
+  const requestSignOutDevice = (device: DeviceRow) => {
+    if (!reauthFresh) {
+      setReauthOpen(true)
+      return
+    }
+    setDeviceToSignOut(device)
+  }
+
+  const requestRevokeOthers = () => {
+    if (!reauthFresh) {
+      setReauthOpen(true)
+      return
+    }
+    setRevokeOthersOpen(true)
+  }
 
   const openAddPasskey = () => {
     if (!reauthFresh) {
@@ -382,6 +427,63 @@ export default function SecuritySettings({
           </GroupedList>
         </div>
 
+        <div className="flex flex-col gap-6">
+          <GroupedList title={t('settings.security.devices.title')}>
+            {devices.map((device) => (
+              <GroupedListRow key={device.id}>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2 font-medium">
+                    <span dir="auto" className="truncate">
+                      {device.deviceLabel}
+                    </span>
+                    {device.isCurrent ? (
+                      <Badge variant="brand">{t('settings.security.devices.current')}</Badge>
+                    ) : null}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {device.approxLocation ?? t('settings.security.devices.unknown')}
+                    {' · '}
+                    {formatRelativeTime(device.lastUsedAt, locale)}
+                    {' · '}
+                    {t('settings.security.devices.signedIn', {
+                      date: formatDate(device.signedInAt, locale),
+                    })}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => requestSignOutDevice(device)}
+                >
+                  {t('settings.security.devices.signOut')}
+                </Button>
+              </GroupedListRow>
+            ))}
+
+            {devices.length > 0 ? (
+              <GroupedListRow>
+                <div className="flex w-full justify-end">
+                  <Button type="button" variant="secondary" onClick={requestRevokeOthers}>
+                    {t('settings.security.devices.revokeOthers')}
+                  </Button>
+                </div>
+              </GroupedListRow>
+            ) : null}
+          </GroupedList>
+
+          <p className="text-xs text-muted-foreground">
+            <a
+              href="https://db-ip.com"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-foreground"
+            >
+              {t('settings.security.devices.attribution')}
+            </a>
+          </p>
+        </div>
+
         <Dialog open={addPasskeyOpen} onOpenChange={setAddPasskeyOpen}>
           <DialogContent className="glass-thick max-w-md">
             <DialogHeader>
@@ -479,6 +581,79 @@ export default function SecuritySettings({
                 )}
               </Form>
             ) : null}
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog
+          open={deviceToSignOut !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDeviceToSignOut(null)
+            }
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('settings.security.devices.signOutTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('settings.security.devices.signOutBody')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            {deviceToSignOut ? (
+              <Form
+                route="settings.security.devices.destroy"
+                routeParams={{ id: deviceToSignOut.id }}
+                method="delete"
+              >
+                {({ processing }) => (
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={processing}>
+                      {t('settings.security.devices.cancel')}
+                    </AlertDialogCancel>
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      disabled={processing}
+                      aria-busy={processing}
+                    >
+                      {t('settings.security.devices.signOut')}
+                    </Button>
+                  </AlertDialogFooter>
+                )}
+              </Form>
+            ) : null}
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={revokeOthersOpen} onOpenChange={setRevokeOthersOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('settings.security.devices.revokeOthersTitle')}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('settings.security.devices.revokeOthersBody')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            <Form route="settings.security.devices.revokeOthers">
+              {({ processing }) => (
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={processing}>
+                    {t('settings.security.devices.cancel')}
+                  </AlertDialogCancel>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={processing}
+                    aria-busy={processing}
+                  >
+                    {t('settings.security.devices.revokeOthers')}
+                  </Button>
+                </AlertDialogFooter>
+              )}
+            </Form>
           </AlertDialogContent>
         </AlertDialog>
 

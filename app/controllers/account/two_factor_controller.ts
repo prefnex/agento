@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
 import AccountService from '#services/account/account_service'
+import DeviceService from '#services/account/device_service'
 import TwoFactorService from '#services/account/two_factor_service'
 import { pageMessages } from '#services/i18n/page_messages'
 import {
@@ -20,7 +21,8 @@ import {
 export default class TwoFactorController {
   constructor(
     private twoFactor: TwoFactorService,
-    private accounts: AccountService
+    private accounts: AccountService,
+    private devices: DeviceService
   ) {}
 
   async challenge(ctx: HttpContext) {
@@ -53,9 +55,15 @@ export default class TwoFactorController {
     // flashes the translated error and redirects back here.
     await this.twoFactor.verifyChallenge(user.id, code)
 
+    const deviceId = await this.devices.registerSignIn(user.id, {
+      userAgent: ctx.request.header('user-agent') ?? null,
+      ip: ctx.request.ip() ?? null,
+    })
+
     ctx.session.forget('pending2faUserId')
     ctx.session.forget('pending2faExpiresAt')
     await ctx.auth.use('web').login(user)
+    ctx.session.put('deviceId', deviceId)
     // IAM-14: completing sign-in opens the 15-minute re-auth window.
     ctx.session.put('reauthenticatedAt', Date.now())
     return ctx.response.redirect().withQs(false).toRoute('dashboard')

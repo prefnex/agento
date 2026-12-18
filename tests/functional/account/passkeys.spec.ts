@@ -6,6 +6,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign as cryptoSign } from
 import { DateTime } from 'luxon'
 import { TOTP } from 'otpauth'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import Passkey from '#models/passkey'
 import PasskeyService from '#services/account/passkey_service'
 import TwoFactorService from '#services/account/two_factor_service'
@@ -213,6 +214,15 @@ class FakeAuthenticator {
   }
 }
 
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
+}
+
 test.group('Passkeys over HTTP (K021)', (group) => {
   group.tap((t) => t.timeout(30_000))
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
@@ -228,7 +238,7 @@ test.group('Passkeys over HTTP (K021)', (group) => {
       emailVerifiedAt: DateTime.now(),
     })
     const authenticator = new FakeAuthenticator()
-    const authSession = { auth_web: user.id, reauthenticatedAt: Date.now() }
+    const authSession = await authSessionFor(user, { reauthenticatedAt: Date.now() })
 
     const optionsResponse = await client
       .post('/settings/security/passkeys/options')
@@ -360,7 +370,7 @@ test.group('Passkeys over HTTP (K021)', (group) => {
 
     const foreign = await client
       .delete(`/settings/security/passkeys/${created.id}`)
-      .withSession({ auth_web: other.id, reauthenticatedAt: Date.now() })
+      .withSession(await authSessionFor(other, { reauthenticatedAt: Date.now() }))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)
@@ -369,7 +379,7 @@ test.group('Passkeys over HTTP (K021)', (group) => {
 
     const stale = await client
       .delete(`/settings/security/passkeys/${created.id}`)
-      .withSession({ auth_web: owner.id, reauthenticatedAt: staleAt })
+      .withSession(await authSessionFor(owner, { reauthenticatedAt: staleAt }))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)
@@ -379,7 +389,7 @@ test.group('Passkeys over HTTP (K021)', (group) => {
 
     const deleted = await client
       .delete(`/settings/security/passkeys/${created.id}`)
-      .withSession({ auth_web: owner.id, reauthenticatedAt: Date.now() })
+      .withSession(await authSessionFor(owner, { reauthenticatedAt: Date.now() }))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)
@@ -397,7 +407,7 @@ test.group('Passkeys over HTTP (K021)', (group) => {
 
     const response = await client
       .post('/settings/security/passkeys/options')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)

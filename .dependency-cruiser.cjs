@@ -124,6 +124,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-user-device',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_device.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_device\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-passkey',
       severity: 'error',
       comment:

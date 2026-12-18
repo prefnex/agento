@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
+import DeviceService from '#services/account/device_service'
 import PasskeyService, { type PasskeyChallengePurpose } from '#services/account/passkey_service'
 import type { Actor } from '#services/actor'
 import {
@@ -17,7 +18,10 @@ import {
  */
 @inject()
 export default class PasskeyController {
-  constructor(private passkeys: PasskeyService) {}
+  constructor(
+    private passkeys: PasskeyService,
+    private devices: DeviceService
+  ) {}
 
   private actor(ctx: HttpContext): Actor {
     return { userId: ctx.auth.getUserOrFail().id, via: 'dashboard' }
@@ -78,6 +82,11 @@ export default class PasskeyController {
       payload.response
     )
 
+    const deviceId = await this.devices.registerSignIn(user.id, {
+      userAgent: ctx.request.header('user-agent') ?? null,
+      ip: ctx.request.ip() ?? null,
+    })
+
     // Mirror SessionController.store: a Passkey sign-in is a complete
     // sign-in (ACC-09) — clear any TOTP pending window (IAM-08) and open
     // the 15-minute re-auth window (IAM-14).
@@ -85,6 +94,7 @@ export default class PasskeyController {
     ctx.session.forget('pending2faUserId')
     ctx.session.forget('pending2faExpiresAt')
     await ctx.auth.use('web').login(user)
+    ctx.session.put('deviceId', deviceId)
     ctx.session.put('reauthenticatedAt', Date.now())
     return ctx.response.json({ ok: true })
   }

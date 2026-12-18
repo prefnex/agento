@@ -463,6 +463,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/passkey_controller').default['destroy']>>>
     }
   }
+  'settings.security.devices.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/security/devices/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['destroy']>>>
+    }
+  }
+  'settings.security.devices.revokeOthers': {
+    methods: ["POST"]
+    pattern: '/settings/security/devices/revoke-others'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['revokeOthers']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['revokeOthers']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['revokeOthers']>>>
+    }
+  }
   'settings.reauth.passkey.options': {
     methods: ["POST"]
     pattern: '/settings/reauth/passkey/options'

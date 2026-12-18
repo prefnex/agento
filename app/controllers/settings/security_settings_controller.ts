@@ -5,12 +5,14 @@ import CredentialChangeService from '#services/account/credential_change_service
 import PasswordResetService from '#services/account/password_reset_service'
 import ReauthService from '#services/account/reauth_service'
 import TwoFactorService from '#services/account/two_factor_service'
+import DeviceService from '#services/account/device_service'
 import PasskeyService from '#services/account/passkey_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
 import { messagesForLocale, pageMessages } from '#services/i18n/page_messages'
 import SecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
 import PasskeyTransformer from '#transformers/account/passkey_transformer'
+import UserDeviceTransformer from '#transformers/account/user_device_transformer'
 import {
   changeEmailValidator,
   changePasswordValidator,
@@ -24,7 +26,8 @@ export default class SecuritySettingsController {
     private reauth: ReauthService,
     private twoFactor: TwoFactorService,
     private securitySettings: SecuritySettingsService,
-    private passkeys: PasskeyService
+    private passkeys: PasskeyService,
+    private devices: DeviceService
   ) {}
 
   async show(ctx: HttpContext) {
@@ -63,6 +66,9 @@ export default class SecuritySettingsController {
       recoveryCodes = valid.length === codesFlash.length ? valid : null
     }
 
+    const sessionDeviceId = ctx.session.get('deviceId')
+    const deviceRows = await this.devices.listActiveForUser(user.id)
+
     const data = new SecuritySettingsTransformer({
       reauthFresh: this.reauth.isFresh(ctx.session.get('reauthenticatedAt')),
       twoFactorEnabled: twoFactorStatus.enabled,
@@ -71,6 +77,12 @@ export default class SecuritySettingsController {
       twoFactorSetup: setup,
       twoFactorRecoveryCodes: recoveryCodes,
       passkeys: passkeyRows.map((passkey) => new PasskeyTransformer(passkey).toObject()),
+      devices: deviceRows.map((device) =>
+        new UserDeviceTransformer(
+          device,
+          typeof sessionDeviceId === 'string' ? sessionDeviceId : null
+        ).toObject()
+      ),
     }).toObject()
 
     return ctx.inertia.render('settings/security', {
@@ -90,10 +102,12 @@ export default class SecuritySettingsController {
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(changePasswordValidator)
 
+    const currentDeviceId = ctx.session.get('deviceId')
     await this.credentialChange.changePassword(
       { userId: user.id, via: 'dashboard' },
       payload.currentPassword,
-      payload.password
+      payload.password,
+      typeof currentDeviceId === 'string' ? currentDeviceId : null
     )
 
     ctx.session.flash('success', ctx.i18n.t('settings.security.passwordChanged'))

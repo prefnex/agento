@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import { signupValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountService from '#services/account/account_service'
+import DeviceService from '#services/account/device_service'
 import LegalSettingsService from '#services/settings/legal_settings_service'
 import { pageMessages } from '#services/i18n/page_messages'
 
@@ -9,7 +10,8 @@ import { pageMessages } from '#services/i18n/page_messages'
 export default class NewAccountController {
   constructor(
     private accountService: AccountService,
-    private legalSettings: LegalSettingsService
+    private legalSettings: LegalSettingsService,
+    private devices: DeviceService
   ) {}
 
   async create({ inertia, i18n, session, response }: HttpContext) {
@@ -66,7 +68,13 @@ export default class NewAccountController {
       return response.redirect().withQs(false).toRoute('email_verification.notice')
     }
 
+    const deviceId = await this.devices.registerSignIn(result.user.id, {
+      userAgent: request.header('user-agent') ?? null,
+      ip: request.ip() ?? null,
+    })
+
     await auth.use('web').login(result.user)
+    session.put('deviceId', deviceId)
     // IAM-14: a fresh sign-up opens the 15-minute re-authentication window.
     session.put('reauthenticatedAt', Date.now())
 

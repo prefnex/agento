@@ -5,6 +5,7 @@ import encryption from '@adonisjs/core/services/encryption'
 import { DateTime } from 'luxon'
 import { TOTP } from 'otpauth'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import TwoFactorService from '#services/account/two_factor_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
 import TotpRepository from '#repositories/account/totp_repository'
@@ -50,6 +51,15 @@ async function nextStepCode(userId: string, secret: string): Promise<string> {
     throw new Error('Expected 2FA setup to have recorded the confirmation step')
   }
   return TOTP.generate({ secret, timestamp: (Number(row.lastUsedStep) + 1) * 30_000 })
+}
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
 }
 
 test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
@@ -233,14 +243,14 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
 
     const funnelled = await client
       .get('/dashboard')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .redirects(0)
     funnelled.assertStatus(302)
     funnelled.assertHeader('location', '/settings/security')
 
     const securityPage = await client
       .get('/settings/security')
-      .withSession({ auth_web: admin.id })
+      .withSession(await authSessionFor(admin))
       .withInertia()
     securityPage.assertStatus(200)
     assert.isFalse(securityPage.inertiaProps.twoFactorEnabled)
@@ -249,13 +259,13 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     const service = await app.container.make(TwoFactorService)
     await enableTwoFactor(service, admin)
 
-    const allowed = await client.get('/dashboard').withSession({ auth_web: admin.id })
+    const allowed = await client.get('/dashboard').withSession(await authSessionFor(admin))
     allowed.assertStatus(200)
 
     // The admin turns the instance-wide mandate on (ACC-08).
     const patched = await client
       .patch('/admin/instance/security')
-      .withSession({ auth_web: admin.id, reauthenticatedAt: Date.now() })
+      .withSession(await authSessionFor(admin, { reauthenticatedAt: Date.now() }))
       .header('referer', '/admin/instance')
       .form({ requireTwoFactorForAll: true })
       .withCsrfToken()
@@ -266,7 +276,7 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
 
     const regularFunnelled = await client
       .get('/dashboard')
-      .withSession({ auth_web: regular.id })
+      .withSession(await authSessionFor(regular))
       .redirects(0)
     regularFunnelled.assertStatus(302)
     regularFunnelled.assertHeader('location', '/settings/security')
@@ -276,7 +286,7 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     assert.lengthOf(recoveryCodes, 10)
     const disable = await client
       .delete('/settings/security/2fa')
-      .withSession({ auth_web: regular.id, reauthenticatedAt: Date.now() })
+      .withSession(await authSessionFor(regular, { reauthenticatedAt: Date.now() }))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)
@@ -295,14 +305,14 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     })
     const secondFunnelled = await client
       .get('/dashboard')
-      .withSession({ auth_web: secondAdmin.id })
+      .withSession(await authSessionFor(secondAdmin))
       .redirects(0)
     secondFunnelled.assertStatus(302)
     secondFunnelled.assertHeader('location', '/settings/security')
 
     const patchedOff = await client
       .patch('/admin/instance/security')
-      .withSession({ auth_web: admin.id, reauthenticatedAt: Date.now() })
+      .withSession(await authSessionFor(admin, { reauthenticatedAt: Date.now() }))
       .header('referer', '/admin/instance')
       .form({ requireTwoFactorForAll: false, requireTwoFactorForAdmins: false })
       .withCsrfToken()
@@ -310,7 +320,9 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     patchedOff.assertStatus(302)
     assert.isFalse(await securitySettings.isMandatoryForRole('instance_admin'))
 
-    const allowedSecond = await client.get('/dashboard').withSession({ auth_web: secondAdmin.id })
+    const allowedSecond = await client
+      .get('/dashboard')
+      .withSession(await authSessionFor(secondAdmin))
     allowedSecond.assertStatus(200)
   })
 
@@ -328,7 +340,7 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
 
     const staleSetup = await client
       .post('/settings/security/2fa/setup')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)
@@ -338,7 +350,7 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
 
     const reauthResponse = await client
       .post('/settings/reauth')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .header('referer', '/settings/security')
       .form({ password: PASSWORD })
       .withCsrfToken()
@@ -348,7 +360,7 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     assert.isNumber(reauth)
     const setup = await client
       .post('/settings/security/2fa/setup')
-      .withSession({ auth_web: user.id, reauthenticatedAt: reauth })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: reauth }))
       .header('referer', '/settings/security')
       .withCsrfToken()
       .redirects(0)
@@ -370,12 +382,13 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
 
     const confirmed = await client
       .post('/settings/security/2fa/confirm')
-      .withSession({
-        auth_web: user.id,
-        reauthenticatedAt: reauth,
-        pendingTotpSecret: pendingSecret,
-        pendingTotpSecretExpiresAt: pendingExpiresAt,
-      })
+      .withSession(
+        await authSessionFor(user, {
+          reauthenticatedAt: reauth,
+          pendingTotpSecret: pendingSecret,
+          pendingTotpSecretExpiresAt: pendingExpiresAt,
+        })
+      )
       .header('referer', '/settings/security')
       .form({ code: TOTP.generate({ secret: manualSecret }) })
       .withCsrfToken()
@@ -398,12 +411,11 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
     const service = await app.container.make(TwoFactorService)
     const freshAt = Date.now()
     const setup = await service.beginSetup(actorFor(user.id), freshAt)
-    const attemptSession = {
-      auth_web: user.id,
+    const attemptSession = await authSessionFor(user, {
       reauthenticatedAt: freshAt,
       pendingTotpSecret: setup.encryptedPendingSecret,
       pendingTotpSecretExpiresAt: freshAt + 15 * 60_000,
-    }
+    })
 
     for (let attempt = 1; attempt <= 5; attempt++) {
       const response = await client

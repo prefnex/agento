@@ -1,7 +1,18 @@
 import { test } from '@japa/runner'
+import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import ActivityLog from '#models/activity_log'
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
+}
 
 test.group('Account settings profile (K017)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
@@ -20,7 +31,7 @@ test.group('Account settings profile (K017)', (group) => {
 
     const page = await client
       .get('/settings/account')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
     page.assertInertiaComponent('settings/account')
@@ -29,7 +40,7 @@ test.group('Account settings profile (K017)', (group) => {
 
     const response = await client
       .patch('/settings/account')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .form({
         fullName: 'Updated Name',
         locale: 'ar',
@@ -52,7 +63,7 @@ test.group('Account settings profile (K017)', (group) => {
     assert.equal(logs[0].decisionSource, 'user')
     assert.equal(logs[0].result, 'success')
 
-    const rendered = await client.get('/settings/account').withSession({ auth_web: user.id })
+    const rendered = await client.get('/settings/account').withSession(await authSessionFor(user))
     rendered.assertStatus(200)
     assert.include(rendered.text(), '<html lang="ar" dir="rtl"')
   })
@@ -84,14 +95,14 @@ test.group('Account settings profile (K017)', (group) => {
 
     const page = await client
       .get('/settings/account')
-      .withSession({ auth_web: suspended.id })
+      .withSession(await authSessionFor(suspended))
       .withInertia()
     page.assertStatus(403)
     page.assertInertiaComponent('errors/forbidden')
 
     const update = await client
       .patch('/settings/account')
-      .withSession({ auth_web: suspended.id })
+      .withSession(await authSessionFor(suspended))
       .form({ fullName: 'Suspended Name', locale: 'ar', timezone: 'Africa/Cairo' })
       .withCsrfToken()
       .redirects(0)

@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import AuthToken from '#models/auth_token'
 import ActivityLog from '#models/activity_log'
 import MailSettingsService from '#services/settings/mail_settings_service'
@@ -90,6 +91,15 @@ async function runQueuedMailJob(
   const sent = fake.messages.sent()
   const html = String(sent[sent.length - 1].nodeMailerMessage.html ?? '')
   return actionUrlFromHtml(html, pathPrefix)
+}
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
 }
 
 test.group('Forgot password, reset and re-auth window (K019)', (group) => {
@@ -304,7 +314,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
 
     const securityPage = await client
       .get('/settings/security')
-      .withSession({ auth_web: user.id, reauthenticatedAt: staleAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: staleAt }))
       .withInertia()
     securityPage.assertStatus(200)
     securityPage.assertInertiaComponent('settings/security')
@@ -312,7 +322,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
 
     const accountPage = await client
       .get('/settings/account')
-      .withSession({ auth_web: user.id, reauthenticatedAt: staleAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: staleAt }))
       .withInertia()
     accountPage.assertStatus(200)
     assert.isFalse(accountPage.inertiaProps.reauthFresh)
@@ -321,7 +331,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     // Stale window: password change is rejected before anything changes.
     const stalePassword = await client
       .post('/settings/security/password')
-      .withSession({ auth_web: user.id, reauthenticatedAt: staleAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: staleAt }))
       .header('referer', '/settings/security')
       .form({
         currentPassword: 'secret-password',
@@ -338,7 +348,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     // Stale window: email change is rejected and queues nothing.
     const staleEmail = await client
       .post('/settings/account/email')
-      .withSession({ auth_web: user.id, reauthenticatedAt: staleAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: staleAt }))
       .header('referer', '/settings/account')
       .form({ newEmail: 'changed-address@test.local' })
       .withCsrfToken()
@@ -351,7 +361,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     // Wrong password: re-auth fails with the translated credentials error.
     const wrongReauth = await client
       .post('/settings/reauth')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .header('referer', '/settings/security')
       .form({ password: 'not-the-password' })
       .withCsrfToken()
@@ -363,7 +373,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     // Correct password: the window opens and is stored in the session.
     const confirmed = await client
       .post('/settings/reauth')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .header('referer', '/settings/security')
       .form({ password: 'secret-password' })
       .withCsrfToken()
@@ -378,7 +388,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     // Fresh window: password change succeeds end to end.
     const changed = await client
       .post('/settings/security/password')
-      .withSession({ auth_web: user.id, reauthenticatedAt: freshAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: freshAt }))
       .header('referer', '/settings/security')
       .form({
         currentPassword: 'secret-password',
@@ -401,7 +411,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     // Fresh window: email change requests the dual alerts (EML-08).
     const requested = await client
       .post('/settings/account/email')
-      .withSession({ auth_web: user.id, reauthenticatedAt: freshAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: freshAt }))
       .header('referer', '/settings/account')
       .form({ newEmail: 'changed-address@test.local' })
       .withCsrfToken()
@@ -423,7 +433,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
 
     const confirm = await client
       .get(confirmPathFrom(actionUrl))
-      .withSession({ auth_web: user.id, reauthenticatedAt: freshAt })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: freshAt }))
       .redirects(0)
     confirm.assertStatus(302)
     confirm.assertHeader('location', '/settings/account')
@@ -444,7 +454,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     for (let attempt = 3; attempt <= 5; attempt++) {
       const response = await client
         .post('/settings/reauth')
-        .withSession({ auth_web: user.id })
+        .withSession(await authSessionFor(user))
         .header('referer', '/settings/security')
         .form({ password: 'new-secret-password' })
         .withCsrfToken()
@@ -455,7 +465,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
 
     const blocked = await client
       .post('/settings/reauth')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .header('referer', '/settings/security')
       .form({ password: 'new-secret-password' })
       .withCsrfToken()
@@ -483,7 +493,7 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
 
     const response = await client
       .post('/settings/account/email')
-      .withSession({ auth_web: user.id, reauthenticatedAt: Date.now() })
+      .withSession(await authSessionFor(user, { reauthenticatedAt: Date.now() }))
       .form({ newEmail: 'never-sent@test.local' })
       .withCsrfToken()
       .withInertia()

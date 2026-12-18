@@ -1,7 +1,10 @@
 import app from '@adonisjs/core/services/app'
+import logger from '@adonisjs/core/services/logger'
 import type { JobDefinition } from '#jobs/define_job'
 import { reconcileOutboxJob } from '#jobs/queue/reconcile_outbox'
 import { sendEmailJob } from '#jobs/mail/send_email'
+import { cleanupStaleDevicesJob } from '#jobs/maintenance/cleanup_stale_devices_job'
+import { refreshDbipJob } from '#jobs/maintenance/refresh_dbip_job'
 
 /**
  * Registry of the application's background jobs.
@@ -11,10 +14,28 @@ import { sendEmailJob } from '#jobs/mail/send_email'
  * can be enqueued and processed. Registering definitions only stores them:
  * no Redis connection is opened until a job is enqueued or a worker starts,
  * so booting the app (including ace commands such as migrations) never
- * depends on Redis. Tests may register additional test-only definitions on
- * the same singleton via its `register()` method.
+ * depends on Redis. Repeating schedules are registered best-effort below:
+ * a failed schedule (Redis unreachable) only logs a warning, so booting
+ * still never depends on Redis. Tests may register additional test-only
+ * definitions on the same singleton via its `register()` method.
  */
-export const jobDefinitions: JobDefinition[] = [reconcileOutboxJob, sendEmailJob]
+export const jobDefinitions: JobDefinition[] = [
+  reconcileOutboxJob,
+  sendEmailJob,
+  cleanupStaleDevicesJob,
+  refreshDbipJob,
+]
 
 const queue = await app.container.make('queue')
 queue.register(...jobDefinitions)
+
+const DAY_MS = 24 * 60 * 60 * 1000
+try {
+  await queue.schedule(cleanupStaleDevicesJob.name, DAY_MS)
+  await queue.schedule(refreshDbipJob.name, 30 * DAY_MS)
+} catch (error) {
+  logger.warn(
+    { err: error },
+    'Failed to register maintenance job schedules; they will be registered on the next boot with Redis reachable'
+  )
+}

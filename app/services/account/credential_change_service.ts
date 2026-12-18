@@ -64,7 +64,12 @@ export default class CredentialChangeService {
    * other sessions, logs the change (P018), and queues the changed-notice
    * email (EML-07).
    */
-  async changePassword(actor: Actor, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(
+    actor: Actor,
+    currentPassword: string,
+    newPassword: string,
+    keepDeviceId?: string | null
+  ): Promise<void> {
     const user = await this.users.findById(actor.userId)
     if (!user) {
       throw new AccountNotFoundException()
@@ -74,7 +79,7 @@ export default class CredentialChangeService {
 
     await db.transaction(async (trx) => {
       await this.users.updatePassword(actor.userId, newPassword, trx)
-      await revokeOtherSessionsForUser(actor.userId)
+      await revokeOtherSessionsForUser(actor.userId, keepDeviceId ?? null, trx, actor.via)
 
       await this.activity.append(
         actor,

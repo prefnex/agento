@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import ActivityLog from '#models/activity_log'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 
@@ -15,6 +16,15 @@ function withRawLocaleCookie<
 >(request: T, value: string): T {
   request.cookiesJar['locale'] = { name: 'locale', value }
   return request
+}
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
 }
 
 test.group('Registration availability (K014)', (group) => {
@@ -168,7 +178,10 @@ test.group('Registration availability (K014)', (group) => {
 
     for (const url of ['/', '/dashboard']) {
       const page = await withRawLocaleCookie(
-        client.get(url).header('Accept-Language', 'en-US').withSession({ auth_web: arabicUser.id }),
+        client
+          .get(url)
+          .header('Accept-Language', 'en-US')
+          .withSession(await authSessionFor(arabicUser)),
         'en'
       )
       page.assertStatus(200)
@@ -183,7 +196,10 @@ test.group('Registration availability (K014)', (group) => {
     })
 
     const englishPage = await withRawLocaleCookie(
-      client.get('/').header('Accept-Language', 'ar').withSession({ auth_web: englishUser.id }),
+      client
+        .get('/')
+        .header('Accept-Language', 'ar')
+        .withSession(await authSessionFor(englishUser)),
       'ar'
     )
     englishPage.assertStatus(200)

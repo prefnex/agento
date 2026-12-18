@@ -39,6 +39,8 @@ export type ScannedRoutes = {
     'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
@@ -104,6 +106,7 @@ export type ScannedRoutes = {
     'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
+    'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
@@ -119,6 +122,7 @@ export type ScannedRoutes = {
   DELETE: {
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

@@ -159,6 +159,18 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .delete('/settings/security/devices/:id', [controllers.account.Devices, 'destroy'])
+      .as('settings.security.devices.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/devices/revoke-others', [
+        controllers.account.Devices,
+        'revokeOthers',
+      ])
+      .as('settings.security.devices.revokeOthers')
+      .use(middleware.requireTerms())
+    router
       .post('/settings/reauth/passkey/options', [controllers.account.Passkey, 'reauthOptions'])
       .as('settings.reauth.passkey.options')
       .use(middleware.requireTerms())

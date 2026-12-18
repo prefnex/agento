@@ -5,6 +5,7 @@
 
 export const controllers = {
   account: {
+    Devices: () => import('#controllers/account/devices_controller'),
     EmailVerification: () => import('#controllers/account/email_verification_controller'),
     Passkey: () => import('#controllers/account/passkey_controller'),
     PasswordReset: () => import('#controllers/account/password_reset_controller'),

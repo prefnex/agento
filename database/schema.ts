@@ -136,6 +136,29 @@ export class TermsAcceptanceSchema extends BaseModel {
   declare userId: string
 }
 
+export class UserDeviceSchema extends BaseModel {
+  static $columns = ['approxLocation', 'deviceLabel', 'id', 'lastIp', 'lastSeenAt', 'revokedAt', 'signedInAt', 'userAgent', 'userId'] as const
+  $columns = UserDeviceSchema.$columns
+  @column()
+  declare approxLocation: string | null
+  @column()
+  declare deviceLabel: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastIp: string | null
+  @column.dateTime()
+  declare lastSeenAt: DateTime
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column.dateTime()
+  declare signedInAt: DateTime
+  @column()
+  declare userAgent: string | null
+  @column()
+  declare userId: string
+}
+
 export class UserTotpSchema extends BaseModel {
   static $columns = ['enabledAt', 'lastUsedStep', 'secretEncrypted', 'userId'] as const
   $columns = UserTotpSchema.$columns

@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import AuthToken from '#models/auth_token'
 import ActivityLog from '#models/activity_log'
 import MailSettingsService from '#services/settings/mail_settings_service'
@@ -106,6 +107,15 @@ async function configureMail(cleanup: (fn: () => void) => void): Promise<void> {
   cleanup(() => settingsService.clearCache())
 }
 
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
+}
+
 test.group('Email verification flow (K018)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
   group.each.teardown(async () => {
@@ -175,21 +185,21 @@ test.group('Email verification flow (K018)', (group) => {
     // available from /verify-email while signed in.
     const signedInNotice = await client
       .get('/verify-email')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     signedInNotice.assertStatus(200)
     assert.isTrue(signedInNotice.inertiaProps.isAuthenticated)
 
     const dashboard = await client
       .get('/dashboard')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     dashboard.assertStatus(200)
     dashboard.assertInertiaComponent('dashboard')
 
     const confirm = await client
       .get(confirmPathFrom(actionUrl))
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .redirects(0)
     confirm.assertStatus(302)
     confirm.assertHeader('location', '/dashboard')
@@ -205,7 +215,7 @@ test.group('Email verification flow (K018)', (group) => {
 
     const afterVerification = await client
       .get('/dashboard')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     afterVerification.assertStatus(200)
     afterVerification.assertInertiaComponent('dashboard')
@@ -248,7 +258,7 @@ test.group('Email verification flow (K018)', (group) => {
 
     const tampered = await client
       .get(confirmPathFrom(tamperedUrl.toString()))
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .redirects(0)
     tampered.assertStatus(302)
     tampered.assertHeader('location', '/verify-email')
@@ -261,7 +271,7 @@ test.group('Email verification flow (K018)', (group) => {
 
     const confirm = await client
       .get(confirmPathFrom(actionUrl))
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .redirects(0)
     confirm.assertStatus(302)
     confirm.assertHeader('location', '/dashboard')
@@ -270,7 +280,7 @@ test.group('Email verification flow (K018)', (group) => {
 
     const secondClick = await client
       .get(confirmPathFrom(actionUrl))
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .redirects(0)
     secondClick.assertStatus(302)
     secondClick.assertHeader('location', '/verify-email')
@@ -343,7 +353,7 @@ test.group('Email verification flow (K018)', (group) => {
     for (let attempt = 1; attempt <= 5; attempt++) {
       const response = await client
         .post('/verify-email/resend')
-        .withSession({ auth_web: user.id })
+        .withSession(await authSessionFor(user))
         .withCsrfToken()
         .redirects(0)
       response.assertStatus(302)
@@ -352,7 +362,7 @@ test.group('Email verification flow (K018)', (group) => {
 
     const blocked = await client
       .post('/verify-email/resend')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withCsrfToken()
       .redirects(0)
     blocked.assertStatus(302)

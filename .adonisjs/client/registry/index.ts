@@ -218,6 +218,18 @@ const routes = {
     tokens: [[0,"settings"],[0,"security"],[0,"passkeys"],[1,"id"]],
     types: placeholder as Registry['settings.security.passkeys.destroy']['types'],
   },
+  'settings.security.devices.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/security/devices/:id',
+    tokens: [[0,"settings"],[0,"security"],[0,"devices"],[1,"id"]],
+    types: placeholder as Registry['settings.security.devices.destroy']['types'],
+  },
+  'settings.security.devices.revokeOthers': {
+    methods: ["POST"],
+    pattern: '/settings/security/devices/revoke-others',
+    tokens: [[0,"settings"],[0,"security"],[0,"devices"],[0,"revoke-others"]],
+    types: placeholder as Registry['settings.security.devices.revokeOthers']['types'],
+  },
   'settings.reauth.passkey.options': {
     methods: ["POST"],
     pattern: '/settings/reauth/passkey/options',

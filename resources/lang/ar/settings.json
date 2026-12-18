@@ -25,6 +25,8 @@
     "twoFactorDisabled": "تم إيقاف التحقق الثنائي.",
     "recoveryCodesRegenerated": "تم إنشاء أكواد استرداد جديدة. لم تعد الأكواد القديمة تعمل.",
     "passkeyRemoved": "تم حذف الـPasskey.",
+    "deviceRevoked": "تم تسجيل خروج الجهاز.",
+    "otherDevicesRevoked": "تم تسجيل خروج جميع الأجهزة الأخرى.",
     "passkeys": {
       "title": "Passkeys",
       "empty": "لا توجد Passkeys بعد. أضف واحدة للدخول ببصمتك أو وجهك أو مفتاح الأمان.",
@@ -42,6 +44,20 @@
       "lastUsed": "آخر استخدام {date}",
       "neverUsed": "لم يُستخدم بعد",
       "defaultName": "Passkey"
+    },
+    "devices": {
+      "title": "الأجهزة",
+      "current": "هذا الجهاز",
+      "unknown": "غير معروف",
+      "signedIn": "تم تسجيل الدخول في {date}",
+      "signOut": "تسجيل الخروج",
+      "signOutTitle": "تسجيل الخروج من هذا الجهاز؟",
+      "signOutBody": "سيتم تسجيل خروج هذا الجهاز ولن يتمكن بعد الآن من الوصول إلى حسابك.",
+      "revokeOthers": "تسجيل الخروج من جميع الأجهزة الأخرى",
+      "revokeOthersTitle": "تسجيل الخروج من جميع الأجهزة الأخرى؟",
+      "revokeOthersBody": "سيتم تسجيل خروج كل جهاز آخر فورًا. سيبقى هذا الجهاز مسجلًا.",
+      "cancel": "إلغاء",
+      "attribution": "IP Geolocation by DB-IP"
     },
     "twoFactor": {
       "title": "التحقق الثنائي",
