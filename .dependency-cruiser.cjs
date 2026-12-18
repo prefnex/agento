@@ -100,6 +100,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-user-totp',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_totp.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_totp\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-recovery-code',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/recovery_code.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/recovery_code\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

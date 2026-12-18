@@ -9,6 +9,7 @@ export const controllers = {
     PasswordReset: () => import('#controllers/account/password_reset_controller'),
     Reauth: () => import('#controllers/account/reauth_controller'),
     TermsAcceptance: () => import('#controllers/account/terms_acceptance_controller'),
+    TwoFactor: () => import('#controllers/account/two_factor_controller'),
   },
   Admin: () => import('#controllers/admin_controller'),
   admin: {

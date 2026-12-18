@@ -9,6 +9,10 @@ export const registrationSettingsValidator = vine.create({
   open: vine.boolean(),
 })
 
+export const securitySettingsValidator = vine.create({
+  requireTwoFactorForAll: vine.boolean(),
+})
+
 export const testMailValidator = vine.create({
   toAddress: vine.string().trim().email().maxLength(254),
 })

@@ -4,6 +4,8 @@ import AccountPolicy from '#policies/account_policy'
 import CredentialChangeService from '#services/account/credential_change_service'
 import PasswordResetService from '#services/account/password_reset_service'
 import ReauthService from '#services/account/reauth_service'
+import TwoFactorService from '#services/account/two_factor_service'
+import SecuritySettingsService from '#services/settings/security_settings_service'
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
 import { messagesForLocale, pageMessages } from '#services/i18n/page_messages'
 import SecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
@@ -17,7 +19,9 @@ export default class SecuritySettingsController {
   constructor(
     private credentialChange: CredentialChangeService,
     private passwordReset: PasswordResetService,
-    private reauth: ReauthService
+    private reauth: ReauthService,
+    private twoFactor: TwoFactorService,
+    private securitySettings: SecuritySettingsService
   ) {}
 
   async show(ctx: HttpContext) {
@@ -31,8 +35,37 @@ export default class SecuritySettingsController {
       },
     }
 
+    const user = ctx.auth.getUserOrFail()
+    const twoFactorStatus = await this.twoFactor.getStatus(user.id)
+    const requireForAll = await this.securitySettings.requireTwoFactorForAll()
+
+    const setupFlash: unknown = ctx.session.get('twoFactorSetup')
+    let setup: { qrSvg: string; manualSecret: string } | null = null
+    if (
+      setupFlash !== null &&
+      typeof setupFlash === 'object' &&
+      'qrSvg' in setupFlash &&
+      'manualSecret' in setupFlash &&
+      typeof setupFlash.qrSvg === 'string' &&
+      typeof setupFlash.manualSecret === 'string'
+    ) {
+      setup = { qrSvg: setupFlash.qrSvg, manualSecret: setupFlash.manualSecret }
+    }
+
+    const codesFlash: unknown = ctx.session.get('twoFactorRecoveryCodes')
+    let recoveryCodes: string[] | null = null
+    if (Array.isArray(codesFlash)) {
+      const valid = codesFlash.filter((code): code is string => typeof code === 'string')
+      recoveryCodes = valid.length === codesFlash.length ? valid : null
+    }
+
     const data = new SecuritySettingsTransformer({
       reauthFresh: this.reauth.isFresh(ctx.session.get('reauthenticatedAt')),
+      twoFactorEnabled: twoFactorStatus.enabled,
+      remainingRecoveryCodes: twoFactorStatus.remainingRecoveryCodes,
+      twoFactorMandatory: user.role === 'instance_admin' || requireForAll,
+      twoFactorSetup: setup,
+      twoFactorRecoveryCodes: recoveryCodes,
     }).toObject()
 
     return ctx.inertia.render('settings/security', {

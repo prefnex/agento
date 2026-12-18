@@ -9,8 +9,27 @@ import User from '#models/user'
 import * as namedLimiters from '#start/limiter'
 import AdminPolicy from '#policies/admin_policy'
 import AccountPolicy from '#policies/account_policy'
+import TwoFactorService from '#services/account/two_factor_service'
+import { TOTP } from 'otpauth'
 
 const TOO_MANY_MESSAGE = 'Too many attempts. Please wait a moment and try again.'
+
+/**
+ * K020 (ACC-08): instance admins must complete 2FA setup before the
+ * dashboard funnel lets them through, so the active-admin fixture does.
+ */
+async function enableTwoFactor(user: User): Promise<void> {
+  const service = await app.container.make(TwoFactorService)
+  const actor = { userId: user.id, via: 'dashboard' as const }
+  const setup = await service.beginSetup(actor, Date.now())
+  await service.confirmSetup(
+    actor,
+    TOTP.generate({ secret: setup.manualSecret }),
+    setup.encryptedPendingSecret,
+    Date.now(),
+    Date.now() + 15 * 60_000
+  )
+}
 
 type LimiterMiddleware = typeof namedLimiters.twoFactorLimiter
 
@@ -204,6 +223,7 @@ test.group('Authorization and rate limiting (K016)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(adminUser)
     const suspendedAdmin = await User.create({
       fullName: 'Suspended Admin',
       email: 'suspended-admin@test.local',

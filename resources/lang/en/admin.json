@@ -27,6 +27,14 @@
     },
     "save": "Save registration settings"
   },
+  "security": {
+    "title": "Security",
+    "requireTwoFactorForAll": {
+      "label": "Require two-factor authentication for all users",
+      "hint": "Every user must set up an authenticator app to use the dashboard. Instance admins must always use it."
+    },
+    "save": "Save security settings"
+  },
   "legal": {
     "title": "Legal & age",
     "minimumAge": {

@@ -8,7 +8,9 @@
   },
   "actions": {
     "signOut": "تسجيل الخروج",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "copy": "نسخ",
+    "download": "تنزيل"
   },
   "nav": {
     "primary": "التنقل الرئيسي",

@@ -62,6 +62,18 @@ const routes = {
     tokens: [[0,"login"]],
     types: placeholder as Registry['session.store']['types'],
   },
+  'two_factor.challenge': {
+    methods: ["GET","HEAD"],
+    pattern: '/login/2fa',
+    tokens: [[0,"login"],[0,"2fa"]],
+    types: placeholder as Registry['two_factor.challenge']['types'],
+  },
+  'two_factor.verify': {
+    methods: ["POST"],
+    pattern: '/login/2fa',
+    tokens: [[0,"login"],[0,"2fa"]],
+    types: placeholder as Registry['two_factor.verify']['types'],
+  },
   'password_reset.forgot': {
     methods: ["GET","HEAD"],
     pattern: '/forgot-password',
@@ -152,6 +164,30 @@ const routes = {
     tokens: [[0,"settings"],[0,"account"],[0,"email"]],
     types: placeholder as Registry['settings.account.email.request']['types'],
   },
+  'settings.security.twoFactor.setup': {
+    methods: ["POST"],
+    pattern: '/settings/security/2fa/setup',
+    tokens: [[0,"settings"],[0,"security"],[0,"2fa"],[0,"setup"]],
+    types: placeholder as Registry['settings.security.twoFactor.setup']['types'],
+  },
+  'settings.security.twoFactor.confirm': {
+    methods: ["POST"],
+    pattern: '/settings/security/2fa/confirm',
+    tokens: [[0,"settings"],[0,"security"],[0,"2fa"],[0,"confirm"]],
+    types: placeholder as Registry['settings.security.twoFactor.confirm']['types'],
+  },
+  'settings.security.twoFactor.recoveryCodes': {
+    methods: ["POST"],
+    pattern: '/settings/security/2fa/recovery-codes',
+    tokens: [[0,"settings"],[0,"security"],[0,"2fa"],[0,"recovery-codes"]],
+    types: placeholder as Registry['settings.security.twoFactor.recoveryCodes']['types'],
+  },
+  'settings.security.twoFactor.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/security/2fa',
+    tokens: [[0,"settings"],[0,"security"],[0,"2fa"]],
+    types: placeholder as Registry['settings.security.twoFactor.destroy']['types'],
+  },
   'admin': {
     methods: ["GET","HEAD"],
     pattern: '/admin',
@@ -193,6 +229,12 @@ const routes = {
     pattern: '/admin/instance/mail/test',
     tokens: [[0,"admin"],[0,"instance"],[0,"mail"],[0,"test"]],
     types: placeholder as Registry['admin.instance.mail.test']['types'],
+  },
+  'admin.instance.security.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/security',
+    tokens: [[0,"admin"],[0,"instance"],[0,"security"]],
+    types: placeholder as Registry['admin.instance.security.update']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

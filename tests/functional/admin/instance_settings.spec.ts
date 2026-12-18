@@ -9,6 +9,8 @@ import AdminExtensions, { type AdminExtensionPage } from '#contracts/extensions/
 import type { Actor } from '#services/actor'
 import GeneralSettingsService from '#services/settings/general_settings_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
+import TwoFactorService from '#services/account/two_factor_service'
+import { TOTP } from 'otpauth'
 
 class CustomAdminExtensions extends AdminExtensions {
   constructor(private customPages: readonly AdminExtensionPage[]) {
@@ -18,6 +20,23 @@ class CustomAdminExtensions extends AdminExtensions {
   async pages(_actor: Actor): Promise<readonly AdminExtensionPage[]> {
     return this.customPages
   }
+}
+
+/**
+ * K020 (ACC-08): instance admins must complete 2FA setup before the
+ * dashboard funnel lets them through, so admin fixtures enable it here.
+ */
+async function enableTwoFactor(user: User): Promise<void> {
+  const service = await app.container.make(TwoFactorService)
+  const actor = { userId: user.id, via: 'dashboard' as const }
+  const setup = await service.beginSetup(actor, Date.now())
+  await service.confirmSetup(
+    actor,
+    TOTP.generate({ secret: setup.manualSecret }),
+    setup.encryptedPendingSecret,
+    Date.now(),
+    Date.now() + 15 * 60_000
+  )
 }
 
 test.group('Instance settings admin (K017)', (group) => {
@@ -104,6 +123,7 @@ test.group('Instance settings admin (K017)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(admin)
 
     const initial = await client
       .get('/admin/instance')
@@ -199,6 +219,7 @@ test.group('Instance settings admin (K017)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(admin)
 
     const unconfigured = await client
       .get('/admin/instance')
@@ -294,6 +315,7 @@ test.group('Instance settings admin (K017)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(admin)
 
     const page = await client
       .get('/admin/instance')
@@ -313,6 +335,7 @@ test.group('Instance settings admin (K017)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(admin)
 
     const response = await client.get('/admin').withSession({ auth_web: admin.id }).redirects(0)
     response.assertStatus(302)
@@ -331,6 +354,7 @@ test.group('Instance settings admin (K017)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(admin)
 
     const mailSettings = await app.container.make(MailSettingsService)
     const restoreEnv = mailSettings.setEnvReaderForTesting(() => ({

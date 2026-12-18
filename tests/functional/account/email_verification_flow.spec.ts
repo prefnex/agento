@@ -10,6 +10,8 @@ import RegistrationSettingsService from '#services/settings/registration_setting
 import mail from '@adonisjs/mail/services/main'
 import { sendEmailJob } from '#jobs/mail/send_email'
 import RequireVerifiedEmailMiddleware from '#middleware/require_verified_email_middleware'
+import TwoFactorService from '#services/account/two_factor_service'
+import { TOTP } from 'otpauth'
 
 const CONFIGURED_MAIL_ENV = {
   transport: 'resend',
@@ -22,6 +24,25 @@ const RESENT_MESSAGE = 'Verification email sent. Please check your inbox.'
 const VERIFIED_MESSAGE = 'Your email has been verified.'
 const INVALID_LINK_MESSAGE = 'This verification link is invalid or has expired.'
 const TOO_MANY_MESSAGE = 'Too many attempts. Please wait a moment and try again.'
+
+/**
+ * K020 (ACC-08): the first signup becomes instance_admin and must
+ * complete 2FA setup before the dashboard funnel lets it through; this
+ * spec's dashboard assertions are about the verification gate, so the
+ * funnel is satisfied up front.
+ */
+async function enableTwoFactor(user: User): Promise<void> {
+  const service = await app.container.make(TwoFactorService)
+  const actor = { userId: user.id, via: 'dashboard' as const }
+  const setup = await service.beginSetup(actor, Date.now())
+  await service.confirmSetup(
+    actor,
+    TOTP.generate({ secret: setup.manualSecret }),
+    setup.encryptedPendingSecret,
+    Date.now(),
+    Date.now() + 15 * 60_000
+  )
+}
 
 function payloadOf(job: any): any {
   return job.data?.data
@@ -122,6 +143,7 @@ test.group('Email verification flow (K018)', (group) => {
     signup.assertFlashMessage('success', RESENT_MESSAGE)
 
     const user = await User.findByOrFail('email', 'verify-me@test.local')
+    await enableTwoFactor(user)
     // ACC-14/AC4: no auto-login when mail is configured — identical
     // unauthenticated state to a duplicate-email signup.
     signup.assertSessionMissing('auth_web')

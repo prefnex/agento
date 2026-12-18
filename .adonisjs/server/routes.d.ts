@@ -13,6 +13,8 @@ export type ScannedRoutes = {
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
+    'two_factor.challenge': { paramsTuple?: []; params?: {} }
+    'two_factor.verify': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -28,6 +30,10 @@ export type ScannedRoutes = {
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
     'settings.account.email.request': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.setup': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.confirm': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.instance.general.update': { paramsTuple?: []; params?: {} }
@@ -35,6 +41,7 @@ export type ScannedRoutes = {
     'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.instance.security.update': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -43,6 +50,7 @@ export type ScannedRoutes = {
     'email_change.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'new_account.create': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
+    'two_factor.challenge': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'dashboard': { paramsTuple?: []; params?: {} }
@@ -59,6 +67,7 @@ export type ScannedRoutes = {
     'email_change.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'new_account.create': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
+    'two_factor.challenge': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'dashboard': { paramsTuple?: []; params?: {} }
@@ -72,6 +81,7 @@ export type ScannedRoutes = {
     'locale.store': { paramsTuple?: []; params?: {} }
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
+    'two_factor.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
@@ -80,6 +90,9 @@ export type ScannedRoutes = {
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
     'settings.account.email.request': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.setup': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.confirm': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
@@ -88,6 +101,10 @@ export type ScannedRoutes = {
     'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
     'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.security.update': { paramsTuple?: []; params?: {} }
+  }
+  DELETE: {
+    'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

@@ -202,6 +202,10 @@ export default class AccountService {
     })
   }
 
+  async findById(userId: string): Promise<User | null> {
+    return this.users.findById(userId)
+  }
+
   async authenticate(email: string, password: string): Promise<User> {
     const user = await this.users.verifyCredentials(email, password)
     if (user.status === 'suspended') {

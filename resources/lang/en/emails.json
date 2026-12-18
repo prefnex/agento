@@ -26,6 +26,12 @@
     "body": "The password for your account in {productName} was just changed. If this was you, you can ignore this message. If you did not change your password, contact support immediately.",
     "action": "Open dashboard"
   },
+  "security_notice": {
+    "subject": "A security change was made to your account — {productName}",
+    "heading": "Security settings changed",
+    "body": "A security change was just made to your account in {productName}, such as two-factor authentication being turned on, turned off, or your recovery codes being regenerated. If this was you, you can ignore this message. If not, secure your account immediately.",
+    "action": "Open dashboard"
+  },
   "email_change_confirm": {
     "subject": "Confirm your new email — {productName}",
     "heading": "Confirm your new email",

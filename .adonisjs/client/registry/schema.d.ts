@@ -125,6 +125,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/session_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'two_factor.challenge': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/2fa'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['challenge']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['challenge']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['challenge']>>>
+    }
+  }
+  'two_factor.verify': {
+    methods: ["POST"]
+    pattern: '/login/2fa'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/two_factor_validators').verifyTwoFactorChallengeValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/two_factor_validators').verifyTwoFactorChallengeValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['verify']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['verify']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['verify']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'password_reset.forgot': {
     methods: ["GET","HEAD"]
     pattern: '/forgot-password'
@@ -320,6 +346,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/security_settings_controller').default['requestEmailChange']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'settings.security.twoFactor.setup': {
+    methods: ["POST"]
+    pattern: '/settings/security/2fa/setup'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['beginSetup']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['beginSetup']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['beginSetup']>>>
+    }
+  }
+  'settings.security.twoFactor.confirm': {
+    methods: ["POST"]
+    pattern: '/settings/security/2fa/confirm'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/two_factor_validators').confirmTwoFactorValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/two_factor_validators').confirmTwoFactorValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['confirmSetup']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['confirmSetup']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['confirmSetup']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.security.twoFactor.recoveryCodes': {
+    methods: ["POST"]
+    pattern: '/settings/security/2fa/recovery-codes'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['regenerateRecoveryCodes']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['regenerateRecoveryCodes']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['regenerateRecoveryCodes']>>>
+    }
+  }
+  'settings.security.twoFactor.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/security/2fa'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['disable']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['disable']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/two_factor_controller').default['disable']>>>
+    }
+  }
   'admin': {
     methods: ["GET","HEAD"]
     pattern: '/admin'
@@ -409,6 +487,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['sendTestMail']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['sendTestMail']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['sendTestMail']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.security.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/security'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').securitySettingsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').securitySettingsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateSecurity']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateSecurity']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateSecurity']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

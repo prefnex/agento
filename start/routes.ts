@@ -14,6 +14,7 @@ import {
   emailVerificationResendLimiter,
   passwordResetLimiter,
   reauthLimiter,
+  twoFactorLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
@@ -42,6 +43,12 @@ router
 
     router.get('login', [controllers.Session, 'create'])
     router.post('login', [controllers.Session, 'store']).use(authLoginLimiter)
+
+    router.get('login/2fa', [controllers.account.TwoFactor, 'challenge']).as('two_factor.challenge')
+    router
+      .post('login/2fa', [controllers.account.TwoFactor, 'verify'])
+      .as('two_factor.verify')
+      .use(twoFactorLimiter)
 
     router
       .get('forgot-password', [controllers.account.PasswordReset, 'forgot'])
@@ -107,6 +114,26 @@ router
       ])
       .as('settings.account.email.request')
       .use(middleware.requireTerms())
+    router
+      .post('/settings/security/2fa/setup', [controllers.account.TwoFactor, 'beginSetup'])
+      .as('settings.security.twoFactor.setup')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/2fa/confirm', [controllers.account.TwoFactor, 'confirmSetup'])
+      .as('settings.security.twoFactor.confirm')
+      .use(middleware.requireTerms())
+      .use(twoFactorLimiter)
+    router
+      .post('/settings/security/2fa/recovery-codes', [
+        controllers.account.TwoFactor,
+        'regenerateRecoveryCodes',
+      ])
+      .as('settings.security.twoFactor.recoveryCodes')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/security/2fa', [controllers.account.TwoFactor, 'disable'])
+      .as('settings.security.twoFactor.destroy')
+      .use(middleware.requireTerms())
     router.get('/admin', [controllers.Admin, 'index']).as('admin').use(middleware.admin())
     router
       .get('/admin/instance', [controllers.admin.InstanceSettings, 'show'])
@@ -141,5 +168,11 @@ router
       .as('admin.instance.mail.test')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+    router
+      .patch('/admin/instance/security', [controllers.admin.InstanceSettings, 'updateSecurity'])
+      .as('admin.instance.security.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())
+  .use(middleware.requireTwoFactor())

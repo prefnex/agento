@@ -87,6 +87,19 @@ export class OutboxSchema extends BaseModel {
   declare userId: string | null
 }
 
+export class RecoveryCodeSchema extends BaseModel {
+  static $columns = ['codeHash', 'id', 'usedAt', 'userId'] as const
+  $columns = RecoveryCodeSchema.$columns
+  @column()
+  declare codeHash: Buffer
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
 export class TermsAcceptanceSchema extends BaseModel {
   static $columns = ['acceptedAt', 'id', 'termsVersion', 'userId'] as const
   $columns = TermsAcceptanceSchema.$columns
@@ -97,6 +110,19 @@ export class TermsAcceptanceSchema extends BaseModel {
   @column()
   declare termsVersion: string
   @column()
+  declare userId: string
+}
+
+export class UserTotpSchema extends BaseModel {
+  static $columns = ['enabledAt', 'lastUsedStep', 'secretEncrypted', 'userId'] as const
+  $columns = UserTotpSchema.$columns
+  @column.dateTime()
+  declare enabledAt: DateTime
+  @column()
+  declare lastUsedStep: bigint | number | null
+  @column()
+  declare secretEncrypted: Buffer
+  @column({ isPrimary: true })
   declare userId: string
 }
 

@@ -23,6 +23,10 @@ export interface ApiDefinition {
     store: typeof routes['session.store']
     destroy: typeof routes['session.destroy']
   }
+  twoFactor: {
+    challenge: typeof routes['two_factor.challenge']
+    verify: typeof routes['two_factor.verify']
+  }
   passwordReset: {
     forgot: typeof routes['password_reset.forgot']
     send: typeof routes['password_reset.send']
@@ -52,6 +56,12 @@ export interface ApiDefinition {
       password: {
         update: typeof routes['settings.security.password.update']
       }
+      twoFactor: {
+        setup: typeof routes['settings.security.twoFactor.setup']
+        confirm: typeof routes['settings.security.twoFactor.confirm']
+        recoveryCodes: typeof routes['settings.security.twoFactor.recoveryCodes']
+        destroy: typeof routes['settings.security.twoFactor.destroy']
+      }
     }
   }
   admin: typeof routes['admin'] & {
@@ -69,6 +79,9 @@ export interface ApiDefinition {
       mail: {
         update: typeof routes['admin.instance.mail.update']
         test: typeof routes['admin.instance.mail.test']
+      }
+      security: {
+        update: typeof routes['admin.instance.security.update']
       }
     }
   }

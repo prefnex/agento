@@ -27,9 +27,13 @@ export default function InstanceSettings({
   registration,
   legal,
   mail,
+  security,
 }: Data.Settings.AdminInstanceSettings) {
   const { t } = useTranslation()
   const [registrationOpen, setRegistrationOpen] = useState(registration.open)
+  const [requireTwoFactorForAll, setRequireTwoFactorForAll] = useState(
+    security.requireTwoFactorForAll
+  )
   const [requireTerms, setRequireTerms] = useState(legal.requireTerms)
   const mailValue = mail.configured ? mail : null
   const [mailSecure, setMailSecure] = useState(mailValue?.secure ?? false)
@@ -117,6 +121,56 @@ export default function InstanceSettings({
                 <div className="flex justify-end">
                   <Button type="submit" disabled={processing} aria-busy={processing}>
                     {t('admin.registration.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.security.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.security.title')}>
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FieldLabel htmlFor="requireTwoFactorForAll">
+                        {t('admin.security.requireTwoFactorForAll.label')}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {t('admin.security.requireTwoFactorForAll.hint')}
+                      </FieldDescription>
+                      {allErrors.requireTwoFactorForAll && (
+                        <FieldError id="requireTwoFactorForAll-error">
+                          {allErrors.requireTwoFactorForAll}
+                        </FieldError>
+                      )}
+                    </div>
+                    <input
+                      type="hidden"
+                      name="requireTwoFactorForAll"
+                      value={requireTwoFactorForAll ? 'true' : 'false'}
+                    />
+                    <Switch
+                      id="requireTwoFactorForAll"
+                      checked={requireTwoFactorForAll}
+                      onCheckedChange={(checked) => setRequireTwoFactorForAll(checked)}
+                      aria-invalid={allErrors.requireTwoFactorForAll ? 'true' : 'false'}
+                      aria-describedby={
+                        allErrors.requireTwoFactorForAll
+                          ? 'requireTwoFactorForAll-error'
+                          : undefined
+                      }
+                    />
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.security.save')}
                   </Button>
                 </div>
               </div>

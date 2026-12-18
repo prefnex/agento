@@ -8,7 +8,9 @@
   },
   "actions": {
     "signOut": "Sign out",
-    "close": "Close"
+    "close": "Close",
+    "copy": "Copy",
+    "download": "Download"
   },
   "nav": {
     "primary": "Primary",
