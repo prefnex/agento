@@ -23,6 +23,16 @@ export interface ApiDefinition {
     store: typeof routes['session.store']
     destroy: typeof routes['session.destroy']
   }
+  twoFactor: {
+    challenge: typeof routes['two_factor.challenge']
+    verify: typeof routes['two_factor.verify']
+  }
+  login: {
+    passkey: {
+      options: typeof routes['login.passkey.options']
+      verify: typeof routes['login.passkey.verify']
+    }
+  }
   passwordReset: {
     forgot: typeof routes['password_reset.forgot']
     send: typeof routes['password_reset.send']
@@ -40,18 +50,54 @@ export interface ApiDefinition {
     account: {
       show: typeof routes['settings.account.show']
       update: typeof routes['settings.account.update']
+      pause: typeof routes['settings.account.pause']
+      resume: typeof routes['settings.account.resume']
+      close: typeof routes['settings.account.close']
       email: {
         request: typeof routes['settings.account.email.request']
       }
     }
     reauth: {
       store: typeof routes['settings.reauth.store']
+      passkey: {
+        options: typeof routes['settings.reauth.passkey.options']
+        verify: typeof routes['settings.reauth.passkey.verify']
+      }
     }
     security: {
       show: typeof routes['settings.security.show']
       password: {
         update: typeof routes['settings.security.password.update']
       }
+      twoFactor: {
+        setup: typeof routes['settings.security.twoFactor.setup']
+        confirm: typeof routes['settings.security.twoFactor.confirm']
+        recoveryCodes: typeof routes['settings.security.twoFactor.recoveryCodes']
+        destroy: typeof routes['settings.security.twoFactor.destroy']
+      }
+      passkeys: {
+        options: typeof routes['settings.security.passkeys.options']
+        store: typeof routes['settings.security.passkeys.store']
+        destroy: typeof routes['settings.security.passkeys.destroy']
+      }
+      devices: {
+        destroy: typeof routes['settings.security.devices.destroy']
+        revokeOthers: typeof routes['settings.security.devices.revokeOthers']
+      }
+    }
+    assistant: {
+      show: typeof routes['settings.assistant.show']
+      update: typeof routes['settings.assistant.update']
+    }
+    appearance: {
+      show: typeof routes['settings.appearance.show']
+      update: typeof routes['settings.appearance.update']
+    }
+  }
+  account: {
+    closed: {
+      show: typeof routes['account.closed.show']
+      reopen: typeof routes['account.closed.reopen']
     }
   }
   admin: typeof routes['admin'] & {
@@ -70,6 +116,25 @@ export interface ApiDefinition {
         update: typeof routes['admin.instance.mail.update']
         test: typeof routes['admin.instance.mail.test']
       }
+      security: {
+        update: typeof routes['admin.instance.security.update']
+      }
+      lifecycle: {
+        update: typeof routes['admin.instance.lifecycle.update']
+      }
+    }
+    appearance: {
+      show: typeof routes['admin.appearance.show']
+      update: typeof routes['admin.appearance.update']
+    }
+    assistantPresets: {
+      show: typeof routes['admin.assistantPresets.show']
+      store: typeof routes['admin.assistantPresets.store']
+      defaults: {
+        update: typeof routes['admin.assistantPresets.defaults.update']
+      }
+      update: typeof routes['admin.assistantPresets.update']
+      destroy: typeof routes['admin.assistantPresets.destroy']
     }
   }
 }

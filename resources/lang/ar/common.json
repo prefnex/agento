@@ -8,7 +8,9 @@
   },
   "actions": {
     "signOut": "تسجيل الخروج",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "copy": "نسخ",
+    "download": "تنزيل"
   },
   "nav": {
     "primary": "التنقل الرئيسي",
@@ -17,6 +19,58 @@
     "admin": "الإدارة"
   },
   "breadcrumb": "مسار التنقل",
+  "assistant": {
+    "avatar": {
+      "label": "صورة المساعد"
+    },
+    "status": {
+      "idle": "متاح",
+      "working": "يعمل على مهمة",
+      "workingOn": "يعمل على {task}",
+      "paused": "موقوف مؤقتًا"
+    },
+    "builder": {
+      "random": "عشوائي",
+      "shape": {
+        "title": "الشكل",
+        "round": "دائري",
+        "drop": "قطرة",
+        "blob": "ليّن",
+        "squircle": "مربع ناعم"
+      },
+      "eyes": {
+        "title": "العينان",
+        "dots": "هادئ",
+        "happy": "سعيد",
+        "curious": "فضولي",
+        "sleepy": "ناعس"
+      },
+      "mouth": {
+        "title": "الفم",
+        "smile": "ابتسامة",
+        "grin": "ضحكة",
+        "open": "متعجب",
+        "flat": "جاد"
+      },
+      "accessory": {
+        "title": "الإكسسوار",
+        "none": "بلا",
+        "glasses": "نظارة",
+        "headset": "سماعة",
+        "sprout": "برعم",
+        "bow": "فيونكة"
+      },
+      "color": {
+        "title": "اللون",
+        "accent": "لون المظهر",
+        "sky": "سماوي",
+        "mint": "نعناعي",
+        "peach": "خوخي",
+        "lilac": "ليلكي",
+        "sun": "شمسي"
+      }
+    }
+  },
   "theme": {
     "light": "فاتح",
     "dark": "غامق",

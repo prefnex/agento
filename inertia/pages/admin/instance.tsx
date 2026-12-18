@@ -27,9 +27,17 @@ export default function InstanceSettings({
   registration,
   legal,
   mail,
+  security,
+  lifecycle,
 }: Data.Settings.AdminInstanceSettings) {
   const { t } = useTranslation()
   const [registrationOpen, setRegistrationOpen] = useState(registration.open)
+  const [requireTwoFactorForAll, setRequireTwoFactorForAll] = useState(
+    security.requireTwoFactorForAll
+  )
+  const [requireTwoFactorForAdmins, setRequireTwoFactorForAdmins] = useState(
+    security.requireTwoFactorForAdmins ?? true
+  )
   const [requireTerms, setRequireTerms] = useState(legal.requireTerms)
   const mailValue = mail.configured ? mail : null
   const [mailSecure, setMailSecure] = useState(mailValue?.secure ?? false)
@@ -117,6 +125,136 @@ export default function InstanceSettings({
                 <div className="flex justify-end">
                   <Button type="submit" disabled={processing} aria-busy={processing}>
                     {t('admin.registration.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.security.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.security.title')}>
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FieldLabel htmlFor="requireTwoFactorForAll">
+                        {t('admin.security.requireTwoFactorForAll.label')}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {t('admin.security.requireTwoFactorForAll.hint')}
+                      </FieldDescription>
+                      {allErrors.requireTwoFactorForAll && (
+                        <FieldError id="requireTwoFactorForAll-error">
+                          {allErrors.requireTwoFactorForAll}
+                        </FieldError>
+                      )}
+                    </div>
+                    <input
+                      type="hidden"
+                      name="requireTwoFactorForAll"
+                      value={requireTwoFactorForAll ? 'true' : 'false'}
+                    />
+                    <Switch
+                      id="requireTwoFactorForAll"
+                      checked={requireTwoFactorForAll}
+                      onCheckedChange={(checked) => setRequireTwoFactorForAll(checked)}
+                      aria-invalid={allErrors.requireTwoFactorForAll ? 'true' : 'false'}
+                      aria-describedby={
+                        allErrors.requireTwoFactorForAll
+                          ? 'requireTwoFactorForAll-error'
+                          : undefined
+                      }
+                    />
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <FieldLabel htmlFor="requireTwoFactorForAdmins">
+                        {t('admin.security.requireTwoFactorForAdmins.label')}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {t('admin.security.requireTwoFactorForAdmins.hint')}
+                      </FieldDescription>
+                      {allErrors.requireTwoFactorForAdmins && (
+                        <FieldError id="requireTwoFactorForAdmins-error">
+                          {allErrors.requireTwoFactorForAdmins}
+                        </FieldError>
+                      )}
+                    </div>
+                    <input
+                      type="hidden"
+                      name="requireTwoFactorForAdmins"
+                      value={requireTwoFactorForAdmins ? 'true' : 'false'}
+                    />
+                    <Switch
+                      id="requireTwoFactorForAdmins"
+                      checked={requireTwoFactorForAdmins}
+                      onCheckedChange={(checked) => setRequireTwoFactorForAdmins(checked)}
+                      aria-invalid={allErrors.requireTwoFactorForAdmins ? 'true' : 'false'}
+                      aria-describedby={
+                        allErrors.requireTwoFactorForAdmins
+                          ? 'requireTwoFactorForAdmins-error'
+                          : undefined
+                      }
+                    />
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.security.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.lifecycle.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.lifecycle.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="closureGraceDays">
+                        {t('admin.lifecycle.closureGraceDays.label')}
+                      </FieldLabel>
+                      <Input
+                        id="closureGraceDays"
+                        name="closureGraceDays"
+                        type="number"
+                        min={1}
+                        max={365}
+                        defaultValue={lifecycle?.closureGraceDays ?? 30}
+                        aria-invalid={allErrors.closureGraceDays ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.closureGraceDays
+                            ? 'closureGraceDays-error'
+                            : 'closureGraceDays-hint'
+                        }
+                      />
+                      <FieldDescription id="closureGraceDays-hint">
+                        {t('admin.lifecycle.closureGraceDays.hint')}
+                      </FieldDescription>
+                      {allErrors.closureGraceDays && (
+                        <FieldError id="closureGraceDays-error">
+                          {allErrors.closureGraceDays}
+                        </FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.lifecycle.save')}
                   </Button>
                 </div>
               </div>

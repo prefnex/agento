@@ -130,4 +130,71 @@ export default class UserRepository {
     await user.save()
     return user
   }
+
+  /** ACC-13: pause the assistant until `pausedUntil` (null = until manually resumed). */
+  async setAssistantPaused(
+    userId: string,
+    pausedUntil: DateTime | null,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    user.merge({ status: 'paused', pausedUntil })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
+  /** ACC-13: clear the assistant pause and restore the active status. */
+  async clearAssistantPause(userId: string, trx?: TransactionClientContract): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    user.merge({ status: 'active', pausedUntil: null })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
+  /** ACC-12: close the account, recording `closed_at`/`purge_after` and clearing any pause. */
+  async setClosed(
+    userId: string,
+    closedAt: DateTime,
+    purgeAfter: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    user.merge({ status: 'closed', closedAt, purgeAfter, pausedUntil: null })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
+  /** ACC-12: reopen a closed account inside the grace period, clearing the closure stamps. */
+  async clearClosed(userId: string, trx?: TransactionClientContract): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    user.merge({ status: 'active', closedAt: null, purgeAfter: null, pausedUntil: null })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
+  /** Users whose timed pause has expired (`paused_until <= now`), for the resume sweep. */
+  async listUsersWithExpiredPause(now: DateTime, trx?: TransactionClientContract): Promise<User[]> {
+    const { default: UserModel } = await import('#models/user')
+    return UserModel.query({ client: trx })
+      .where('status', 'paused')
+      .whereNotNull('paused_until')
+      .where('paused_until', '<=', now.toJSDate())
+      .exec()
+  }
 }

@@ -6,6 +6,14 @@
 /// <reference path="./manifest.d.ts" />
 import type { InferData, InferVariants } from '@adonisjs/core/types/transformers'
 import type { InferSharedProps, InferFlashData } from '@adonisjs/inertia/types'
+import type AccountClosedAccountTransformer from '#transformers/account/closed_account_transformer'
+import type AccountPasskeyTransformer from '#transformers/account/passkey_transformer'
+import type AccountUserDeviceTransformer from '#transformers/account/user_device_transformer'
+import type AdminAssistantPresetsTransformer from '#transformers/admin/assistant_presets_transformer'
+import type AppearanceAdminAppearanceTransformer from '#transformers/appearance/admin_appearance_transformer'
+import type AppearanceUserAppearanceTransformer from '#transformers/appearance/user_appearance_transformer'
+import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
+import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
@@ -13,6 +21,46 @@ import type UserTransformer from '#transformers/user_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
 export namespace Data {
+  export namespace Account {
+    export type ClosedAccount = InferData<AccountClosedAccountTransformer>
+    export namespace ClosedAccount {
+      export type Variants = InferVariants<AccountClosedAccountTransformer>
+    }
+    export type Passkey = InferData<AccountPasskeyTransformer>
+    export namespace Passkey {
+      export type Variants = InferVariants<AccountPasskeyTransformer>
+    }
+    export type UserDevice = InferData<AccountUserDeviceTransformer>
+    export namespace UserDevice {
+      export type Variants = InferVariants<AccountUserDeviceTransformer>
+    }
+  }
+  export namespace Admin {
+    export type AssistantPresets = InferData<AdminAssistantPresetsTransformer>
+    export namespace AssistantPresets {
+      export type Variants = InferVariants<AdminAssistantPresetsTransformer>
+    }
+  }
+  export namespace Appearance {
+    export type AdminAppearance = InferData<AppearanceAdminAppearanceTransformer>
+    export namespace AdminAppearance {
+      export type Variants = InferVariants<AppearanceAdminAppearanceTransformer>
+    }
+    export type UserAppearance = InferData<AppearanceUserAppearanceTransformer>
+    export namespace UserAppearance {
+      export type Variants = InferVariants<AppearanceUserAppearanceTransformer>
+    }
+  }
+  export namespace Personalization {
+    export type AssistantProfile = InferData<PersonalizationAssistantProfileTransformer>
+    export namespace AssistantProfile {
+      export type Variants = InferVariants<PersonalizationAssistantProfileTransformer>
+    }
+    export type AssistantSummary = InferData<PersonalizationAssistantSummaryTransformer>
+    export namespace AssistantSummary {
+      export type Variants = InferVariants<PersonalizationAssistantSummaryTransformer>
+    }
+  }
   export namespace Settings {
     export type AccountSettings = InferData<SettingsAccountSettingsTransformer>
     export namespace AccountSettings {

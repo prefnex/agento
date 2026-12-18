@@ -13,6 +13,10 @@ export type ScannedRoutes = {
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
+    'two_factor.challenge': { paramsTuple?: []; params?: {} }
+    'two_factor.verify': { paramsTuple?: []; params?: {} }
+    'login.passkey.options': { paramsTuple?: []; params?: {} }
+    'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -24,10 +28,26 @@ export type ScannedRoutes = {
     'session.destroy': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.account.update': { paramsTuple?: []; params?: {} }
+    'settings.account.pause': { paramsTuple?: []; params?: {} }
+    'settings.account.resume': { paramsTuple?: []; params?: {} }
+    'settings.account.close': { paramsTuple?: []; params?: {} }
+    'account.closed.show': { paramsTuple?: []; params?: {} }
+    'account.closed.reopen': { paramsTuple?: []; params?: {} }
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
     'settings.account.email.request': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.setup': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.confirm': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.instance.general.update': { paramsTuple?: []; params?: {} }
@@ -35,6 +55,19 @@ export type ScannedRoutes = {
     'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.instance.security.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -43,14 +76,20 @@ export type ScannedRoutes = {
     'email_change.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'new_account.create': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
+    'two_factor.challenge': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -59,28 +98,50 @@ export type ScannedRoutes = {
     'email_change.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'new_account.create': { paramsTuple?: []; params?: {} }
     'session.create': { paramsTuple?: []; params?: {} }
+    'two_factor.challenge': { paramsTuple?: []; params?: {} }
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.appearance.show': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'locale.store': { paramsTuple?: []; params?: {} }
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
+    'two_factor.verify': { paramsTuple?: []; params?: {} }
+    'login.passkey.options': { paramsTuple?: []; params?: {} }
+    'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+    'settings.account.pause': { paramsTuple?: []; params?: {} }
+    'settings.account.resume': { paramsTuple?: []; params?: {} }
+    'settings.account.close': { paramsTuple?: []; params?: {} }
+    'account.closed.reopen': { paramsTuple?: []; params?: {} }
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
     'settings.account.email.request': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.setup': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.confirm': { paramsTuple?: []; params?: {} }
+    'settings.security.twoFactor.recoveryCodes': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
+    'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
+    'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
     'settings.account.update': { paramsTuple?: []; params?: {} }
@@ -88,6 +149,19 @@ export type ScannedRoutes = {
     'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
     'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.security.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+  }
+  DELETE: {
+    'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

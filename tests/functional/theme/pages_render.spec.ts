@@ -3,6 +3,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import app from '@adonisjs/core/services/app'
 import i18nManager from '@adonisjs/i18n/services/main'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import HttpExceptionHandler from '#exceptions/handler'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 
@@ -16,6 +17,15 @@ function withRawLocaleCookie<
 >(request: T, value: string): T {
   request.cookiesJar['locale'] = { name: 'locale', value }
   return request
+}
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
 }
 
 test.group('Pages render localized (K009)', (group) => {
@@ -55,10 +65,12 @@ test.group('Pages render localized (K009)', (group) => {
         { url: '/no-such-page', component: 'errors/not_found', namespace: 'errors.', status: 404 },
       ]
 
+      const dashboardSession = await authSessionFor(dashboardUser)
+
       for (const page of pages) {
         const build = () => {
           const request = client.get(page.url).header('Accept-Language', lang)
-          return page.loginAs ? request.withSession({ auth_web: dashboardUser.id }) : request
+          return page.loginAs ? request.withSession(dashboardSession) : request
         }
 
         const html = await build()

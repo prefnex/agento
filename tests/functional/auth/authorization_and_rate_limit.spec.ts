@@ -6,11 +6,31 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
 import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import * as namedLimiters from '#start/limiter'
 import AdminPolicy from '#policies/admin_policy'
 import AccountPolicy from '#policies/account_policy'
+import TwoFactorService from '#services/account/two_factor_service'
+import { TOTP } from 'otpauth'
 
 const TOO_MANY_MESSAGE = 'Too many attempts. Please wait a moment and try again.'
+
+/**
+ * K020 (ACC-08): instance admins must complete 2FA setup before the
+ * dashboard funnel lets them through, so the active-admin fixture does.
+ */
+async function enableTwoFactor(user: User): Promise<void> {
+  const service = await app.container.make(TwoFactorService)
+  const actor = { userId: user.id, via: 'dashboard' as const }
+  const setup = await service.beginSetup(actor, Date.now())
+  await service.confirmSetup(
+    actor,
+    TOTP.generate({ secret: setup.manualSecret }),
+    setup.encryptedPendingSecret,
+    Date.now(),
+    Date.now() + 15 * 60_000
+  )
+}
 
 type LimiterMiddleware = typeof namedLimiters.twoFactorLimiter
 
@@ -50,6 +70,15 @@ function mockLimiterContext(options: {
 
 async function invokeLimiter(middleware: LimiterMiddleware, ctx: HttpContext): Promise<void> {
   await middleware(ctx, async () => undefined)
+}
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
 }
 
 test.group('Authorization and rate limiting (K016)', (group) => {
@@ -204,6 +233,7 @@ test.group('Authorization and rate limiting (K016)', (group) => {
       role: 'instance_admin',
       status: 'active',
     })
+    await enableTwoFactor(adminUser)
     const suspendedAdmin = await User.create({
       fullName: 'Suspended Admin',
       email: 'suspended-admin@test.local',
@@ -214,7 +244,7 @@ test.group('Authorization and rate limiting (K016)', (group) => {
 
     const denied = await client
       .get('/admin')
-      .withSession({ auth_web: regularUser.id })
+      .withSession(await authSessionFor(regularUser))
       .withInertia()
     denied.assertStatus(403)
     denied.assertInertiaComponent('errors/forbidden')
@@ -225,20 +255,23 @@ test.group('Authorization and rate limiting (K016)', (group) => {
     )
 
     // K017: /admin redirects to the instance settings screen.
-    const redirect = await client.get('/admin').withSession({ auth_web: adminUser.id }).redirects(0)
+    const redirect = await client
+      .get('/admin')
+      .withSession(await authSessionFor(adminUser))
+      .redirects(0)
     redirect.assertStatus(302)
     redirect.assertHeader('location', '/admin/instance')
 
     const allowed = await client
       .get('/admin/instance')
-      .withSession({ auth_web: adminUser.id })
+      .withSession(await authSessionFor(adminUser))
       .withInertia()
     allowed.assertStatus(200)
     allowed.assertInertiaComponent('admin/instance')
 
     const suspendedDenied = await client
       .get('/admin')
-      .withSession({ auth_web: suspendedAdmin.id })
+      .withSession(await authSessionFor(suspendedAdmin))
       .withInertia()
     suspendedDenied.assertStatus(403)
     suspendedDenied.assertInertiaComponent('errors/forbidden')
@@ -260,7 +293,10 @@ test.group('Authorization and rate limiting (K016)', (group) => {
       locale: 'ar',
     })
 
-    const denied = await client.get('/admin').withSession({ auth_web: arabicUser.id }).withInertia()
+    const denied = await client
+      .get('/admin')
+      .withSession(await authSessionFor(arabicUser))
+      .withInertia()
     denied.assertStatus(403)
     denied.assertInertiaComponent('errors/forbidden')
     assert.equal(
@@ -290,7 +326,7 @@ test.group('Authorization and rate limiting (K016)', (group) => {
 
     const response = await client
       .get('/admin')
-      .withSession({ auth_web: regularUser.id })
+      .withSession(await authSessionFor(regularUser))
       .header('Accept', 'application/json')
 
     response.assertStatus(403)

@@ -26,6 +26,12 @@
     "body": "The password for your account in {productName} was just changed. If this was you, you can ignore this message. If you did not change your password, contact support immediately.",
     "action": "Open dashboard"
   },
+  "security_notice": {
+    "subject": "A security change was made to your account — {productName}",
+    "heading": "Security settings changed",
+    "body": "A security change was just made to your account in {productName}, such as two-factor authentication or a passkey being turned on or off, or your recovery codes being regenerated. If this was you, you can ignore this message. If not, secure your account immediately.",
+    "action": "Open dashboard"
+  },
   "email_change_confirm": {
     "subject": "Confirm your new email — {productName}",
     "heading": "Confirm your new email",
@@ -42,6 +48,18 @@
     "subject": "Your email address was changed — {productName}",
     "heading": "Your email address was changed",
     "body": "The email address on your {productName} account was changed from {oldEmail} to {newEmail}. If this was you, you can ignore this message. If you did not make this change, contact support immediately.",
+    "action": "Open dashboard"
+  },
+  "account_closed_notice": {
+    "subject": "Your account was closed — {productName}",
+    "heading": "Your account was closed",
+    "body": "Your {productName} account was just closed and every device was signed out. You can sign in again during the grace period to reopen your account with all your data intact. If this was not you, sign in immediately and secure your account.",
+    "action": "Open dashboard"
+  },
+  "account_reopened_notice": {
+    "subject": "Your account was reopened — {productName}",
+    "heading": "Your account was reopened",
+    "body": "Your {productName} account was just reopened and is fully active again with all your data intact. If this was not you, contact support immediately.",
     "action": "Open dashboard"
   },
   "duplicate_signup_notice": {

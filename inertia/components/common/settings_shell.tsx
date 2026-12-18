@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Form, Link, useRouter } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { LogOut, Shield, User, X } from 'lucide-react'
+import { Bot, LogOut, Palette, Shield, User, X } from 'lucide-react'
 import { Avatar } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
@@ -71,6 +71,32 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
         >
           <Shield aria-hidden="true" className="size-4 shrink-0" />
           {t('settings.nav.security')}
+        </Link>
+        <Link
+          route="settings.assistant.show"
+          aria-current={page.url.startsWith('/settings/assistant') ? 'page' : undefined}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            page.url.startsWith('/settings/assistant')
+              ? 'bg-brand-soft text-brand shadow-elevation-1'
+              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+          )}
+        >
+          <Bot aria-hidden="true" className="size-4 shrink-0" />
+          {t('settings.nav.assistant')}
+        </Link>
+        <Link
+          route="settings.appearance.show"
+          aria-current={page.url.startsWith('/settings/appearance') ? 'page' : undefined}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            page.url.startsWith('/settings/appearance')
+              ? 'bg-brand-soft text-brand shadow-elevation-1'
+              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+          )}
+        >
+          <Palette aria-hidden="true" className="size-4 shrink-0" />
+          {t('settings.nav.appearance')}
         </Link>
       </nav>
 

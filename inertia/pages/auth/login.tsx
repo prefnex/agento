@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Head } from '@inertiajs/react'
-import { Loader2 } from 'lucide-react'
-import { Form, Link } from '@adonisjs/inertia/react'
+import { Fingerprint, Loader2 } from 'lucide-react'
+import { Form, Link, useRouter } from '@adonisjs/inertia/react'
 import AuthLayout from '~/layouts/auth'
+import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import { isPasskeySupported, passkeyErrorKey, signInWithPasskey } from '~/lib/passkey'
 import { Input } from '~/components/ui/input'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import PasswordInput from '~/components/auth/password_input'
@@ -16,6 +19,27 @@ export default function Login({
   mailConfigured?: boolean
 }) {
   const { t } = useTranslation()
+  const router = useRouter()
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const [passkeyError, setPasskeyError] = useState<string | null>(null)
+
+  const handlePasskey = async () => {
+    setPasskeyError(null)
+    if (!isPasskeySupported()) {
+      setPasskeyError(t('auth.passkey.unsupported'))
+      return
+    }
+
+    setPasskeyBusy(true)
+    try {
+      await signInWithPasskey()
+      router.visit({ route: 'dashboard' })
+    } catch (error) {
+      setPasskeyError(t(`auth.passkey.${passkeyErrorKey(error)}`))
+    } finally {
+      setPasskeyBusy(false)
+    }
+  }
 
   return (
     <>
@@ -88,6 +112,27 @@ export default function Login({
           </div>
         )}
       </Form>
+
+      <div className="mt-4 flex flex-col gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={passkeyBusy}
+          aria-busy={passkeyBusy}
+          onClick={handlePasskey}
+        >
+          <Fingerprint aria-hidden="true" />
+          {t('auth.passkey.button')}
+        </Button>
+
+        {passkeyError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{passkeyError}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
 
       {registrationOpen ? (
         <p className="mt-6 text-center text-sm text-muted-foreground">

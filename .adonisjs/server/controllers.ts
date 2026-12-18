@@ -5,13 +5,19 @@
 
 export const controllers = {
   account: {
+    AccountLifecycle: () => import('#controllers/account/account_lifecycle_controller'),
+    Devices: () => import('#controllers/account/devices_controller'),
     EmailVerification: () => import('#controllers/account/email_verification_controller'),
+    Passkey: () => import('#controllers/account/passkey_controller'),
     PasswordReset: () => import('#controllers/account/password_reset_controller'),
     Reauth: () => import('#controllers/account/reauth_controller'),
     TermsAcceptance: () => import('#controllers/account/terms_acceptance_controller'),
+    TwoFactor: () => import('#controllers/account/two_factor_controller'),
   },
   Admin: () => import('#controllers/admin_controller'),
   admin: {
+    Appearance: () => import('#controllers/admin/appearance_controller'),
+    AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
   },
   Dashboard: () => import('#controllers/dashboard_controller'),
@@ -23,6 +29,8 @@ export const controllers = {
   Session: () => import('#controllers/session_controller'),
   settings: {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),
+    AppearanceSettings: () => import('#controllers/settings/appearance_settings_controller'),
+    AssistantSettings: () => import('#controllers/settings/assistant_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
   },
 }

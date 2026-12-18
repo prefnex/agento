@@ -5,6 +5,7 @@
     "jsx": "react-jsx",
     "paths": {
       "~/*": ["./*"],
+      "#theme/*": ["../app/theme/*"],
       "@generated/*": ["../.adonisjs/client/*"]
     }
   },

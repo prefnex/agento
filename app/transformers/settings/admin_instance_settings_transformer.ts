@@ -3,6 +3,8 @@ import type { AdminExtensionPage } from '#contracts/extensions/admin_extensions'
 import type { GeneralSettings } from '#services/settings/general_settings_service'
 import type { LegalSettings } from '#services/settings/legal_settings_service'
 import type { PublicMailSettings } from '#services/settings/mail_settings_service'
+import type { SecuritySettings } from '#services/settings/security_settings_service'
+import type { LifecycleSettings } from '#services/settings/lifecycle_settings_service'
 
 export interface AdminInstanceSettingsResource {
   general: GeneralSettings
@@ -10,6 +12,8 @@ export interface AdminInstanceSettingsResource {
   legal: LegalSettings
   mail: PublicMailSettings
   mailConfigured: boolean
+  security: SecuritySettings
+  lifecycle: LifecycleSettings
   extensionPages: AdminExtensionPage[]
 }
 
@@ -19,6 +23,8 @@ export interface AdminInstanceSettingsData {
   legal: LegalSettings
   mail: PublicMailSettings
   mailConfigured: boolean
+  security: SecuritySettings
+  lifecycle: LifecycleSettings
   extensionPages: AdminExtensionPage[]
 }
 
@@ -36,6 +42,8 @@ export default class AdminInstanceSettingsTransformer extends BaseTransformer<Ad
       legal: this.resource.legal,
       mail: this.publicMail(),
       mailConfigured: this.resource.mailConfigured,
+      security: { ...this.resource.security },
+      lifecycle: { ...this.resource.lifecycle },
       extensionPages: this.resource.extensionPages.map((page) => ({ ...page })),
     }
   }

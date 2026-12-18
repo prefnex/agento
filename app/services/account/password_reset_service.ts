@@ -120,7 +120,7 @@ export default class PasswordResetService {
       const token = await this.authTokens.consume(rawToken, 'reset_password', trx)
 
       await this.users.updatePassword(token.userId, newPassword, trx)
-      await revokeOtherSessionsForUser(token.userId)
+      await revokeOtherSessionsForUser(token.userId, null, trx, 'dashboard')
 
       await this.activity.append(
         { userId: token.userId, via: 'dashboard' },
@@ -152,7 +152,7 @@ export default class PasswordResetService {
 
     await db.transaction(async (trx) => {
       await this.users.updatePassword(user.id, newPassword, trx)
-      await revokeOtherSessionsForUser(user.id)
+      await revokeOtherSessionsForUser(user.id, null, trx, 'admin')
 
       await this.activity.append(
         { userId: user.id, via: 'admin' },

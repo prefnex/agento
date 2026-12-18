@@ -17,6 +17,7 @@ export default function ModeSwitcher() {
   const { t } = useTranslation()
   const page = usePage()
   const sharedMode = page.props.preferences?.mode
+  const signedInUser = page.props.user
   const [mode, setMode] = useState<ThemeMode>(isThemeMode(sharedMode) ? sharedMode : 'system')
 
   useEffect(() => {
@@ -42,6 +43,13 @@ export default function ModeSwitcher() {
     document.documentElement.setAttribute('data-mode', next)
     document.documentElement.setAttribute('data-scheme', scheme)
     document.cookie = `${COOKIE}=${next}; path=/; max-age=${ONE_YEAR}; samesite=lax`
+  }
+
+  // Signed-in users manage the mode in Settings > Appearance; the
+  // server resolves their mode from user_preferences, so this guest
+  // cookie control would be dead (and revert on reload) for them.
+  if (signedInUser) {
+    return null
   }
 
   return (

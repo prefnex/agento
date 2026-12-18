@@ -42,6 +42,7 @@ router.use([
   () => import('@adonisjs/auth/initialize_auth_middleware'),
   () => import('#middleware/silent_auth_middleware'),
   () => import('#middleware/initialize_bouncer_middleware'),
+  () => import('#middleware/require_two_factor_challenge_middleware'),
 ])
 
 /**
@@ -54,4 +55,6 @@ export const middleware = router.named({
   admin: () => import('#middleware/require_admin_middleware'),
   requireTerms: () => import('#middleware/require_terms_acceptance_middleware'),
   verifiedEmail: () => import('#middleware/require_verified_email_middleware'),
+  requireTwoFactor: () => import('#middleware/require_mandatory_two_factor_middleware'),
+  requireActiveAccount: () => import('#middleware/require_active_account_middleware'),
 })

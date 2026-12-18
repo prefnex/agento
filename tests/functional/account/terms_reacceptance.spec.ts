@@ -3,11 +3,21 @@ import { readFile } from 'node:fs/promises'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
+import DeviceService from '#services/account/device_service'
 import ActivityLog from '#models/activity_log'
 import TermsAcceptance from '#models/terms_acceptance'
 import LegalSettingsService from '#services/settings/legal_settings_service'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import TermsAcceptanceRepository from '#repositories/account/terms_acceptance_repository'
+
+async function authSessionFor(
+  user: User,
+  extra: Record<string, string | number> = {}
+): Promise<Record<string, string | number>> {
+  const devices = await app.container.make(DeviceService)
+  const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+  return { auth_web: user.id, deviceId, ...extra }
+}
 
 test.group('Terms re-acceptance over HTTP (K015)', (group) => {
   group.tap((t) => t.timeout(15_000))
@@ -153,14 +163,14 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
 
     const dashboard = await client
       .get('/dashboard')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     dashboard.assertStatus(200)
     dashboard.assertInertiaComponent('dashboard')
 
     const acceptPageWhenCurrent = await client
       .get('/terms/accept')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .redirects(0)
     acceptPageWhenCurrent.assertStatus(302)
     acceptPageWhenCurrent.assertHeader('location', '/dashboard')
@@ -177,13 +187,16 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
       }
     )
 
-    const blocked = await client.get('/dashboard').withSession({ auth_web: user.id }).redirects(0)
+    const blocked = await client
+      .get('/dashboard')
+      .withSession(await authSessionFor(user))
+      .redirects(0)
     blocked.assertStatus(302)
     blocked.assertHeader('location', '/terms/accept')
 
     const acceptPage = await client
       .get('/terms/accept')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     acceptPage.assertStatus(200)
     acceptPage.assertInertiaComponent('auth/accept_terms')
@@ -196,7 +209,7 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
 
     const accepted = await client
       .post('/terms/accept')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withCsrfToken()
       .redirects(0)
     accepted.assertStatus(302)
@@ -212,7 +225,10 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
     assert.lengthOf(logs, 1)
     assert.deepEqual(logs[0].params, { termsVersion: '2026-06' })
 
-    const restored = await client.get('/dashboard').withSession({ auth_web: user.id }).withInertia()
+    const restored = await client
+      .get('/dashboard')
+      .withSession(await authSessionFor(user))
+      .withInertia()
     restored.assertStatus(200)
     restored.assertInertiaComponent('dashboard')
   })
@@ -253,13 +269,13 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
       }
     )
 
-    const page = await client.get('/terms/accept').withSession({ auth_web: user.id })
+    const page = await client.get('/terms/accept').withSession(await authSessionFor(user))
     page.assertStatus(200)
     assert.include(page.text(), '<html lang="ar" dir="rtl"')
 
     const acceptPage = await client
       .get('/terms/accept')
-      .withSession({ auth_web: user.id })
+      .withSession(await authSessionFor(user))
       .withInertia()
     acceptPage.assertStatus(200)
     acceptPage.assertInertiaComponent('auth/accept_terms')

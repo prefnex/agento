@@ -36,6 +36,48 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AssistantPresetSchema extends BaseModel {
+  static $columns = ['createdAt', 'enabled', 'id', 'instructions', 'kind', 'label', 'sortOrder', 'updatedAt'] as const
+  $columns = AssistantPresetSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare instructions: string
+  @column()
+  declare kind: string
+  @column()
+  declare label: any
+  @column()
+  declare sortOrder: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class AssistantProfileSchema extends BaseModel {
+  static $columns = ['assistantName', 'avatarFileId', 'avatarPreset', 'customDescription', 'personalityPresetId', 'stylePresetId', 'updatedAt', 'userId'] as const
+  $columns = AssistantProfileSchema.$columns
+  @column()
+  declare assistantName: string
+  @column()
+  declare avatarFileId: string | null
+  @column()
+  declare avatarPreset: string
+  @column()
+  declare customDescription: string
+  @column()
+  declare personalityPresetId: string | null
+  @column()
+  declare stylePresetId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column({ isPrimary: true })
+  declare userId: string
+}
+
 export class AuthTokenSchema extends BaseModel {
   static $columns = ['expiresAt', 'id', 'newEmail', 'purpose', 'tokenHash', 'usedAt', 'userId'] as const
   $columns = AuthTokenSchema.$columns
@@ -87,6 +129,42 @@ export class OutboxSchema extends BaseModel {
   declare userId: string | null
 }
 
+export class PasskeySchema extends BaseModel {
+  static $columns = ['createdAt', 'credentialId', 'id', 'lastUsedAt', 'name', 'publicKey', 'signCount', 'transports', 'userId'] as const
+  $columns = PasskeySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare credentialId: Buffer
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare publicKey: Buffer
+  @column()
+  declare signCount: bigint | number
+  @column()
+  declare transports: any
+  @column()
+  declare userId: string
+}
+
+export class RecoveryCodeSchema extends BaseModel {
+  static $columns = ['codeHash', 'id', 'usedAt', 'userId'] as const
+  $columns = RecoveryCodeSchema.$columns
+  @column()
+  declare codeHash: Buffer
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
 export class TermsAcceptanceSchema extends BaseModel {
   static $columns = ['acceptedAt', 'id', 'termsVersion', 'userId'] as const
   $columns = TermsAcceptanceSchema.$columns
@@ -97,6 +175,81 @@ export class TermsAcceptanceSchema extends BaseModel {
   @column()
   declare termsVersion: string
   @column()
+  declare userId: string
+}
+
+export class UserDeviceSchema extends BaseModel {
+  static $columns = ['approxLocation', 'deviceLabel', 'id', 'lastIp', 'lastSeenAt', 'revokedAt', 'signedInAt', 'userAgent', 'userId'] as const
+  $columns = UserDeviceSchema.$columns
+  @column()
+  declare approxLocation: string | null
+  @column()
+  declare deviceLabel: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastIp: string | null
+  @column.dateTime()
+  declare lastSeenAt: DateTime
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column.dateTime()
+  declare signedInAt: DateTime
+  @column()
+  declare userAgent: string | null
+  @column()
+  declare userId: string
+}
+
+export class UserPreferenceSchema extends BaseModel {
+  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2faOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
+  $columns = UserPreferenceSchema.$columns
+  @column()
+  declare aiSignature: boolean
+  @column()
+  declare autoMemory: boolean
+  @column()
+  declare defaultAskLevel: string
+  @column()
+  declare messageRetentionDays: number | null
+  @column()
+  declare quietEnd: string | null
+  @column()
+  declare quietStart: string | null
+  @column()
+  declare reduceMotion: boolean
+  @column()
+  declare reduceTransparency: boolean
+  @column()
+  declare reminderSuggestions: boolean
+  @column()
+  declare require2faOverride: boolean
+  @column()
+  declare themeAccent: string | null
+  @column()
+  declare themeMode: string
+  @column()
+  declare themePreset: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column({ isPrimary: true })
+  declare userId: string
+  @column()
+  declare voiceReplies: boolean
+  @column()
+  declare webAccess: string
+}
+
+export class UserTotpSchema extends BaseModel {
+  static $columns = ['enabledAt', 'lastUsedStep', 'secretEncrypted', 'userId'] as const
+  $columns = UserTotpSchema.$columns
+  @column.dateTime()
+  declare enabledAt: DateTime
+  @column()
+  declare lastUsedStep: bigint | number | null
+  @column()
+  declare secretEncrypted: Buffer
+  @column({ isPrimary: true })
   declare userId: string
 }
 

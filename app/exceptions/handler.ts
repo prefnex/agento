@@ -11,7 +11,19 @@ import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_ex
 import EmailNotVerifiedException from '#exceptions/account/email_not_verified_exception'
 import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
 import ReauthRequiredException from '#exceptions/account/reauth_required_exception'
+import InvalidTwoFactorCodeException from '#exceptions/account/invalid_two_factor_code_exception'
+import TwoFactorMandatoryException from '#exceptions/account/two_factor_mandatory_exception'
+import TwoFactorNotEnabledException from '#exceptions/account/two_factor_not_enabled_exception'
+import InvalidPasskeyException from '#exceptions/account/invalid_passkey_exception'
 import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
+import AccountNotClosedException from '#exceptions/account/account_not_closed_exception'
+import AccountClosureExpiredException from '#exceptions/account/account_closure_expired_exception'
+import AssistantPresetNotFoundException from '#exceptions/personalization/assistant_preset_not_found_exception'
+import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
+import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
+import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
+import ThemeChoiceNotAllowedException from '#exceptions/appearance/theme_choice_not_allowed_exception'
+import CustomAccentContrastException from '#exceptions/appearance/custom_accent_contrast_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -42,7 +54,19 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'EMAIL_NOT_VERIFIED',
     'EMAIL_ALREADY_REGISTERED',
     'REAUTH_REQUIRED',
+    'INVALID_TWO_FACTOR_CODE',
+    'TWO_FACTOR_MANDATORY',
+    'TWO_FACTOR_NOT_ENABLED',
+    'INVALID_PASSKEY',
     'MAIL_NOT_CONFIGURED',
+    'ACCOUNT_NOT_CLOSED',
+    'ACCOUNT_CLOSURE_EXPIRED',
+    'ASSISTANT_PRESET_NOT_FOUND',
+    'INVALID_ASSISTANT_PRESET',
+    'CUSTOM_DESCRIPTION_NOT_ALLOWED',
+    'CUSTOM_DESCRIPTION_TOO_LONG',
+    'THEME_CHOICE_NOT_ALLOWED',
+    'CUSTOM_ACCENT_CONTRAST',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -242,12 +266,81 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       return ctx.response.redirect().back()
     }
 
+    if (error instanceof InvalidTwoFactorCodeException) {
+      const message = this.translated(
+        ctx,
+        'auth.two_factor.invalidCode',
+        'That code is invalid. Check the code and try again.'
+      )
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof TwoFactorMandatoryException) {
+      const message = this.translated(
+        ctx,
+        'settings.security.twoFactorMandatory',
+        'Two-factor authentication is required for your account and cannot be turned off.'
+      )
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidPasskeyException) {
+      const message = this.translated(
+        ctx,
+        'auth.passkey.invalid',
+        'That passkey response is invalid or has expired. Try again.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(400).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof TwoFactorNotEnabledException) {
+      const message = this.translated(
+        ctx,
+        'settings.security.twoFactorNotEnabled',
+        'Two-factor authentication is not enabled for this account.'
+      )
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
     if (error instanceof EmailAlreadyRegisteredException) {
       const message = this.translated(
         ctx,
         'auth.signup.emailAlreadyRegistered',
         'An account with this email already exists.'
       )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (
+      error instanceof AccountNotClosedException ||
+      error instanceof AccountClosureExpiredException
+    ) {
+      const message =
+        error instanceof AccountClosureExpiredException
+          ? this.translated(
+              ctx,
+              'account.closed.expired',
+              'This account can no longer be reopened.'
+            )
+          : this.translated(ctx, 'account.closed.notClosed', 'This account is not closed.')
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
       ctx.session?.flash('error', message)
       return ctx.response.redirect().back()
     }
@@ -269,6 +362,79 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ...pageMessages(ctx.i18n, 'errors'),
       })
       return ctx.response.status(404).send(page)
+    }
+
+    if (
+      error instanceof AssistantPresetNotFoundException ||
+      error instanceof InvalidAssistantPresetException ||
+      error instanceof CustomDescriptionNotAllowedException ||
+      error instanceof CustomDescriptionTooLongException
+    ) {
+      const message =
+        error instanceof AssistantPresetNotFoundException
+          ? this.translated(
+              ctx,
+              'settings.assistant.errors.presetNotFound',
+              'The selected preset was not found.'
+            )
+          : error instanceof CustomDescriptionNotAllowedException
+            ? this.translated(
+                ctx,
+                'settings.assistant.errors.descriptionNotAllowed',
+                'Custom assistant descriptions are currently disabled by the administrator.'
+              )
+            : error instanceof CustomDescriptionTooLongException
+              ? this.translated(
+                  ctx,
+                  'settings.assistant.errors.descriptionTooLong',
+                  'The custom description is too long.'
+                )
+              : this.translated(
+                  ctx,
+                  'settings.assistant.errors.invalidPreset',
+                  'The selected preset is not available for this choice.'
+                )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof ThemeChoiceNotAllowedException) {
+      const message = this.translated(
+        ctx,
+        'settings.appearance.errors.choiceNotAllowed',
+        'That appearance choice is not available.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof CustomAccentContrastException) {
+      const base = this.translated(
+        ctx,
+        'admin.appearance.errors.contrastTooLow',
+        'Custom accent text contrast is too low.'
+      )
+      const localizedReasons = error.reasons
+        .map((reason) => this.translated(ctx, `admin.appearance.errors.${reason}`, ''))
+        .filter((text) => text.length > 0)
+      const message = [base, ...localizedReasons].join(' ')
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
     }
 
     return super.handle(error, ctx)

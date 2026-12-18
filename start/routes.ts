@@ -14,6 +14,7 @@ import {
   emailVerificationResendLimiter,
   passwordResetLimiter,
   reauthLimiter,
+  twoFactorLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
@@ -42,6 +43,20 @@ router
 
     router.get('login', [controllers.Session, 'create'])
     router.post('login', [controllers.Session, 'store']).use(authLoginLimiter)
+
+    router.get('login/2fa', [controllers.account.TwoFactor, 'challenge']).as('two_factor.challenge')
+    router
+      .post('login/2fa', [controllers.account.TwoFactor, 'verify'])
+      .as('two_factor.verify')
+      .use(twoFactorLimiter)
+    router
+      .post('login/passkey/options', [controllers.account.Passkey, 'authenticationOptions'])
+      .as('login.passkey.options')
+      .use(authLoginLimiter)
+    router
+      .post('login/passkey/verify', [controllers.account.Passkey, 'verifyAuthentication'])
+      .as('login.passkey.verify')
+      .use(authLoginLimiter)
 
     router
       .get('forgot-password', [controllers.account.PasswordReset, 'forgot'])
@@ -85,6 +100,24 @@ router
       .as('settings.account.update')
       .use(middleware.requireTerms())
     router
+      .post('/settings/account/pause', [controllers.account.AccountLifecycle, 'pause'])
+      .as('settings.account.pause')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/account/resume', [controllers.account.AccountLifecycle, 'resume'])
+      .as('settings.account.resume')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/account/close', [controllers.account.AccountLifecycle, 'close'])
+      .as('settings.account.close')
+      .use(middleware.requireTerms())
+    router
+      .get('/account/closed', [controllers.account.AccountLifecycle, 'showClosed'])
+      .as('account.closed.show')
+    router
+      .post('/account/reopen', [controllers.account.AccountLifecycle, 'reopen'])
+      .as('account.closed.reopen')
+    router
       .post('/settings/reauth', [controllers.account.Reauth, 'store'])
       .as('settings.reauth.store')
       .use(middleware.requireTerms())
@@ -107,6 +140,64 @@ router
       ])
       .as('settings.account.email.request')
       .use(middleware.requireTerms())
+    router
+      .post('/settings/security/2fa/setup', [controllers.account.TwoFactor, 'beginSetup'])
+      .as('settings.security.twoFactor.setup')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/2fa/confirm', [controllers.account.TwoFactor, 'confirmSetup'])
+      .as('settings.security.twoFactor.confirm')
+      .use(middleware.requireTerms())
+      .use(twoFactorLimiter)
+    router
+      .post('/settings/security/2fa/recovery-codes', [
+        controllers.account.TwoFactor,
+        'regenerateRecoveryCodes',
+      ])
+      .as('settings.security.twoFactor.recoveryCodes')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/security/2fa', [controllers.account.TwoFactor, 'disable'])
+      .as('settings.security.twoFactor.destroy')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/passkeys/options', [
+        controllers.account.Passkey,
+        'registrationOptions',
+      ])
+      .as('settings.security.passkeys.options')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/passkeys', [controllers.account.Passkey, 'register'])
+      .as('settings.security.passkeys.store')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/security/passkeys/:id', [controllers.account.Passkey, 'destroy'])
+      .as('settings.security.passkeys.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/security/devices/:id', [controllers.account.Devices, 'destroy'])
+      .as('settings.security.devices.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/security/devices/revoke-others', [
+        controllers.account.Devices,
+        'revokeOthers',
+      ])
+      .as('settings.security.devices.revokeOthers')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/reauth/passkey/options', [controllers.account.Passkey, 'reauthOptions'])
+      .as('settings.reauth.passkey.options')
+      .use(middleware.requireTerms())
+      .use(reauthLimiter)
+    router
+      .post('/settings/reauth/passkey/verify', [controllers.account.Passkey, 'verifyReauth'])
+      .as('settings.reauth.passkey.verify')
+      .use(middleware.requireTerms())
+      .use(reauthLimiter)
     router.get('/admin', [controllers.Admin, 'index']).as('admin').use(middleware.admin())
     router
       .get('/admin/instance', [controllers.admin.InstanceSettings, 'show'])
@@ -141,5 +232,74 @@ router
       .as('admin.instance.mail.test')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+    router
+      .patch('/admin/instance/security', [controllers.admin.InstanceSettings, 'updateSecurity'])
+      .as('admin.instance.security.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/lifecycle', [controllers.admin.InstanceSettings, 'updateLifecycle'])
+      .as('admin.instance.lifecycle.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/settings/assistant', [controllers.settings.AssistantSettings, 'show'])
+      .as('settings.assistant.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/assistant', [controllers.settings.AssistantSettings, 'update'])
+      .as('settings.assistant.update')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/appearance', [controllers.settings.AppearanceSettings, 'show'])
+      .as('settings.appearance.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/appearance', [controllers.settings.AppearanceSettings, 'update'])
+      .as('settings.appearance.update')
+      .use(middleware.requireTerms())
+    router
+      .get('/admin/appearance', [controllers.admin.Appearance, 'show'])
+      .as('admin.appearance.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/appearance', [controllers.admin.Appearance, 'update'])
+      .as('admin.appearance.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/assistant-presets', [controllers.admin.AssistantPresets, 'show'])
+      .as('admin.assistantPresets.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/assistant-presets', [controllers.admin.AssistantPresets, 'store'])
+      .as('admin.assistantPresets.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    // Registered before `/:id` so `defaults` is never captured as an id.
+    router
+      .patch('/admin/assistant-presets/defaults', [
+        controllers.admin.AssistantPresets,
+        'updateDefaults',
+      ])
+      .as('admin.assistantPresets.defaults.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/assistant-presets/:id', [controllers.admin.AssistantPresets, 'update'])
+      .as('admin.assistantPresets.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .delete('/admin/assistant-presets/:id', [controllers.admin.AssistantPresets, 'destroy'])
+      .as('admin.assistantPresets.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())
+  .use(middleware.requireActiveAccount())
+  .use(middleware.requireTwoFactor())

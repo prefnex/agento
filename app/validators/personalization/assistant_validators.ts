@@ -1,0 +1,69 @@
+import vine from '@vinejs/vine'
+import { avatarPresetField } from '#validators/personalization/avatar_validator'
+
+const emptyPresetIdRule = vine.createRule((value) => value, { name: 'emptyPresetId' })
+
+/**
+ * Preset id form field: an empty submission (the "no preset" choice) clears
+ * the reference, a missing field keeps the current value on a patch.
+ */
+const presetIdField = () =>
+  vine
+    .string()
+    .trim()
+    .maxLength(64)
+    .use(emptyPresetIdRule())
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : value === '' || value === null ? null : undefined))
+
+export const presetValidator = vine.create({
+  kind: vine.enum(['personality', 'style'] as const),
+  label: vine.object({
+    ar: vine.string().trim().minLength(1).maxLength(64),
+    en: vine.string().trim().minLength(1).maxLength(64),
+  }),
+  instructions: vine.string().trim().minLength(1).maxLength(2000),
+  enabled: vine.boolean(),
+  sortOrder: vine.number().withoutDecimals().min(0).max(10000).optional(),
+})
+
+export const updatePresetValidator = vine.create({
+  kind: vine.enum(['personality', 'style'] as const).optional(),
+  label: vine
+    .object({
+      ar: vine.string().trim().minLength(1).maxLength(64),
+      en: vine.string().trim().minLength(1).maxLength(64),
+    })
+    .optional(),
+  instructions: vine.string().trim().minLength(1).maxLength(2000).optional(),
+  enabled: vine.boolean().optional(),
+  sortOrder: vine.number().withoutDecimals().min(0).max(10000).optional(),
+})
+
+/** Flat admin form shape: the controller maps it to the nested domain shape. */
+export const presetFormValidator = vine.create({
+  kind: vine.enum(['personality', 'style'] as const),
+  labelAr: vine.string().trim().minLength(1).maxLength(64),
+  labelEn: vine.string().trim().minLength(1).maxLength(64),
+  instructions: vine.string().trim().minLength(1).maxLength(2000),
+  enabled: vine.boolean(),
+  sortOrder: vine.number().withoutDecimals().min(0).max(10000).optional(),
+})
+
+export const assistantDefaultsValidator = vine.create({
+  defaultName: vine.string().trim().minLength(1).maxLength(64),
+  defaultPersonalityPresetId: presetIdField(),
+  defaultStylePresetId: presetIdField(),
+  defaultAvatarPreset: avatarPresetField(),
+  allowCustomDescription: vine.boolean(),
+  maxCustomDescriptionLength: vine.number().withoutDecimals().min(1).max(10000),
+})
+
+export const updateAssistantProfileValidator = vine.create({
+  assistantName: vine.string().trim().minLength(1).maxLength(64).optional(),
+  avatarPreset: avatarPresetField(),
+  personalityPresetId: presetIdField(),
+  stylePresetId: presetIdField(),
+  customDescription: vine.string().trim().maxLength(10000).nullable().optional(),
+})

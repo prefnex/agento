@@ -2,6 +2,8 @@ import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
 import { LayoutDashboard, Settings, ShieldCheck } from 'lucide-react'
 import { buttonVariants } from '~/components/ui/button'
+import AssistantAvatar from '~/components/assistant/assistant_avatar'
+import AssistantStatusBadge from '~/components/assistant/assistant_status_badge'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
 
@@ -14,6 +16,7 @@ export default function BottomBar() {
   const { t } = useTranslation()
   const page = usePage()
   const manageInstance = page.props.can?.manageInstance === true
+  const assistantSummary = page.props.assistantSummary
   const url = page.url ?? ''
 
   const linkClassName = (active: boolean) =>
@@ -29,6 +32,20 @@ export default function BottomBar() {
       aria-label={t('common.nav.primary')}
       className="glass-regular fixed inset-x-4 bottom-4 z-20 flex items-center justify-around rounded-pill px-2 py-1.5 md:hidden"
     >
+      {assistantSummary ? (
+        <div className="flex items-center gap-1.5">
+          <AssistantAvatar
+            preset={assistantSummary.avatarPreset}
+            size="sm"
+            status={assistantSummary.status.state}
+            label={t('common.assistant.avatar.label')}
+          />
+          <AssistantStatusBadge
+            status={assistantSummary.status}
+            className="h-5 px-1.5 text-[10px]"
+          />
+        </div>
+      ) : null}
       <Link
         route="dashboard"
         aria-label={t('common.nav.dashboard')}

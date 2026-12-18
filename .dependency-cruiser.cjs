@@ -100,6 +100,90 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-user-totp',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_totp.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_totp\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-recovery-code',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/recovery_code.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/recovery_code\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-user-device',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_device.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_device\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-passkey',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/passkey.ts is owned by the account module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!account/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/passkey\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-assistant-preset',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/assistant_preset.ts is owned by the personalization module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!personalization/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/assistant_preset\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-assistant-profile',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/assistant_profile.ts is owned by the personalization module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!personalization/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/assistant_profile\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-user-preference',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_preference.ts is owned by the appearance module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!appearance/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_preference\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

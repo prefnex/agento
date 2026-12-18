@@ -7,7 +7,17 @@ import SettingsShell from '~/components/common/settings_shell'
 import ReauthDialog from '~/components/auth/reauth_dialog'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '~/components/ui/alert_dialog'
 import { Avatar } from '~/components/ui/avatar'
+import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
@@ -19,17 +29,32 @@ import {
   SelectValue,
 } from '~/components/ui/select'
 import { useTranslation } from '~/hooks/use_translation'
+import { formatDate } from '~/lib/format'
 import type { Data } from '@generated/data'
 
 export default function AccountSettings({
   timezones,
   reauthFresh = false,
   mailConfigured = false,
+  hasPasskeys = false,
+  status = 'active',
+  pausedUntil = null,
+  closureGraceDays = 30,
 }: Data.Settings.AccountSettings) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const page = usePage()
   const user = page.props.user
   const [reauthOpen, setReauthOpen] = useState(false)
+  const [closeOpen, setCloseOpen] = useState(false)
+  const paused = status === 'paused'
+
+  const requestClose = () => {
+    if (!reauthFresh) {
+      setReauthOpen(true)
+      return
+    }
+    setCloseOpen(true)
+  }
 
   return (
     <>
@@ -229,7 +254,182 @@ export default function AccountSettings({
           )
         ) : null}
 
-        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} />
+        {paused ? (
+          <Form route="settings.account.resume">
+            {({ processing }) => (
+              <div className="flex flex-col gap-6">
+                <GroupedList title={t('settings.account.lifecycle.assistant.title')}>
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">
+                          {t('settings.account.lifecycle.assistant.title')}
+                        </span>
+                        <Badge variant="warning">
+                          {t('settings.account.lifecycle.assistant.paused')}
+                        </Badge>
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {pausedUntil
+                          ? t('settings.account.lifecycle.assistant.pausedUntil', {
+                              date: formatDate(pausedUntil, locale),
+                            })
+                          : t('settings.account.lifecycle.assistant.pausedIndefinitely')}
+                      </span>
+                    </div>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {processing
+                      ? t('settings.account.lifecycle.assistant.resuming')
+                      : t('settings.account.lifecycle.assistant.resume')}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Form>
+        ) : (
+          <Form route="settings.account.pause">
+            {({ errors, processing }) => (
+              <div className="flex flex-col gap-6">
+                <GroupedList title={t('settings.account.lifecycle.assistant.title')}>
+                  <GroupedListRow>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">
+                          {t('settings.account.lifecycle.assistant.title')}
+                        </span>
+                        <Badge variant="success">
+                          {t('settings.account.lifecycle.assistant.active')}
+                        </Badge>
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {t('settings.account.lifecycle.assistant.hint')}
+                      </span>
+                    </div>
+                  </GroupedListRow>
+
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="pauseDuration">
+                        {t('settings.account.lifecycle.assistant.duration.label')}
+                      </FieldLabel>
+                      <Select
+                        name="duration"
+                        defaultValue="24h"
+                        items={[
+                          {
+                            value: '1h',
+                            label: t('settings.account.lifecycle.assistant.duration.1h'),
+                          },
+                          {
+                            value: '24h',
+                            label: t('settings.account.lifecycle.assistant.duration.24h'),
+                          },
+                          {
+                            value: '7d',
+                            label: t('settings.account.lifecycle.assistant.duration.7d'),
+                          },
+                          {
+                            value: 'indefinite',
+                            label: t('settings.account.lifecycle.assistant.duration.indefinite'),
+                          },
+                        ]}
+                      >
+                        <SelectTrigger
+                          id="pauseDuration"
+                          aria-invalid={errors.duration ? 'true' : 'false'}
+                          aria-describedby={errors.duration ? 'pauseDuration-error' : undefined}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1h">
+                            {t('settings.account.lifecycle.assistant.duration.1h')}
+                          </SelectItem>
+                          <SelectItem value="24h">
+                            {t('settings.account.lifecycle.assistant.duration.24h')}
+                          </SelectItem>
+                          <SelectItem value="7d">
+                            {t('settings.account.lifecycle.assistant.duration.7d')}
+                          </SelectItem>
+                          <SelectItem value="indefinite">
+                            {t('settings.account.lifecycle.assistant.duration.indefinite')}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.duration && (
+                        <FieldError id="pauseDuration-error">{errors.duration}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {processing
+                      ? t('settings.account.lifecycle.assistant.pausing')
+                      : t('settings.account.lifecycle.assistant.pause')}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Form>
+        )}
+
+        <div className="flex flex-col gap-6">
+          <GroupedList title={t('settings.account.lifecycle.close.title')}>
+            <GroupedListRow>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium">{t('settings.account.lifecycle.close.title')}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t('settings.account.lifecycle.close.hint')}
+                </span>
+              </div>
+            </GroupedListRow>
+          </GroupedList>
+
+          <div className="flex justify-end">
+            <Button type="button" variant="destructive" onClick={requestClose}>
+              {t('settings.account.lifecycle.close.action')}
+            </Button>
+          </div>
+        </div>
+
+        <AlertDialog open={closeOpen} onOpenChange={setCloseOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('settings.account.lifecycle.close.confirmTitle')}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('settings.account.lifecycle.close.confirmBody', { days: closureGraceDays })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            <Form route="settings.account.close">
+              {({ processing }) => (
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={processing}>
+                    {t('settings.account.lifecycle.close.cancel')}
+                  </AlertDialogCancel>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={processing}
+                    aria-busy={processing}
+                  >
+                    {t('settings.account.lifecycle.close.confirm')}
+                  </Button>
+                </AlertDialogFooter>
+              )}
+            </Form>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <ReauthDialog open={reauthOpen} onOpenChange={setReauthOpen} hasPasskeys={hasPasskeys} />
       </SettingsShell>
     </>
   )

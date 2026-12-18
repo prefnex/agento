@@ -1,13 +1,22 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
+import { DateTime } from 'luxon'
 import UserTransformer from '#transformers/user_transformer'
+import AssistantSummaryTransformer, {
+  type AssistantSummaryData,
+} from '#transformers/personalization/assistant_summary_transformer'
+import PersonalizationService from '#services/personalization/personalization_service'
+import AssistantStatusService from '#services/personalization/assistant_status_service'
 import { messagesForLocale } from '#services/i18n/page_messages'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import { resolveTheme } from '#theme/resolve_theme'
 import { themeDefaults } from '#theme/defaults'
 import GeneralSettingsService from '#services/settings/general_settings_service'
+import AccountLifecycleService from '#services/account/account_lifecycle_service'
 import AdminPolicy from '#policies/admin_policy'
+import ThemeService from '#services/appearance/theme_service'
+import { stashThemeResolution } from '#theme/request_theme'
 
 function localeFromContext(ctx: Partial<HttpContext>): string {
   const { i18n } = ctx
@@ -32,7 +41,6 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       defaultValue: themeDefaults.mode,
       encoded: false,
     })
-    const resolved = resolveTheme(cookieMode).theme
 
     const locale = localeFromContext(ctx as Partial<HttpContext>)
     const direction: 'rtl' | 'ltr' = locale === 'ar' ? 'rtl' : 'ltr'
@@ -57,6 +65,78 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       productName = 'Agento'
     }
 
+    /**
+     * ACC-13 lazy expiry: shared props are how every page loads actor
+     * state, so an expired timed pause is persisted as resumed here
+     * (once — `resumeExpiredPause` re-checks inside its transaction)
+     * instead of waiting for the maintenance sweep or a specific page.
+     * Guarded on the in-memory user so non-paused requests pay nothing,
+     * and failures (database unavailable on early errors) fall back to
+     * the user as loaded by auth.
+     */
+    let sharedUser = auth?.user
+    if (
+      sharedUser &&
+      sharedUser.status === 'paused' &&
+      sharedUser.pausedUntil &&
+      sharedUser.pausedUntil <= DateTime.now()
+    ) {
+      try {
+        const lifecycle = await ctx.containerResolver.make(AccountLifecycleService)
+        sharedUser = (await lifecycle.loadUserWithExpiredPauseResolved(sharedUser.id)) ?? sharedUser
+      } catch {
+        sharedUser = auth?.user
+      }
+    }
+
+    /**
+     * ACC-28: the assistant avatar + live status ride on every
+     * authenticated page so the rail/mobile bar update immediately after
+     * a save (props are read from the DB per request). Guests get no
+     * summary; a database failure on early errors falls back undefined.
+     */
+    let assistantSummary: AssistantSummaryData | undefined
+    let assistantAvatarPreset: string | null = null
+    if (sharedUser) {
+      try {
+        const personalization = await ctx.containerResolver.make(PersonalizationService)
+        const statuses = await ctx.containerResolver.make(AssistantStatusService)
+        const profile = await personalization.getOrProvisionProfile(sharedUser.id)
+        assistantAvatarPreset = profile.avatarPreset
+        assistantSummary = new AssistantSummaryTransformer({
+          name: profile.assistantName,
+          avatarPreset: profile.avatarPreset,
+          status: statuses.forUser(sharedUser),
+        }).toObject()
+      } catch {
+        assistantSummary = undefined
+      }
+    }
+
+    /**
+     * Three-layer theme (THM-03..06, UI-12/13): resolved fresh from the
+     * database per request through `ThemeService` (admin instance layer
+     * + signed-in user layer, or the guest cookie mode). A database
+     * failure on early errors falls back to the code defaults + cookie.
+     */
+    let resolution = resolveTheme(cookieMode)
+    try {
+      const themeService = await ctx.containerResolver.make(ThemeService)
+      resolution = await themeService.resolve({
+        userId: sharedUser?.id ?? null,
+        guestMode: cookieMode,
+        avatarPreset: assistantAvatarPreset,
+      })
+    } catch {
+      resolution = resolveTheme(cookieMode)
+    }
+    const resolved = resolution.theme
+    // The Edge layout helper is synchronous but receives the same
+    // request object, so stash this request's resolution for it.
+    if (request) {
+      stashThemeResolution(request, resolution)
+    }
+
     const { bouncer } = ctx as Partial<HttpContext>
     const manageInstance = bouncer
       ? await bouncer.with(AdminPolicy).allows('manageInstance')
@@ -68,13 +148,14 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      */
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
-      user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
+      user: ctx.inertia.always(sharedUser ? UserTransformer.transform(sharedUser) : undefined),
       preferences: ctx.inertia.always({
         mode: resolved.mode,
         scheme: resolved.scheme,
         accent: resolved.accent,
         preset: resolved.preset,
         glass: resolved.glass,
+        motion: resolved.motion,
         radius: resolved.radius,
         density: resolved.density,
         spacingDensity: resolved.spacingDensity,
@@ -88,6 +169,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         manageInstance,
       }),
       productName: ctx.inertia.always(productName),
+      assistantSummary: ctx.inertia.always(assistantSummary),
     }
   }
 

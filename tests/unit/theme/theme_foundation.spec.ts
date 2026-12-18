@@ -212,6 +212,14 @@ test('K013-AC6: the logo link has a 44px minimum hit area', async ({ assert }) =
   assert.include(logo, 'min-w-11')
 })
 
+test('K026-R2: ModeSwitcher hides for signed-in users and stays for guests', async ({ assert }) => {
+  const source = await readFile(app.makePath('inertia/components/common/mode_switcher.tsx'), 'utf8')
+
+  assert.include(source, 'page.props.user')
+  assert.include(source, 'signedInUser')
+  assert.include(source, 'return null')
+})
+
 test('AC3: defaults.ts drives the render', ({ assert }) => {
   assert.deepEqual(themeDefaults, {
     accent: 'blue',
@@ -226,6 +234,7 @@ test('AC3: defaults.ts drives the render', ({ assert }) => {
     'data-scheme': 'light',
     'data-accent': 'blue',
     'data-glass': 'on',
+    'data-motion': 'on',
   })
   assert.include(fromDefaults.style, '--radius-density:1')
   assert.include(fromDefaults.style, '--spacing-density:1')
@@ -243,6 +252,7 @@ test('AC3: defaults.ts drives the render', ({ assert }) => {
     'data-scheme': 'dark',
     'data-accent': 'violet',
     'data-glass': 'reduced',
+    'data-motion': 'on',
   })
   assert.include(fromDouble.style, '--radius-density:1.5')
   assert.include(fromDouble.style, '--spacing-density:1.125')

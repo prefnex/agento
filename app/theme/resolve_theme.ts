@@ -8,9 +8,12 @@ import {
   type FontName,
   type Glass,
   type Mode,
+  type Motion,
   type PresetName,
   type Scheme,
   type Theme,
+  type ThemeAccent,
+  type ThemeBrand,
 } from '#theme/defaults'
 
 /**
@@ -27,7 +30,10 @@ const spacingDensities: Record<Density, number> = {
   spacious: 1.125,
 }
 
-function pickAccent(value: unknown, fallback: Accent): Accent {
+function pickAccent(value: unknown, fallback: ThemeAccent): ThemeAccent {
+  if (value === 'custom') {
+    return 'custom'
+  }
   return typeof value === 'string' && value in accents ? (value as Accent) : fallback
 }
 
@@ -39,26 +45,41 @@ function pickGlass(value: unknown, fallback: Glass): Glass {
   return value === 'reduced' ? 'reduced' : value === 'on' ? 'on' : fallback
 }
 
+function pickMotion(value: unknown, fallback: Motion = 'on'): Motion {
+  return value === 'reduced' ? 'reduced' : value === 'on' ? 'on' : fallback
+}
+
+function pickDensity(value: unknown, fallback: Density): Density {
+  return value === 'compact' || value === 'comfortable' || value === 'spacious' ? value : fallback
+}
+
+function pickFont(value: unknown, fallback: FontName): FontName {
+  return typeof value === 'string' && value in fonts ? (value as FontName) : fallback
+}
+
 export interface ResolvedTheme {
   /** The theme with the cookie mode applied; every other knob from the source. */
   theme: Theme
   mode: Mode
   scheme: Scheme
-  accent: Accent
+  accent: ThemeAccent
   preset: PresetName
   glass: Glass
+  motion: Motion
   radius: number
   density: Density
   spacingDensity: number
   font: FontName
   appFont: string
+  brand: ThemeBrand | null
 }
 
 export interface ThemeHtmlAttributes {
   'data-mode': Mode
   'data-scheme': Scheme
-  'data-accent': Accent
+  'data-accent': ThemeAccent
   'data-glass': Glass
+  'data-motion': Motion
 }
 
 export interface ResolveThemeResult {
@@ -70,11 +91,18 @@ export interface ResolveThemeResult {
 }
 
 /**
- * Resolves the theme for the next render, server-side (UI-11..13).
+ * Resolves the merged three-layer source theme for the next render,
+ * server-side (UI-11..13). `ThemeService.resolve` merges code defaults,
+ * the admin `instance_settings.theme` layer and the signed-in user's
+ * `user_preferences` (or the guest cookie mode) into the `source` theme
+ * and feeds it here; this function stays the single place that turns a
+ * source theme into `<html>` attributes and inline CSS variables.
  *
- * For now the only layer is `themeDefaults` (plus the mode from the
- * `app_theme` cookie). R17 adds the admin (`instance_settings`) and user
- * (`user_preferences`) layers here, inside this function only.
+ * `custom` (admin knobs) overrides the preset's radius/density/font.
+ * A `brand` pair (admin custom accent or avatar-derived accent) is
+ * emitted as `--brand-light`/`--brand-dark` so CSS `color-mix()`
+ * derivatives follow it (UI-15, UI-16). Semantic status tokens are
+ * never emitted here, so they stay invariant across accents (THM-02).
  *
  * With `system`, the server sets `data-mode="system"` and `data-scheme`
  * to `light`; the inline script in the layout corrects the scheme from
@@ -82,33 +110,58 @@ export interface ResolveThemeResult {
  */
 export function resolveTheme(mode?: unknown, source: Theme = themeDefaults): ResolveThemeResult {
   const resolvedMode = normalizeThemeMode(mode, source.mode)
-  const accent = pickAccent(source.accent, themeDefaults.accent)
   const presetName = pickPreset(source.preset, themeDefaults.preset)
-  const glass = pickGlass(source.glass, themeDefaults.glass)
   const preset = presets[presetName]
-  const font: FontName = preset.font
+  const custom = source.custom ?? null
+  const brand: ThemeBrand | null =
+    source.brand && typeof source.brand.light === 'string' && typeof source.brand.dark === 'string'
+      ? source.brand
+      : null
+  const accent: ThemeAccent = brand ? 'custom' : pickAccent(source.accent, themeDefaults.accent)
+  const glass = pickGlass(source.glass, themeDefaults.glass)
+  const motion = pickMotion(source.motion)
+  const radius =
+    custom && typeof custom.radius === 'number' && Number.isFinite(custom.radius)
+      ? Math.min(1.5, Math.max(0, custom.radius))
+      : preset.radius
+  const density = pickDensity(custom?.density, preset.density)
+  const font: FontName = pickFont(custom?.font, preset.font)
   const appFont = fonts[font]
   const scheme: Scheme = resolvedMode === 'dark' ? 'dark' : 'light'
-  const spacingDensity = spacingDensities[preset.density]
+  const spacingDensity = spacingDensities[density]
 
   const theme: ResolvedTheme = {
-    theme: { accent, preset: presetName, glass, mode: resolvedMode },
+    theme: {
+      accent,
+      preset: presetName,
+      glass,
+      mode: resolvedMode,
+      motion,
+      custom: custom ?? null,
+      brand,
+    },
     mode: resolvedMode,
     scheme,
     accent,
     preset: presetName,
     glass,
-    radius: preset.radius,
-    density: preset.density,
+    motion,
+    radius,
+    density,
     spacingDensity,
     font,
     appFont,
+    brand,
   }
 
   const variables: Record<string, string> = {
-    '--radius-density': String(preset.radius),
+    '--radius-density': String(radius),
     '--spacing-density': String(spacingDensity),
     '--app-font': appFont.replaceAll('"', "'"),
+  }
+  if (brand) {
+    variables['--brand-light'] = brand.light
+    variables['--brand-dark'] = brand.dark
   }
 
   return {
@@ -118,6 +171,7 @@ export function resolveTheme(mode?: unknown, source: Theme = themeDefaults): Res
       'data-scheme': scheme,
       'data-accent': accent,
       'data-glass': glass,
+      'data-motion': motion,
     },
     variables,
     style: Object.entries(variables)

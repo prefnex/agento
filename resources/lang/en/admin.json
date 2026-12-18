@@ -4,11 +4,151 @@
   "saved": "Settings saved.",
   "nav": {
     "title": "Administration",
-    "instanceSettings": "Instance settings"
+    "instanceSettings": "Instance settings",
+    "assistantPresets": "Assistant presets",
+    "appearance": "Appearance"
   },
   "breadcrumb": {
     "admin": "Admin",
-    "instance": "Instance settings"
+    "instance": "Instance settings",
+    "assistantPresets": "Assistant presets",
+    "appearance": "Appearance"
+  },
+  "assistantPresets": {
+    "title": "Assistant presets",
+    "subtitle": "Personality and communication style presets, plus the defaults every new user starts with.",
+    "personality": {
+      "title": "Personality presets",
+      "add": "Add personality preset"
+    },
+    "style": {
+      "title": "Communication style presets",
+      "add": "Add style preset"
+    },
+    "noPreset": "None",
+    "edit": "Edit",
+    "delete": "Delete",
+    "disabled": "Disabled",
+    "editor": {
+      "createTitle": "New preset",
+      "editTitle": "Edit preset",
+      "kind": {
+        "label": "Kind",
+        "personality": "Personality",
+        "style": "Communication style"
+      },
+      "labelAr": {
+        "label": "Label (Arabic)"
+      },
+      "labelEn": {
+        "label": "Label (English)"
+      },
+      "instructions": {
+        "label": "Instructions"
+      },
+      "enabled": {
+        "label": "Enabled",
+        "hint": "Disabled presets cannot be selected by users."
+      },
+      "sortOrder": {
+        "label": "Sort order"
+      },
+      "save": "Save preset",
+      "cancel": "Cancel"
+    },
+    "deleteConfirm": {
+      "title": "Delete this preset?",
+      "body": "Users who picked this preset will fall back to no preset. This cannot be undone.",
+      "confirm": "Delete preset"
+    },
+    "defaults": {
+      "title": "Default assistant & customization bounds",
+      "defaultName": {
+        "label": "Default assistant name"
+      },
+      "defaultPersonality": {
+        "label": "Default personality preset"
+      },
+      "defaultStyle": {
+        "label": "Default communication style preset"
+      },
+      "defaultAvatarPreset": {
+        "label": "Default avatar preset"
+      },
+      "allowCustomDescription": {
+        "label": "Allow custom descriptions",
+        "hint": "When off, users cannot save a new description; descriptions already saved stay unchanged."
+      },
+      "maxCustomDescriptionLength": {
+        "label": "Maximum custom description length"
+      },
+      "save": "Save defaults"
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "subtitle": "Defaults every visitor starts with, and what users may change.",
+    "saved": "Appearance saved.",
+    "defaultAccent": {
+      "title": "Default accent",
+      "custom": "Custom",
+      "customLight": "Custom accent (light)",
+      "customDark": "Custom accent (dark)",
+      "contrastOk": "Contrast {ratio}:1 in both modes",
+      "contrastTooLow": "Custom accent text contrast is too low."
+    },
+    "accents": {
+      "blue": "Blue",
+      "violet": "Violet",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "graphite": "Graphite",
+      "fromAvatar": "From assistant avatar"
+    },
+    "style": {
+      "title": "Default style",
+      "preset": "Preset",
+      "custom": "Custom",
+      "soft": "Soft",
+      "round": "Round",
+      "compact": "Compact",
+      "sharp": "Sharp",
+      "radius": "Corner radius",
+      "density": {
+        "title": "Density",
+        "compact": "Compact",
+        "comfortable": "Comfortable",
+        "spacious": "Spacious"
+      },
+      "font": {
+        "title": "Font",
+        "plex": "IBM Plex",
+        "readex": "Readex Pro",
+        "system": "System"
+      }
+    },
+    "defaultMode": {
+      "title": "Default mode"
+    },
+    "allow": {
+      "title": "What users may choose",
+      "userChoice": "Users may choose",
+      "userChoiceHint": "When off, everyone uses the defaults above.",
+      "accents": "Allowed accents",
+      "presets": "Allowed styles"
+    },
+    "preview": {
+      "title": "Live preview"
+    },
+    "save": "Save appearance",
+    "errors": {
+      "contrastTooLow": "Custom accent text contrast is too low.",
+      "too_light_in_light_mode": "The custom accent is too light for light mode.",
+      "too_dark_in_dark_mode": "The custom accent is too dark for dark mode.",
+      "invalid_color": "The custom accent color is invalid."
+    }
   },
   "mailNotConfigured": "System mail is not configured yet. Password resets and other account emails cannot be sent until mail settings are saved below.",
   "general": {
@@ -26,6 +166,26 @@
       "hint": "When closed, only the first account can be created."
     },
     "save": "Save registration settings"
+  },
+  "security": {
+    "title": "Security",
+    "requireTwoFactorForAll": {
+      "label": "Require two-factor authentication for all users",
+      "hint": "Every user must set up an authenticator app to use the dashboard."
+    },
+    "requireTwoFactorForAdmins": {
+      "label": "Require two-factor authentication for instance admins",
+      "hint": "Instance admins must set up an authenticator app to use the dashboard, unless the all-users mandate above is on."
+    },
+    "save": "Save security settings"
+  },
+  "lifecycle": {
+    "title": "Account lifecycle",
+    "closureGraceDays": {
+      "label": "Account closure grace period (days)",
+      "hint": "How long a closed account can still be reopened before its data is permanently deleted."
+    },
+    "save": "Save lifecycle settings"
   },
   "legal": {
     "title": "Legal & age",

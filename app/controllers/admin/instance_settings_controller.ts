@@ -9,12 +9,16 @@ import GeneralSettingsService from '#services/settings/general_settings_service'
 import LegalSettingsService from '#services/settings/legal_settings_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
+import SecuritySettingsService from '#services/settings/security_settings_service'
+import LifecycleSettingsService from '#services/settings/lifecycle_settings_service'
 import AdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import {
   generalSettingsValidator,
   legalSettingsFormValidator,
+  lifecycleSettingsValidator,
   mailSettingsFormValidator,
   registrationSettingsValidator,
+  securitySettingsValidator,
   testMailValidator,
 } from '#validators/settings/instance_settings_validators'
 
@@ -26,7 +30,9 @@ export default class InstanceSettingsController {
     private legalSettings: LegalSettingsService,
     private mailSettings: MailSettingsService,
     private mailService: MailService,
-    private adminExtensions: AdminExtensions
+    private adminExtensions: AdminExtensions,
+    private securitySettings: SecuritySettingsService,
+    private lifecycleSettings: LifecycleSettingsService
   ) {}
 
   private actor(ctx: HttpContext, via: Actor['via']): Actor {
@@ -38,6 +44,8 @@ export default class InstanceSettingsController {
     const open = await this.registrationSettings.isOpenSetting()
     const legal = await this.legalSettings.getSettings()
     const mail = await this.mailSettings.readPublic()
+    const security = await this.securitySettings.getSettings()
+    const lifecycle = await this.lifecycleSettings.getSettings()
     const pages = await this.adminExtensions.pages(actor)
     const extensionPages = pages.map((page) => ({ ...page }))
 
@@ -47,6 +55,8 @@ export default class InstanceSettingsController {
       legal,
       mail,
       mailConfigured: mail.configured,
+      security,
+      lifecycle,
       extensionPages,
     }).toObject()
 
@@ -73,6 +83,20 @@ export default class InstanceSettingsController {
   async updateRegistration(ctx: HttpContext) {
     const payload = await ctx.request.validateUsing(registrationSettingsValidator)
     await this.registrationSettings.setOpen(this.actor(ctx, 'admin'), payload.open)
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  async updateSecurity(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(securitySettingsValidator)
+    await this.securitySettings.save(this.actor(ctx, 'admin'), payload)
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  async updateLifecycle(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(lifecycleSettingsValidator)
+    await this.lifecycleSettings.save(this.actor(ctx, 'admin'), payload)
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()
   }
