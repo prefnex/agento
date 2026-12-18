@@ -11,6 +11,7 @@ import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_ex
 import EmailNotVerifiedException from '#exceptions/account/email_not_verified_exception'
 import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
 import ReauthRequiredException from '#exceptions/account/reauth_required_exception'
+import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -41,6 +42,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'EMAIL_NOT_VERIFIED',
     'EMAIL_ALREADY_REGISTERED',
     'REAUTH_REQUIRED',
+    'MAIL_NOT_CONFIGURED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -248,6 +250,25 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       )
       ctx.session?.flash('error', message)
       return ctx.response.redirect().back()
+    }
+
+    if (error instanceof MailNotConfiguredException) {
+      // EML-09: mail-dependent flows do not exist without configured mail,
+      // so they answer with the localized 404 page (like password reset).
+      const message = this.translated(
+        ctx,
+        'errors.pages.not_found.message',
+        'The page you are looking for does not exist.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
     }
 
     return super.handle(error, ctx)

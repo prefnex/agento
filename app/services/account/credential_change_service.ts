@@ -8,11 +8,13 @@ import AuthTokenService from '#services/account/auth_token_service'
 import { revokeOtherSessionsForUser } from '#services/account/reauth_service'
 import UserRepository from '#repositories/account/user_repository'
 import MailService from '#services/mail/mail_service'
+import MailSettingsService from '#services/settings/mail_settings_service'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
 import AccountNotFoundException from '#exceptions/account/account_not_found_exception'
 import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
+import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
 
 const CHANGE_EMAIL_TTL_MINUTES = 1440
 
@@ -22,6 +24,7 @@ export default class CredentialChangeService {
     private authTokens: AuthTokenService,
     private users: UserRepository,
     private mail: MailService,
+    private mailSettings: MailSettingsService,
     private activity: ActivityService
   ) {}
 
@@ -97,6 +100,14 @@ export default class CredentialChangeService {
    * (see `issueFreshEmailChangeLink`).
    */
   async requestEmailChange(actor: Actor, newEmail: string): Promise<void> {
+    // EML-09: without configured mail there is no email-change flow at all.
+    // Guard before the transaction so nothing is logged or queued and no
+    // caller can mistake this for a sent confirmation.
+    const settings = await this.mailSettings.readPublic()
+    if (!settings.configured) {
+      throw new MailNotConfiguredException()
+    }
+
     await db.transaction(async (trx) => {
       const user = await this.users.findById(actor.userId, trx)
       if (!user) {

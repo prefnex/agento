@@ -48,6 +48,17 @@ export const twoFactorLimiter = limiter.define('two_factor', (ctx) => {
 })
 
 /**
+ * Re-authentication attempts: 5 per 15 minutes per IP + account (IAM-21).
+ * Guards the password prompt that opens the IAM-14 freshness window.
+ */
+export const reauthLimiter = limiter.define('reauth', (ctx) => {
+  return limiter
+    .allowRequests(5)
+    .every('15 minutes')
+    .usingKey(`reauth:${ctx.request.ip()}:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Sign-up attempts: 5 per hour per IP.
  */
 export const authSignupLimiter = limiter.define('auth_signup', (ctx) => {

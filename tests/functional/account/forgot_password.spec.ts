@@ -309,7 +309,6 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     securityPage.assertStatus(200)
     securityPage.assertInertiaComponent('settings/security')
     assert.isFalse(securityPage.inertiaProps.reauthFresh)
-    assert.isTrue(securityPage.inertiaProps.mailConfigured)
 
     const accountPage = await client
       .get('/settings/account')
@@ -438,5 +437,68 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     assert.lengthOf(completions, 1)
     assert.equal(payloadOf(completions[0]).params?.oldEmail, 'reauth-window@test.local')
     assert.equal(payloadOf(completions[0]).params?.newEmail, 'changed-address@test.local')
+
+    // IAM-21/R5: reauthLimiter allows 5 attempts per 15 minutes per
+    // IP + account. Two attempts were spent above (one wrong, one correct),
+    // so three more succeed and the sixth is throttled.
+    for (let attempt = 3; attempt <= 5; attempt++) {
+      const response = await client
+        .post('/settings/reauth')
+        .withSession({ auth_web: user.id })
+        .header('referer', '/settings/security')
+        .form({ password: 'new-secret-password' })
+        .withCsrfToken()
+        .redirects(0)
+      response.assertStatus(302)
+      response.assertFlashMessage('success', REAUTH_CONFIRMED_MESSAGE)
+    }
+
+    const blocked = await client
+      .post('/settings/reauth')
+      .withSession({ auth_web: user.id })
+      .header('referer', '/settings/security')
+      .form({ password: 'new-secret-password' })
+      .withCsrfToken()
+      .redirects(0)
+    blocked.assertStatus(302)
+    blocked.assertFlashMessage('error', TOO_MANY_MESSAGE)
+  })
+
+  test('R3: POST /settings/account/email answers 404 without mail configured and logs or queues nothing (EML-09)', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const settingsService = await app.container.make(MailSettingsService)
+    const restoreEnv = settingsService.setEnvReaderForTesting(() => ({}))
+    cleanup(restoreEnv)
+    cleanup(() => settingsService.clearCache())
+
+    const user = await User.create({
+      fullName: 'No Mail Email Change',
+      email: 'no-mail-email@test.local',
+      password: 'secret-password',
+      emailVerifiedAt: DateTime.now(),
+    })
+
+    const response = await client
+      .post('/settings/account/email')
+      .withSession({ auth_web: user.id, reauthenticatedAt: Date.now() })
+      .form({ newEmail: 'never-sent@test.local' })
+      .withCsrfToken()
+      .withInertia()
+      .redirects(0)
+    response.assertStatus(404)
+    response.assertInertiaComponent('errors/not_found')
+
+    const logs = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'account.email_change_requested')
+    assert.lengthOf(logs, 0)
+    assert.lengthOf(await queuedMailJobs(user.id, 'email_change_confirm'), 0)
+    assert.lengthOf(await queuedMailJobs(user.id, 'email_change_requested_notice'), 0)
+
+    const reloaded = await User.findOrFail(user.id)
+    assert.equal(reloaded.email, 'no-mail-email@test.local')
   })
 })

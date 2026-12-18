@@ -152,6 +152,7 @@ export default class PasswordResetService {
 
     await db.transaction(async (trx) => {
       await this.users.updatePassword(user.id, newPassword, trx)
+      await revokeOtherSessionsForUser(user.id)
 
       await this.activity.append(
         { userId: user.id, via: 'admin' },

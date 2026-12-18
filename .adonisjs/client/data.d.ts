@@ -8,6 +8,7 @@ import type { InferData, InferVariants } from '@adonisjs/core/types/transformers
 import type { InferSharedProps, InferFlashData } from '@adonisjs/inertia/types'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
+import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
 import type UserTransformer from '#transformers/user_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
@@ -20,6 +21,10 @@ export namespace Data {
     export type AdminInstanceSettings = InferData<SettingsAdminInstanceSettingsTransformer>
     export namespace AdminInstanceSettings {
       export type Variants = InferVariants<SettingsAdminInstanceSettingsTransformer>
+    }
+    export type SecuritySettings = InferData<SettingsSecuritySettingsTransformer>
+    export namespace SecuritySettings {
+      export type Variants = InferVariants<SettingsSecuritySettingsTransformer>
     }
   }
   export type User = InferData<UserTransformer>

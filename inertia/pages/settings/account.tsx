@@ -215,7 +215,7 @@ export default function AccountSettings({
                       {t('settings.account.email.hint')}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      {t('settings.security.reauthPrompt')}
+                      {t('settings.account.emailReauthPrompt')}
                     </span>
                   </div>
                 </GroupedListRow>

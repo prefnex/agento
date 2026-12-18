@@ -12,13 +12,9 @@ import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import PasswordInput from '~/components/auth/password_input'
 import { useTranslation } from '~/hooks/use_translation'
+import type { Data } from '@generated/data'
 
-interface SecuritySettingsProps {
-  reauthFresh?: boolean
-  mailConfigured?: boolean
-}
-
-export default function SecuritySettings({ reauthFresh = false }: SecuritySettingsProps) {
+export default function SecuritySettings({ reauthFresh = false }: Data.Settings.SecuritySettings) {
   const { t } = useTranslation()
   const [reauthOpen, setReauthOpen] = useState(false)
 

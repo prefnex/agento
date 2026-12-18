@@ -13,6 +13,7 @@ import {
   authSignupLimiter,
   emailVerificationResendLimiter,
   passwordResetLimiter,
+  reauthLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
@@ -87,6 +88,7 @@ router
       .post('/settings/reauth', [controllers.account.Reauth, 'store'])
       .as('settings.reauth.store')
       .use(middleware.requireTerms())
+      .use(reauthLimiter)
     router
       .get('/settings/security', [controllers.settings.SecuritySettings, 'show'])
       .as('settings.security.show')

@@ -1,5 +1,6 @@
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
+import ace from '@adonisjs/core/services/ace'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
 import User from '#models/user'
@@ -15,6 +16,8 @@ import { sendEmailJob } from '#jobs/mail/send_email'
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
 import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
 import ReauthRequiredException from '#exceptions/account/reauth_required_exception'
+import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
+import ResetUserPassword from '../../../commands/reset_user_password.js'
 
 const CONFIGURED_MAIL_ENV = {
   transport: 'resend',
@@ -244,6 +247,79 @@ test.group('Password reset, re-auth and credential change (K019)', (group) => {
       .where('action', 'account.password_reset')
     assert.lengthOf(logs, 1)
     assert.equal(logs[0].params?.via, 'admin')
+  })
+
+  test('AC3/R4: ace user:reset-password resets a password and exits 1 for unknown emails and short passwords', async ({
+    assert,
+  }) => {
+    const user = await User.create({
+      fullName: 'Ace Cli User',
+      email: 'ace-reset@test.local',
+      password: OLD_PASSWORD,
+      emailVerifiedAt: DateTime.now(),
+    })
+
+    const command = await ace.create(ResetUserPassword, [user.email, `--password=${NEW_PASSWORD}`])
+    await command.exec()
+    command.assertExitCode(0)
+
+    const users = await app.container.make(UserRepository)
+    const verified = await users.verifyCredentials(user.email, NEW_PASSWORD)
+    assert.equal(verified.id, user.id)
+
+    const missing = await ace.create(ResetUserPassword, [
+      'missing-ace@test.local',
+      `--password=${NEW_PASSWORD}`,
+    ])
+    await missing.exec()
+    missing.assertExitCode(1)
+
+    const short = await ace.create(ResetUserPassword, [user.email, '--password=short'])
+    await short.exec()
+    short.assertExitCode(1)
+
+    // The rejected attempts changed nothing and logged nothing extra.
+    await users.verifyCredentials(user.email, NEW_PASSWORD)
+    const logs = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'account.password_reset')
+    assert.lengthOf(logs, 1)
+    assert.equal(logs[0].params?.via, 'admin')
+  })
+
+  test('R3: requestEmailChange refuses without logging when mail is unconfigured (EML-09)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const settingsService = await app.container.make(MailSettingsService)
+    const restoreEnv = settingsService.setEnvReaderForTesting(() => ({}))
+    cleanup(restoreEnv)
+    cleanup(() => settingsService.clearCache())
+
+    const user = await User.create({
+      fullName: 'No Mail Request User',
+      email: 'no-mail-request@test.local',
+      password: OLD_PASSWORD,
+      emailVerifiedAt: DateTime.now(),
+    })
+
+    const credentialChange = await app.container.make(CredentialChangeService)
+    const refused = await captureRejection(() =>
+      credentialChange.requestEmailChange(
+        { userId: user.id, via: 'dashboard' },
+        'never-queued@test.local'
+      )
+    )
+    assert.instanceOf(refused, MailNotConfiguredException)
+    assert.equal(refused.code, 'MAIL_NOT_CONFIGURED')
+    assert.equal(refused.status, 404)
+
+    const logs = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'account.email_change_requested')
+    assert.lengthOf(logs, 0)
+    assert.lengthOf(await queuedMailJobs(user.id, 'email_change_confirm'), 0)
+    assert.lengthOf(await queuedMailJobs(user.id, 'email_change_requested_notice'), 0)
   })
 
   test('AC4: ReauthService stays fresh for 15 minutes and throws past the window (IAM-14)', async ({
