@@ -7,6 +7,7 @@ export const controllers = {
   account: {
     TermsAcceptance: () => import('#controllers/account/terms_acceptance_controller'),
   },
+  Admin: () => import('#controllers/admin_controller'),
   Dashboard: () => import('#controllers/dashboard_controller'),
   Home: () => import('#controllers/home_controller'),
   locale: {

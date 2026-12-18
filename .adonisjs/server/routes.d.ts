@@ -14,6 +14,7 @@ export type ScannedRoutes = {
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+    'admin': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -21,6 +22,7 @@ export type ScannedRoutes = {
     'session.create': { paramsTuple?: []; params?: {} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
+    'admin': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -28,6 +30,7 @@ export type ScannedRoutes = {
     'session.create': { paramsTuple?: []; params?: {} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
+    'admin': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'locale.store': { paramsTuple?: []; params?: {} }

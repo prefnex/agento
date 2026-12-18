@@ -68,6 +68,12 @@ const routes = {
     tokens: [[0,"logout"]],
     types: placeholder as Registry['session.destroy']['types'],
   },
+  'admin': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin',
+    tokens: [[0,"admin"]],
+    types: placeholder as Registry['admin']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

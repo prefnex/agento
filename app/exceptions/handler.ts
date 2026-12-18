@@ -33,6 +33,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'ACCOUNT_SUSPENDED',
     'AGE_CONFIRMATION_REQUIRED',
     'TERMS_ACCEPTANCE_REQUIRED',
+    'E_TOO_MANY_REQUESTS',
+    'E_AUTHORIZATION_FAILURE',
   ]
 
   /**
@@ -40,6 +42,10 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * to return the HTML contents to send as a response.
    */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
+    '403': (_, ctx) =>
+      ctx.inertia.render('errors/forbidden', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      }),
     '404': (_, ctx) =>
       ctx.inertia.render('errors/not_found', {
         ...pageMessages(ctx.i18n, 'errors'),
@@ -62,11 +68,82 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     return fallback
   }
 
+  private errorCode(error: unknown): string | undefined {
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+      const code = (error as { code?: unknown }).code
+      return typeof code === 'string' ? code : undefined
+    }
+    return undefined
+  }
+
+  private isInertiaRequest(ctx: HttpContext): boolean {
+    return Boolean(ctx.request.header('X-Inertia'))
+  }
+
+  private acceptsJson(ctx: HttpContext): boolean {
+    const accepted = ctx.request.accepts(['html', 'json', 'application/vnd.api+json'])
+    return accepted === 'json' || accepted === 'application/vnd.api+json'
+  }
+
   /**
    * The method is used for handling errors and returning
    * response to the client
    */
   async handle(error: unknown, ctx: HttpContext) {
+    /**
+     * Authorization denials (IAM-10) render the localized 403 page for
+     * Inertia/HTML requests. This runs before super.handle because the
+     * bouncer exception self-handles plain-text responses, which would
+     * bypass the status pages.
+     */
+    if (this.errorCode(error) === 'E_AUTHORIZATION_FAILURE') {
+      const message = this.translated(
+        ctx,
+        'errors.E_AUTHORIZATION_FAILURE',
+        'You are not allowed to access this page.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(403).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/forbidden', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(403).send(page)
+    }
+
+    /**
+     * Rate limit denials (IAM-20) redirect back with a translated flash
+     * error on Inertia/browser form submissions; API callers receive a
+     * 429 JSON response instead.
+     */
+    if (this.errorCode(error) === 'E_TOO_MANY_REQUESTS') {
+      const message = this.translated(
+        ctx,
+        'errors.E_TOO_MANY_REQUESTS',
+        'Too many attempts. Please wait a moment and try again.'
+      )
+
+      const throttle = error as {
+        headers?: Record<string, unknown>
+        getDefaultHeaders?: () => Record<string, unknown>
+      }
+      const headers = throttle.headers ?? throttle.getDefaultHeaders?.()
+      if (headers) {
+        for (const [name, value] of Object.entries(headers)) {
+          ctx.response.header(name, String(value))
+        }
+      }
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(429).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
     if (
       error instanceof RegistrationClosedException ||
       error instanceof RegistrationWaitlistedException ||

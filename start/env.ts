@@ -39,6 +39,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   REDIS_DB: Env.schema.number(),
   WORKER_QUEUES: Env.schema.string.optional(),
 
+  // Rate limiting store (IAM-20). Defaults to the Redis store in
+  // config/limiter.ts when unset.
+  LIMITER_STORE: Env.schema.enum.optional(['redis', 'memory'] as const),
+
   // Keys (encryption root). KEY_PROVIDER defaults to `file` in config/keys.ts;
   // the chosen provider's setting is validated at boot by KeysProvider.
   KEY_PROVIDER: Env.schema.enum.optional(['file', 'env'] as const),

@@ -22,4 +22,5 @@ export interface ApiDefinition {
       store: typeof routes['terms.accept.store']
     }
   }
+  admin: typeof routes['admin']
 }

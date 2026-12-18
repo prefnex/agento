@@ -3,7 +3,14 @@
   "E_UNAUTHORIZED_ACCESS": "Unauthorized access",
   "E_INVALID_CREDENTIALS": "Invalid user credentials",
   "E_BAD_CSRF_TOKEN": "Invalid or expired CSRF token",
+  "E_TOO_MANY_REQUESTS": "Too many attempts. Please wait a moment and try again.",
+  "E_AUTHORIZATION_FAILURE": "You are not allowed to access this page.",
   "pages": {
+    "forbidden": {
+      "title": "Access denied",
+      "message": "You do not have permission to view this page.",
+      "back": "Back to home"
+    },
     "not_found": {
       "title": "Page not found",
       "message": "The page you are looking for does not exist.",
