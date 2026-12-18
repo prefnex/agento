@@ -14,5 +14,10 @@ export default {
       imports: [],
       decorators: [{ name: '@column' }],
     },
+    new_email: {
+      tsType: 'string',
+      imports: [],
+      decorators: [{ name: '@column' }],
+    },
   },
 } satisfies SchemaRules

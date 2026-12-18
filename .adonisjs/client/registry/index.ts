@@ -20,6 +20,18 @@ const routes = {
     tokens: [[0,"locale"]],
     types: placeholder as Registry['locale.store']['types'],
   },
+  'email_verification.notice': {
+    methods: ["GET","HEAD"],
+    pattern: '/verify-email',
+    tokens: [[0,"verify-email"]],
+    types: placeholder as Registry['email_verification.notice']['types'],
+  },
+  'email_verification.confirm': {
+    methods: ["GET","HEAD"],
+    pattern: '/verify-email/confirm/:token',
+    tokens: [[0,"verify-email"],[0,"confirm"],[1,"token"]],
+    types: placeholder as Registry['email_verification.confirm']['types'],
+  },
   'new_account.create': {
     methods: ["GET","HEAD"],
     pattern: '/signup',
@@ -61,6 +73,12 @@ const routes = {
     pattern: '/terms/accept',
     tokens: [[0,"terms"],[0,"accept"]],
     types: placeholder as Registry['terms.accept.store']['types'],
+  },
+  'email_verification.resend': {
+    methods: ["POST"],
+    pattern: '/verify-email/resend',
+    tokens: [[0,"verify-email"],[0,"resend"]],
+    types: placeholder as Registry['email_verification.resend']['types'],
   },
   'session.destroy': {
     methods: ["POST"],

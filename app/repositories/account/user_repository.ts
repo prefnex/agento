@@ -1,3 +1,4 @@
+import type { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type User from '#models/user'
 
@@ -11,6 +12,7 @@ export interface CreateUserData {
   role: UserRole
   locale: UserLocale
   timezone: string
+  emailVerifiedAt?: DateTime | null
 }
 
 export interface UpdateUserProfileData {
@@ -51,9 +53,25 @@ export default class UserRepository {
         role: data.role,
         locale: data.locale,
         timezone: data.timezone,
+        emailVerifiedAt: data.emailVerifiedAt ?? null,
       },
       { client: trx }
     )
+  }
+
+  async markEmailVerified(
+    userId: string,
+    verifiedAt: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+
+    user.merge({ emailVerifiedAt: verifiedAt })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
   }
 
   async verifyCredentials(email: string, password: string): Promise<User> {

@@ -7,6 +7,9 @@ import RegistrationWaitlistedException from '#exceptions/account/registration_wa
 import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
 import AgeConfirmationRequiredException from '#exceptions/account/age_confirmation_required_exception'
 import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptance_required_exception'
+import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
+import EmailNotVerifiedException from '#exceptions/account/email_not_verified_exception'
+import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -33,6 +36,9 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'ACCOUNT_SUSPENDED',
     'AGE_CONFIRMATION_REQUIRED',
     'TERMS_ACCEPTANCE_REQUIRED',
+    'INVALID_AUTH_TOKEN',
+    'EMAIL_NOT_VERIFIED',
+    'EMAIL_ALREADY_REGISTERED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -193,6 +199,36 @@ export default class HttpExceptionHandler extends ExceptionHandler {
               'You must accept the current terms before continuing.'
             )
 
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidAuthTokenException) {
+      const message = this.translated(
+        ctx,
+        'auth.verifyEmail.invalidLink',
+        'This verification link is invalid or has expired.'
+      )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    if (error instanceof EmailNotVerifiedException) {
+      const message = this.translated(
+        ctx,
+        'auth.verifyEmail.required',
+        'Please verify your email address to continue.'
+      )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    if (error instanceof EmailAlreadyRegisteredException) {
+      const message = this.translated(
+        ctx,
+        'auth.signup.emailAlreadyRegistered',
+        'An account with this email already exists.'
+      )
       ctx.session?.flash('error', message)
       return ctx.response.redirect().back()
     }

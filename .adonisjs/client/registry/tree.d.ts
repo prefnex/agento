@@ -6,6 +6,11 @@ export interface ApiDefinition {
   locale: {
     store: typeof routes['locale.store']
   }
+  emailVerification: {
+    notice: typeof routes['email_verification.notice']
+    confirm: typeof routes['email_verification.confirm']
+    resend: typeof routes['email_verification.resend']
+  }
   newAccount: {
     create: typeof routes['new_account.create']
     store: typeof routes['new_account.store']

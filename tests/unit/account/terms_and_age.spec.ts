@@ -178,12 +178,14 @@ test.group('Sign-up age confirmation and terms acceptance (K015)', (group) => {
   }) => {
     const service = await app.container.make(AccountService)
 
-    const user = await service.register({
+    const registered = await service.register({
       fullName: 'No Terms User',
       email: 'no-terms@test.local',
       password: 'secret-password',
       ageConfirmed: true,
     })
+    if (registered.status !== 'created') throw new Error('expected created registration')
+    const user = registered.user
 
     assert.equal(user.role, 'instance_admin')
     assert.lengthOf(await TermsAcceptance.query(), 0)
@@ -229,13 +231,15 @@ test.group('Sign-up age confirmation and terms acceptance (K015)', (group) => {
     assert.isNull(await User.query().where('email', 'declining@test.local').first())
     assert.lengthOf(await TermsAcceptance.query().where('terms_version', '2026-01'), 0)
 
-    const user = await service.register({
+    const registered = await service.register({
       fullName: 'Accepting User',
       email: 'accepting@test.local',
       password: 'secret-password',
       ageConfirmed: true,
       termsAccepted: true,
     })
+    if (registered.status !== 'created') throw new Error('expected created registration')
+    const user = registered.user
 
     const rows = await TermsAcceptance.query().where('user_id', user.id)
     assert.lengthOf(rows, 1)

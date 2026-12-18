@@ -7,5 +7,17 @@
     "subject": "Mail settings test email — {productName}",
     "heading": "Mail settings are working",
     "body": "This test email confirms that system email delivery is configured properly in {productName}."
+  },
+  "verify_email": {
+    "subject": "Verify your email — {productName}",
+    "heading": "Verify your email",
+    "body": "We sent this email because an account was created with this address in {productName}. Open the link below to verify your email address. The link expires in 24 hours. If you did not create an account, you can ignore this message.",
+    "action": "Verify email"
+  },
+  "duplicate_signup_notice": {
+    "subject": "Sign-up attempt with your email — {productName}",
+    "heading": "Someone tried to sign up with your email",
+    "body": "Someone attempted to create an account in {productName} using this email address. If this was you, sign in to your account to continue; if you have forgotten your password, reset it from the sign-in page. If this was not you, you can ignore this message.",
+    "action": "Open dashboard"
   }
 }

@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
 import type User from '#models/user'
 import RegistrationGate from '#contracts/extensions/registration_gate'
 import UserRepository, {
@@ -17,6 +18,15 @@ import AccountSuspendedException from '#exceptions/account/account_suspended_exc
 import AccountNotFoundException from '#exceptions/account/account_not_found_exception'
 import AgeConfirmationRequiredException from '#exceptions/account/age_confirmation_required_exception'
 import TermsAcceptanceRequiredException from '#exceptions/account/terms_acceptance_required_exception'
+import EmailAlreadyRegisteredException from '#exceptions/account/email_already_registered_exception'
+import EmailVerificationService from '#services/account/email_verification_service'
+import MailService from '#services/mail/mail_service'
+
+export type RegisterAccountResult =
+  | { status: 'created'; user: User; requiresEmailVerification: boolean }
+  | { status: 'pending_verification' }
+
+export type RegisterResult = RegisterAccountResult
 
 export interface RegisterAccountInput {
   fullName: string | null
@@ -52,7 +62,9 @@ export default class AccountService {
     private registrationSettings: RegistrationSettingsService,
     private activity: ActivityService,
     private legalSettings: LegalSettingsService,
-    private termsAcceptances: TermsAcceptanceRepository
+    private termsAcceptances: TermsAcceptanceRepository,
+    private emailVerification: EmailVerificationService,
+    private mail: MailService
   ) {}
 
   async isRegistrationAvailable(): Promise<boolean> {
@@ -60,7 +72,7 @@ export default class AccountService {
     return this.registrationSettings.isOpenSetting()
   }
 
-  async register(input: RegisterAccountInput): Promise<User> {
+  async register(input: RegisterAccountInput): Promise<RegisterAccountResult> {
     if (input.ageConfirmed !== true) {
       throw new AgeConfirmationRequiredException()
     }
@@ -74,6 +86,9 @@ export default class AccountService {
       const existingCount = await this.users.countAll(trx)
       const isFirstUser = existingCount === 0
 
+      // ACC-14: the gate and legal/terms checks run before the duplicate-email
+      // lookup, so a closed/waitlisted registration responds identically for
+      // new and existing addresses (zero enumeration leak).
       if (!isFirstUser) {
         const decision = await this.registrationGate.evaluate({
           email: input.email,
@@ -96,6 +111,17 @@ export default class AccountService {
         throw new TermsAcceptanceRequiredException()
       }
 
+      const mailConfigured = await this.emailVerification.isVerificationRequired()
+
+      const existing = await this.users.findByEmail(input.email, trx)
+      if (existing) {
+        if (mailConfigured) {
+          await this.mail.queue(existing.id, 'duplicate_signup_notice', {}, trx)
+          return { status: 'pending_verification' }
+        }
+        throw new EmailAlreadyRegisteredException()
+      }
+
       const role = isFirstUser ? 'instance_admin' : 'user'
       const user = await this.users.createUser(
         {
@@ -105,6 +131,7 @@ export default class AccountService {
           role,
           locale,
           timezone,
+          emailVerifiedAt: mailConfigured ? null : DateTime.now(),
         },
         trx
       )
@@ -124,7 +151,11 @@ export default class AccountService {
         trx
       )
 
-      return user
+      if (mailConfigured) {
+        await this.emailVerification.queueVerificationEmail(user.id, trx)
+      }
+
+      return { status: 'created', user, requiresEmailVerification: mailConfigured }
     })
   }
 

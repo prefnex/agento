@@ -191,12 +191,14 @@ test.group('Account foundation (K014)', (group) => {
     cleanup(() => app.container.restore(RegistrationGate))
 
     const service = await app.container.make(AccountService)
-    const user = await service.register({
+    const registered = await service.register({
       fullName: 'First Admin',
       email: 'first-admin@test.local',
       password: 'secret-password',
       ageConfirmed: true,
     })
+    if (registered.status !== 'created') throw new Error('expected created registration')
+    const user = registered.user
 
     assert.equal(user.role, 'instance_admin')
     assert.equal(fakeGate.calls, 0)
@@ -281,7 +283,7 @@ test.group('Account foundation (K014)', (group) => {
     assert,
   }) => {
     const service = await app.container.make(AccountService)
-    const user = await service.register({
+    const registered = await service.register({
       fullName: 'Profile User',
       email: 'profile@test.local',
       password: 'secret-password',
@@ -289,6 +291,8 @@ test.group('Account foundation (K014)', (group) => {
       timezone: 'UTC',
       ageConfirmed: true,
     })
+    if (registered.status !== 'created') throw new Error('expected created registration')
+    const user = registered.user
 
     const updated = await service.updateProfile(
       { userId: user.id, via: 'dashboard' },
@@ -316,12 +320,14 @@ test.group('Account foundation (K014)', (group) => {
 
   test('AC6: suspended users cannot authenticate', async ({ assert }) => {
     const service = await app.container.make(AccountService)
-    const user = await service.register({
+    const registered = await service.register({
       fullName: 'Soon Suspended',
       email: 'suspended@test.local',
       password: 'secret-password',
       ageConfirmed: true,
     })
+    if (registered.status !== 'created') throw new Error('expected created registration')
+    const user = registered.user
 
     const authenticated = await service.authenticate('suspended@test.local', 'secret-password')
     assert.equal(authenticated.id, user.id)

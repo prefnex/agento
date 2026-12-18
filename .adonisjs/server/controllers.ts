@@ -5,6 +5,7 @@
 
 export const controllers = {
   account: {
+    EmailVerification: () => import('#controllers/account/email_verification_controller'),
     TermsAcceptance: () => import('#controllers/account/terms_acceptance_controller'),
   },
   Admin: () => import('#controllers/admin_controller'),

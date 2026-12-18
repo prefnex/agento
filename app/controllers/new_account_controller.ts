@@ -35,14 +35,14 @@ export default class NewAccountController {
     })
   }
 
-  async store({ request, response, auth, i18n }: HttpContext) {
+  async store({ request, response, auth, i18n, session }: HttpContext) {
     const legal = await this.legalSettings.getSettings()
     const requireTerms = Boolean(legal.requireTerms && legal.termsVersion)
 
     const payload = await request.validateUsing(signupValidator, {
       meta: { requireTerms },
     })
-    const user = await this.accountService.register({
+    const result = await this.accountService.register({
       fullName: payload.fullName,
       email: payload.email,
       password: payload.password,
@@ -52,7 +52,22 @@ export default class NewAccountController {
       termsAccepted: Boolean(payload.termsAccepted),
     })
 
-    await auth.use('web').login(user)
-    response.redirect().toRoute('dashboard')
+    if (result.status === 'pending_verification') {
+      session.flash('success', i18n.t('auth.verifyEmail.resent'))
+      return response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    // ACC-14/AC4: with mail configured, a new signup lands on /verify-email in
+    // the exact same unauthenticated state as a duplicate-email signup; the
+    // user signs in afterwards to reach /dashboard and resend. Only log in
+    // (and go to /dashboard) when no verification is required.
+    if (result.requiresEmailVerification) {
+      session.flash('success', i18n.t('auth.verifyEmail.resent'))
+      return response.redirect().withQs(false).toRoute('email_verification.notice')
+    }
+
+    await auth.use('web').login(result.user)
+
+    return response.redirect().withQs(false).toRoute('dashboard')
   }
 }

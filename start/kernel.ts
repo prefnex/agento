@@ -53,4 +53,5 @@ export const middleware = router.named({
   auth: () => import('#middleware/auth_middleware'),
   admin: () => import('#middleware/require_admin_middleware'),
   requireTerms: () => import('#middleware/require_terms_acceptance_middleware'),
+  verifiedEmail: () => import('#middleware/require_verified_email_middleware'),
 })

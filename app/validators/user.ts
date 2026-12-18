@@ -37,7 +37,7 @@ const timezone = () => vine.string().trim().maxLength(64).use(timezoneRule()).op
  */
 export const signupValidator = vine.withMetaData<{ requireTerms: boolean }>().create({
   fullName: vine.string().nullable(),
-  email: email().unique({ table: 'users', column: 'email' }),
+  email: email(),
   password: password(),
   passwordConfirmation: password().sameAs('password'),
   locale: vine.enum(['ar', 'en'] as const).optional(),

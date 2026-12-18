@@ -36,6 +36,25 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AuthTokenSchema extends BaseModel {
+  static $columns = ['expiresAt', 'id', 'newEmail', 'purpose', 'tokenHash', 'usedAt', 'userId'] as const
+  $columns = AuthTokenSchema.$columns
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare newEmail: string | null
+  @column()
+  declare purpose: string
+  @column()
+  declare tokenHash: Buffer
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns

@@ -8,13 +8,20 @@
 */
 
 import { middleware } from '#start/kernel'
-import { authLoginLimiter, authSignupLimiter } from '#start/limiter'
+import { authLoginLimiter, authSignupLimiter, emailVerificationResendLimiter } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
 
 router.get('/', [controllers.Home, 'index']).as('home')
 
 router.post('locale', [controllers.locale.Locale, 'store']).as('locale.store')
+
+router
+  .get('/verify-email', [controllers.account.EmailVerification, 'notice'])
+  .as('email_verification.notice')
+router
+  .get('/verify-email/confirm/:token', [controllers.account.EmailVerification, 'confirm'])
+  .as('email_verification.confirm')
 
 router
   .group(() => {
@@ -38,6 +45,10 @@ router
     router
       .post('/terms/accept', [controllers.account.TermsAcceptance, 'store'])
       .as('terms.accept.store')
+    router
+      .post('/verify-email/resend', [controllers.account.EmailVerification, 'resend'])
+      .as('email_verification.resend')
+      .use(emailVerificationResendLimiter)
     router.post('logout', [controllers.Session, 'destroy'])
     router
       .get('/settings/account', [controllers.settings.AccountSettings, 'show'])
