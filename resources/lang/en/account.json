@@ -1,0 +1,14 @@
+{
+  "closed": {
+    "title": "Account closed",
+    "heading": "Your account is closed",
+    "body": "Your account has been closed and every device was signed out. You can reopen it any time before the grace period ends — all your data stays intact until then.",
+    "purgeAfter": "You can reopen your account until {date}.",
+    "reopen": "Reopen my account",
+    "reopening": "Reopening…",
+    "signOut": "Sign out",
+    "reopened": "Welcome back. Your account has been reopened.",
+    "expired": "This account can no longer be reopened.",
+    "notClosed": "This account is not closed."
+  }
+}

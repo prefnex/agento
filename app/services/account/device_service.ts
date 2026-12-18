@@ -292,6 +292,37 @@ export default class DeviceService {
     return revokedIds
   }
 
+  /**
+   * Signs out every active device of the user, including the current
+   * one (account closure, ACC-12/IAM-16). Cache entries are deleted
+   * after the caller's transaction commits, or immediately when this
+   * call opens its own transaction. Returns the revoked device ids.
+   * The caller logs the lifecycle action itself (`account.closed`).
+   */
+  async revokeAllDevices(actor: Actor, trx?: TransactionClientContract): Promise<string[]> {
+    const now = DateTime.now()
+    let revokedIds: string[] = []
+
+    const run = async (client: TransactionClientContract): Promise<string[]> => {
+      return this.devices.revokeAllExceptForUser(actor.userId, null, now, client)
+    }
+
+    if (trx) {
+      revokedIds = await run(trx)
+      const ids = revokedIds
+      trx.after('commit', async () => {
+        await this.deleteActiveCache(ids)
+      })
+    } else {
+      await db.transaction(async (inner) => {
+        revokedIds = await run(inner)
+      })
+      await this.deleteActiveCache(revokedIds)
+    }
+
+    return revokedIds
+  }
+
   listActiveForUser(userId: string): Promise<UserDevice[]> {
     return this.devices.listActiveForUser(userId)
   }

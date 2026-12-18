@@ -320,6 +320,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/account_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'settings.account.pause': {
+    methods: ["POST"]
+    pattern: '/settings/account/pause'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/lifecycle_validators').pauseAssistantValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/lifecycle_validators').pauseAssistantValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['pause']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['pause']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['pause']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.account.resume': {
+    methods: ["POST"]
+    pattern: '/settings/account/resume'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['resume']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['resume']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['resume']>>>
+    }
+  }
+  'settings.account.close': {
+    methods: ["POST"]
+    pattern: '/settings/account/close'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
+    }
+  }
+  'account.closed.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/account/closed'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['showClosed']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['showClosed']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['showClosed']>>>
+    }
+  }
+  'account.closed.reopen': {
+    methods: ["POST"]
+    pattern: '/account/reopen'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['reopen']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['reopen']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['reopen']>>>
+    }
+  }
   'settings.reauth.store': {
     methods: ["POST"]
     pattern: '/settings/reauth'
@@ -617,6 +682,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateSecurity']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateSecurity']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateSecurity']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.lifecycle.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/lifecycle'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').lifecycleSettingsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').lifecycleSettingsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

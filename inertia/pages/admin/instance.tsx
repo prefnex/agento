@@ -28,6 +28,7 @@ export default function InstanceSettings({
   legal,
   mail,
   security,
+  lifecycle,
 }: Data.Settings.AdminInstanceSettings) {
   const { t } = useTranslation()
   const [registrationOpen, setRegistrationOpen] = useState(registration.open)
@@ -206,6 +207,54 @@ export default function InstanceSettings({
                 <div className="flex justify-end">
                   <Button type="submit" disabled={processing} aria-busy={processing}>
                     {t('admin.security.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.lifecycle.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.lifecycle.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="closureGraceDays">
+                        {t('admin.lifecycle.closureGraceDays.label')}
+                      </FieldLabel>
+                      <Input
+                        id="closureGraceDays"
+                        name="closureGraceDays"
+                        type="number"
+                        min={1}
+                        max={365}
+                        defaultValue={lifecycle?.closureGraceDays ?? 30}
+                        aria-invalid={allErrors.closureGraceDays ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.closureGraceDays
+                            ? 'closureGraceDays-error'
+                            : 'closureGraceDays-hint'
+                        }
+                      />
+                      <FieldDescription id="closureGraceDays-hint">
+                        {t('admin.lifecycle.closureGraceDays.hint')}
+                      </FieldDescription>
+                      {allErrors.closureGraceDays && (
+                        <FieldError id="closureGraceDays-error">
+                          {allErrors.closureGraceDays}
+                        </FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.lifecycle.save')}
                   </Button>
                 </div>
               </div>

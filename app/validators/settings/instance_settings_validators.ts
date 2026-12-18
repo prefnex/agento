@@ -14,6 +14,10 @@ export const securitySettingsValidator = vine.create({
   requireTwoFactorForAdmins: vine.boolean().optional(),
 })
 
+export const lifecycleSettingsValidator = vine.create({
+  closureGraceDays: vine.number().withoutDecimals().min(1).max(365),
+})
+
 export const testMailValidator = vine.create({
   toAddress: vine.string().trim().email().maxLength(254),
 })

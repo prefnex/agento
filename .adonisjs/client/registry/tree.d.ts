@@ -50,6 +50,9 @@ export interface ApiDefinition {
     account: {
       show: typeof routes['settings.account.show']
       update: typeof routes['settings.account.update']
+      pause: typeof routes['settings.account.pause']
+      resume: typeof routes['settings.account.resume']
+      close: typeof routes['settings.account.close']
       email: {
         request: typeof routes['settings.account.email.request']
       }
@@ -83,6 +86,12 @@ export interface ApiDefinition {
       }
     }
   }
+  account: {
+    closed: {
+      show: typeof routes['account.closed.show']
+      reopen: typeof routes['account.closed.reopen']
+    }
+  }
   admin: typeof routes['admin'] & {
     instance: {
       show: typeof routes['admin.instance.show']
@@ -101,6 +110,9 @@ export interface ApiDefinition {
       }
       security: {
         update: typeof routes['admin.instance.security.update']
+      }
+      lifecycle: {
+        update: typeof routes['admin.instance.lifecycle.update']
       }
     }
   }

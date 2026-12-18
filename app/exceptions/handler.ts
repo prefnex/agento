@@ -16,6 +16,8 @@ import TwoFactorMandatoryException from '#exceptions/account/two_factor_mandator
 import TwoFactorNotEnabledException from '#exceptions/account/two_factor_not_enabled_exception'
 import InvalidPasskeyException from '#exceptions/account/invalid_passkey_exception'
 import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
+import AccountNotClosedException from '#exceptions/account/account_not_closed_exception'
+import AccountClosureExpiredException from '#exceptions/account/account_closure_expired_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -51,6 +53,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'TWO_FACTOR_NOT_ENABLED',
     'INVALID_PASSKEY',
     'MAIL_NOT_CONFIGURED',
+    'ACCOUNT_NOT_CLOSED',
+    'ACCOUNT_CLOSURE_EXPIRED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -304,6 +308,27 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         'auth.signup.emailAlreadyRegistered',
         'An account with this email already exists.'
       )
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (
+      error instanceof AccountNotClosedException ||
+      error instanceof AccountClosureExpiredException
+    ) {
+      const message =
+        error instanceof AccountClosureExpiredException
+          ? this.translated(
+              ctx,
+              'account.closed.expired',
+              'This account can no longer be reopened.'
+            )
+          : this.translated(ctx, 'account.closed.notClosed', 'This account is not closed.')
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
       ctx.session?.flash('error', message)
       return ctx.response.redirect().back()
     }

@@ -100,6 +100,24 @@ router
       .as('settings.account.update')
       .use(middleware.requireTerms())
     router
+      .post('/settings/account/pause', [controllers.account.AccountLifecycle, 'pause'])
+      .as('settings.account.pause')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/account/resume', [controllers.account.AccountLifecycle, 'resume'])
+      .as('settings.account.resume')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/account/close', [controllers.account.AccountLifecycle, 'close'])
+      .as('settings.account.close')
+      .use(middleware.requireTerms())
+    router
+      .get('/account/closed', [controllers.account.AccountLifecycle, 'showClosed'])
+      .as('account.closed.show')
+    router
+      .post('/account/reopen', [controllers.account.AccountLifecycle, 'reopen'])
+      .as('account.closed.reopen')
+    router
       .post('/settings/reauth', [controllers.account.Reauth, 'store'])
       .as('settings.reauth.store')
       .use(middleware.requireTerms())
@@ -219,6 +237,12 @@ router
       .as('admin.instance.security.update')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+    router
+      .patch('/admin/instance/lifecycle', [controllers.admin.InstanceSettings, 'updateLifecycle'])
+      .as('admin.instance.lifecycle.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())
+  .use(middleware.requireActiveAccount())
   .use(middleware.requireTwoFactor())

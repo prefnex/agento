@@ -5,6 +5,7 @@ import { reconcileOutboxJob } from '#jobs/queue/reconcile_outbox'
 import { sendEmailJob } from '#jobs/mail/send_email'
 import { cleanupStaleDevicesJob } from '#jobs/maintenance/cleanup_stale_devices_job'
 import { refreshDbipJob } from '#jobs/maintenance/refresh_dbip_job'
+import { resumeExpiredPausesJob } from '#jobs/maintenance/resume_expired_pauses_job'
 
 /**
  * Registry of the application's background jobs.
@@ -24,6 +25,7 @@ export const jobDefinitions: JobDefinition[] = [
   sendEmailJob,
   cleanupStaleDevicesJob,
   refreshDbipJob,
+  resumeExpiredPausesJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -33,6 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 try {
   await queue.schedule(cleanupStaleDevicesJob.name, DAY_MS)
   await queue.schedule(refreshDbipJob.name, 30 * DAY_MS)
+  await queue.schedule(resumeExpiredPausesJob.name, 5 * 60 * 1000)
 } catch (error) {
   logger.warn(
     { err: error },

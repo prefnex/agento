@@ -56,4 +56,5 @@ export const middleware = router.named({
   requireTerms: () => import('#middleware/require_terms_acceptance_middleware'),
   verifiedEmail: () => import('#middleware/require_verified_email_middleware'),
   requireTwoFactor: () => import('#middleware/require_mandatory_two_factor_middleware'),
+  requireActiveAccount: () => import('#middleware/require_active_account_middleware'),
 })

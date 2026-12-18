@@ -152,6 +152,36 @@ const routes = {
     tokens: [[0,"settings"],[0,"account"]],
     types: placeholder as Registry['settings.account.update']['types'],
   },
+  'settings.account.pause': {
+    methods: ["POST"],
+    pattern: '/settings/account/pause',
+    tokens: [[0,"settings"],[0,"account"],[0,"pause"]],
+    types: placeholder as Registry['settings.account.pause']['types'],
+  },
+  'settings.account.resume': {
+    methods: ["POST"],
+    pattern: '/settings/account/resume',
+    tokens: [[0,"settings"],[0,"account"],[0,"resume"]],
+    types: placeholder as Registry['settings.account.resume']['types'],
+  },
+  'settings.account.close': {
+    methods: ["POST"],
+    pattern: '/settings/account/close',
+    tokens: [[0,"settings"],[0,"account"],[0,"close"]],
+    types: placeholder as Registry['settings.account.close']['types'],
+  },
+  'account.closed.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/account/closed',
+    tokens: [[0,"account"],[0,"closed"]],
+    types: placeholder as Registry['account.closed.show']['types'],
+  },
+  'account.closed.reopen': {
+    methods: ["POST"],
+    pattern: '/account/reopen',
+    tokens: [[0,"account"],[0,"reopen"]],
+    types: placeholder as Registry['account.closed.reopen']['types'],
+  },
   'settings.reauth.store': {
     methods: ["POST"],
     pattern: '/settings/reauth',
@@ -289,6 +319,12 @@ const routes = {
     pattern: '/admin/instance/security',
     tokens: [[0,"admin"],[0,"instance"],[0,"security"]],
     types: placeholder as Registry['admin.instance.security.update']['types'],
+  },
+  'admin.instance.lifecycle.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/lifecycle',
+    tokens: [[0,"admin"],[0,"instance"],[0,"lifecycle"]],
+    types: placeholder as Registry['admin.instance.lifecycle.update']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

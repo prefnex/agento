@@ -42,6 +42,8 @@ export default class RequireMandatoryTwoFactorMiddleware {
       path.startsWith('/settings/security') ||
       path === '/settings/reauth' ||
       path === '/logout' ||
+      path === '/account/closed' ||
+      path === '/account/reopen' ||
       path === '/terms/accept'
     ) {
       return next()

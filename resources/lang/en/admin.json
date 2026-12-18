@@ -39,6 +39,14 @@
     },
     "save": "Save security settings"
   },
+  "lifecycle": {
+    "title": "Account lifecycle",
+    "closureGraceDays": {
+      "label": "Account closure grace period (days)",
+      "hint": "How long a closed account can still be reopened before its data is permanently deleted."
+    },
+    "save": "Save lifecycle settings"
+  },
   "legal": {
     "title": "Legal & age",
     "minimumAge": {

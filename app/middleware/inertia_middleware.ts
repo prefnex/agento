@@ -1,12 +1,14 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import i18nManager from '@adonisjs/i18n/services/main'
+import { DateTime } from 'luxon'
 import UserTransformer from '#transformers/user_transformer'
 import { messagesForLocale } from '#services/i18n/page_messages'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import { resolveTheme } from '#theme/resolve_theme'
 import { themeDefaults } from '#theme/defaults'
 import GeneralSettingsService from '#services/settings/general_settings_service'
+import AccountLifecycleService from '#services/account/account_lifecycle_service'
 import AdminPolicy from '#policies/admin_policy'
 
 function localeFromContext(ctx: Partial<HttpContext>): string {
@@ -57,6 +59,30 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       productName = 'Agento'
     }
 
+    /**
+     * ACC-13 lazy expiry: shared props are how every page loads actor
+     * state, so an expired timed pause is persisted as resumed here
+     * (once — `resumeExpiredPause` re-checks inside its transaction)
+     * instead of waiting for the maintenance sweep or a specific page.
+     * Guarded on the in-memory user so non-paused requests pay nothing,
+     * and failures (database unavailable on early errors) fall back to
+     * the user as loaded by auth.
+     */
+    let sharedUser = auth?.user
+    if (
+      sharedUser &&
+      sharedUser.status === 'paused' &&
+      sharedUser.pausedUntil &&
+      sharedUser.pausedUntil <= DateTime.now()
+    ) {
+      try {
+        const lifecycle = await ctx.containerResolver.make(AccountLifecycleService)
+        sharedUser = (await lifecycle.loadUserWithExpiredPauseResolved(sharedUser.id)) ?? sharedUser
+      } catch {
+        sharedUser = auth?.user
+      }
+    }
+
     const { bouncer } = ctx as Partial<HttpContext>
     const manageInstance = bouncer
       ? await bouncer.with(AdminPolicy).allows('manageInstance')
@@ -68,7 +94,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      */
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
-      user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
+      user: ctx.inertia.always(sharedUser ? UserTransformer.transform(sharedUser) : undefined),
       preferences: ctx.inertia.always({
         mode: resolved.mode,
         scheme: resolved.scheme,

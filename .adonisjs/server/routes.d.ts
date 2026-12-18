@@ -28,6 +28,11 @@ export type ScannedRoutes = {
     'session.destroy': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.account.update': { paramsTuple?: []; params?: {} }
+    'settings.account.pause': { paramsTuple?: []; params?: {} }
+    'settings.account.resume': { paramsTuple?: []; params?: {} }
+    'settings.account.close': { paramsTuple?: []; params?: {} }
+    'account.closed.show': { paramsTuple?: []; params?: {} }
+    'account.closed.reopen': { paramsTuple?: []; params?: {} }
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
@@ -51,6 +56,7 @@ export type ScannedRoutes = {
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -65,6 +71,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
@@ -82,6 +89,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
@@ -98,6 +106,10 @@ export type ScannedRoutes = {
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+    'settings.account.pause': { paramsTuple?: []; params?: {} }
+    'settings.account.resume': { paramsTuple?: []; params?: {} }
+    'settings.account.close': { paramsTuple?: []; params?: {} }
+    'account.closed.reopen': { paramsTuple?: []; params?: {} }
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
     'settings.account.email.request': { paramsTuple?: []; params?: {} }
@@ -118,6 +130,7 @@ export type ScannedRoutes = {
     'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
   }
   DELETE: {
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
