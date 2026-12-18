@@ -87,7 +87,10 @@ test.group('User devices over HTTP (K022)', (group) => {
     page.assertInertiaComponent('dashboard')
     assert.equal(page.inertiaProps.settingsSection, 'security')
 
-    const devices = page.inertiaProps.devices as Array<{ id: string; isCurrent: boolean }>
+    const devices = page.inertiaProps.settingsData.security.devices as Array<{
+      id: string
+      isCurrent: boolean
+    }>
     assert.lengthOf(devices, 2)
     const current = devices.find((device) => device.id === currentId)
     assert.exists(current)

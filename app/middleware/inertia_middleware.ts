@@ -6,7 +6,10 @@ import UserTransformer from '#transformers/user_transformer'
 import AssistantSummaryTransformer, {
   type AssistantSummaryData,
 } from '#transformers/personalization/assistant_summary_transformer'
-import PersonalizationService from '#services/personalization/personalization_service'
+import PersonalizationService, {
+  type AssistantProfileRecord,
+} from '#services/personalization/personalization_service'
+import PasskeyService from '#services/account/passkey_service'
 import AssistantStatusService from '#services/personalization/assistant_status_service'
 import { messagesForLocale } from '#services/i18n/page_messages'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
@@ -16,6 +19,7 @@ import GeneralSettingsService from '#services/settings/general_settings_service'
 import AccountLifecycleService from '#services/account/account_lifecycle_service'
 import AdminPolicy from '#policies/admin_policy'
 import ThemeService from '#services/appearance/theme_service'
+import SettingsDataService, { type SettingsData } from '#services/settings/settings_data_service'
 import { stashThemeResolution } from '#theme/request_theme'
 
 function localeFromContext(ctx: Partial<HttpContext>): string {
@@ -35,7 +39,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * In that case, we must always assume that HttpContext is not fully hydrated
      * with all the properties
      */
-    const { auth, request } = ctx as Partial<HttpContext>
+    const { auth, request, session } = ctx as Partial<HttpContext>
 
     const cookieMode = request?.plainCookie('app_theme', {
       defaultValue: themeDefaults.mode,
@@ -97,11 +101,13 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      */
     let assistantSummary: AssistantSummaryData | undefined
     let assistantAvatarPreset: string | null = null
+    let assistantProfile: AssistantProfileRecord | undefined
     if (sharedUser) {
       try {
         const personalization = await ctx.containerResolver.make(PersonalizationService)
         const statuses = await ctx.containerResolver.make(AssistantStatusService)
         const profile = await personalization.getOrProvisionProfile(sharedUser.id)
+        assistantProfile = profile
         assistantAvatarPreset = profile.avatarPreset
         assistantSummary = new AssistantSummaryTransformer({
           name: profile.assistantName,
@@ -110,6 +116,34 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         }).toObject()
       } catch {
         assistantSummary = undefined
+      }
+    }
+
+    /**
+     * K033: every settings panel's data rides on every authenticated
+     * page (built for the resolved shared user only, same
+     * try/catch-to-undefined posture as `assistantSummary` above) so the
+     * Settings overlay opens and switches sections in place on any host
+     * page with no Inertia visit. Guests get none of it.
+     */
+    let settingsData: SettingsData | undefined
+    if (sharedUser) {
+      try {
+        const settings = await ctx.containerResolver.make(SettingsDataService)
+        // K033-R2: fetch the rows two builders share once per request —
+        // the passkey list (account + security) here, and the profile
+        // above (assistantSummary + assistantData) — instead of letting
+        // each builder re-run the same read.
+        const passkeys = await ctx.containerResolver.make(PasskeyService)
+        const passkeyRows = await passkeys.listForUser(sharedUser.id)
+        settingsData = {
+          account: await settings.accountData(sharedUser, session, passkeyRows),
+          security: await settings.securityData(sharedUser, session, passkeyRows),
+          assistant: await settings.assistantData(sharedUser, locale, assistantProfile),
+          appearance: await settings.appearanceData(sharedUser),
+        }
+      } catch {
+        settingsData = undefined
       }
     }
 
@@ -170,6 +204,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       }),
       productName: ctx.inertia.always(productName),
       assistantSummary: ctx.inertia.always(assistantSummary),
+      settingsData: ctx.inertia.always(settingsData),
     }
   }
 

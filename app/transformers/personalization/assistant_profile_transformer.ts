@@ -23,12 +23,12 @@ export interface AssistantProfileResource {
   locale: 'ar' | 'en'
 }
 
-export interface AssistantPresetOptionData {
+export type AssistantPresetOptionData = {
   id: string
   label: string
 }
 
-export interface AssistantProfileData {
+export type AssistantProfileData = {
   profile: {
     assistantName: string
     personalityPresetId: string | null

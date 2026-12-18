@@ -82,21 +82,20 @@ export default function SettingsShell({
   const displayName = user?.fullName?.trim() || user?.email || ''
   const isDesktop = useIsDesktop()
 
-  const props = page.props as unknown as Record<string, unknown>
-  // The section the server last rendered is authoritative for which
-  // panel's props are in `page.props`; the requested section only
-  // catches up once its visit lands.
-  const panelSection = settingsSectionFromProps(props) ?? section
-  const panel =
-    panelSection === 'account' ? (
-      <AccountSettings {...(props as unknown as Data.Settings.AccountSettings)} />
-    ) : panelSection === 'security' ? (
-      <SecuritySettings {...(props as unknown as Data.Settings.SecuritySettings)} />
-    ) : panelSection === 'assistant' ? (
-      <AssistantSettings {...(props as unknown as Data.Personalization.AssistantProfile)} />
-    ) : (
-      <AppearanceSettings {...(props as unknown as Data.Appearance.UserAppearance)} />
-    )
+  // K033: the active panel renders from the shared `settingsData` prop
+  // for the locally selected section. While it is absent (share failed
+  // server-side) render nothing inside the dialog body instead of
+  // crashing on undefined panel props.
+  const sectionData = page.props.settingsData?.[section]
+  const panel = !sectionData ? null : section === 'account' ? (
+    <AccountSettings {...(sectionData as unknown as Data.Settings.AccountSettings)} />
+  ) : section === 'security' ? (
+    <SecuritySettings {...(sectionData as unknown as Data.Settings.SecuritySettings)} />
+  ) : section === 'assistant' ? (
+    <AssistantSettings {...(sectionData as unknown as Data.Personalization.AssistantProfile)} />
+  ) : (
+    <AppearanceSettings {...(sectionData as unknown as Data.Appearance.UserAppearance)} />
+  )
 
   const aside = (
     <aside className="flex flex-row items-center gap-2 border-b border-border p-3 md:h-full md:flex-col md:items-stretch md:border-b-0 md:border-e md:p-4">
@@ -155,9 +154,9 @@ export default function SettingsShell({
   )
 
   // The panels' old per-page `<Head>` titles moved here (K031-R1): the
-  // dashboard underneath always sets its own title, so while the overlay
-  // is open the shell carries the active section's title instead.
-  const titleHead = open ? <Head key={panelSection} title={t(TITLE_KEYS[panelSection])} /> : null
+  // page underneath always sets its own title, so while the overlay is
+  // open the shell carries the active section's title instead.
+  const titleHead = open ? <Head key={section} title={t(TITLE_KEYS[section])} /> : null
 
   const closeButton = (
     <button

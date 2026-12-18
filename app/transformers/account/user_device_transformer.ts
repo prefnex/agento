@@ -1,7 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type UserDevice from '#models/user_device'
 
-export interface UserDeviceData {
+export type UserDeviceData = {
   id: string
   deviceLabel: string
   approxLocation: string | null

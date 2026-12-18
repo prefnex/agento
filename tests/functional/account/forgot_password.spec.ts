@@ -319,15 +319,15 @@ test.group('Forgot password, reset and re-auth window (K019)', (group) => {
     securityPage.assertStatus(200)
     securityPage.assertInertiaComponent('dashboard')
     assert.equal(securityPage.inertiaProps.settingsSection, 'security')
-    assert.isFalse(securityPage.inertiaProps.reauthFresh)
+    assert.isFalse(securityPage.inertiaProps.settingsData.security.reauthFresh)
 
     const accountPage = await client
       .get('/settings/account')
       .withSession(await authSessionFor(user, { reauthenticatedAt: staleAt }))
       .withInertia()
     accountPage.assertStatus(200)
-    assert.isFalse(accountPage.inertiaProps.reauthFresh)
-    assert.isTrue(accountPage.inertiaProps.mailConfigured)
+    assert.isFalse(accountPage.inertiaProps.settingsData.account.reauthFresh)
+    assert.isTrue(accountPage.inertiaProps.settingsData.account.mailConfigured)
 
     // Stale window: password change is rejected before anything changes.
     const stalePassword = await client

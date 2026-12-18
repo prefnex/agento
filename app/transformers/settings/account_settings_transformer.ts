@@ -11,7 +11,7 @@ export interface AccountSettingsResource {
   closureGraceDays: number
 }
 
-export interface AccountSettingsData {
+export type AccountSettingsData = {
   timezones: string[]
   reauthFresh: boolean
   mailConfigured: boolean

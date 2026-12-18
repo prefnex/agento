@@ -1,8 +1,10 @@
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { TOTP } from 'otpauth'
 import User from '#models/user'
 import DeviceService from '#services/account/device_service'
+import TwoFactorService from '#services/account/two_factor_service'
 
 async function authSessionFor(
   user: User,
@@ -21,6 +23,30 @@ async function createUser(email: string): Promise<User> {
   })
 }
 
+/**
+ * K020 (ACC-08): instance admins must complete 2FA setup before the
+ * funnel lets them through, so admin fixtures enable it here.
+ */
+async function createAdmin(email: string): Promise<User> {
+  const admin = await User.create({
+    fullName: 'Overlay Admin',
+    email,
+    password: 'secret-password',
+    role: 'instance_admin',
+  })
+  const service = await app.container.make(TwoFactorService)
+  const actor = { userId: admin.id, via: 'dashboard' as const }
+  const setup = await service.beginSetup(actor, Date.now())
+  await service.confirmSetup(
+    actor,
+    TOTP.generate({ secret: setup.manualSecret }),
+    setup.encryptedPendingSecret,
+    Date.now(),
+    Date.now() + 15 * 60_000
+  )
+  return admin
+}
+
 test.group('Global settings overlay (K031)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
@@ -37,8 +63,8 @@ test.group('Global settings overlay (K031)', (group) => {
     page.assertStatus(200)
     page.assertInertiaComponent('dashboard')
     assert.equal(page.inertiaProps.settingsSection, 'security')
-    assert.isFalse(page.inertiaProps.twoFactorEnabled)
-    assert.isArray(page.inertiaProps.devices)
+    assert.isFalse(page.inertiaProps.settingsData.security.twoFactorEnabled)
+    assert.isArray(page.inertiaProps.settingsData.security.devices)
   })
 
   test('AC1: the plain dashboard carries no settings section', async ({ assert, client }) => {
@@ -51,6 +77,58 @@ test.group('Global settings overlay (K031)', (group) => {
     page.assertStatus(200)
     page.assertInertiaComponent('dashboard')
     assert.isUndefined(page.inertiaProps.settingsSection)
+    // K033: the plain dashboard carries every section's data in shared
+    // props so the overlay can open in place with no visit.
+    assert.include(page.inertiaProps.settingsData.account.timezones, 'UTC')
+    assert.isArray(page.inertiaProps.settingsData.security.devices)
+    assert.equal(page.inertiaProps.settingsData.assistant.profile.assistantName, 'Assistant')
+    assert.property(page.inertiaProps.settingsData.appearance, 'appearance')
+  })
+
+  test('K033 AC1/AC5: GET /admin/instance carries full settingsData in shared props', async ({
+    assert,
+    client,
+  }) => {
+    const admin = await createAdmin('overlay-admin-data@test.local')
+
+    const page = await client
+      .get('/admin/instance')
+      .withSession(await authSessionFor(admin))
+      .withInertia()
+    page.assertStatus(200)
+    page.assertInertiaComponent('admin/instance')
+    assert.isUndefined(page.inertiaProps.settingsSection)
+    assert.include(page.inertiaProps.settingsData.account.timezones, 'Africa/Cairo')
+    assert.isArray(page.inertiaProps.settingsData.security.passkeys)
+    assert.isArray(page.inertiaProps.settingsData.assistant.personalityPresets)
+    assert.property(page.inertiaProps.settingsData.appearance, 'allow')
+  })
+
+  test('K033 AC3: appearance PATCH opened from the admin host page redirects back to that host page with refreshed settingsData', async ({
+    assert,
+    client,
+  }) => {
+    const admin = await createAdmin('overlay-admin-appearance@test.local')
+    const session = await authSessionFor(admin)
+
+    // K033-R1: the overlay never rewrites the URL, so the document URL
+    // (and thus the form's Referer) is still the host page the user was
+    // on — `/admin/instance` here — and `redirect().back()` lands there.
+    const response = await client
+      .patch('/settings/appearance')
+      .withSession(session)
+      .header('referer', '/admin/instance')
+      .json({ themeMode: 'dark', themeAccent: 'teal' })
+      .withCsrfToken()
+      .redirects(0)
+    response.assertStatus(302)
+    response.assertHeader('location', '/admin/instance')
+
+    const page = await client.get('/admin/instance').withSession(session).withInertia()
+    page.assertStatus(200)
+    page.assertInertiaComponent('admin/instance')
+    assert.equal(page.inertiaProps.settingsData.appearance.appearance.accent, 'teal')
+    assert.equal(page.inertiaProps.settingsData.appearance.appearance.mode, 'dark')
   })
 
   test('AC4: saving appearance redirects back to the settings route and reopens the overlay at appearance', async ({
@@ -74,8 +152,8 @@ test.group('Global settings overlay (K031)', (group) => {
     page.assertStatus(200)
     page.assertInertiaComponent('dashboard')
     assert.equal(page.inertiaProps.settingsSection, 'appearance')
-    assert.equal(page.inertiaProps.appearance.accent, 'teal')
-    assert.equal(page.inertiaProps.appearance.mode, 'dark')
+    assert.equal(page.inertiaProps.settingsData.appearance.appearance.accent, 'teal')
+    assert.equal(page.inertiaProps.settingsData.appearance.appearance.mode, 'dark')
   })
 
   test('AC3: logout POST lands on /login', async ({ client }) => {

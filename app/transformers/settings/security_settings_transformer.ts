@@ -2,7 +2,7 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 import type { PasskeyData } from '#transformers/account/passkey_transformer'
 import type { UserDeviceData } from '#transformers/account/user_device_transformer'
 
-export interface TwoFactorSetupDisplay {
+export type TwoFactorSetupDisplay = {
   qrSvg: string
   manualSecret: string
 }
@@ -18,7 +18,7 @@ export interface SecuritySettingsResource {
   devices: UserDeviceData[]
 }
 
-export interface SecuritySettingsData {
+export type SecuritySettingsData = {
   reauthFresh: boolean
   twoFactorEnabled: boolean
   remainingRecoveryCodes: number

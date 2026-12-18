@@ -30,6 +30,9 @@ import PasskeyNotFoundException from '#exceptions/account/passkey_not_found_exce
 
 export type PasskeyChallengePurpose = 'registration' | 'authentication' | 'reauth'
 
+/** The rows `listForUser` returns; named so cross-module consumers that must not import the Passkey model (ARC-31) can type precomputed lists. */
+export type PasskeyList = Passkey[]
+
 const CHALLENGE_TTL_SECONDS = 300
 
 /**

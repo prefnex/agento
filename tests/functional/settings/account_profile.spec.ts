@@ -36,8 +36,8 @@ test.group('Account settings profile (K017)', (group) => {
     page.assertStatus(200)
     page.assertInertiaComponent('dashboard')
     assert.equal(page.inertiaProps.settingsSection, 'account')
-    assert.include(page.inertiaProps.timezones, 'Africa/Cairo')
-    assert.include(page.inertiaProps.timezones, 'UTC')
+    assert.include(page.inertiaProps.settingsData.account.timezones, 'Africa/Cairo')
+    assert.include(page.inertiaProps.settingsData.account.timezones, 'UTC')
 
     const response = await client
       .patch('/settings/account')

@@ -102,8 +102,8 @@ test.group('Appearance settings & admin theme (K026)', (group) => {
     page.assertStatus(200)
     page.assertInertiaComponent('dashboard')
     assert.equal(page.inertiaProps.settingsSection, 'appearance')
-    assert.equal(page.inertiaProps.appearance.accent, null)
-    assert.equal(page.inertiaProps.allow.userChoice, true)
+    assert.equal(page.inertiaProps.settingsData.appearance.appearance.accent, null)
+    assert.equal(page.inertiaProps.settingsData.appearance.allow.userChoice, true)
 
     const response = await client
       .patch('/settings/appearance')
@@ -137,9 +137,9 @@ test.group('Appearance settings & admin theme (K026)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     secondDevice.assertStatus(200)
-    assert.equal(secondDevice.inertiaProps.appearance.accent, 'teal')
-    assert.equal(secondDevice.inertiaProps.appearance.preset, 'compact')
-    assert.isTrue(secondDevice.inertiaProps.appearance.reduceTransparency)
+    assert.equal(secondDevice.inertiaProps.settingsData.appearance.appearance.accent, 'teal')
+    assert.equal(secondDevice.inertiaProps.settingsData.appearance.appearance.preset, 'compact')
+    assert.isTrue(secondDevice.inertiaProps.settingsData.appearance.appearance.reduceTransparency)
 
     // ...and the SSR html carries it on first paint.
     const home = await client.get('/').withSession(await authSessionFor(user))
