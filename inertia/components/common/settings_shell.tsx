@@ -67,7 +67,7 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
           className={cn(
             'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             page.url.startsWith('/settings/account')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
+              ? 'bg-accent text-accent-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
           )}
         >
@@ -80,7 +80,7 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
           className={cn(
             'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             page.url.startsWith('/settings/security')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
+              ? 'bg-accent text-accent-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
           )}
         >
@@ -93,7 +93,7 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
           className={cn(
             'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             page.url.startsWith('/settings/assistant')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
+              ? 'bg-accent text-accent-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
           )}
         >
@@ -106,7 +106,7 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
           className={cn(
             'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             page.url.startsWith('/settings/appearance')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
+              ? 'bg-accent text-accent-foreground'
               : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
           )}
         >
@@ -144,9 +144,10 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
         }
       }}
     >
+      {/* bg-card!/backdrop-blur-none! override the shared DialogContent base glass surface so Settings stays solid (T106 UI-31 settings exception). */}
       <DialogContent
         data-slot="settings-shell"
-        className="glass-thick h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-2xl p-0 shadow-elevation-3"
+        className="bg-card! backdrop-blur-none! h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-xl p-0 shadow-elevation-3"
       >
         <DialogTitle className="sr-only">{t('settings.title')}</DialogTitle>
         <div className="grid h-full md:grid-cols-[14rem_1fr]">

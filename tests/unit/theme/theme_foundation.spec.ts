@@ -263,17 +263,32 @@ test('AC3: defaults.ts drives the render', ({ assert }) => {
   assert.equal(invalidCookie.attributes['data-scheme'], 'light')
 })
 
-test('K027-AC1/AC2: dialog backdrop is blur(2px) and scrollbars are thin and token-based', async ({
+test('K027-AC2/K028-AC1-AC3: flat dim backdrop, solid settings panel, thin token scrollbars', async ({
   assert,
 }) => {
   const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
   const dialog = await readFile(app.makePath('inertia/components/ui/dialog.tsx'), 'utf8')
+  const settingsShell = await readFile(
+    app.makePath('inertia/components/common/settings_shell.tsx'),
+    'utf8'
+  )
 
-  // AC1: 2px backdrop blur token, dim + slot retained, 8px blur gone.
-  assert.include(dialog, 'backdrop-blur-[2px]')
-  assert.include(dialog, 'bg-black/30')
+  // K028 supersedes K027-AC1: no backdrop blur at all, flat bg-black/10 dim + slot retained.
+  assert.isFalse(dialog.includes('backdrop-blur'), 'dialog backdrop still carries a blur class')
+  assert.include(dialog, 'bg-black/10')
+  assert.isFalse(dialog.includes('bg-black/30'), 'old dim is still present')
   assert.include(dialog, 'data-slot="dialog-backdrop"')
-  assert.isFalse(dialog.includes('backdrop-blur-sm'), '8px backdrop blur is still present')
+
+  // K028-AC2: settings panel is a solid opaque surface, no glass, 20px radius token.
+  assert.isFalse(settingsShell.includes('glass-thick'), 'settings panel still uses glass-thick')
+  // K028-R1: '!' is load-bearing — without it the DialogContent base glass-thick wins again.
+  assert.include(settingsShell, 'bg-card!')
+  assert.include(settingsShell, 'backdrop-blur-none!')
+  assert.include(settingsShell, 'rounded-xl')
+
+  // K028-AC3: sidebar active item is a neutral pill, no brand fill.
+  assert.isFalse(settingsShell.includes('bg-brand-soft'), 'settings nav still uses bg-brand-soft')
+  assert.include(settingsShell, 'bg-accent text-accent-foreground')
 
   // AC2: standard thin scrollbar with a token-mixed thumb color.
   assert.include(css, 'scrollbar-width: thin')
