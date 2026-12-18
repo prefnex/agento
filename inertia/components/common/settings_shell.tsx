@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Form, Link, useRouter } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
 import { Bot, LogOut, Palette, Shield, User, X } from 'lucide-react'
+import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import { Avatar } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
@@ -30,19 +31,33 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const page = usePage()
   const user = page.props.user
+  const assistantSummary = page.props.assistantSummary
   const displayName = user?.fullName?.trim() || user?.email || ''
   const isDesktop = useIsDesktop()
 
   const aside = (
     <aside className="flex flex-row items-center gap-2 border-b border-border p-3 md:h-full md:flex-col md:items-stretch md:border-b-0 md:border-e md:p-4">
       <div className="flex min-w-0 items-center gap-2.5 px-1 py-1 md:pb-3">
-        <Avatar size="md">{user?.initials ?? ''}</Avatar>
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{displayName}</span>
-          {user?.email ? (
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-          ) : null}
-        </div>
+        {assistantSummary ? (
+          <>
+            <AssistantAvatar
+              preset={assistantSummary.avatarPreset}
+              size="md"
+              status={assistantSummary.status.state}
+              label={t('common.assistant.avatar.label')}
+            />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium">{assistantSummary.name}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <Avatar size="md">{user?.initials ?? ''}</Avatar>
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium">{displayName}</span>
+            </div>
+          </>
+        )}
       </div>
 
       <nav aria-label={t('settings.title')} className="flex flex-row gap-1 md:flex-col">

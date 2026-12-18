@@ -263,6 +263,43 @@ test('AC3: defaults.ts drives the render', ({ assert }) => {
   assert.equal(invalidCookie.attributes['data-scheme'], 'light')
 })
 
+test('K027-AC1/AC2: dialog backdrop is blur(2px) and scrollbars are thin and token-based', async ({
+  assert,
+}) => {
+  const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
+  const dialog = await readFile(app.makePath('inertia/components/ui/dialog.tsx'), 'utf8')
+
+  // AC1: 2px backdrop blur token, dim + slot retained, 8px blur gone.
+  assert.include(dialog, 'backdrop-blur-[2px]')
+  assert.include(dialog, 'bg-black/30')
+  assert.include(dialog, 'data-slot="dialog-backdrop"')
+  assert.isFalse(dialog.includes('backdrop-blur-sm'), '8px backdrop blur is still present')
+
+  // AC2: standard thin scrollbar with a token-mixed thumb color.
+  assert.include(css, 'scrollbar-width: thin')
+  const scrollbarColor = css.match(/scrollbar-color:\s*([^;]+);/)?.[1] ?? ''
+  assert.include(scrollbarColor, 'color-mix')
+  assert.include(scrollbarColor, 'var(--foreground)')
+
+  // AC2: WebKit bar is 6px (<= 8px), transparent track, token thumb.
+  const barWidth = Number(
+    css.match(/::-webkit-scrollbar\s*\{[^}]*width:\s*(\d+)px/)?.[1] ?? Number.NaN
+  )
+  assert.isTrue(barWidth > 0 && barWidth <= 8, `webkit scrollbar width ${barWidth} exceeds 8px`)
+  assert.include(css, '::-webkit-scrollbar-track { background: transparent; }')
+  const thumb = css.match(/::-webkit-scrollbar-thumb\s*\{([^}]*)\}/)?.[1] ?? ''
+  assert.include(thumb, 'color-mix')
+  assert.include(thumb, 'var(--foreground)')
+  assert.include(thumb, 'border-radius: var(--radius-pill)')
+
+  // The scrollbar rules add no hex literals (tokens only).
+  const scrollbarSection = css.slice(css.indexOf('Thin token-colored scrollbars'))
+  assert.isFalse(
+    /#[0-9a-fA-F]{3,8}\b/.test(scrollbarSection),
+    'scrollbar rules use a raw hex color'
+  )
+})
+
 test('AC5: no font or asset from an outside host', async ({ assert }) => {
   const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
 

@@ -4,7 +4,6 @@ import { LayoutDashboard, LogOut, Settings, ShieldCheck } from 'lucide-react'
 import Logo from '~/components/common/logo'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import AssistantStatusBadge from '~/components/assistant/assistant_status_badge'
-import { Avatar } from '~/components/ui/avatar'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
@@ -17,7 +16,6 @@ function isActive(url: string, path: string): boolean {
 export default function Rail() {
   const { t } = useTranslation()
   const page = usePage()
-  const user = page.props.user
   const assistantSummary = page.props.assistantSummary
   const manageInstance = page.props.can?.manageInstance === true
   const url = page.url ?? ''
@@ -36,22 +34,11 @@ export default function Rail() {
     >
       <Logo size={26} />
 
-      {user ? (
-        <Link
-          route="settings.account.show"
-          aria-label={t('common.nav.settings')}
-          title={t('common.nav.settings')}
-          className="mt-2 inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Avatar size="md">{user.initials}</Avatar>
-        </Link>
-      ) : null}
-
       {assistantSummary ? (
         <div className="mt-3 flex w-full flex-col items-center gap-1.5 px-0.5">
           <AssistantAvatar
             preset={assistantSummary.avatarPreset}
-            size="md"
+            size={44}
             status={assistantSummary.status.state}
             label={t('common.assistant.avatar.label')}
           />

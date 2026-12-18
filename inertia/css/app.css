@@ -219,4 +219,19 @@
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+  /* Thin token-colored scrollbars (K027): standard + WebKit, thumb from
+     the foreground token at reduced opacity, transparent track. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
+  }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 28%, transparent);
+    border-radius: var(--radius-pill);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 42%, transparent);
+  }
 }
