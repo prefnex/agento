@@ -23,7 +23,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const page = usePage<Data.Settings.AdminInstanceSettings>()
   const mailConfigured = page.props.mailConfigured
-  const extensionPages = page.props.extensionPages
+  const extensionPages = page.props.extensionPages ?? []
   const url = page.url ?? ''
   const instanceActive = url.split('?')[0] === '/admin/instance'
   const assistantPresetsActive = url.split('?')[0] === '/admin/assistant-presets'

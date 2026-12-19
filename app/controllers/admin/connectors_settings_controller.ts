@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { ConnectorRegistry } from '#contracts/connector'
+import AdminExtensions from '#contracts/extensions/admin_extensions'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import AdminConnectorSettingsTransformer, {
   toAdminConnectorSettings,
@@ -27,7 +28,8 @@ import type { Actor } from '#services/actor'
 export default class ConnectorsSettingsController {
   constructor(
     private credentials: ConnectorCredentialsService,
-    private registry: ConnectorRegistry
+    private registry: ConnectorRegistry,
+    private adminExtensions: AdminExtensions
   ) {}
 
   private actor(ctx: HttpContext): Actor {
@@ -46,9 +48,16 @@ export default class ConnectorsSettingsController {
     const data = new AdminConnectorSettingsTransformer(
       toAdminConnectorSettings(rows, await this.credentials.getMaxActive())
     ).toObject()
+    const pages = await this.adminExtensions.pages(this.actor(ctx))
     return ctx.inertia.render('admin/connectors', {
-      ...pageMessages(ctx.i18n, 'admin'),
+      // displayNameKey values live in the `connections` namespace, so
+      // this admin page loads both `admin` and `connections` messages.
+      pageMessages: {
+        ...pageMessages(ctx.i18n, 'admin').pageMessages,
+        ...pageMessages(ctx.i18n, 'connections').pageMessages,
+      },
       ...data,
+      extensionPages: pages.map((page) => ({ ...page })),
     })
   }
 
