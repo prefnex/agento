@@ -6,6 +6,7 @@ import { defineJob } from '#jobs/define_job'
 import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import OutboxService from '#services/queue/outbox_service'
 import ApprovalService from '#services/approvals/approval_service'
+import MemoryService from '#services/memory/memory_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import { ChannelSender } from '#contracts/channel_sender'
 
@@ -78,6 +79,17 @@ export const telegramInboundJob = defineJob({
               'Telegram callback from an unlinked sender ignored'
             )
           answerText = await approvals.callbackAnswerText(data.userId)
+        } else if (data.callbackData?.startsWith('memory_confirm:')) {
+          // K044: sensitive-memory confirmation buttons decide a
+          // pending memory as the linked owner; foreign ids answer
+          // "not available" inside the memory service (existence
+          // hiding, same pattern as K040 approval callbacks).
+          const memories = await app.container.make(MemoryService)
+          const result = await memories.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
         } else {
           const result = await approvals.handleChannelCallback({
             userId: identity.userId,

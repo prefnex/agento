@@ -146,6 +146,18 @@ const routes = {
     tokens: [[0,"memory"],[0,"auto-memory"]],
     types: placeholder as Registry['memory.autoMemory']['types'],
   },
+  'memory.confirmPending': {
+    methods: ["PATCH"],
+    pattern: '/memory/pending/:id/confirm',
+    tokens: [[0,"memory"],[0,"pending"],[1,"id"],[0,"confirm"]],
+    types: placeholder as Registry['memory.confirmPending']['types'],
+  },
+  'memory.dismissPending': {
+    methods: ["DELETE"],
+    pattern: '/memory/pending/:id',
+    tokens: [[0,"memory"],[0,"pending"],[1,"id"]],
+    types: placeholder as Registry['memory.dismissPending']['types'],
+  },
   'memory.update': {
     methods: ["PATCH"],
     pattern: '/memory/:id',

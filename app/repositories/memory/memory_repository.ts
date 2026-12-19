@@ -126,6 +126,81 @@ export default class MemoryRepository {
     return query.exec()
   }
 
+  /**
+   * Every memory of the owner, confirmed or pending (K044): the save
+   * policy's content-hash dedupe must see pending rows too, or a
+   * re-extraction of the same sensitive fact would stack duplicates
+   * behind the confirmation ask.
+   */
+  listEveryForUser(userId: string, trx?: TransactionClientContract): Promise<Memory[]> {
+    return Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
+  /**
+   * Pending sensitive saves awaiting confirmation (MEM-04, K044):
+   * `confirmed_at` null rows, oldest first — the chat-text path
+   * confirms/dismisses the EARLIEST pending of the origin chat.
+   */
+  listPendingForUser(userId: string, trx?: TransactionClientContract): Promise<Memory[]> {
+    return Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereNull('confirmed_at')
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+      .exec()
+  }
+
+  /**
+   * Confirm a pending row (MEM-04): ONE conditional UPDATE
+   * (SET confirmed_at WHERE id AND user_id AND confirmed_at IS NULL,
+   * K044-R4 — the `transitionTask` house pattern): rows-affected is
+   * the transition itself, so racing confirm/confirm or
+   * confirm/dismiss pairs resolve to exactly one winner with no
+   * read-then-write window (DAC-33). Returns the row only when this
+   * call performed the transition; null means already confirmed,
+   * already dismissed, or foreign — the service reads first to tell
+   * existence apart and re-reads for the idempotent report.
+   */
+  async confirmPendingForUser(
+    userId: string,
+    id: string,
+    confirmedAt: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<Memory | null> {
+    const [updated] = await Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', id)
+      .whereNull('confirmed_at')
+      .update({ confirmedAt })
+    if (updated === 0) {
+      return null
+    }
+    return this.findForUser(userId, id, trx)
+  }
+
+  /**
+   * Dismiss a pending row (MEM-04, K044-R4): ONE conditional DELETE
+   * with the same predicate (still pending). Rows-affected reports
+   * whether this call performed the dismissal, so the service only
+   * writes its activity entry for the winning press. The embedding
+   * row cascades with the memory (FK).
+   */
+  async deletePendingForUser(
+    userId: string,
+    id: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [deleted] = await Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', id)
+      .whereNull('confirmed_at')
+      .delete()
+    return deleted > 0
+  }
+
   /** In-place correction (MEM-06): the old text is replaced, never kept. */
   async updateContent(
     userId: string,

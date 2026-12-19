@@ -42,6 +42,8 @@ import ApprovalService, {
   type ApprovalDisplay,
 } from '#services/approvals/approval_service'
 import PasswordSharingRefusedException from '#exceptions/approvals/password_sharing_refused_exception'
+import OutboxService from '#services/queue/outbox_service'
+import { memoryExtractionJob } from '#jobs/memory/memory_extraction_job'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type { Actor } from '#services/actor'
@@ -219,7 +221,8 @@ export default class AssistantRunService {
     private toolRegistry: AssistantToolRegistry,
     private approvals: ApprovalService,
     private theme: ThemeService,
-    private memoryRecall: MemoryRecallService
+    private memoryRecall: MemoryRecallService,
+    private outbox: OutboxService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -809,6 +812,8 @@ export default class AssistantRunService {
       actor,
       identity,
       finalText,
+      conversationKind: conversation.kind,
+      userMessageIds: pending.map((message) => message.id),
     })
   }
 
@@ -830,12 +835,14 @@ export default class AssistantRunService {
     actor: Actor
     identity: OutboundIdentity | null
     finalText: string
+    conversationKind?: string | null
+    userMessageIds?: readonly string[] | null
   }): Promise<RunTurnOutcome> {
     const { userId, conversationId, taskId, handle, actor, identity, finalText } = args
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
-        await this.conversations.appendMessage(
+        const reply = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -856,6 +863,33 @@ export default class AssistantRunService {
         )
         if (moved) {
           await this.appendTransitionRow(trx, userId, taskId, 'running', 'completed')
+          // K044 extraction (MEM-04): main/side/channel turns only —
+          // never `temporary` (PRV-03) — enqueued through the outbox
+          // in this same transaction (DAC-41) with the stable
+          // per-run job id so a redelivery dedupes at the queue.
+          // Only the winning completion transition enqueues.
+          const burstUserMessageIds = args.userMessageIds
+          if (
+            (args.conversationKind === 'main' ||
+              args.conversationKind === 'side' ||
+              args.conversationKind === 'channel') &&
+            burstUserMessageIds &&
+            burstUserMessageIds.length > 0
+          ) {
+            await this.outbox.add(
+              userId,
+              memoryExtractionJob.name,
+              {
+                userId,
+                conversationId,
+                runId: taskId,
+                userMessageIds: [...burstUserMessageIds],
+                assistantMessageId: reply.id,
+              },
+              trx,
+              { attempts: 2, jobId: `memory-extract-${taskId}` }
+            )
+          }
         }
       })
     } catch (error) {
@@ -1505,6 +1539,8 @@ export default class AssistantRunService {
       : null
     const recipient = await this.recipients.findRecipientById(userId)
     const locale = recipient?.locale ?? 'en'
+    const throughMessageId =
+      typeof task.plan?.throughMessageId === 'string' ? task.plan.throughMessageId : null
 
     // K039-Q2 fence contract: a newer task owns this conversation —
     // the parked step is skipped and the fresh turn answers instead.
@@ -1591,6 +1627,7 @@ export default class AssistantRunService {
         toolCallId: this.callIdFromStepKey(task.id, step.idempotencyKey),
         toolInput: isPlainRecord(step.input) ? step.input : {},
         toolOutput: step.output ?? null,
+        userMessageIds: throughMessageId ? [throughMessageId] : null,
       })
     }
 
@@ -1836,6 +1873,7 @@ export default class AssistantRunService {
       toolCallId: this.callIdFromStepKey(task.id, step.idempotencyKey),
       toolInput: stepInput,
       toolOutput: executed.output,
+      userMessageIds: throughMessageId ? [throughMessageId] : null,
     })
   }
 
@@ -1860,6 +1898,7 @@ export default class AssistantRunService {
     toolCallId: string
     toolInput: Record<string, unknown>
     toolOutput: unknown
+    userMessageIds?: readonly string[] | null
   }): Promise<RunTurnOutcome> {
     const { userId, conversationId, taskId, handle, actor, identity, locale } = args
     const limits = await this.runLimits.getSettings()
@@ -2026,6 +2065,8 @@ export default class AssistantRunService {
           actor,
           identity,
           finalText: leg.text,
+          conversationKind: args.conversationKind,
+          userMessageIds: args.userMessageIds ?? null,
         })
       }
 

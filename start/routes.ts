@@ -109,6 +109,16 @@ router
       .as('memory.autoMemory')
       .use(middleware.requireTerms())
     router
+      .patch('/memory/pending/:id/confirm', [controllers.memory.Memory, 'confirmPending'])
+      .as('memory.confirmPending')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/memory/pending/:id', [controllers.memory.Memory, 'dismissPending'])
+      .as('memory.dismissPending')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .patch('/memory/:id', [controllers.memory.Memory, 'update'])
       .as('memory.update')
       .where('id', router.matchers.uuid())

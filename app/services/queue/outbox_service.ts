@@ -16,9 +16,12 @@ export interface OutboxEnqueueOptions {
   attempts?: number
   /**
    * Stable BullMQ job id forwarded at enqueue time instead of the
-   * outbox row id (K048-R1): lets a later caller inspect/remove the
-   * queued job by id (e.g. re-enqueueing a failed vault key rotation).
-   * Persisted into the stored payload like attempts/delay above.
+   * outbox row id: lets a later caller inspect/remove the queued job
+   * by id (e.g. re-enqueueing a failed vault key rotation, K048-R1)
+   * and dedupes a re-enqueued extraction for the same run at the
+   * queue level (`memory-extract-<runId>`, K044). Persisted into
+   * the stored payload like attempts/delay above so a reconciler
+   * retry enqueues under the same id.
    */
   jobId?: string
 }

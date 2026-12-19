@@ -37,6 +37,7 @@ type MemoryItem = Data.Memory.Memory
 
 type PageProps = InertiaProps<{
   memories: MemoryItem[]
+  pendingMemories: MemoryItem[]
   autoMemory: boolean
   selectedType: string | null
   search: string | null
@@ -57,7 +58,13 @@ const TYPE_ICONS: Record<string, typeof Heart> = {
  * edit replaces the content in place and forget deletes with a confirm
  * (the richer FGT-05 dialog is K046).
  */
-export default function MemoryIndex({ memories, autoMemory, selectedType, search }: PageProps) {
+export default function MemoryIndex({
+  memories,
+  pendingMemories = [],
+  autoMemory,
+  selectedType,
+  search,
+}: PageProps) {
   const { t, locale } = useTranslation()
   const [searchText, setSearchText] = useState(search ?? '')
   const [editing, setEditing] = useState<MemoryItem | null>(null)
@@ -73,7 +80,7 @@ export default function MemoryIndex({ memories, autoMemory, selectedType, search
       data.q = q.trim()
     }
     router.get('/memory', data, {
-      only: ['memories', 'selectedType', 'search'],
+      only: ['memories', 'pendingMemories', 'selectedType', 'search'],
       preserveState: true,
       preserveScroll: true,
     })
@@ -112,6 +119,55 @@ export default function MemoryIndex({ memories, autoMemory, selectedType, search
           />
         </GroupedListRow>
       </GroupedList>
+
+      {pendingMemories.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h2 className="font-medium">{t('memory.pending.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('memory.pending.description')}</p>
+          <GroupedList>
+            {pendingMemories.map((memory) => (
+              <GroupedListRow key={memory.id}>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span dir="auto" className="font-medium whitespace-pre-wrap">
+                    {memory.content}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(`memory.sources.${memory.source}`)}
+                    {' · '}
+                    {t(`memory.types.${memory.type}`)}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <Form
+                    route="memory.confirmPending"
+                    routeParams={{ id: memory.id }}
+                    method="patch"
+                    options={{ preserveScroll: true }}
+                  >
+                    {({ processing }) => (
+                      <Button type="submit" size="sm" disabled={processing}>
+                        {t('memory.pending.confirm')}
+                      </Button>
+                    )}
+                  </Form>
+                  <Form
+                    route="memory.dismissPending"
+                    routeParams={{ id: memory.id }}
+                    method="delete"
+                    options={{ preserveScroll: true }}
+                  >
+                    {({ processing }) => (
+                      <Button type="submit" size="sm" variant="ghost" disabled={processing}>
+                        {t('memory.pending.dismiss')}
+                      </Button>
+                    )}
+                  </Form>
+                </span>
+              </GroupedListRow>
+            ))}
+          </GroupedList>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-3">
         <div className="relative">

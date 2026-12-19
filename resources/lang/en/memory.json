@@ -37,6 +37,15 @@
     "cancel": "Keep it"
   },
   "empty": "Nothing saved here yet.",
+  "pending": {
+    "title": "Needs your confirmation",
+    "description": "Things the assistant learned that it hasn't saved yet — they may be sensitive, or they may conflict with what it already remembers. Confirm to save them, or dismiss to discard them for good.",
+    "confirm": "Save it",
+    "dismiss": "Don't save",
+    "callbackSaved": "Saved to memory.",
+    "callbackDismissed": "Not saved.",
+    "callbackIgnored": "That memory isn't available here."
+  },
   "errors": {
     "notFound": "The memory was not found."
   }

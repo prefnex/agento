@@ -21,8 +21,13 @@
       "task": "مهمة",
       "placeholder": "عنصر مرفق",
       "viewApprovals": "عرض الموافقات",
-      "status": "الحالة: {status}"
+      "status": "الحالة: {status}",
+      "memoryConfirm": "معلومة حساسة",
+      "memoryConfirmSave": "احفظها",
+      "memoryConfirmDismiss": "متحفظهاش",
+      "memoryConfirmed": "اتحفظت"
     },
+    "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",
     "status": {
       "pending": "في الانتظار",
       "approved": "تمت الموافقة",

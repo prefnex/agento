@@ -251,6 +251,63 @@ export default class ConversationService {
     return conversation
   }
 
+  /**
+   * One of the owner's messages by id (K044 extraction reads its
+   * turn pair through here), or null for foreign/unknown ids.
+   */
+  async findMessageForUser(userId: string, messageId: string): Promise<Message | null> {
+    return this.messages.findByIdForUser(userId, messageId)
+  }
+
+  /**
+   * K044 extraction claim on a run row: returns the claim step id
+   * for `runId`, or null when a previous delivery already processed
+   * the run. The marker is a purpose-keyed step on the K039 run row
+   * (no new table); the conversations module owns the run-row shape,
+   * so the memory module reaches it through here (ARC-31).
+   */
+  async claimMemoryExtractionRun(userId: string, runId: string): Promise<string | null> {
+    return db.transaction(async (trx) => {
+      const steps = await this.runRepository.findStepsForTask(userId, runId, trx)
+      const own = steps.filter(
+        (step) => isPlainRecord(step.input) && step.input.purpose === 'memory_extraction'
+      )
+      const processed = own.find(
+        (step) => isPlainRecord(step.output) && step.output.status === 'processed'
+      )
+      if (processed) {
+        return null
+      }
+      const existing = own[0]
+      if (existing) {
+        return existing.id
+      }
+      const step = await this.runRepository.appendStep(
+        {
+          userId,
+          taskId: runId,
+          kind: 'model',
+          input: { purpose: 'memory_extraction' },
+          output: null,
+          status: 'executing',
+        },
+        trx
+      )
+      return step.id
+    })
+  }
+
+  /** Marks a claimed extraction step processed with its counts (K044). */
+  async markMemoryExtractionProcessed(
+    userId: string,
+    stepId: string,
+    output: Record<string, unknown>
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.runRepository.updateStep(userId, stepId, { status: 'succeeded', output }, trx)
+    })
+  }
+
   /** Conversations for listing (K042): main first, then recent activity. */
   async listConversations(
     userId: string,

@@ -1872,3 +1872,67 @@ test.group('RedisConversationLockStore (K039-R3)', () => {
     }
   })
 })
+
+test.group('Memory extraction enqueue (K044-R9)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+  test('completed main/channel turn enqueues exactly one extraction with stable jobId and burst ids', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, enqueues } = await setupRun(cleanup)
+    gateway.legs.push({ chunks: ['done'] })
+    const { user, identity, conversationId } = await makeChannelUser()
+    const first = await appendUser(user.id, conversationId, 'quick one')
+    const second = await appendUser(user.id, conversationId, 'and another thing')
+
+    const runService = await app.container.make(AssistantRunService)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: second.id,
+        identity,
+      }),
+      'completed'
+    )
+
+    const task = await Task.query().where('conversation_id', conversationId).firstOrFail()
+    const calls = enqueues.filter((call) => call.jobName === 'memory.extract_from_turn')
+    assert.lengthOf(calls, 1)
+    assert.equal(calls[0].options.jobId, `memory-extract-${task.id}`)
+    assert.equal(calls[0].payload.runId, task.id)
+    assert.deepEqual(calls[0].payload.userMessageIds, [first.id, second.id])
+    assert.isString(calls[0].payload.assistantMessageId)
+  })
+
+  test('temporary conversation completion enqueues no extraction', async ({ assert, cleanup }) => {
+    const { gateway, enqueues } = await setupRun(cleanup)
+    gateway.legs.push({ chunks: ['temp done'] })
+    const { user } = await makeChannelUser()
+    const conversations = await app.container.make(ConversationService)
+    const temporary = await conversations.createTemporaryConversation({
+      userId: user.id,
+      via: 'dashboard',
+    })
+    const message = await conversations.appendMessage(
+      { userId: user.id, via: 'dashboard' },
+      { conversationId: temporary.id, role: 'user', inputType: 'text', content: 'temp only' }
+    )
+
+    const runService = await app.container.make(AssistantRunService)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId: temporary.id,
+        triggerMessageId: message.id,
+        identity: null,
+      }),
+      'completed'
+    )
+
+    assert.lengthOf(
+      enqueues.filter((call) => call.jobName === 'memory.extract_from_turn'),
+      0
+    )
+  })
+})
