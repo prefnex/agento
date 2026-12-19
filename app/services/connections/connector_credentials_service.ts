@@ -132,9 +132,7 @@ export default class ConnectorCredentialsService {
     const newSecret = nonEmpty(input.clientSecret)
     await db.transaction(async (trx) => {
       const existing = await this.instanceSettings.read(credentialsKey(connectorId), trx)
-      const existingSecrets = existing
-        ? this.decryptSecrets(existing.secretValueEncrypted)
-        : {}
+      const existingSecrets = existing ? this.decryptSecrets(existing.secretValueEncrypted) : {}
       const clientId = newId ?? existingSecrets.clientId ?? null
       const clientSecret = newSecret ?? existingSecrets.clientSecret ?? null
       if (!existing && !clientId && !clientSecret) {
@@ -146,7 +144,14 @@ export default class ConnectorCredentialsService {
         this.encryptSecrets({ clientId, clientSecret }),
         trx
       )
-      await this.recordSaved(actor, connectorId, false, trx, Boolean(clientId), Boolean(clientSecret))
+      await this.recordSaved(
+        actor,
+        connectorId,
+        false,
+        trx,
+        Boolean(clientId),
+        Boolean(clientSecret)
+      )
     })
   }
 
@@ -168,7 +173,9 @@ export default class ConnectorCredentialsService {
         params: {
           connector: connectorId,
           cleared,
-          ...(hasClientId !== undefined ? { hasClientId, hasClientSecret: hasClientSecret ?? false } : {}),
+          ...(hasClientId !== undefined
+            ? { hasClientId, hasClientSecret: hasClientSecret ?? false }
+            : {}),
         },
       },
       trx
@@ -189,7 +196,9 @@ export default class ConnectorCredentialsService {
     await db.transaction(async (trx) => {
       const row = await this.instanceSettings.read(CONNECTORS_ENABLED_SETTING_KEY, trx)
       const existing =
-        row?.value.connectors && typeof row.value.connectors === 'object' && !Array.isArray(row.value.connectors)
+        row?.value.connectors &&
+        typeof row.value.connectors === 'object' &&
+        !Array.isArray(row.value.connectors)
           ? { ...(row.value.connectors as Record<string, unknown>) }
           : {}
       existing[connectorId] = enabled
@@ -265,7 +274,9 @@ export default class ConnectorCredentialsService {
     }
     const parsed = JSON.parse(decrypted) as { clientId?: unknown; clientSecret?: unknown }
     return {
-      ...(typeof parsed.clientId === 'string' && parsed.clientId ? { clientId: parsed.clientId } : {}),
+      ...(typeof parsed.clientId === 'string' && parsed.clientId
+        ? { clientId: parsed.clientId }
+        : {}),
       ...(typeof parsed.clientSecret === 'string' && parsed.clientSecret
         ? { clientSecret: parsed.clientSecret }
         : {}),
@@ -283,7 +294,10 @@ export default class ConnectorCredentialsService {
     if (secrets.clientSecret) {
       payload.clientSecret = secrets.clientSecret
     }
-    return Buffer.from(encryption.encrypt(JSON.stringify(payload), undefined, SECRET_PURPOSE), 'utf8')
+    return Buffer.from(
+      encryption.encrypt(JSON.stringify(payload), undefined, SECRET_PURPOSE),
+      'utf8'
+    )
   }
 }
 
