@@ -135,6 +135,7 @@
       "unknownNotice": "I ran {tool} but couldn't confirm whether it went through. Please check before asking me to retry it — running it twice could repeat the action.",
       "actions": {
         "send_email": "send an email",
+        "scheduled_message": "send a scheduled message",
         "payment": "make a payment"
       }
     }

@@ -21,6 +21,7 @@ export interface ReminderPatch {
   nextFireAt?: DateTime | null
   snoozedUntil?: DateTime | null
   status?: string
+  approvalId?: string | null
 }
 
 /**
@@ -96,6 +97,21 @@ export default class ReminderRepository {
       .limit(limit)
   }
 
+  /**
+   * Every active third-party reminder (K056): the approval-state
+   * sweep cancels rows whose `scheduled_message` approval was
+   * rejected/expired/withdrawn before their fire job runs. Paused
+   * rows (`next_fire_at` null after a failed fire) are included —
+   * their approval state is re-checked here too.
+   */
+  findActiveThirdParty(limit = 500, trx?: TransactionClientContract): Promise<Reminder[]> {
+    return Reminder.query({ client: trx })
+      .where('status', 'active')
+      .where('kind', 'third_party')
+      .orderBy('created_at', 'asc')
+      .limit(limit)
+  }
+
   async update(
     reminderId: string,
     patch: ReminderPatch,
@@ -107,6 +123,7 @@ export default class ReminderRepository {
     if (patch.nextFireAt !== undefined) data.nextFireAt = patch.nextFireAt?.toJSDate() ?? null
     if (patch.snoozedUntil !== undefined) data.snoozedUntil = patch.snoozedUntil?.toJSDate() ?? null
     if (patch.status !== undefined) data.status = patch.status
+    if (patch.approvalId !== undefined) data.approvalId = patch.approvalId
     const [updated] = await Reminder.query({ client: trx }).where('id', reminderId).update(data)
     return updated > 0
   }
@@ -130,6 +147,7 @@ export default class ReminderRepository {
     if (patch.nextFireAt !== undefined) data.nextFireAt = patch.nextFireAt?.toJSDate() ?? null
     if (patch.snoozedUntil !== undefined) data.snoozedUntil = patch.snoozedUntil?.toJSDate() ?? null
     if (patch.status !== undefined) data.status = patch.status
+    if (patch.approvalId !== undefined) data.approvalId = patch.approvalId
     const query = Reminder.query({ client: trx }).where('id', reminderId).where('status', 'active')
     if (expectedNextFireAt) {
       query.where('next_fire_at', expectedNextFireAt.toJSDate())

@@ -237,7 +237,7 @@ export default class ChatsService {
       role: message.role,
       content: message.content,
       createdAt: message.createdAt?.toISO() ?? null,
-      card: await this.resolveCard(userId, message.card),
+      card: await this.resolveCard(userId, message.card, message.id),
     }
   }
 
@@ -248,7 +248,11 @@ export default class ChatsService {
    * `findTaskForUser`. Unknown types stay placeholders — the stored
    * payload beyond type+id is never trusted or rendered.
    */
-  private async resolveCard(userId: string, card: unknown): Promise<ChatCardResource | null> {
+  private async resolveCard(
+    userId: string,
+    card: unknown,
+    messageId?: string
+  ): Promise<ChatCardResource | null> {
     const stub = chatCardStub(card)
     if (!stub) {
       return null
@@ -353,6 +357,55 @@ export default class ChatsService {
         }
         throw error
       }
+    }
+    if (stub.type === 'suggestion') {
+      // K056/SCH-06: the suggestion card resolves from its own
+      // stored draft (validated shape only): status drives the
+      // accept/dismiss buttons, `title` carries the reminder body
+      // or task title, and `id` carries the MESSAGE id the tap
+      // routes act on. A malformed draft stays a placeholder.
+      const record = card as Record<string, unknown>
+      const rawAction = record.action
+      if (
+        messageId &&
+        typeof record === 'object' &&
+        record !== null &&
+        typeof rawAction === 'object' &&
+        rawAction !== null &&
+        !Array.isArray(rawAction)
+      ) {
+        const action = rawAction as Record<string, unknown>
+        const draft = action.draft
+        if (
+          (action.kind === 'reminder' || action.kind === 'task') &&
+          typeof draft === 'object' &&
+          draft !== null &&
+          !Array.isArray(draft)
+        ) {
+          const draftRecord = draft as Record<string, unknown>
+          const title =
+            typeof draftRecord.title === 'string'
+              ? draftRecord.title
+              : typeof draftRecord.body === 'string'
+                ? draftRecord.body
+                : null
+          const recipient =
+            typeof draftRecord.recurrence === 'string'
+              ? await this.recipients.findRecipientById(userId)
+              : null
+          return {
+            ...unresolvedCard(stub),
+            id: messageId,
+            status: typeof record.status === 'string' ? record.status : 'pending',
+            title,
+            recurrenceLabel:
+              typeof draftRecord.recurrence === 'string'
+                ? recurrenceLabel(recipient?.locale ?? 'en', draftRecord.recurrence)
+                : null,
+          }
+        }
+      }
+      return unresolvedCard(stub)
     }
     return unresolvedCard(stub)
   }

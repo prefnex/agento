@@ -282,6 +282,19 @@ export default class ThemeService {
     return preference?.defaultAskLevel === 'always' ? 'always' : 'sensitive'
   }
 
+  /**
+   * SCH-04 suggestion toggle (K056): the in-chat recurrence
+   * suggestion surface exists only while this preference is on.
+   * No preference row reads as the migration default (on).
+   */
+  async reminderSuggestionsEnabled(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId, trx)
+    return preference?.reminderSuggestions !== false
+  }
+
   async saveInstanceTheme(
     actor: Actor,
     input: AdminThemeInput,

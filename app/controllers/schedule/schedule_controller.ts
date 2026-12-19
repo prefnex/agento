@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
 import ReminderService from '#services/schedule/reminder_service'
+import SuggestionService from '#services/schedule/suggestion_service'
 import ScheduleDashboardService from '#services/schedule/schedule_dashboard_service'
 import ReminderTransformer from '#transformers/schedule/reminder_transformer'
 import {
@@ -23,7 +24,8 @@ import {
 export default class ScheduleController {
   constructor(
     private dashboard: ScheduleDashboardService,
-    private reminders: ReminderService
+    private reminders: ReminderService,
+    private suggestions: SuggestionService
   ) {}
 
   async index(ctx: HttpContext) {
@@ -40,15 +42,33 @@ export default class ScheduleController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(createReminderValidator)
-    await this.reminders.createReminder(
-      { userId: user.id, via: 'dashboard' },
-      {
-        body: payload.body,
-        fireAt: payload.fireAt,
-        recurrence: payload.recurrence,
-        conversationId: null,
-      }
-    )
+    if (payload.kind === 'third_party') {
+      // K056/SCH-05: scheduled through the exact-version approval —
+      // the message can only fire after the owner approves it.
+      await this.reminders.createThirdPartyReminder(
+        { userId: user.id, via: 'dashboard' },
+        {
+          recipient: {
+            channel: payload.recipientChannel ?? '',
+            externalId: payload.recipientExternalId ?? '',
+          },
+          body: payload.body,
+          fireAt: payload.fireAt,
+          recurrence: payload.recurrence,
+          conversationId: null,
+        }
+      )
+    } else {
+      await this.reminders.createReminder(
+        { userId: user.id, via: 'dashboard' },
+        {
+          body: payload.body,
+          fireAt: payload.fireAt,
+          recurrence: payload.recurrence,
+          conversationId: null,
+        }
+      )
+    }
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
   }
@@ -61,6 +81,10 @@ export default class ScheduleController {
       body: payload.body,
       fireAt: payload.fireAt,
       recurrence: payload.recurrence,
+      recipient:
+        payload.recipientChannel && payload.recipientExternalId
+          ? { channel: payload.recipientChannel, externalId: payload.recipientExternalId }
+          : undefined,
     })
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
@@ -71,6 +95,24 @@ export default class ScheduleController {
     const user = ctx.auth.getUserOrFail()
     await this.reminders.cancelReminder({ userId: user.id, via: 'dashboard' }, ctx.params.id)
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  /** SCH-06 one-tap accept from the web suggestion card (K056). */
+  async acceptSuggestion(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = ctx.auth.getUserOrFail()
+    await this.suggestions.acceptSuggestion({ userId: user.id, via: 'dashboard' }, ctx.params.id)
+    ctx.session.flash('success', ctx.i18n.t('schedule.suggestion.acceptFlash'))
+    return ctx.response.redirect().back()
+  }
+
+  /** SCH-06 dismiss from the web suggestion card (K056). */
+  async dismissSuggestion(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = ctx.auth.getUserOrFail()
+    await this.suggestions.dismissSuggestion({ userId: user.id, via: 'dashboard' }, ctx.params.id)
+    ctx.session.flash('success', ctx.i18n.t('schedule.suggestion.dismissFlash'))
     return ctx.response.redirect().back()
   }
 

@@ -122,8 +122,22 @@ function validateCard(
   }
   if (card.type.trim() === 'suggestion') {
     // SCH-06 suggestion stub: `{ type: 'suggestion', action }`, id optional.
-    if (typeof card.action !== 'string' || card.action.trim().length === 0) {
+    // K056: the live shape is `{ action: { kind, draft }, status }` —
+    // the accept path re-validates the draft before creating
+    // anything; the legacy string action stays a readable stub.
+    if (isPlainRecord(card.action)) {
+      const kind = card.action.kind
+      if (kind !== 'reminder' && kind !== 'task') {
+        throw new InvalidMessageException('card.action.kind must be reminder or task.')
+      }
+      if (!isPlainRecord(card.action.draft)) {
+        throw new InvalidMessageException('card.action.draft must be a record.')
+      }
+    } else if (typeof card.action !== 'string' || card.action.trim().length === 0) {
       throw new InvalidMessageException('card.action must be a non-empty string.')
+    }
+    if (card.status !== undefined && card.status !== null && typeof card.status !== 'string') {
+      throw new InvalidMessageException('card.status must be a string when present.')
     }
     if (
       card.id !== undefined &&
@@ -273,6 +287,38 @@ export default class ConversationService {
    */
   async findMessageForUser(userId: string, messageId: string): Promise<Message | null> {
     return this.messages.findByIdForUser(userId, messageId)
+  }
+
+  /**
+   * K056 SCH-06: replaces one own message's card stub in place
+   * (suggestion accept/dismiss stamps) — the schedule module
+   * reaches message rows only via this service (ARC-31).
+   */
+  async updateMessageCard(
+    userId: string,
+    messageId: string,
+    card: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (trx) {
+      return this.messages.updateCard(userId, messageId, card, trx)
+    }
+    return db.transaction(async (client) =>
+      this.messages.updateCard(userId, messageId, card, client)
+    )
+  }
+
+  /**
+   * K056 SCH-06: recent suggestion-card messages of one own
+   * conversation (the per-conversation dismissal memory).
+   */
+  async findSuggestionCardsForConversation(
+    userId: string,
+    conversationId: string,
+    limit = 50,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    return this.messages.findSuggestionCardsForConversation(userId, conversationId, limit, trx)
   }
 
   /**

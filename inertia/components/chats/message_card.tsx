@@ -300,6 +300,68 @@ export default function MessageCard({ card }: { card: ChatCard }) {
     )
   }
 
+  if (
+    card.type === 'suggestion' &&
+    card.id &&
+    (card.status === 'pending' || card.status === 'accepted' || card.status === 'dismissed')
+  ) {
+    // K056/SCH-06: live-resolved from the stored draft — `id` is the
+    // message id the accept/dismiss routes act on; the buttons
+    // render only while the suggestion still awaits a decision.
+    return (
+      <div
+        data-slot="chat-card"
+        data-card-type="suggestion"
+        className="mt-3 flex flex-col gap-1.5 rounded-lg border border-border bg-background/60 px-3 py-2"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Bell aria-hidden="true" className="size-4 shrink-0" />
+          <span className="font-medium">{t('conversations.chats.card.suggestion')}</span>
+          {card.recurrenceLabel ? <span>{card.recurrenceLabel}</span> : null}
+          {card.status === 'accepted' ? (
+            <Badge variant="neutral">{t('conversations.chats.card.suggestionAccepted')}</Badge>
+          ) : null}
+          {card.status === 'dismissed' ? (
+            <Badge variant="neutral">{t('conversations.chats.card.suggestionDismissed')}</Badge>
+          ) : null}
+        </div>
+        {card.title ? (
+          <p dir="auto" className="break-words">
+            {card.title}
+          </p>
+        ) : null}
+        {card.status === 'pending' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Form
+              route="schedule.suggestions.accept"
+              routeParams={{ id: card.id }}
+              method="post"
+              options={{ preserveScroll: true }}
+            >
+              {({ processing }) => (
+                <Button type="submit" size="sm" disabled={processing}>
+                  {t('conversations.chats.card.suggestionAccept')}
+                </Button>
+              )}
+            </Form>
+            <Form
+              route="schedule.suggestions.dismiss"
+              routeParams={{ id: card.id }}
+              method="post"
+              options={{ preserveScroll: true }}
+            >
+              {({ processing }) => (
+                <Button type="submit" size="sm" variant="ghost" disabled={processing}>
+                  {t('conversations.chats.card.suggestionDismiss')}
+                </Button>
+              )}
+            </Form>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div
       data-slot="chat-card"

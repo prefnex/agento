@@ -11,7 +11,16 @@
     "time": "الوقت",
     "weekday": "يوم الأسبوع",
     "modeOneShot": "مرة واحدة",
-    "modeRecurring": "متكرر"
+    "modeRecurring": "متكرر",
+    "kind": "لمين؟",
+    "recipientChannel": "قناة المستلم",
+    "recipientChannelPlaceholder": "telegram",
+    "recipientExternalId": "معرّف المستلم",
+    "recipientExternalIdPlaceholder": "معرّف الهوية المرتبطة على القناة دي"
+  },
+  "kind": {
+    "self": "ليّا",
+    "third_party": "رسالة مجدولة"
   },
   "presets": {
     "label": "نموذج جاهز",
@@ -83,5 +92,24 @@
     "snoozed": "اتأجل ساعة.",
     "cancelled": "اتلغى التذكير.",
     "notAvailable": "التذكير ده مش متاح دلوقتي."
+  },
+  "thirdParty": {
+    "taskTitle": "رسالة مجدولة",
+    "refusedNotice": "الرسالة المجدولة دي ما تبعتتش: موافقتها مبقتش سارية (اترفضت أو انتهت أو اتعدّلت). ما تبعتش حاجة.",
+    "failedNotice": "الرسالة المجدولة دي ما قدرتش توصل للمستلم. ما تبعتش حاجة — عدّلها بمستلم متاح وحاول تاني.",
+    "approvalNote": "الرسايل المجدولة بتطلب موافقتك على المستلم والنص والميعاد بالظبط قبل ما تُبعت."
+  },
+  "suggestion": {
+    "text": "أعمل ده كل مرة؟ {recurrence} — اضغط عشان أظبطه.",
+    "taskText": "أعمل ده مهمة؟ «{title}»",
+    "acceptedReminder": "تمام — اتجدول.",
+    "acceptedTask": "تمام — المهمة اتعملت.",
+    "accept": "أيوه، ظبطه",
+    "dismiss": "لا، شكراً",
+    "acceptFlash": "الاقتراح اتطبق.",
+    "dismissFlash": "الاقتراح اتقفل.",
+    "callbackAccepted": "تمام — اتجدول.",
+    "callbackDismissed": "تمام، مفيش اقتراح.",
+    "callbackNotAvailable": "الاقتراح ده مش متاح دلوقتي."
   }
 }

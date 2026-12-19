@@ -37,6 +37,11 @@
       "forgetConversation": "انسى الدردشة دي",
       "forgetApplied": "اتنسيت",
       "forgetMore": "…و{count} كمان",
+      "suggestion": "اقتراح",
+      "suggestionAccept": "أيوه، ظبطه",
+      "suggestionDismiss": "لا، شكراً",
+      "suggestionAccepted": "اتظبط",
+      "suggestionDismissed": "اتقفل",
       "forgetViewAll": "شوف القايمة كلها"
     },
     "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",

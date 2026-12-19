@@ -71,6 +71,9 @@ export const REFUSED_APPROVAL_ACTION_TYPES: Record<string, true> = {
  * changes): every occurrence needs its own explicit approval.
  */
 export const NON_PREAPPROVABLE_ACTION_TYPES: Record<string, true> = {
+  // K056/SCH-05: every scheduled third-party send is approved
+  // exactly, at schedule time — never pre-approved as a series.
+  scheduled_message: true,
   financial_commitment: true,
   legal_commitment: true,
   subscription: true,

@@ -73,6 +73,10 @@ export interface ApiDefinition {
       cancel: typeof routes['schedule.reminders.cancel']
       snooze: typeof routes['schedule.reminders.snooze']
     }
+    suggestions: {
+      accept: typeof routes['schedule.suggestions.accept']
+      dismiss: typeof routes['schedule.suggestions.dismiss']
+    }
   }
   memory: {
     index: typeof routes['memory.index']

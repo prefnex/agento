@@ -181,6 +181,19 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/schedule/suggestions/:id/accept', [controllers.schedule.Schedule, 'acceptSuggestion'])
+      .as('schedule.suggestions.accept')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/suggestions/:id/dismiss', [
+        controllers.schedule.Schedule,
+        'dismissSuggestion',
+      ])
+      .as('schedule.suggestions.dismiss')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/memory', [controllers.memory.Memory, 'index'])
       .as('memory.index')
       .use(middleware.requireTerms())

@@ -13,6 +13,9 @@ export interface ReminderResource {
   snoozedUntil: string | null
   /** The instant it actually fires next (snooze wins), ISO or null. */
   effectiveFireAt: string | null
+  /** K056 third-party rows: the approved recipient snapshot (null for self). */
+  recipientChannel: string | null
+  recipientExternalId: string | null
   channel: string
   conversationId: string | null
   createdAt: string | null
