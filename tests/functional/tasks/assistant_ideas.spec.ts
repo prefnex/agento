@@ -18,7 +18,10 @@ import AiGateway, {
 import ConversationService from '#services/conversations/conversation_service'
 import GoalService from '#services/tasks/goal_service'
 import TaskPlanningService from '#services/tasks/task_planning_service'
-import AssistantIdeasService, { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
+import AssistantIdeasService, {
+  ideaDedupeHash,
+  ideasRefreshJobId,
+} from '#services/tasks/assistant_ideas_service'
 import AssistantIdeaRepository from '#repositories/tasks/assistant_idea_repository'
 import MemoryService from '#services/memory/memory_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
@@ -27,6 +30,7 @@ import UserRecipientService from '#services/account/user_recipient_service'
 import DeviceService from '#services/account/device_service'
 import IdeaNotFoundException from '#exceptions/tasks/idea_not_found_exception'
 import InvalidIdeaRequestException from '#exceptions/tasks/invalid_idea_request_exception'
+import InvalidTaskPlanException from '#exceptions/tasks/invalid_task_plan_exception'
 import IdeasRefreshRateLimitedException from '#exceptions/tasks/ideas_refresh_rate_limited_exception'
 import type { Actor } from '#services/actor'
 
@@ -92,6 +96,7 @@ async function makeIdeasService(gateway: FakeGateway): Promise<AssistantIdeasSer
   )
   return new AssistantIdeasService(
     gateway,
+    registry,
     new AssistantIdeaRepository(),
     await app.container.make(GoalService),
     planning,
@@ -252,6 +257,71 @@ test.group('Assistant ideas generation (K054)', (group) => {
     assert.lengthOf(await ideas.listOpenForUser(user.id), 0)
   })
 
+  test('double start creates exactly one task; the loser creates nothing (K054-R2)', async ({
+    assert,
+  }) => {
+    const user = await createUser('ideas-r2-double@test.local')
+    const gateway = new FakeGateway()
+    gateway.replies.push(ideasReply([taskIdea('Claim me once')]))
+    const ideas = await makeIdeasService(gateway)
+    const { created } = await ideas.generateForUser(user.id)
+
+    await ideas.startIdea(actorFor(user), created[0].id)
+    await assert.rejects(
+      () => ideas.startIdea(actorFor(user), created[0].id),
+      InvalidIdeaRequestException
+    )
+    assert.lengthOf(await Task.query().where('user_id', user.id), 1)
+  })
+
+  test('pre-claimed idea refuses start and creates zero tasks (K054-R2)', async ({ assert }) => {
+    const user = await createUser('ideas-r2-preclaimed@test.local')
+    const gateway = new FakeGateway()
+    gateway.replies.push(ideasReply([taskIdea('Already claimed elsewhere')]))
+    const ideas = await makeIdeasService(gateway)
+    const { created } = await ideas.generateForUser(user.id)
+
+    // Simulate the racing winner: claim lands first, links still null.
+    const row = await AssistantIdea.findOrFail(created[0].id)
+    row.merge({ status: 'started' })
+    await row.save()
+
+    await assert.rejects(
+      () => ideas.startIdea(actorFor(user), created[0].id),
+      InvalidIdeaRequestException
+    )
+    assert.lengthOf(await Task.query().where('user_id', user.id), 0)
+  })
+
+  test('creation failure reverts the claim to its prior status (K054-R2)', async ({ assert }) => {
+    const user = await createUser('ideas-r2-revert@test.local')
+    const idea = await AssistantIdea.create({
+      userId: user.id,
+      category: 'work',
+      title: 'Ghost tool idea',
+      body: 'Stored directly to bypass generation-time checks.',
+      proposedAction: {
+        kind: 'task',
+        draft: {
+          steps: [{ kind: 'tool', toolName: 'ghost_tool', title: 'Boo' }],
+        },
+      },
+      status: 'suggested',
+      snoozedUntil: null,
+      startedTaskId: null,
+      startedGoalId: null,
+      dedupeHash: ideaDedupeHash('Ghost tool idea', 'task'),
+      expiresAt: DateTime.now().plus({ days: 14 }),
+    })
+    const ideas = await makeIdeasService(new FakeGateway())
+
+    await assert.rejects(() => ideas.startIdea(actorFor(user), idea.id), InvalidTaskPlanException)
+    const fresh = await AssistantIdea.findOrFail(idea.id)
+    assert.equal(fresh.status, 'suggested')
+    assert.isNull(fresh.startedTaskId)
+    assert.lengthOf(await Task.query().where('user_id', user.id), 0)
+  })
+
   test('email-send draft still requires approval: task parks waiting_input, nothing sends (P012 AC10)', async ({
     assert,
   }) => {
@@ -376,6 +446,78 @@ test.group('Assistant ideas generation (K054)', (group) => {
     )
   })
 
+  test('generation rejects drafts K052 would refuse: unknown tool, hallucinated goalId, bad reportEvery (K054-R1)', async ({
+    assert,
+  }) => {
+    const user = await createUser('ideas-r1@test.local')
+    const goals = await app.container.make(GoalService)
+    const realGoal = await goals.createGoal(actorFor(user), {
+      categoryKey: 'health',
+      title: 'Run a 10k',
+    })
+    const gateway = new FakeGateway()
+    gateway.replies.push(
+      ideasReply([
+        {
+          category: 'work',
+          title: 'Unknown tool idea',
+          body: 'Uses a tool that does not exist.',
+          action: {
+            kind: 'task',
+            draft: {
+              steps: [{ kind: 'tool', toolName: 'launch_missiles', title: 'Launch' }],
+            },
+          },
+        },
+        {
+          category: 'health',
+          title: 'Hallucinated goal idea',
+          body: 'Links a goal that is not in the bundle.',
+          action: {
+            kind: 'task',
+            draft: {
+              goalId: '11111111-1111-7111-8111-111111111199',
+              steps: [{ kind: 'model', title: 'Plan around it' }],
+            },
+          },
+        },
+        {
+          category: 'health',
+          title: 'Weekly interval goal',
+          body: 'Interval the goal service refuses.',
+          action: {
+            kind: 'goal',
+            draft: { title: 'Meditate', categoryKey: 'health', reportEvery: 'weekly' },
+          },
+        },
+        {
+          category: 'work',
+          title: 'Grounded valid idea',
+          body: 'Known tool, real goal.',
+          action: {
+            kind: 'task',
+            draft: {
+              goalId: realGoal.id,
+              steps: [{ kind: 'tool', toolName: 'read_inbox', title: 'Read the inbox' }],
+            },
+          },
+        },
+      ])
+    )
+    const ideas = await makeIdeasService(gateway)
+
+    const result = await ideas.generateForUser(user.id)
+    assert.lengthOf(result.created, 1)
+    assert.equal(result.created[0].title, 'Grounded valid idea')
+    assert.equal(result.rejected, 3)
+
+    // The bundle grounded the valid choices: goal ids + tool names.
+    const bundleText = JSON.stringify(gateway.inputs[0].messages)
+    assert.include(bundleText, realGoal.id)
+    assert.include(bundleText, 'read_inbox')
+    assert.include(bundleText, 'send_email')
+  })
+
   test('at most three ideas per run; reminder/connect and invalid candidates rejected', async ({
     assert,
   }) => {
@@ -462,6 +604,47 @@ test.group('Assistant ideas generation (K054)', (group) => {
       for (const job of await myQueuedJobs().catch(() => [] as QueuedJobLike[])) {
         await job.remove().catch(() => {})
       }
+    }
+  })
+
+  test('refresh dedupes by deterministic per-hour job id; enqueue failure consumes no cap (K054-R4)', async ({
+    assert,
+  }) => {
+    const user = await createUser('ideas-r4@test.local')
+    const ideas = await makeIdeasService(new FakeGateway())
+    const queue = await app.container.make('queue')
+    const background = queue.getQueue('background')
+    const originalEnqueue = queue.enqueue.bind(queue)
+
+    try {
+      // Enqueue failure: nothing recorded, cap untouched.
+      queue.enqueue = async () => {
+        throw new Error('redis down')
+      }
+      await assert.rejects(() => ideas.requestRefresh(actorFor(user)))
+      queue.enqueue = originalEnqueue
+      assert.lengthOf(
+        await ActivityLog.query()
+          .where('user_id', user.id)
+          .where('action', 'idea.refresh_requested'),
+        0
+      )
+
+      // Two refreshes in the same hour: one deterministic job.
+      await ideas.requestRefresh(actorFor(user))
+      const job = await background.getJob(ideasRefreshJobId(user.id))
+      assert.isNotNull(job)
+      await assert.rejects(
+        () => ideas.requestRefresh(actorFor(user)),
+        IdeasRefreshRateLimitedException
+      )
+      const queued = await background.getJobs(['waiting', 'delayed', 'prioritized'])
+      const mine = queued.filter((candidate) => candidate.id === ideasRefreshJobId(user.id))
+      assert.lengthOf(mine, 1)
+    } finally {
+      queue.enqueue = originalEnqueue
+      const job = await background.getJob(ideasRefreshJobId(user.id)).catch(() => null)
+      await job?.remove().catch(() => {})
     }
   })
 
@@ -562,6 +745,61 @@ test.group('Assistant ideas dashboard (K054)', (group) => {
     assert.isNotNull(startedRow.startedTaskId)
     const task = await Task.findOrFail(startedRow.startedTaskId!)
     assert.equal(task.title, 'Stretch every morning')
+  })
+
+  test('expired idea start redirects back (typed refusal, no error page); snoozing a started idea likewise (K054-R3)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('ideas-r3@test.local')
+    const session = await authSessionFor(user)
+
+    const expired = await AssistantIdea.create({
+      userId: user.id,
+      category: 'work',
+      title: 'Stale idea',
+      body: 'Too late.',
+      proposedAction: { kind: 'task', draft: { steps: [{ kind: 'model', title: 'Step' }] } },
+      status: 'suggested',
+      snoozedUntil: null,
+      startedTaskId: null,
+      startedGoalId: null,
+      dedupeHash: ideaDedupeHash('Stale idea', 'task'),
+      expiresAt: DateTime.now().minus({ days: 1 }),
+    })
+    const startResponse = await client
+      .post(`/tasks/ideas/${expired.id}/start`)
+      .withSession(session)
+      .withCsrfToken()
+      .redirects(0)
+    startResponse.assertStatus(302)
+    const expiredRow = await AssistantIdea.findOrFail(expired.id)
+    assert.equal(expiredRow.status, 'expired')
+    assert.lengthOf(await Task.query().where('user_id', user.id), 0)
+
+    const started = await AssistantIdea.create({
+      userId: user.id,
+      category: 'work',
+      title: 'Handled idea',
+      body: 'Already started.',
+      proposedAction: { kind: 'task', draft: { steps: [{ kind: 'model', title: 'Step' }] } },
+      status: 'started',
+      snoozedUntil: null,
+      startedTaskId: null,
+      startedGoalId: null,
+      dedupeHash: ideaDedupeHash('Handled idea', 'task'),
+      expiresAt: DateTime.now().plus({ days: 14 }),
+    })
+    const snoozeResponse = await client
+      .post(`/tasks/ideas/${started.id}/snooze`)
+      .withSession(session)
+      .form({ choice: 'week' })
+      .withCsrfToken()
+      .redirects(0)
+    snoozeResponse.assertStatus(302)
+    const startedRow = await AssistantIdea.findOrFail(started.id)
+    assert.equal(startedRow.status, 'started')
+    assert.isNull(startedRow.snoozedUntil)
   })
 
   test('foreign idea start over HTTP 404s', async ({ assert, client }) => {

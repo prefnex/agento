@@ -142,12 +142,38 @@ export default class AssistantIdeaRepository {
     ideaId: string,
     fromStatuses: readonly AssistantIdeaStatus[],
     patch: IdeaPatch,
+    trx: TransactionClientContract,
+    options?: { requireStartedLinksNull?: boolean }
+  ): Promise<AssistantIdea | null> {
+    const query = AssistantIdea.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', ideaId)
+      .whereIn('status', [...fromStatuses])
+    if (options?.requireStartedLinksNull) {
+      query.whereNull('started_task_id').whereNull('started_goal_id')
+    }
+    const [updated] = await query.update(patch)
+    if (updated === 0) {
+      return null
+    }
+    return this.findByIdForUser(userId, ideaId, trx)
+  }
+
+  /**
+   * Writes the started links on a row the caller already claimed
+   * as `started` (K054-R2 claim-first start): conditional on the
+   * claimed state so a racing revert cannot be overwritten.
+   */
+  async setStartedLinks(
+    userId: string,
+    ideaId: string,
+    patch: { startedTaskId?: string | null; startedGoalId?: string | null },
     trx: TransactionClientContract
   ): Promise<AssistantIdea | null> {
     const [updated] = await AssistantIdea.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where('id', ideaId)
-      .whereIn('status', [...fromStatuses])
+      .where('status', 'started')
       .update(patch)
     if (updated === 0) {
       return null

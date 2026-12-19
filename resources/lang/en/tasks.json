@@ -104,6 +104,7 @@
     "dismissed": "Dismissed.",
     "snoozed": "Snoozed.",
     "refreshQueued": "Looking for new ideas…",
-    "refreshRateLimited": "Ideas can be refreshed at most once an hour."
+    "refreshRateLimited": "Ideas can be refreshed at most once an hour.",
+    "unavailable": "This idea can no longer be started."
   }
 }

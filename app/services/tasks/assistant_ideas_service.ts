@@ -5,7 +5,9 @@ import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import AiGateway from '#contracts/ai_gateway'
+import AssistantToolRegistry from '#agent/tools/registry'
 import type AssistantIdea from '#models/assistant_idea'
+import type { AssistantIdeaStatus } from '#models/assistant_idea'
 import AssistantIdeaRepository from '#repositories/tasks/assistant_idea_repository'
 import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -20,6 +22,19 @@ import InvalidIdeaRequestException from '#exceptions/tasks/invalid_idea_request_
 import IdeasRefreshRateLimitedException from '#exceptions/tasks/ideas_refresh_rate_limited_exception'
 /** BullMQ name of the per-user generation job (defined in `app/jobs/tasks/`). */
 export const GENERATE_IDEAS_JOB_NAME = 'ideas.generate_for_user'
+
+/**
+ * Deterministic BullMQ job id for one user's manual refresh in one
+ * clock hour (K054-R4): concurrent refresh POSTs in the same hour
+ * dedupe to a single queued job instead of stacking runs. The
+ * bucket is hyphenated rather than colon-separated because the
+ * queue sanitizer drops custom ids whose colon-separated parts are
+ * not exactly three (`sanitizeBullJobId`).
+ */
+export function ideasRefreshJobId(userId: string, now: DateTime = DateTime.now()): string {
+  const bucket = Math.floor(now.toMillis() / 3_600_000)
+  return `ideas:refresh:${userId}-${bucket}`
+}
 
 /** Action kinds the generator may propose today (K054 seam). */
 export const GENERATABLE_IDEA_KINDS = ['task', 'goal'] as const
@@ -44,6 +59,10 @@ export const MAX_IDEA_BODY_LENGTH = 2000
 export const REFRESH_CAP_HOURS = 1
 /** Default expiry window when the instance setting is absent (K054). */
 export const DEFAULT_IDEAS_EXPIRY_DAYS = 14
+
+/** Goal report interval pattern, verbatim from `GoalService` (K054-R1): generation rejects drafts the goal service would refuse. */
+export const REPORT_EVERY_PATTERN =
+  /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?|months?|years?)$/i
 
 const STEP_KINDS = ['model', 'tool', 'input', 'approval'] as const
 const MEMORY_TYPES = ['commitment', 'preference', 'fact', 'person'] as const
@@ -119,7 +138,12 @@ export function ideaDedupeHash(title: string, kind: string): Buffer {
     .digest()
 }
 
-function parseStep(value: unknown, index: number, total: number): PlannerStepInput | null {
+function parseStep(
+  value: unknown,
+  index: number,
+  total: number,
+  toolNames?: ReadonlySet<string>
+): PlannerStepInput | null {
   if (!isRecord(value)) {
     return null
   }
@@ -136,6 +160,11 @@ function parseStep(value: unknown, index: number, total: number): PlannerStepInp
     return null
   }
   if (kind === 'tool' && !toolName) {
+    return null
+  }
+  // K054-R1: at generation time every named tool must exist in the
+  // registry — the same check `TaskPlanningService` runs at plan time.
+  if (toolName !== undefined && toolNames !== undefined && !toolNames.has(toolName)) {
     return null
   }
   let input: Record<string, unknown> | null | undefined
@@ -173,7 +202,7 @@ function parseStep(value: unknown, index: number, total: number): PlannerStepInp
   }
 }
 
-function parseTaskDraft(value: unknown): TaskDraft | null {
+function parseTaskDraft(value: unknown, toolNames?: ReadonlySet<string>): TaskDraft | null {
   if (!isRecord(value) || !Array.isArray(value.steps) || value.steps.length === 0) {
     return null
   }
@@ -181,7 +210,7 @@ function parseTaskDraft(value: unknown): TaskDraft | null {
   if (rawSteps.length > 25) {
     return null
   }
-  const steps = rawSteps.map((step, index) => parseStep(step, index, rawSteps.length))
+  const steps = rawSteps.map((step, index) => parseStep(step, index, rawSteps.length, toolNames))
   if (steps.some((step) => step === null)) {
     return null
   }
@@ -249,6 +278,11 @@ function parseGoalDraft(value: unknown): GoalDraft | null {
   if (!categoryKey && !categoryId) {
     return null
   }
+  // K054-R1: mirror `GoalService`'s enforced interval pattern so a
+  // draft the goal service would refuse never reaches storage.
+  if (reportEvery !== undefined && !REPORT_EVERY_PATTERN.test(reportEvery)) {
+    return null
+  }
   return {
     ...(title !== undefined ? { title } : {}),
     ...(categoryKey !== undefined ? { categoryKey } : {}),
@@ -257,15 +291,28 @@ function parseGoalDraft(value: unknown): GoalDraft | null {
   }
 }
 
+/** Grounding context a candidate must validate against (K054-R1). */
+export interface IdeaCandidateContext {
+  enabledCategories: ReadonlyArray<{ id: string; key: string }>
+  /** Tool names registered in the assistant tool registry right now. */
+  toolNames: ReadonlySet<string>
+  /** Ids of the active goals included in the generation bundle. */
+  goalIds: ReadonlySet<string>
+}
+
 /**
- * Validates one model-emitted candidate against the §6 shape.
+ * Validates one model-emitted candidate against the §6 shape AND
+ * the grounding context: named tools must be registered, a task
+ * draft's `goalId` must be one of the bundle goals, and a goal
+ * draft's category/interval must be ones `GoalService` accepts —
+ * generation never stores a draft the K052 services would refuse.
  * `reminder`/`connect` kinds are rejected at generation: reminder
  * proposals are enabled only once K055 wires the start dispatcher,
  * and `connect` only when a connector catalog exists (R38 seam).
  */
 export function parseIdeaCandidate(
   value: unknown,
-  enabledCategories: ReadonlyArray<{ id: string; key: string }>
+  context: IdeaCandidateContext
 ): ValidIdeaCandidate | null {
   if (!isRecord(value)) {
     return null
@@ -278,8 +325,11 @@ export function parseIdeaCandidate(
   }
   const kind = value.action.kind
   if (kind === 'task') {
-    const draft = parseTaskDraft(value.action.draft)
+    const draft = parseTaskDraft(value.action.draft, context.toolNames)
     if (!draft) {
+      return null
+    }
+    if (draft.goalId !== undefined && draft.goalId !== null && !context.goalIds.has(draft.goalId)) {
       return null
     }
     return { category, title, body, kind, draft }
@@ -291,9 +341,9 @@ export function parseIdeaCandidate(
     }
     const resolvable =
       (draft.categoryKey !== undefined &&
-        enabledCategories.some((categoryRow) => categoryRow.key === draft.categoryKey)) ||
+        context.enabledCategories.some((categoryRow) => categoryRow.key === draft.categoryKey)) ||
       (draft.categoryId !== undefined &&
-        enabledCategories.some((categoryRow) => categoryRow.id === draft.categoryId))
+        context.enabledCategories.some((categoryRow) => categoryRow.id === draft.categoryId))
     if (!resolvable) {
       return null
     }
@@ -324,7 +374,7 @@ const GENERATION_INSTRUCTIONS: Record<string, string> = {
   en: [
     'You suggest at most 3 concrete things the assistant can do for this user, grounded only in the context provided.',
     'Reply with JSON only: {"ideas":[{"category":"<short slug>","title":"<short>","body":"<one or two sentences>","action":{"kind":"task"|"goal","draft":{...}}}]}.',
-    'For kind "task", draft is {"title":"...","steps":[{"kind":"model"|"tool"|"input"|"approval","title":"...","toolName":"... (only for tool steps)","input":{...}}], optional "requiresReview", "assumptions"}.',
+    'For kind "task", draft is {"title":"...","goalId":"<one of the goal ids in the context, optional>","steps":[{"kind":"model"|"tool"|"input"|"approval","title":"...","toolName":"<one of the toolNames in the context, only for tool steps>","input":{...}}], optional "requiresReview", "assumptions"}. Never invent tool names or goal ids that are not in the context.',
     'For kind "goal", draft is {"title":"...","categoryKey":"<one of the enabled category keys>","reportEvery":"7 days"}.',
     'Never propose anything listed under alreadyResolvedTitles, and never repeat the open ideas. Saying nothing ({"ideas":[]}) is a valid and often correct answer when nothing is grounded.',
     'Write title and body in the user locale given in the context. Never invent facts that are not in the context.',
@@ -332,7 +382,7 @@ const GENERATION_INSTRUCTIONS: Record<string, string> = {
   ar: [
     'اقترح على المستخدم ٣ حاجات كحد أقصى المساعد يقدر يعملها له، مبنية بس على السياق المقدم.',
     'رد بـJSON بس: {"ideas":[{"category":"<كلمة قصيرة>","title":"<عنوان قصير>","body":"<جملة أو جملتان>","action":{"kind":"task"|"goal","draft":{...}}}]}.',
-    'لو النوع "task"، الـdraft فيه {"title":"...","steps":[{"kind":"model"|"tool"|"input"|"approval","title":"...","toolName":"... (لخطوات الأدوات بس)","input":{...}}]} واختياري "requiresReview" و"assumptions".',
+    'لو النوع "task"، الـdraft فيه {"title":"...","goalId":"<واحدة من معرّفات الأهداف في السياق، اختياري>","steps":[{"kind":"model"|"tool"|"input"|"approval","title":"...","toolName":"<واحدة من أسماء الأدوات في السياق، لخطوات الأدوات بس>","input":{...}}]} واختياري "requiresReview" و"assumptions". متخترعش أسماء أدوات ولا معرّفات أهداف مش موجودة في السياق.',
     'لو النوع "goal"، الـdraft فيه {"title":"...","categoryKey":"<واحدة من مفاتيح التصنيفات المتاحة>","reportEvery":"7 days"}.',
     'اوع تقترح حاجة موجودة في alreadyResolvedTitles، ولا تكرر الأفكار المفتوحة. لو مفيش حاجة مبنية على السياق، رد {"ideas":[]} وده صح تمامًا.',
     'اكتب العنوان والجسم بلغة المستخدم الموجودة في السياق. متخترعش حقائق مش موجودة في السياق.',
@@ -353,6 +403,7 @@ const GENERATION_INSTRUCTIONS: Record<string, string> = {
 export default class AssistantIdeasService {
   constructor(
     private gateway: AiGateway,
+    private toolRegistry: AssistantToolRegistry,
     private ideas: AssistantIdeaRepository,
     private goals: GoalService,
     private planning: TaskPlanningService,
@@ -443,16 +494,22 @@ export default class AssistantIdeasService {
     }
 
     const openIdeas = await this.ideas.listOpenForUser(userId, now)
+    // K054-R1: the bundle carries goal ids (groundable `goalId`
+    // links) and the registered tool names; candidates validate
+    // against exactly these sets below.
+    const bundleGoals = allGoals
+      .filter((goal) => goal.status === 'active')
+      .slice(0, MAX_BUNDLE_GOALS)
+    const toolNames = this.toolRegistry.list().map((tool) => tool.name)
     const bundle = {
       locale,
-      goals: allGoals
-        .filter((goal) => goal.status === 'active')
-        .slice(0, MAX_BUNDLE_GOALS)
-        .map((goal) => ({
-          title: goal.title,
-          progressPercent: goal.progressPercent,
-          nextReportAt: goal.nextReportAt?.toISO() ?? null,
-        })),
+      goals: bundleGoals.map((goal) => ({
+        id: goal.id,
+        title: goal.title,
+        progressPercent: goal.progressPercent,
+        nextReportAt: goal.nextReportAt?.toISO() ?? null,
+      })),
+      toolNames,
       recentTasks: recentTasks.slice(0, MAX_BUNDLE_TASKS).map((task) => ({
         title: task.title,
         status: task.status,
@@ -495,7 +552,11 @@ export default class AssistantIdeasService {
         rejected += 1
         continue
       }
-      const candidate = parseIdeaCandidate(raw, enabledCategories)
+      const candidate = parseIdeaCandidate(raw, {
+        enabledCategories,
+        toolNames: new Set(toolNames),
+        goalIds: new Set(bundleGoals.map((goal) => goal.id)),
+      })
       if (!candidate) {
         rejected += 1
         continue
@@ -557,6 +618,21 @@ export default class AssistantIdeasService {
     if (await this.activity.hasRecentEntry(actor.userId, 'idea.refresh_requested', since)) {
       throw new IdeasRefreshRateLimitedException()
     }
+    // Enqueue FIRST (K054-R4): the per-hour deterministic job id
+    // dedupes concurrent POSTs in BullMQ, and a failed enqueue
+    // never consumes the user's hourly cap — the activity entry
+    // that enforces the cap is appended only after success.
+    const queue = await app.container.make('queue')
+    await queue.enqueue(
+      GENERATE_IDEAS_JOB_NAME,
+      { userId: actor.userId },
+      {
+        jobId: ideasRefreshJobId(actor.userId),
+        attempts: 2,
+        backoff: { type: 'exponential', delay: 1000 },
+        removeOnComplete: true,
+      }
+    )
     await db.transaction(async (trx) => {
       await this.activity.append(
         actor,
@@ -569,17 +645,6 @@ export default class AssistantIdeasService {
         trx
       )
     })
-    const queue = await app.container.make('queue')
-    await queue.enqueue(
-      GENERATE_IDEAS_JOB_NAME,
-      { userId: actor.userId },
-      {
-        jobId: `ideas-refresh-${actor.userId}-${Date.now()}`,
-        attempts: 2,
-        backoff: { type: 'exponential', delay: 1000 },
-        removeOnComplete: true,
-      }
-    )
   }
 
   /**
@@ -661,12 +726,17 @@ export default class AssistantIdeasService {
   }
 
   /**
-   * Start an idea (K054, TSK-13): `task` drafts go through K052
+   * Start an idea (K054, TSK-13; K054-R2 claim-first): the idea
+   * is conditionally claimed `started` (and its started links
+   * still null) BEFORE the K052 creation call, so racing taps
+   * resolve to exactly one winner that creates work — the loser
+   * refuses without creating anything. On creation failure the
+   * claim reverts to the prior status (restoring any snooze) and
+   * the original error rethrows. `task` drafts go through K052
    * `TaskPlanningService` (plan-review rules apply when a step is
-   * sensitive or long), `goal` drafts through `GoalService`.
+   * sensitive or long), `goal` drafts through `GoalService`;
    * `reminder` (K055) and `connect` (R38) kinds refuse here until
-   * their dispatchers land. The idea links back to what it started
-   * and leaves the open list; the suggestion tap itself never
+   * their dispatchers land. The suggestion tap itself never
    * executes anything.
    */
   async startIdea(actor: Actor, ideaId: string): Promise<AssistantIdea> {
@@ -693,58 +763,101 @@ export default class AssistantIdeasService {
     }
     const kind = action.kind
 
+    // Parse (and, for tasks, provision the main conversation)
+    // before the claim: refusals here leave the idea untouched.
+    let createWork: () => Promise<{ startedTaskId?: string; startedGoalId?: string }>
     if (kind === 'task') {
       const draft = parseTaskDraft(action.draft)
       if (!draft) {
         throw new InvalidIdeaRequestException('This idea draft is invalid.')
       }
       const conversation = await this.conversations.getOrProvisionMain(actor.userId)
-      const planned = await this.planning.planTask(actor, {
-        title: draft.title ?? idea.title,
-        goalId: draft.goalId ?? null,
-        conversationId: conversation.id,
-        steps: draft.steps,
-        requiresReview: draft.requiresReview,
-        estimatedSeconds: draft.estimatedSeconds,
-        assumptions: draft.assumptions,
-      })
-      return this.markStarted(actor, idea, kind, { startedTaskId: planned.taskId }, planned.taskId)
-    }
-
-    if (kind === 'goal') {
+      createWork = async () => {
+        const planned = await this.planning.planTask(actor, {
+          title: draft.title ?? idea.title,
+          goalId: draft.goalId ?? null,
+          conversationId: conversation.id,
+          steps: draft.steps,
+          requiresReview: draft.requiresReview,
+          estimatedSeconds: draft.estimatedSeconds,
+          assumptions: draft.assumptions,
+        })
+        return { startedTaskId: planned.taskId }
+      }
+    } else if (kind === 'goal') {
       const draft = parseGoalDraft(action.draft)
       if (!draft) {
         throw new InvalidIdeaRequestException('This idea draft is invalid.')
       }
-      const goal = await this.goals.createGoal(actor, {
-        categoryKey: draft.categoryKey,
-        categoryId: draft.categoryId,
-        title: draft.title ?? idea.title,
-        reportEvery: draft.reportEvery,
-      })
-      return this.markStarted(actor, idea, kind, { startedGoalId: goal.id }, null)
+      createWork = async () => {
+        const goal = await this.goals.createGoal(actor, {
+          categoryKey: draft.categoryKey,
+          categoryId: draft.categoryId,
+          title: draft.title ?? idea.title,
+          reportEvery: draft.reportEvery,
+        })
+        return { startedGoalId: goal.id }
+      }
+    } else {
+      // reminder → K055 service and connect → R38 catalog land later;
+      // K055 wires the reminder branch into this dispatcher.
+      throw new InvalidIdeaRequestException('This idea kind cannot be started yet.')
     }
 
-    // reminder → K055 service and connect → R38 catalog land later;
-    // K055 wires the reminder branch into this dispatcher.
-    throw new InvalidIdeaRequestException('This idea kind cannot be started yet.')
-  }
-
-  private async markStarted(
-    actor: Actor,
-    idea: AssistantIdea,
-    kind: string,
-    patch: { startedTaskId?: string; startedGoalId?: string },
-    taskId: string | null
-  ): Promise<AssistantIdea> {
-    return db.transaction(async (trx) => {
-      const updated = await this.ideas.transition(
+    // Claim first (DAC-33): exactly one caller transitions the row
+    // out of its prior open status; everyone else loses here and
+    // never reaches the creation call.
+    const priorStatus = idea.status as AssistantIdeaStatus
+    const claimed = await db.transaction(async (trx) =>
+      this.ideas.transition(
         actor.userId,
-        idea.id,
-        ['suggested', 'snoozed'],
-        { status: 'started', snoozedUntil: null, ...patch },
-        trx
+        ideaId,
+        [priorStatus],
+        { status: 'started', snoozedUntil: null },
+        trx,
+        { requireStartedLinksNull: true }
       )
+    )
+    if (!claimed) {
+      throw new InvalidIdeaRequestException('This idea has already been handled.')
+    }
+
+    let links: { startedTaskId?: string; startedGoalId?: string }
+    try {
+      links = await createWork()
+    } catch (error) {
+      // Revert the claim (conditional on still-started) so the
+      // idea returns to its prior open state, then rethrow the
+      // creation failure untouched.
+      await db
+        .transaction(async (trx) => {
+          await this.ideas.transition(
+            actor.userId,
+            ideaId,
+            ['started'],
+            {
+              status: priorStatus,
+              snoozedUntil: priorStatus === 'snoozed' ? idea.snoozedUntil : null,
+            },
+            trx
+          )
+        })
+        .catch((revertError: unknown) => {
+          logger.use('app').warn(
+            {
+              ideaId,
+              userId: actor.userId,
+              reason: 'idea_start_revert_failed',
+              err: revertError,
+            },
+            'Could not revert an idea start claim after creation failure'
+          )
+        })
+      throw error
+    }
+
+    return db.transaction(async (trx) => {
+      const updated = await this.ideas.setStartedLinks(actor.userId, ideaId, links, trx)
       if (!updated) {
         throw new InvalidIdeaRequestException('This idea has already been handled.')
       }
@@ -754,8 +867,8 @@ export default class AssistantIdeasService {
           action: 'idea.started',
           decisionSource: 'user',
           result: 'success',
-          params: { ideaId: idea.id, kind, category: idea.category },
-          ...(taskId ? { taskId } : {}),
+          params: { ideaId, kind, category: idea.category },
+          ...(links.startedTaskId ? { taskId: links.startedTaskId } : {}),
         },
         trx
       )
