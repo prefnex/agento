@@ -9,6 +9,8 @@ import { CalendarClient } from '#contracts/calendar_client'
 import GoogleCalendarClient from '#integrations/connectors/google_calendar/google_calendar_client'
 import { DriveClient } from '#contracts/drive_client'
 import GoogleDriveClient from '#integrations/connectors/google_drive/google_drive_client'
+import { NotionClient } from '#contracts/notion_client'
+import NotionApiClient from '#integrations/connectors/notion/notion_api_client'
 
 /**
  * Binds the connector framework contracts (K062, ARC-21): the static
@@ -32,5 +34,8 @@ export default class ConnectionsProvider {
     // K065: the Drive v3 client behind the DriveClient contract;
     // per-connection auth arrives with each call (K062 tokens).
     this.app.container.singleton(DriveClient, () => new GoogleDriveClient())
+    // K067: the Notion SDK client behind the NotionClient contract;
+    // per-connection workspace-token auth arrives with each call.
+    this.app.container.singleton(NotionClient, () => new NotionApiClient())
   }
 }

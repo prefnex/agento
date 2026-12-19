@@ -71,12 +71,30 @@ export default class ConnectorToolGate {
     }
     const permission = input.permission?.trim() || null
     if (permission) {
-      const granted = await this.permissions.hasPermission(
+      let granted = await this.permissions.hasPermission(
         input.userId,
         connection.id,
         permission,
         input.resource ?? null
       )
+      // K067-R9: pre-K067 Notion links carry the legacy coarse
+      // `write` grant (the old notion definition's write level).
+      // For notion connections ONLY, a stored `write` row satisfies
+      // the fine-grained create/edit permissions so existing links
+      // self-heal at the gate without a re-upgrade round. `delete`
+      // already existed under the same name and needs no compat.
+      if (
+        !granted &&
+        connection.connector === 'notion' &&
+        (permission === 'create' || permission === 'edit')
+      ) {
+        granted = await this.permissions.hasPermission(
+          input.userId,
+          connection.id,
+          'write',
+          input.resource ?? null
+        )
+      }
       // K065-R2: with no specific resource named, a resource-scoped
       // grant passes this COARSE gate for google_drive ONLY —
       // connection usable + some grant for the permission. The

@@ -17,6 +17,7 @@ export type InvalidConnectionReason =
   | 'ambiguous_calendar'
   | 'calendar_not_found'
   | 'invalid_time_shape'
+  | 'missing_parent'
 
 const MESSAGES: Record<InvalidConnectionReason, string> = {
   unknown_connector: 'Unknown connector.',
@@ -36,6 +37,7 @@ const MESSAGES: Record<InvalidConnectionReason, string> = {
   calendar_not_found: 'No calendar matches that name.',
   invalid_time_shape:
     'Event times must be date-only (all-day) or offset-bearing date-times, consistently for start and end.',
+  missing_parent: 'A parent page or database id is required to create a page.',
 }
 
 /**
