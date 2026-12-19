@@ -170,6 +170,36 @@ const routes = {
     tokens: [[0,"tasks"],[0,"ideas"],[1,"id"],[0,"snooze"]],
     types: placeholder as Registry['tasks.ideas.snooze']['types'],
   },
+  'feed.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/feed',
+    tokens: [[0,"feed"]],
+    types: placeholder as Registry['feed.index']['types'],
+  },
+  'feed.save': {
+    methods: ["POST"],
+    pattern: '/feed',
+    tokens: [[0,"feed"]],
+    types: placeholder as Registry['feed.save']['types'],
+  },
+  'feed.refresh': {
+    methods: ["POST"],
+    pattern: '/feed/refresh',
+    tokens: [[0,"feed"],[0,"refresh"]],
+    types: placeholder as Registry['feed.refresh']['types'],
+  },
+  'feed.setStatus': {
+    methods: ["POST"],
+    pattern: '/feed/status',
+    tokens: [[0,"feed"],[0,"status"]],
+    types: placeholder as Registry['feed.setStatus']['types'],
+  },
+  'feed.discuss': {
+    methods: ["POST"],
+    pattern: '/feed/items/:id/discuss',
+    tokens: [[0,"feed"],[0,"items"],[1,"id"],[0,"discuss"]],
+    types: placeholder as Registry['feed.discuss']['types'],
+  },
   'tasks.goals.store': {
     methods: ["POST"],
     pattern: '/tasks/goals',

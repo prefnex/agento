@@ -27,6 +27,8 @@ import AssistantIdea from '#models/assistant_idea'
 import Notification from '#models/notification'
 import Reminder from '#models/reminder'
 import Monitor from '#models/monitor'
+import Feed from '#models/feed'
+import FeedItem from '#models/feed_item'
 import GoalService from '#services/tasks/goal_service'
 import { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
 import AssistantProfile from '#models/assistant_profile'
@@ -752,7 +754,28 @@ test.group('Erasure service + dashboard (K046)', (group) => {
         standingApprovalId: null,
         status: 'active',
       })
-      return { goal, task, idea, notification, reminder, monitor }
+      const feed = await Feed.create({
+        userId: owner.id,
+        prompt: 'AI news',
+        sources: JSON.stringify([{ url: 'https://example.com/feed.xml' }]) as never,
+        refreshEvery: '1 day',
+        status: 'active',
+        lastRefreshedAt: null,
+        nextRefreshAt: null,
+      })
+      const feedItem = await FeedItem.create({
+        userId: owner.id,
+        title: 'Seeded feed item',
+        summary: 'Seeded summary',
+        sourceName: 'Example',
+        sourceUrl: 'https://example.com/story',
+        imageUrl: null,
+        dedupeHash: Buffer.from('2'.repeat(64), 'hex'),
+        discussedConversationId: null,
+        publishedAt: DateTime.now(),
+        fetchedAt: DateTime.now(),
+      })
+      return { goal, task, idea, notification, reminder, monitor, feed, feedItem }
     }
 
     const mine = await seedPlannerData(user)
@@ -798,6 +821,13 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       'monitors wiped by everything erasure (K057)'
     )
     assert.isNotNull(await Monitor.find(theirs.monitor.id), 'other user monitor untouched')
+    assert.isNull(await Feed.find(mine.feed.userId), 'feed wiped by everything erasure (K058)')
+    assert.isNull(
+      await FeedItem.find(mine.feedItem.id),
+      'feed items wiped by everything erasure (K058)'
+    )
+    assert.isNotNull(await Feed.find(theirs.feed.userId), 'other user feed untouched')
+    assert.isNotNull(await FeedItem.find(theirs.feedItem.id), 'other user feed item untouched')
   })
 
   test('foreign ids 404 everywhere (item, preview page, confirm)', async ({

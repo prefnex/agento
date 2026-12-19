@@ -33,6 +33,7 @@ declare module '@adonisjs/inertia/types' {
     'errors/forbidden': ExtractProps<(typeof import('../../inertia/pages/errors/forbidden.tsx'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.tsx'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.tsx'))['default']>
+    'feed/index': ExtractProps<(typeof import('../../inertia/pages/feed/index.tsx'))['default']>
     'home': ExtractProps<(typeof import('../../inertia/pages/home.tsx'))['default']>
     'memory/import': ExtractProps<(typeof import('../../inertia/pages/memory/import.tsx'))['default']>
     'memory/index': ExtractProps<(typeof import('../../inertia/pages/memory/index.tsx'))['default']>

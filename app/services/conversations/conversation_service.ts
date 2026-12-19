@@ -26,7 +26,7 @@ import InvalidConversationRequestException from '#exceptions/conversations/inval
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import SecretTextDetector from '#services/secrets/secret_text_detector'
 
-export type { ConversationKind, MessageCursor }
+export type { Conversation, ConversationKind, MessageCursor }
 
 /**
  * Task/step vocabulary re-exported for sibling modules (K052): the

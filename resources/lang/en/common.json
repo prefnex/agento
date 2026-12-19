@@ -23,6 +23,7 @@
     "vault": "Vault",
     "tasks": "Tasks",
     "ideas": "Ideas",
+    "feed": "Feed",
     "schedule": "Reminders"
   },
   "breadcrumb": "Breadcrumb",

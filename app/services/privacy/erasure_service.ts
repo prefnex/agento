@@ -20,6 +20,7 @@ import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
 import NotificationService from '#services/tasks/notification_service'
 import ReminderService from '#services/schedule/reminder_service'
 import MonitorService from '#services/monitoring/monitor_service'
+import FeedService from '#services/feed/feed_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -199,7 +200,8 @@ export default class ErasureService {
     private assistantIdeas: AssistantIdeasService,
     private notifications: NotificationService,
     private reminders: ReminderService,
-    private monitors: MonitorService
+    private monitors: MonitorService,
+    private feeds: FeedService
   ) {}
 
   /**
@@ -805,6 +807,10 @@ export default class ErasureService {
       // content — erased with everything; pending check jobs then
       // skip on the missing row.
       await this.monitors.deleteAllForUserInTransaction(userId, trx)
+      // K058: the personal feed + its items are user-owned content —
+      // erased with everything; pending refresh jobs then skip on
+      // the missing row.
+      await this.feeds.deleteAllForUserInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)

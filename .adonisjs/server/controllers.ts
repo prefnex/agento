@@ -34,6 +34,9 @@ export const controllers = {
     Chats: () => import('#controllers/chats/chats_controller'),
   },
   Dashboard: () => import('#controllers/dashboard_controller'),
+  feed: {
+    Feed: () => import('#controllers/feed/feed_controller'),
+  },
   Home: () => import('#controllers/home_controller'),
   locale: {
     Locale: () => import('#controllers/locale/locale_controller'),

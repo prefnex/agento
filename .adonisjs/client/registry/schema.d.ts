@@ -359,6 +359,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['snooze']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'feed.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/feed'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['index']>>>
+    }
+  }
+  'feed.save': {
+    methods: ["POST"]
+    pattern: '/feed'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/feed/feed_validators').saveFeedValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/feed/feed_validators').saveFeedValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['save']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['save']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['save']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'feed.refresh': {
+    methods: ["POST"]
+    pattern: '/feed/refresh'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['refresh']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['refresh']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['refresh']>>>
+    }
+  }
+  'feed.setStatus': {
+    methods: ["POST"]
+    pattern: '/feed/status'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/feed/feed_validators').setFeedStatusValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/feed/feed_validators').setFeedStatusValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['setStatus']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['setStatus']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['setStatus']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'feed.discuss': {
+    methods: ["POST"]
+    pattern: '/feed/items/:id/discuss'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['discuss']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['discuss']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/feed/feed_controller').default['discuss']>>>
+    }
+  }
   'tasks.goals.store': {
     methods: ["POST"]
     pattern: '/tasks/goals'
