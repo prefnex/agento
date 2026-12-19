@@ -20,6 +20,7 @@ import ReminderService, {
 } from '#services/schedule/reminder_service'
 import ReminderNotFoundException from '#exceptions/schedule/reminder_not_found_exception'
 import UserRecipientService from '#services/account/user_recipient_service'
+import SpaceService from '#services/spaces/space_service'
 
 /** History page size (K038 default): the service fetches one extra row
  * to know whether an older page exists without a second query. */
@@ -127,7 +128,8 @@ export default class ChatsService {
     private memories: MemoryService,
     private erasures: ErasureService,
     private reminders: ReminderService,
-    private recipients: UserRecipientService
+    private recipients: UserRecipientService,
+    private spaces: SpaceService
   ) {}
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
@@ -238,6 +240,7 @@ export default class ChatsService {
       channel: identity?.channel ?? latest?.channel ?? null,
       channelDisplayName: identity?.displayName ?? null,
       linked: identity !== undefined,
+      spaces: await this.spaces.spacesForConversation(userId, conversation.id),
     }
   }
 

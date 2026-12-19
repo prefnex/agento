@@ -84,6 +84,14 @@ export type ScannedRoutes = {
     'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
     'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'spaces.index': { paramsTuple?: []; params?: {} }
+    'spaces.store': { paramsTuple?: []; params?: {} }
+    'spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.items.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.items.remove': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.chats.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.index': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
@@ -216,6 +224,8 @@ export type ScannedRoutes = {
     'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'spaces.index': { paramsTuple?: []; params?: {} }
+    'spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.index': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
@@ -268,6 +278,8 @@ export type ScannedRoutes = {
     'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'spaces.index': { paramsTuple?: []; params?: {} }
+    'spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.index': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
@@ -339,6 +351,10 @@ export type ScannedRoutes = {
     'vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.understandRetry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
+    'spaces.store': { paramsTuple?: []; params?: {} }
+    'spaces.items.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.items.remove': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.chats.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.permissions.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.connectors.credentials.clear': { paramsTuple?: []; params?: {} }
@@ -395,6 +411,7 @@ export type ScannedRoutes = {
     'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
+    'spaces.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.accessLevel.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.connectors.credentials.update': { paramsTuple?: []; params?: {} }
     'admin.connectors.enabled.update': { paramsTuple?: []; params?: {} }
@@ -430,6 +447,7 @@ export type ScannedRoutes = {
     'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.trash': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'spaces.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.permissions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }

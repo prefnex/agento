@@ -15,6 +15,8 @@ export interface SpaceResource {
   createdAt: string | null
   updatedAt: string | null
   items?: SpaceItemDescriptor[]
+  /** Add-item candidates for the detail pickers (K071); detail only. */
+  candidates?: SpaceItemDescriptor[]
 }
 
 export type SpaceData = SpaceResource

@@ -65,6 +65,15 @@ export interface SpaceView {
   itemCount: number
 }
 
+/** Picker bound per item type (K071): the dashboard add-item lists. */
+export const SPACE_PICKER_LIMIT_PER_TYPE = 100
+
+/** Minimal space identity for a grouped thing's markers (K071 chip). */
+export interface SpaceRef {
+  id: string
+  name: string
+}
+
 function cleanName(raw: string): string {
   const name = typeof raw === 'string' ? raw.trim() : ''
   if (!name || name.length > SPACE_NAME_MAX_LENGTH) {
@@ -347,36 +356,53 @@ export default class SpaceService {
       throw new InvalidSpaceRequestException('invalid_item_type')
     }
     const itemType = ref.itemType
-    return db.transaction(async (trx) => {
-      const space = await this.spaces.findByIdForUser(actor.userId, spaceId, trx)
-      if (!space) {
-        throw new SpaceNotFoundException()
-      }
-      const { item, inserted } = await this.spaces.addItem(
-        { userId: actor.userId, spaceId, itemType, itemId: ref.itemId },
-        trx
-      )
-      if (!inserted) {
-        return { item, inserted }
-      }
-      const resolved = await this.resolveItem(actor.userId, itemType, ref.itemId, trx)
-      if (!resolved.exists || !resolved.descriptor.available) {
-        // Roll back the tentative membership with the refusal.
-        throw new InvalidSpaceRequestException('item_not_found')
-      }
-      await this.activity.append(
-        actor,
-        {
-          action: 'space.item_added',
-          decisionSource: this.decisionSource(actor),
-          result: 'success',
-          service: 'spaces',
-          params: { spaceId, itemType, itemId: ref.itemId },
-        },
-        trx
-      )
+    return db.transaction((trx) =>
+      this.groupItemInTransaction(actor, spaceId, itemType, ref.itemId, trx)
+    )
+  }
+
+  /**
+   * The grouping step inside a caller-supplied transaction (K071):
+   * verify space + item ownership, insert the membership, verify
+   * the item resolves, and append the activity entry — all-or-
+   * nothing with the caller's writes (e.g. `startSideChat` creates
+   * the conversation in the same transaction).
+   */
+  private async groupItemInTransaction(
+    actor: Actor,
+    spaceId: string,
+    itemType: SpaceItemType,
+    itemId: string,
+    trx: TransactionClientContract
+  ): Promise<{ item: SpaceItem; inserted: boolean }> {
+    const space = await this.spaces.findByIdForUser(actor.userId, spaceId, trx)
+    if (!space) {
+      throw new SpaceNotFoundException()
+    }
+    const { item, inserted } = await this.spaces.addItem(
+      { userId: actor.userId, spaceId, itemType, itemId },
+      trx
+    )
+    if (!inserted) {
       return { item, inserted }
-    })
+    }
+    const resolved = await this.resolveItem(actor.userId, itemType, itemId, trx)
+    if (!resolved.exists || !resolved.descriptor.available) {
+      // Roll back the tentative membership with the refusal.
+      throw new InvalidSpaceRequestException('item_not_found')
+    }
+    await this.activity.append(
+      actor,
+      {
+        action: 'space.item_added',
+        decisionSource: this.decisionSource(actor),
+        result: 'success',
+        service: 'spaces',
+        params: { spaceId, itemType, itemId },
+      },
+      trx
+    )
+    return { item, inserted }
   }
 
   /** Removes one membership; an absent membership is a no-op success. */
@@ -433,6 +459,93 @@ export default class SpaceService {
       descriptors.push(descriptor)
     }
     return descriptors
+  }
+
+  /**
+   * The spaces containing one owned conversation (K071 chip):
+   * a foreign/unknown conversation reads as ungrouped (empty list),
+   * never as another user's space.
+   */
+  async spacesForConversation(userId: string, conversationId: string): Promise<SpaceRef[]> {
+    const conversation = await this.conversations.findConversationForUser(userId, conversationId)
+    if (!conversation) {
+      return []
+    }
+    const spaces = await this.spaces.findSpacesForItemForUser(
+      userId,
+      'conversation',
+      conversationId
+    )
+    return spaces.map((space) => ({ id: space.id, name: space.name }))
+  }
+
+  /**
+   * The dashboard add-item candidates (K071): the owner's existing
+   * chats, files, tasks and reminders that are not yet grouped in
+   * this space, as the same metadata descriptors the detail lists
+   * (SPC-02 grouping by reference — never upload/copy). Each type
+   * is bounded by {@link SPACE_PICKER_LIMIT_PER_TYPE}; goals and
+   * monitors stay chat-only in v1 (screens §3.16 has no such tabs).
+   */
+  async pickableItemsForSpace(actor: Actor, spaceId: string): Promise<SpaceItemDescriptor[]> {
+    const items = await this.listItems(actor, spaceId)
+    const grouped = new Set(items.map((item) => `${item.itemType}:${item.itemId}`))
+    const [conversations, files, tasks, reminders] = await Promise.all([
+      this.conversations.listConversations(actor.userId, {
+        kinds: ['main', 'channel', 'side'],
+      }),
+      this.vault.listFiles(actor, {}),
+      this.conversations.listAllTasksForUser(actor.userId),
+      this.reminders.listRemindersForUser(actor.userId),
+    ])
+    const sources: Array<{ itemType: SpaceItemType; ids: string[] }> = [
+      { itemType: 'conversation', ids: conversations.map((row) => row.id) },
+      { itemType: 'vault_file', ids: files.map((row) => row.id) },
+      { itemType: 'task', ids: tasks.map((row) => row.id) },
+      { itemType: 'reminder', ids: reminders.map((row) => row.id) },
+    ]
+    const candidates: SpaceItemDescriptor[] = []
+    for (const source of sources) {
+      let taken = 0
+      for (const itemId of source.ids) {
+        if (taken >= SPACE_PICKER_LIMIT_PER_TYPE) {
+          break
+        }
+        if (grouped.has(`${source.itemType}:${itemId}`)) {
+          continue
+        }
+        const { exists, descriptor } = await this.resolveItem(actor.userId, source.itemType, itemId)
+        if (exists && descriptor.available) {
+          candidates.push(descriptor)
+          taken += 1
+        }
+      }
+    }
+    return candidates
+  }
+
+  /**
+   * Starts a new side chat inside the space (K071, SPC-02/SPC-03):
+   * creates an ordinary side conversation titled with the space
+   * name and groups it — a "space chat" is no new kind (K070).
+   */
+  async startSideChat(actor: Actor, spaceId: string) {
+    // Creation + grouping are one transaction (K071 review P2): a
+    // failure while grouping rolls the new conversation back with
+    // it, never leaving an orphaned ungrouped side chat.
+    return db.transaction(async (trx) => {
+      const space = await this.spaces.findByIdForUser(actor.userId, spaceId, trx)
+      if (!space) {
+        throw new SpaceNotFoundException()
+      }
+      const conversation = await this.conversations.createSideConversation(
+        actor,
+        { title: space.name },
+        trx
+      )
+      await this.groupItemInTransaction(actor, spaceId, 'conversation', conversation.id, trx)
+      return conversation
+    })
   }
 
   /**

@@ -8,8 +8,13 @@ import Conversation from '#models/conversation'
 import Task from '#models/task'
 import Space from '#models/space'
 import SpaceItem from '#models/space_item'
+import Reminder from '#models/reminder'
+import VaultFile from '#models/vault_file'
+import UserKey from '#models/user_key'
 import DeviceService from '#services/account/device_service'
 import SpaceService from '#services/spaces/space_service'
+import ActivityService from '#services/activity/activity_service'
+import ActivityLog from '#models/activity_log'
 
 async function authSessionFor(user: User): Promise<Record<string, string | number>> {
   const devices = await app.container.make(DeviceService)
@@ -254,5 +259,183 @@ test.group('Spaces controller (K069)', (group) => {
     response.assertStatus(302)
     const reloaded = await Space.find(space.id)
     assert.equal(reloaded?.name, 'Unchanged')
+  })
+
+  test('K071 props: list shows only my spaces with counts; show candidates are my ungrouped items', async ({
+    assert,
+    client,
+  }) => {
+    const spaces = await app.container.make(SpaceService)
+    const owner = await createUser('spaces-k071-props@test.local')
+    const stranger = await createUser('spaces-k071-stranger@test.local')
+    const session = await authSessionFor(owner)
+    const ownerActor = { userId: owner.id, via: 'dashboard' as const }
+    const chat = await Conversation.create({ userId: owner.id, kind: 'side', title: 'Props chat' })
+    const groupedChat = await Conversation.create({
+      userId: owner.id,
+      kind: 'side',
+      title: 'Grouped chat',
+    })
+    const foreignChat = await Conversation.create({
+      userId: stranger.id,
+      kind: 'side',
+      title: 'Foreign chat',
+    })
+    const task = await Task.create({
+      userId: owner.id,
+      conversationId: chat.id,
+      title: 'Props task',
+      status: 'queued',
+      unitsSpent: '0',
+    })
+    const reminder = await Reminder.create({
+      userId: owner.id,
+      approvalId: null,
+      body: 'Props reminder',
+      kind: 'self',
+      status: 'active',
+      recurrence: null,
+      timezone: 'UTC',
+      nextFireAt: null,
+      snoozedUntil: null,
+      conversationId: null,
+    })
+    const key = await UserKey.create({
+      userId: owner.id,
+      keyProvider: 'test',
+      masterKeyRef: null,
+      wrappedKey: Buffer.alloc(32, 7),
+      nonce: Buffer.alloc(24, 3),
+      status: 'active',
+      version: 1,
+    })
+    const file = await VaultFile.create({
+      userId: owner.id,
+      userKeyId: key.id,
+      folderId: null,
+      backendId: null,
+      locationId: null,
+      name: 'props.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 10,
+      storageKey: `spaces-k071-${randomUUID()}`,
+      wrappedFileKey: Buffer.alloc(72, 9),
+      origin: 'user',
+      status: 'available',
+      understandingStatus: 'ready',
+      summaryEncrypted: null,
+      deletedAt: null,
+      draftExpiresAt: null,
+    })
+    const mine = await spaces.create(ownerActor, { name: 'Props space' })
+    await spaces.addItem(ownerActor, mine.id, {
+      itemType: 'conversation',
+      itemId: groupedChat.id,
+    })
+    await spaces.create({ userId: stranger.id, via: 'dashboard' }, { name: 'Foreign space' })
+
+    const list = await client.get('/spaces').withSession(session).withInertia()
+    list.assertStatus(200)
+    const listed = list.inertiaProps.spaces as Array<Record<string, unknown>>
+    assert.lengthOf(listed, 1)
+    assert.equal(listed[0].name, 'Props space')
+    assert.equal(listed[0].itemCount, 1)
+
+    const show = await client.get(`/spaces/${mine.id}`).withSession(session).withInertia()
+    show.assertStatus(200)
+    const shown = show.inertiaProps.space as {
+      itemCount: number
+      items: Array<Record<string, unknown>>
+      candidates: Array<Record<string, unknown>>
+    }
+    assert.equal(shown.itemCount, 1)
+    assert.lengthOf(shown.items, 1)
+    const candidateIds = new Set(shown.candidates.map((candidate) => candidate.itemId))
+    assert.isTrue(candidateIds.has(chat.id))
+    assert.isTrue(candidateIds.has(task.id))
+    assert.isTrue(candidateIds.has(reminder.id))
+    assert.isTrue(candidateIds.has(file.id))
+    assert.isFalse(candidateIds.has(groupedChat.id))
+    assert.isFalse(candidateIds.has(foreignChat.id))
+  })
+
+  test('K071: POST chats starts a grouped side chat; the chat header carries its spaces', async ({
+    assert,
+    client,
+  }) => {
+    const spaces = await app.container.make(SpaceService)
+    const owner = await createUser('spaces-k071-sidechat@test.local')
+    const session = await authSessionFor(owner)
+    const space = await spaces.create(
+      { userId: owner.id, via: 'dashboard' },
+      { name: 'Side chat space' }
+    )
+
+    const started = await client
+      .post(`/spaces/${space.id}/chats`)
+      .withSession(session)
+      .withCsrfToken()
+      .redirects(0)
+    started.assertStatus(302)
+    const [item] = await SpaceItem.query().where('space_id', space.id)
+    assert.exists(item)
+    assert.equal(item.itemType, 'conversation')
+    started.assertHeader('location', `/chats/${item.itemId}`)
+    const created = await Conversation.find(item.itemId)
+    assert.equal(created?.kind, 'side')
+    const activity = await ActivityLog.query()
+      .where('user_id', owner.id)
+      .where('action', 'space.item_added')
+    assert.lengthOf(activity, 1)
+
+    const chatPage = await client.get(`/chats/${item.itemId}`).withSession(session).withInertia()
+    chatPage.assertStatus(200)
+    const conversation = chatPage.inertiaProps.conversation as {
+      spaces: Array<{ id: string; name: string }>
+    }
+    assert.deepEqual(conversation.spaces, [{ id: space.id, name: 'Side chat space' }])
+
+    const plain = await Conversation.create({
+      userId: owner.id,
+      kind: 'side',
+      title: 'Plain chat',
+    })
+    const plainPage = await client.get(`/chats/${plain.id}`).withSession(session).withInertia()
+    const plainConversation = plainPage.inertiaProps.conversation as {
+      spaces: Array<{ id: string; name: string }>
+    }
+    assert.deepEqual(plainConversation.spaces, [])
+  })
+
+  test('K071 P2 atomicity: a grouping failure rolls back the new side chat', async ({
+    assert,
+    client,
+  }) => {
+    const spaces = await app.container.make(SpaceService)
+    const owner = await createUser('spaces-k071-atomic@test.local')
+    const session = await authSessionFor(owner)
+    const space = await spaces.create(
+      { userId: owner.id, via: 'dashboard' },
+      { name: 'Atomic space' }
+    )
+    const realActivity = await app.container.make(ActivityService)
+    class FailingActivity {
+      async append(): Promise<never> {
+        throw new Error('forced grouping failure (K071 atomicity test)')
+      }
+    }
+    app.container.swap(ActivityService, () => new FailingActivity() as unknown as ActivityService)
+    try {
+      const started = await client
+        .post(`/spaces/${space.id}/chats`)
+        .withSession(session)
+        .withCsrfToken()
+        .redirects(0)
+      started.assertStatus(500)
+    } finally {
+      app.container.swap(ActivityService, () => realActivity)
+    }
+    assert.lengthOf(await Conversation.query().where('user_id', owner.id), 0)
+    assert.lengthOf(await SpaceItem.query().where('space_id', space.id), 0)
   })
 })
