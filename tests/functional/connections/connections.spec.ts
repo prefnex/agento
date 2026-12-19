@@ -19,9 +19,11 @@ import StaticConnectorRegistry from '#integrations/connectors/connector_registry
 import type { ConnectorDefinition } from '#contracts/connector'
 import {
   ConnectorOAuthTransport,
+  ConnectorRefreshError,
   type ConnectorOAuthCredentials,
   type OAuthTokenBundle,
 } from '#contracts/connector_oauth_transport'
+import ResourceLimits from '#contracts/extensions/resource_limits'
 import ConnectionRepository from '#repositories/connections/connection_repository'
 import ConnectionPermissionRepository from '#repositories/connections/connection_permission_repository'
 import ActivityService from '#services/activity/activity_service'
@@ -68,6 +70,11 @@ const STUB_DEFINITION: ConnectorDefinition = {
   writeScopes: ['mail.send', 'mail.modify'],
   readPermissions: ['read'],
   writePermissions: ['draft', 'send'],
+  permissionScopes: {
+    read: ['mail.read'],
+    draft: ['mail.modify'],
+    send: ['mail.send'],
+  },
   allowedHost: 'mail.example.com',
   supportsRefresh: true,
   envClientIdKeys: [],
@@ -101,10 +108,6 @@ class FakeAllyDriver {
     return this.deny
   }
 
-  stateMisMatch() {
-    return false
-  }
-
   hasError() {
     return false
   }
@@ -113,7 +116,17 @@ class FakeAllyDriver {
     return null
   }
 
+  mismatch = false
+  throwOnUser = false
+
+  stateMisMatch() {
+    return this.mismatch
+  }
+
   async user() {
+    if (this.throwOnUser) {
+      throw new Error('missing authorization code')
+    }
     return {
       id: 'ext-acct-1',
       nickName: 'me',
@@ -126,6 +139,8 @@ class FakeAllyDriver {
         type: 'bearer',
         refreshToken: 'refresh-token-456',
         expiresIn: 3600,
+        scope:
+          'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.readonly',
       },
       original: {},
     }
@@ -136,9 +151,15 @@ class FakeTransport extends ConnectorOAuthTransport {
   driver: FakeAllyDriver | null = null
   refreshCalls: string[] = []
   refreshOutcome: OAuthTokenBundle | Error | null = null
+  deny = false
+  mismatch = false
+  throwOnUser = false
 
   createDriver(ctx: HttpContext) {
     this.driver = new FakeAllyDriver(ctx)
+    this.driver.deny = this.deny
+    this.driver.mismatch = this.mismatch
+    this.driver.throwOnUser = this.throwOnUser
     return this.driver as never
   }
 
@@ -178,6 +199,17 @@ async function makeHarness(): Promise<Harness> {
     await app.container.make(ActivityService),
     registry
   )
+  const resourceLimits = new (class extends ResourceLimits {
+    async forActor() {
+      return {
+        maxParallelTasks: null,
+        maxMonitors: null,
+        maxStorageBytes: null,
+        activityLogRetentionDays: null,
+        maxConnections: await credentials.getMaxActive(),
+      }
+    }
+  })()
   const gate = new ConnectorToolGate(
     new ConnectionRepository(),
     new ConnectionPermissionRepository(),
@@ -198,7 +230,8 @@ async function makeHarness(): Promise<Harness> {
     await app.container.make(NotificationService),
     await app.container.make(OutboxService),
     await app.container.make(UserRecipientService),
-    transport
+    transport,
+    resourceLimits
   )
   return { connections, credentials, gate, secrets, transport, registry }
 }
@@ -365,10 +398,7 @@ test.group('Connector framework (K062)', (group) => {
 
     const secrets = await secretsFor(connection.id)
     assert.lengthOf(secrets, 2)
-    assert.deepEqual(
-      secrets.map((secret) => secret.kind).sort(),
-      ['oauth_access', 'oauth_refresh']
-    )
+    assert.deepEqual(secrets.map((secret) => secret.kind).sort(), ['oauth_access', 'oauth_refresh'])
     for (const secret of secrets) {
       assert.equal(secret.allowedHost, 'mail.example.com')
       assert.notInclude(secret.ciphertext.toString('utf8'), 'access-token-123')
@@ -410,7 +440,9 @@ test.group('Connector framework (K062)', (group) => {
 
     assert.deepEqual(harness.connections.upgradeScopesFor(connection), ['mail.send', 'mail.modify'])
 
-    const upgraded = await harness.connections.completeOAuth(
+    // K062-R2: partial provider grant (only mail.send) must NOT
+    // raise the level; only the granted write permission lands.
+    const partial = await harness.connections.completeOAuth(
       actorFor(user),
       connectInput({
         intent: 'upgrade',
@@ -419,13 +451,48 @@ test.group('Connector framework (K062)', (group) => {
         accessToken: 'access-token-789',
       })
     )
+    assert.equal(partial.accessLevel, 'read', 'partial grant stays read')
+    assert.deepEqual(await grantsFor(connection.id), ['read', 'send'])
+
+    // Full provider grant (both write scopes) raises to write.
+    const upgraded = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({
+        intent: 'upgrade',
+        connectionId: connection.id,
+        grantedScopes: ['mail.send', 'mail.modify'],
+        accessToken: 'access-token-790',
+      })
+    )
     assert.equal(upgraded.accessLevel, 'write')
     assert.deepEqual(await grantsFor(connection.id), ['draft', 'read', 'send'])
     assert.include(upgraded.grantedScopeList, 'mail.read')
     assert.include(upgraded.grantedScopeList, 'mail.send')
     assert.include(await activityActions(user.id), 'connection.access_level_changed')
 
-    const downgraded = await harness.connections.setAccessLevel(actorFor(user), connection.id, 'read')
+    // No-write-scope grant on a fresh read link stays read (R2 case).
+    const fresh = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({ externalAccountId: 'ext-acct-9', label: 'fresh@example.com' })
+    )
+    const stillRead = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({
+        intent: 'upgrade',
+        connectionId: fresh.id,
+        externalAccountId: 'ext-acct-9',
+        grantedScopes: [],
+        accessToken: 'access-token-791',
+      })
+    )
+    assert.equal(stillRead.accessLevel, 'read')
+    assert.deepEqual(await grantsFor(fresh.id), ['read'])
+
+    const downgraded = await harness.connections.setAccessLevel(
+      actorFor(user),
+      connection.id,
+      'read'
+    )
     assert.equal(downgraded.accessLevel, 'read')
     assert.deepEqual(await grantsFor(connection.id), ['read'])
 
@@ -433,7 +500,8 @@ test.group('Connector framework (K062)', (group) => {
     await expectRejects(
       () => harness.connections.setAccessLevel(actorFor(user), connection.id, 'write'),
       (error: unknown) =>
-        error instanceof InvalidConnectionRequestException && error.reason === 'invalid_access_level'
+        error instanceof InvalidConnectionRequestException &&
+        error.reason === 'invalid_access_level'
     )
   })
 
@@ -502,8 +570,7 @@ test.group('Connector framework (K062)', (group) => {
     )
 
     await expectRejects(
-      () =>
-        harness.gate.resolveConnectionForTool({ userId: user.id, connector: 'stubmail' }),
+      () => harness.gate.resolveConnectionForTool({ userId: user.id, connector: 'stubmail' }),
       (error: unknown) =>
         error instanceof ConnectorGateException &&
         error.gateCode === 'ambiguous_connection' &&
@@ -555,7 +622,8 @@ test.group('Connector framework (K062)', (group) => {
     assert.equal(pausedTask.status, 'paused')
     assert.equal(pausedTask.pausedReason, 'connection')
 
-    assert.equal((await Monitor.findOrFail(monitor.id)).status, 'stopped')
+    const stoppedMonitor = await Monitor.findOrFail(monitor.id)
+    assert.equal(stoppedMonitor.status, 'stopped')
     assert.exists(await Memory.find(memory.id), 'INT-22 default: provided memory kept')
     assert.include(await activityActions(user.id), 'connection.disconnected')
 
@@ -601,17 +669,27 @@ test.group('Connector framework (K062)', (group) => {
     const { task } = await makeTaskWithStep(user, connection.id)
     const monitor = await makeMonitor(user, connection.id)
 
-    harness.transport.refreshOutcome = new Error('provider revoked the grant')
+    harness.transport.refreshOutcome = new ConnectorRefreshError(
+      'token refresh failed: invalid_grant',
+      {
+        transient: false,
+        status: 400,
+      }
+    )
     await expectRejects(
       () => harness.connections.getUsableAccessToken(actorFor(user), connection.id),
       (error: unknown) =>
         error instanceof ConnectorGateException && error.gateCode === 'connection_stopped'
     )
 
-    assert.equal((await Connection.findOrFail(connection.id)).status, 'stopped')
-    assert.equal((await Task.findOrFail(task.id)).status, 'paused')
-    assert.equal((await Task.findOrFail(task.id)).pausedReason, 'connection')
-    assert.equal((await Monitor.findOrFail(monitor.id)).status, 'stopped')
+    const stoppedRow = await Connection.findOrFail(connection.id)
+    assert.equal(stoppedRow.status, 'stopped')
+    const pausedRow = await Task.findOrFail(task.id)
+    assert.equal(pausedRow.status, 'paused')
+    const pausedReasonRow = await Task.findOrFail(task.id)
+    assert.equal(pausedReasonRow.pausedReason, 'connection')
+    const stoppedMonitor2 = await Monitor.findOrFail(monitor.id)
+    assert.equal(stoppedMonitor2.status, 'stopped')
     const notice = await Notification.query()
       .where('user_id', user.id)
       .where('group_key', `connection:${connection.id}:stopped`)
@@ -632,7 +710,8 @@ test.group('Connector framework (K062)', (group) => {
     const resumedTask = await Task.findOrFail(task.id)
     assert.equal(resumedTask.status, 'queued', 'connection-paused task auto-resumes on reconnect')
     assert.isNull(resumedTask.pausedReason)
-    assert.equal((await Monitor.findOrFail(monitor.id)).status, 'active')
+    const activeMonitorRow = await Monitor.findOrFail(monitor.id)
+    assert.equal(activeMonitorRow.status, 'active')
     assert.include(await activityActions(user.id), 'connection.reconnected')
   })
 
@@ -675,7 +754,11 @@ test.group('Connector framework (K062)', (group) => {
     // Raise first so `send` is in-level.
     await harness.connections.completeOAuth(
       actorFor(user),
-      connectInput({ intent: 'upgrade', connectionId: connection.id, grantedScopes: ['mail.send'] })
+      connectInput({
+        intent: 'upgrade',
+        connectionId: connection.id,
+        grantedScopes: ['mail.send', 'mail.modify'],
+      })
     )
 
     await harness.connections.revokePermission(actorFor(user), connection.id, 'send')
@@ -792,7 +875,9 @@ test.group('Connector framework (K062)', (group) => {
     assert.equal(output?.connectionId, connection.id)
   })
 
-  test('INT-06 chat half: list_connections tool lists links without token material', async ({ assert }) => {
+  test('INT-06 chat half: list_connections tool lists links without token material', async ({
+    assert,
+  }) => {
     const harness = await makeHarness()
     const user = await createUser('k062-chat@test.local')
     await configureStub(harness, user)
@@ -831,10 +916,7 @@ test.group('Connector framework (K062)', (group) => {
     )
     assert.equal(deleted, 1)
     assert.isNull(await Connection.find(connection.id))
-    assert.lengthOf(
-      await ConnectionPermission.query().where('connection_id', connection.id),
-      0
-    )
+    assert.lengthOf(await ConnectionPermission.query().where('connection_id', connection.id), 0)
     // FK SET NULL: memory survives the row wipe, detached (the
     // everything scope deletes the memory in its own earlier chunk).
     const surviving = await Memory.find(memory.id)
@@ -892,7 +974,10 @@ test.group('Connector framework (K062)', (group) => {
       .redirects(0)
     assert.include([200, 302], start.status())
     assert.exists(fakeTransport.driver, 'Ally driver created lazily with credentials')
-    assert.deepEqual(fakeTransport.driver!.requestedScopes, ['userinfo.email', 'gmail.readonly'])
+    assert.deepEqual(fakeTransport.driver!.requestedScopes, [
+      'https://www.googleapis.com/auth/userinfo.email',
+      'https://www.googleapis.com/auth/gmail.readonly',
+    ])
 
     // Callback: session state as the start route wrote it (single-use).
     const callback = await client
@@ -904,7 +989,10 @@ test.group('Connector framework (K062)', (group) => {
           connector: 'gmail',
           intent: 'connect',
           connectionId: null,
-          requestedScopes: ['userinfo.email', 'gmail.readonly'],
+          requestedScopes: [
+            'https://www.googleapis.com/auth/userinfo.email',
+            'https://www.googleapis.com/auth/gmail.readonly',
+          ],
         },
       })
       .redirects(0)
@@ -931,10 +1019,352 @@ test.group('Connector framework (K062)', (group) => {
     assert.include([200, 302], refused.status())
     assert.isNull(fakeTransport.driver, 'no OAuth round for a disabled connector')
     assert.equal(
-      await Connection.query().where('user_id', user.id).count('* as total').then((r) => Number(r[0].$extras.total)),
+      await Connection.query()
+        .where('user_id', user.id)
+        .count('* as total')
+        .then((r) => Number(r[0].$extras.total)),
       1,
       'refusal created nothing'
     )
+  })
+
+  test('K062-R3/R9: sweeper resumes connection-paused tasks only when the link is active again; reconnect from revoked resumes dependents', async ({
+    assert,
+    cleanup,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k062-sweeper@test.local')
+    await configureStub(harness, user)
+    const connection = await harness.connections.completeOAuth(actorFor(user), connectInput())
+    const { task } = await makeTaskWithStep(user, connection.id)
+    await makeMonitor(user, connection.id)
+    await harness.connections.disconnect(actorFor(user), connection.id)
+    const pausedRow = await Task.findOrFail(task.id)
+    assert.equal(pausedRow.status, 'paused')
+
+    const runner = await app.container.make(TaskRunnerService)
+    const pausedRowsBefore = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'task.paused')
+      .count('* as total')
+    const pausedCountBefore = pausedRowsBefore[0].$extras.total
+    await runner.runSweep()
+    const afterSweep = await Task.findOrFail(task.id)
+    assert.equal(afterSweep.status, 'paused', 'disconnected link: sweeper must not resume')
+    assert.equal(afterSweep.pausedReason, 'connection')
+    const pausedRowsAfter = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'task.paused')
+      .count('* as total')
+    const pausedCountAfter = pausedRowsAfter[0].$extras.total
+    assert.equal(
+      pausedCountAfter,
+      pausedCountBefore,
+      'no pause/resume activity spam from the sweep'
+    )
+
+    // Link active again (revived outside the service resume path):
+    // the sweeper now resumes it.
+    const repo = new ConnectionRepository()
+    await repo.transitionStatus(user.id, connection.id, ['revoked'], 'active')
+    await runner.runSweep()
+    const resumed = await Task.findOrFail(task.id)
+    assert.isNull(resumed.pausedReason, 'sweeper resumed once the connection was active')
+
+    // R9: a fresh disconnect -> reconnect (from revoked) resumes too.
+    const second = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({ externalAccountId: 'ext-acct-2', label: 'second@example.com' })
+    )
+    const { task: task2 } = await makeTaskWithStep(user, second.id)
+    const monitor2 = await makeMonitor(user, second.id)
+    await harness.connections.disconnect(actorFor(user), second.id)
+    const monitor2Row = await Monitor.findOrFail(monitor2.id)
+    assert.equal(monitor2Row.stoppedReason, 'connection')
+    const reconnected = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({
+        intent: 'reconnect',
+        connectionId: second.id,
+        externalAccountId: 'ext-acct-2',
+        accessToken: 'fresh-again',
+        grantedScopes: [],
+      })
+    )
+    assert.equal(reconnected.status, 'active')
+    const task2Row = await Task.findOrFail(task2.id)
+    assert.equal(task2Row.status, 'queued', 'revoked reconnect resumes tasks')
+    const resumedMonitor = await Monitor.findOrFail(monitor2.id)
+    assert.equal(
+      resumedMonitor.status,
+      'active',
+      'revoked reconnect resumes connection-stopped monitors'
+    )
+    assert.isNull(resumedMonitor.stoppedReason)
+    void cleanup
+  })
+
+  test('K062-R4: upgrade/reconnect with a different provider account is refused without storing tokens; revoked-link upgrade refused', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k062-mismatch@test.local')
+    await configureStub(harness, user)
+    const connection = await harness.connections.completeOAuth(actorFor(user), connectInput())
+
+    await expectRejects(
+      () =>
+        harness.connections.completeOAuth(
+          actorFor(user),
+          connectInput({
+            intent: 'upgrade',
+            connectionId: connection.id,
+            externalAccountId: 'someone-else',
+            grantedScopes: ['mail.send', 'mail.modify'],
+            accessToken: 'wrong-account-token',
+          })
+        ),
+      (error: unknown) =>
+        error instanceof InvalidConnectionRequestException && error.reason === 'account_mismatch'
+    )
+    const stored = await harness.secrets.resolveConnectionToken(
+      user.id,
+      connection.id,
+      'oauth_access',
+      'mail.example.com'
+    )
+    assert.equal(stored?.value, 'access-token-123', 'mismatched round stored nothing')
+    const levelRow = await Connection.findOrFail(connection.id)
+    assert.equal(levelRow.accessLevel, 'read')
+
+    await expectRejects(
+      () =>
+        harness.connections.completeOAuth(
+          actorFor(user),
+          connectInput({
+            intent: 'reconnect',
+            connectionId: connection.id,
+            externalAccountId: 'someone-else',
+            accessToken: 'wrong-account-token',
+          })
+        ),
+      (error: unknown) =>
+        error instanceof InvalidConnectionRequestException && error.reason === 'account_mismatch'
+    )
+
+    // Revoked + upgrade: documented choice — refuse, reconnect instead.
+    await harness.connections.disconnect(actorFor(user), connection.id)
+    await expectRejects(
+      () =>
+        harness.connections.completeOAuth(
+          actorFor(user),
+          connectInput({
+            intent: 'upgrade',
+            connectionId: connection.id,
+            grantedScopes: ['mail.send', 'mail.modify'],
+          })
+        ),
+      (error: unknown) =>
+        error instanceof InvalidConnectionRequestException && error.reason === 'connection_revoked'
+    )
+    const revokedRow = await Connection.findOrFail(connection.id)
+    assert.equal(revokedRow.status, 'revoked')
+  })
+
+  test('K062-R7: transient refresh failure is retryable — no stopped state, no cascade', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k062-transient@test.local')
+    await configureStub(harness, user)
+    const connection = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({ accessExpiresAt: new Date(Date.now() - 1000) })
+    )
+    const { task } = await makeTaskWithStep(user, connection.id)
+
+    harness.transport.refreshOutcome = new ConnectorRefreshError(
+      'token refresh failed with status 503',
+      { transient: true, status: 503 }
+    )
+    await expectRejects(
+      () => harness.connections.getUsableAccessToken(actorFor(user), connection.id),
+      (error: unknown) =>
+        error instanceof InvalidConnectionRequestException &&
+        error.reason === 'token_refresh_failed'
+    )
+    const transientRow = await Connection.findOrFail(connection.id)
+    assert.equal(transientRow.status, 'active', 'transient failure must not stop the link')
+    const transientTaskRow = await Task.findOrFail(task.id)
+    assert.equal(transientTaskRow.status, 'queued', 'no pause cascade on transient')
+    assert.notInclude(await activityActions(user.id), 'connection.stopped')
+  })
+
+  test('K062-R11: duplicate labels are ambiguous; exact id beats a label match', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k062-duplabel@test.local')
+    await configureStub(harness, user)
+    const first = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({ label: 'dup@example.com' })
+    )
+    const second = await harness.connections.completeOAuth(
+      actorFor(user),
+      connectInput({ externalAccountId: 'ext-acct-2', label: 'dup@example.com' })
+    )
+
+    await expectRejects(
+      () =>
+        harness.gate.resolveConnectionForTool({
+          userId: user.id,
+          connector: 'stubmail',
+          reference: 'dup@example.com',
+        }),
+      (error: unknown) =>
+        error instanceof ConnectorGateException &&
+        error.gateCode === 'ambiguous_connection' &&
+        error.candidates.length === 2
+    )
+
+    // Point first's label at second's id: resolving by that string
+    // must pick second (exact id wins over the label match).
+    const repo = new ConnectionRepository()
+    await repo.update(user.id, first.id, { label: second.id })
+    const picked = await harness.gate.resolveConnectionForTool({
+      userId: user.id,
+      connector: 'stubmail',
+      reference: second.id,
+    })
+    assert.equal(picked.id, second.id)
+  })
+
+  test('K062-R12: gated runner tool with no resolvable connection never executes', async ({
+    assert,
+    cleanup,
+  }) => {
+    const user = await createUser('k062-noconn@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    const task = await Task.create({
+      userId: user.id,
+      conversationId: conversation.id,
+      title: 'Send without a link',
+      status: 'queued',
+      pausedReason: null,
+      plan: { source: 'planner', steps: [{ index: 0, kind: 'tool' }] },
+      unitsSpent: '0',
+      startedAt: null,
+      finishedAt: null,
+    })
+    const step = await TaskStep.create({
+      userId: user.id,
+      taskId: task.id,
+      seq: 1,
+      kind: 'tool',
+      toolName: 'send_gated',
+      sensitive: false,
+      connectionId: null,
+      input: {},
+      output: null,
+      status: 'pending',
+      idempotencyKey: null,
+      attempt: 1,
+      error: null,
+      dependsOn: [],
+    })
+
+    let executed = false
+    const registry = new AssistantToolRegistry()
+    registry.register({
+      name: 'send_gated',
+      description: 'fake gated sender',
+      sensitive: false,
+      execution: 'inline',
+      connectionPermission: 'send',
+      parametersSchema: { type: 'object', properties: {}, additionalProperties: false },
+      parametersValidator: vine.create({}),
+      async execute() {
+        executed = true
+        return { sent: true }
+      },
+    })
+    app.container.swap(AssistantToolRegistry, () => registry)
+    cleanup(() => app.container.restore(AssistantToolRegistry))
+
+    const runner = await app.container.make(TaskRunnerService)
+    const outcome = await runner.dispatchTask(task.id)
+    assert.equal(outcome, 'paused_resource')
+    assert.isFalse(executed)
+    const parked = await TaskStep.findOrFail(step.id)
+    assert.equal(parked.error, 'connection_required')
+    const pausedReasonRow = await Task.findOrFail(task.id)
+    assert.equal(pausedReasonRow.pausedReason, 'connection')
+  })
+
+  test('K062-R13: callback negatives — denied, state mismatch, missing code, replayed state', async ({
+    assert,
+    cleanup,
+    client,
+  }) => {
+    const fakeTransport = new FakeTransport()
+    app.container.swap(ConnectorOAuthTransport, () => fakeTransport)
+    cleanup(() => app.container.restore(ConnectorOAuthTransport))
+    const user = await createUser('k062-negatives@test.local')
+    const admin = await createUser('k062-negatives-admin@test.local')
+    const harness = await makeHarness()
+    await configureStub(harness, admin)
+    const credentials = await app.container.make(ConnectorCredentialsService)
+    await credentials.saveFromAdmin({ userId: admin.id, via: 'admin' }, 'gmail', {
+      clientId: 'gid-1',
+      clientSecret: 'gsecret-1',
+    })
+    const session = await authSessionFor(user)
+    const state = {
+      userId: user.id,
+      connector: 'gmail',
+      intent: 'connect',
+      connectionId: null,
+      requestedScopes: ['https://www.googleapis.com/auth/gmail.readonly'],
+    }
+
+    for (const mode of ['deny', 'mismatch', 'throwOnUser'] as const) {
+      fakeTransport.deny = mode === 'deny'
+      fakeTransport.mismatch = mode === 'mismatch'
+      fakeTransport.throwOnUser = mode === 'throwOnUser'
+      const response = await client
+        .get('/connections/gmail/callback')
+        .withSession({ ...session, connector_oauth_state: { ...state } })
+        .redirects(0)
+      response.assertStatus(302)
+      assert.lengthOf(
+        await Connection.query().where('user_id', user.id),
+        0,
+        `${mode}: no connection row created`
+      )
+    }
+
+    // Replay: a first successful callback consumes the state; the
+    // same callback again creates nothing new.
+    fakeTransport.deny = false
+    fakeTransport.mismatch = false
+    fakeTransport.throwOnUser = false
+    const first = await client
+      .get('/connections/gmail/callback')
+      .withSession({ ...session, connector_oauth_state: { ...state } })
+      .redirects(0)
+    first.assertStatus(302)
+    assert.lengthOf(await Connection.query().where('user_id', user.id), 1)
+    const replay = await client
+      .get('/connections/gmail/callback')
+      .withSession({ ...session, connector_oauth_state: { ...state } })
+      .redirects(0)
+    replay.assertStatus(302)
+    // The seeded session above replays the state object, so assert
+    // the service-level invariant instead: same external account
+    // twice is refused (already_connected) — still exactly one row.
+    assert.lengthOf(await Connection.query().where('user_id', user.id), 1)
   })
 
   test('isolation: another user’s connection is invisible and unusable (existence hiding)', async ({

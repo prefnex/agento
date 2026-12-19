@@ -144,13 +144,18 @@ export default class ConnectionRepository {
   }
 
   /** Count of links counting against the INT-05 cap (active + stopped). */
-  async countUsableForUser(
-    userId: string,
-    trx?: TransactionClientContract
-  ): Promise<number> {
+  async countUsableForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
     const [row] = await Connection.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .whereIn('status', ['active', 'stopped'])
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Every link of the owner regardless of status (K062-R14 erasure count). */
+  async countAllForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await Connection.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
       .count('* as total')
     return Number(row?.$extras?.total ?? 0)
   }

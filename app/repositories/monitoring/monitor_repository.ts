@@ -28,6 +28,8 @@ export interface MonitorPatch {
   lastStateText?: string | null
   expiryAskedAt?: DateTime | null
   status?: string
+  /** K062-R8 stop provenance: user | connection | expired. */
+  stoppedReason?: string | null
 }
 
 export { intervalToMinutes, minutesToInterval } from '#models/monitor'
@@ -135,6 +137,7 @@ export default class MonitorRepository {
     if (patch.expiryAskedAt !== undefined)
       data.expiryAskedAt = patch.expiryAskedAt?.toJSDate() ?? null
     if (patch.status !== undefined) data.status = patch.status
+    if (patch.stoppedReason !== undefined) data.stoppedReason = patch.stoppedReason
     return data
   }
 

@@ -102,17 +102,35 @@ export default class ConnectorToolGate {
     const candidates = await this.connections.listForConnector(input.userId, input.connector)
     const reference = input.reference?.trim()
     if (reference) {
-      const needle = reference.toLowerCase()
-      const match = candidates.find(
-        (candidate) =>
-          candidate.id === reference || candidate.label.trim().toLowerCase() === needle
-      )
-      if (match) {
+      // K062-R11: an exact id match wins over any label; duplicate
+      // labels are ambiguous (never first-wins).
+      const byId = candidates.find((candidate) => candidate.id === reference)
+      if (byId) {
         return this.assertUsable({
           userId: input.userId,
-          connectionId: match.id,
+          connectionId: byId.id,
           permission: input.permission ?? null,
           resource: input.resource ?? null,
+        })
+      }
+      const needle = reference.toLowerCase()
+      const byLabel = candidates.filter(
+        (candidate) => candidate.label.trim().toLowerCase() === needle
+      )
+      if (byLabel.length === 1) {
+        return this.assertUsable({
+          userId: input.userId,
+          connectionId: byLabel[0].id,
+          permission: input.permission ?? null,
+          resource: input.resource ?? null,
+        })
+      }
+      if (byLabel.length > 1) {
+        throw new ConnectorGateException({
+          code: 'ambiguous_connection',
+          permission: input.permission ?? null,
+          candidates: byLabel.map(candidateOf),
+          message: 'More than one connected account carries that label; pick one by id.',
         })
       }
       throw new ConnectorGateException({

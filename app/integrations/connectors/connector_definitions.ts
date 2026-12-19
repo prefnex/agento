@@ -5,19 +5,32 @@ import type { ConnectorDefinition } from '#contracts/connector'
  * the five first-launch services (INT-42 order: Google services,
  * then Facebook, then Notion). K063+ connectors fill in their
  * `tools` lists; the framework (OAuth scopes, permission levels,
- * token host) is complete here. Scope strings are the short forms
- * each Ally driver expands (the Google driver prefixes them).
+ * token host) is complete here.
+ *
+ * Google scopes are FULL URIs (K062-R1): Ally's GoogleDriver only
+ * prefixes a fixed short-name list and has no `gmail.*` mapping, so
+ * short names would reach Google unexpanded. `permissionScopes`
+ * maps each INT-14 permission to the granted scopes it requires
+ * (K062-R2 partial grants).
  */
+const GOOGLE_AUTH = 'https://www.googleapis.com/auth'
+
 export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
   {
     id: 'gmail',
     category: 'email',
     displayNameKey: 'connections.connectors.gmail.name',
     allyDriver: 'google',
-    readScopes: ['userinfo.email', 'gmail.readonly'],
-    writeScopes: ['gmail.send', 'gmail.modify'],
+    readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/gmail.readonly`],
+    writeScopes: [`${GOOGLE_AUTH}/gmail.send`, `${GOOGLE_AUTH}/gmail.modify`],
     readPermissions: ['read'],
     writePermissions: ['draft', 'send', 'delete'],
+    permissionScopes: {
+      read: [`${GOOGLE_AUTH}/gmail.readonly`],
+      draft: [`${GOOGLE_AUTH}/gmail.modify`],
+      send: [`${GOOGLE_AUTH}/gmail.send`],
+      delete: [`${GOOGLE_AUTH}/gmail.modify`],
+    },
     allowedHost: 'www.googleapis.com',
     supportsRefresh: true,
     authorizeParams: { access_type: 'offline', prompt: 'consent' },
@@ -30,10 +43,15 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     category: 'calendar',
     displayNameKey: 'connections.connectors.google_calendar.name',
     allyDriver: 'google',
-    readScopes: ['userinfo.email', 'calendar.readonly'],
-    writeScopes: ['calendar'],
+    readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/calendar.readonly`],
+    writeScopes: [`${GOOGLE_AUTH}/calendar`],
     readPermissions: ['read'],
     writePermissions: ['write', 'delete'],
+    permissionScopes: {
+      read: [`${GOOGLE_AUTH}/calendar.readonly`],
+      write: [`${GOOGLE_AUTH}/calendar`],
+      delete: [`${GOOGLE_AUTH}/calendar`],
+    },
     allowedHost: 'www.googleapis.com',
     supportsRefresh: true,
     authorizeParams: { access_type: 'offline', prompt: 'consent' },
@@ -46,10 +64,16 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     category: 'files',
     displayNameKey: 'connections.connectors.google_drive.name',
     allyDriver: 'google',
-    readScopes: ['userinfo.email', 'drive.metadata.readonly'],
-    writeScopes: ['drive.file'],
+    readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/drive.metadata.readonly`],
+    writeScopes: [`${GOOGLE_AUTH}/drive.file`],
     readPermissions: ['read'],
     writePermissions: ['write', 'share', 'delete'],
+    permissionScopes: {
+      read: [`${GOOGLE_AUTH}/drive.metadata.readonly`],
+      write: [`${GOOGLE_AUTH}/drive.file`],
+      share: [`${GOOGLE_AUTH}/drive.file`],
+      delete: [`${GOOGLE_AUTH}/drive.file`],
+    },
     allowedHost: 'www.googleapis.com',
     supportsRefresh: true,
     authorizeParams: { access_type: 'offline', prompt: 'consent' },
@@ -66,6 +90,11 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     writeScopes: ['pages_manage_posts', 'pages_manage_engagement'],
     readPermissions: ['read'],
     writePermissions: ['write', 'delete'],
+    permissionScopes: {
+      read: ['pages_read_engagement'],
+      write: ['pages_manage_posts'],
+      delete: ['pages_manage_posts'],
+    },
     allowedHost: 'graph.facebook.com',
     supportsRefresh: false,
     envClientIdKeys: ['FACEBOOK_CLIENT_ID'],
@@ -85,6 +114,7 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     writePermissions: ['write', 'delete'],
     allowedHost: 'api.notion.com',
     supportsRefresh: false,
+    authorizeParams: { owner: 'user', response_type: 'code' },
     envClientIdKeys: ['NOTION_CLIENT_ID'],
     envClientSecretKeys: ['NOTION_CLIENT_SECRET'],
     tools: [],

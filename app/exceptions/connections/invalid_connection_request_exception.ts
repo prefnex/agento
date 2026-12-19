@@ -11,6 +11,8 @@ export type InvalidConnectionReason =
   | 'oauth_state_invalid'
   | 'oauth_failed'
   | 'connection_revoked'
+  | 'account_mismatch'
+  | 'token_refresh_failed'
 
 const MESSAGES: Record<InvalidConnectionReason, string> = {
   unknown_connector: 'Unknown connector.',
@@ -23,6 +25,8 @@ const MESSAGES: Record<InvalidConnectionReason, string> = {
   oauth_state_invalid: 'The authorization link is invalid or expired. Please try again.',
   oauth_failed: 'The provider did not complete the authorization.',
   connection_revoked: 'This connection has been disconnected.',
+  account_mismatch: 'The provider account does not match this connection.',
+  token_refresh_failed: 'Refreshing the connection token temporarily failed. Please retry.',
 }
 
 /**

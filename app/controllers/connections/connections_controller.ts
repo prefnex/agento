@@ -34,6 +34,8 @@ const ERROR_KEYS: Record<string, string> = {
   oauth_state_invalid: 'connections.errors.oauthState',
   oauth_failed: 'connections.errors.oauthFailed',
   connection_revoked: 'connections.errors.revoked',
+  account_mismatch: 'connections.errors.accountMismatch',
+  token_refresh_failed: 'connections.errors.oauthFailed',
 }
 
 interface OAuthState {
@@ -97,7 +99,11 @@ export default class ConnectionsController {
     const connectionId = (ctx.request.input('connectionId') as string | undefined) ?? null
 
     try {
-      const definition = await this.connections.assertConnectable(actor, connectorId)
+      const definition = await this.connections.assertConnectable(
+        actor,
+        connectorId,
+        intent === 'upgrade' || intent === 'reconnect' ? intent : 'connect'
+      )
       const credentials = await this.credentials.resolveCredentials(connectorId)
       if (!credentials) {
         throw new InvalidConnectionRequestException('connector_not_configured')
@@ -145,6 +151,11 @@ export default class ConnectionsController {
         request.scopes(scopes)
         for (const [key, value] of Object.entries(definition.authorizeParams ?? {})) {
           request.param(key, value)
+        }
+        // K062-R2: Google incremental authorization must return the
+        // full granted set (previously-granted scopes included).
+        if (intent === 'upgrade' && definition.allyDriver === 'google') {
+          request.param('include_granted_scopes', 'true')
         }
       })
       return ctx.response
@@ -206,7 +217,21 @@ export default class ConnectionsController {
       refreshToken?: string
       expiresIn?: number
       expiresAt?: Date
+      scope?: unknown
+      scopes?: unknown
     }
+    // K062-R2: granted scopes come from the PROVIDER token response
+    // (Google returns the full granted set in `scope`), never from
+    // what we requested. Scope-less providers (Notion) fall back to
+    // the requested list of this round.
+    const providerScopes =
+      typeof token.scope === 'string' && token.scope.trim()
+        ? token.scope.trim().split(/\s+/)
+        : Array.isArray(token.scopes) &&
+            token.scopes.every((scope): scope is string => typeof scope === 'string')
+          ? token.scopes
+          : null
+    const grantedScopes = providerScopes ?? stored.requestedScopes
     const label = externalUser.email || externalUser.name || externalUser.nickName || definition.id
     const accessExpiresAt = token.expiresAt
       ? token.expiresAt
@@ -224,7 +249,7 @@ export default class ConnectionsController {
         accessToken: token.token,
         refreshToken: token.refreshToken ?? null,
         accessExpiresAt,
-        grantedScopes: stored.requestedScopes,
+        grantedScopes,
       })
     } catch (error) {
       if (error instanceof InvalidConnectionRequestException) {
@@ -282,6 +307,7 @@ export default class ConnectionsController {
       'success',
       ctx.i18n.t('connections.disconnected', {
         tasks: outcome.stoppedTaskTitles.join(ctx.i18n.locale === 'ar' ? '، ' : ', '),
+        monitors: outcome.stoppedMonitorTitles.join(ctx.i18n.locale === 'ar' ? '، ' : ', '),
       })
     )
     return ctx.response.redirect().back()

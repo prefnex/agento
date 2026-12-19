@@ -2,6 +2,24 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { AllyDriverContract } from '@adonisjs/ally/types'
 import type { ConnectorDefinition } from '#contracts/connector'
 
+/**
+ * Typed refresh failure (K062-R7): `transient` failures (network,
+ * provider 5xx/429) are retryable and must NOT stop the connection;
+ * terminal auth failures (`invalid_grant`, revoked-grant 401s) stop
+ * it (INT-23). The connection service classifies on this flag only.
+ */
+export class ConnectorRefreshError extends Error {
+  readonly transient: boolean
+  readonly status: number | null
+
+  constructor(message: string, options: { transient: boolean; status?: number | null }) {
+    super(message)
+    this.name = 'ConnectorRefreshError'
+    this.transient = options.transient
+    this.status = options.status ?? null
+  }
+}
+
 /** Resolved OAuth client application credentials (K062-Q1, never logged). */
 export interface ConnectorOAuthCredentials {
   clientId: string
@@ -48,8 +66,9 @@ export abstract class ConnectorOAuthTransport {
 
   /**
    * Exchanges a refresh token for a fresh access token (SCR-07).
-   * Throws on any provider failure — the connection service turns
-   * that into the INT-23 stopped state, never a silent retry loop.
+   * Throws `ConnectorRefreshError`: transient failures surface as
+   * retryable (no stopped state); terminal auth failures are what
+   * the connection service turns into the INT-23 stopped state.
    */
   abstract refreshAccessToken(
     definition: ConnectorDefinition,

@@ -576,7 +576,7 @@ export default class MonitorService {
         return monitor
       }
       if (monitor.status === 'active') {
-        await this.monitors.update(monitor.id, { status: 'stopped' }, trx)
+        await this.monitors.update(monitor.id, { status: 'stopped', stoppedReason: 'user' }, trx)
         await this.activity.append(
           actor,
           {
@@ -774,7 +774,7 @@ export default class MonitorService {
         const advanced = await this.monitors.advanceCheck(
           snapshot.id,
           expected,
-          { status: 'expired' },
+          { status: 'expired', stoppedReason: 'expired' },
           trx
         )
         if (!advanced) {
@@ -836,7 +836,7 @@ export default class MonitorService {
         const advanced = await this.monitors.advanceCheck(
           monitor.id,
           expected,
-          { status: 'expired' },
+          { status: 'expired', stoppedReason: 'expired' },
           trx
         )
         if (!advanced) {
@@ -1455,7 +1455,11 @@ export default class MonitorService {
       if (monitor.kind === 'digest' || monitor.status !== 'active') {
         continue
       }
-      await this.monitors.update(monitor.id, { status: 'stopped' }, trx)
+      await this.monitors.update(
+        monitor.id,
+        { status: 'stopped', stoppedReason: 'connection' },
+        trx
+      )
       await this.activity.append(
         actor,
         {
@@ -1486,10 +1490,20 @@ export default class MonitorService {
     const bound = await this.monitors.findByConnectionForUser(actor.userId, connectionId, trx)
     const resumed: Monitor[] = []
     for (const monitor of bound) {
-      if (monitor.kind === 'digest' || monitor.status !== 'stopped') {
+      // K062-R8: only connection-stopped monitors resume — a
+      // user-stopped or expired watch stays stopped (INT-23).
+      if (
+        monitor.kind === 'digest' ||
+        monitor.status !== 'stopped' ||
+        monitor.stoppedReason !== 'connection'
+      ) {
         continue
       }
-      await this.monitors.update(monitor.id, { status: 'active', nextCheckAt: DateTime.now() }, trx)
+      await this.monitors.update(
+        monitor.id,
+        { status: 'active', nextCheckAt: DateTime.now(), stoppedReason: null },
+        trx
+      )
       await this.activity.append(
         actor,
         {

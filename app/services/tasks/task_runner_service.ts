@@ -32,6 +32,7 @@ import TaskNotFoundException from '#exceptions/tasks/task_not_found_exception'
 import InvalidTaskTransitionException from '#exceptions/tasks/invalid_task_transition_exception'
 import StorageLocationUnavailableException from '#exceptions/vault/storage_location_unavailable_exception'
 import ConnectorToolGate from '#services/connections/connector_tool_gate'
+import ConnectionService from '#services/connections/connection_service'
 import ConnectorGateException from '#exceptions/connections/connector_gate_exception'
 import {
   SECRET_KEY_PATTERN,
@@ -175,7 +176,8 @@ export default class TaskRunnerService {
     private goals: GoalRepository,
     private runLimits: RunLimitSettingsService,
     private outbox: OutboxService,
-    private connectorGate: ConnectorToolGate
+    private connectorGate: ConnectorToolGate,
+    private connections: ConnectionService
   ) {}
 
   /** Test seam (precedent): fake wall clock, returns a restore fn. */
@@ -945,6 +947,16 @@ export default class TaskRunnerService {
           }
           throw error
         }
+      } else {
+        // K062-R12: a gated tool with no resolvable connection must
+        // never execute ungated — typed refusal, same pause shape.
+        await this.conversations.updateStep(userId, step.id, {
+          status: 'pending',
+          executingAt: null,
+          error: 'connection_required',
+          output: { error: 'connection_required', permission: tool.connectionPermission },
+        })
+        return 'resource_connection'
       }
     }
 
@@ -1442,6 +1454,32 @@ export default class TaskRunnerService {
     for (const task of paused) {
       if (task.pausedReason !== 'connection' && task.pausedReason !== 'file') {
         continue
+      }
+      // K062-R3: a connection pause resumes ONLY when one of the
+      // task's step connections is active again; unresolvable
+      // linkage stays paused (never an unconditional resume).
+      if (task.pausedReason === 'connection') {
+        const steps = await this.conversations.findStepsForTask(task.userId, task.id)
+        const connectionIds = new Set<string>()
+        for (const step of steps) {
+          if (step.connectionId) {
+            connectionIds.add(step.connectionId)
+          }
+          const input = isPlainRecord(step.input) ? step.input : {}
+          if (typeof input.connectionId === 'string') {
+            connectionIds.add(input.connectionId)
+          }
+        }
+        let activeAgain = false
+        for (const connectionId of connectionIds) {
+          if (await this.connections.isActiveConnection(task.userId, connectionId)) {
+            activeAgain = true
+            break
+          }
+        }
+        if (!activeAgain) {
+          continue
+        }
       }
       const moved = await this.conversations.transitionTaskStatus(
         task.userId,

@@ -4,12 +4,13 @@ import i18nManager from '@adonisjs/i18n/services/main'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import { ConnectorRegistry, type ConnectorDefinition } from '#contracts/connector'
-import { ConnectorOAuthTransport } from '#contracts/connector_oauth_transport'
-import type Connection from '#models/connection'
 import {
-  CONNECTION_ACCESS_LEVELS,
-  type ConnectionAccessLevel,
-} from '#models/connection'
+  ConnectorOAuthTransport,
+  ConnectorRefreshError,
+} from '#contracts/connector_oauth_transport'
+import ResourceLimits from '#contracts/extensions/resource_limits'
+import type Connection from '#models/connection'
+import { CONNECTION_ACCESS_LEVELS, type ConnectionAccessLevel } from '#models/connection'
 import type ConnectionPermission from '#models/connection_permission'
 import ConnectionRepository from '#repositories/connections/connection_repository'
 import ConnectionPermissionRepository from '#repositories/connections/connection_permission_repository'
@@ -70,6 +71,7 @@ export interface DisconnectOutcome {
   connection: Connection
   stoppedTaskTitles: string[]
   stoppedMonitorCount: number
+  stoppedMonitorTitles: string[]
   erasedMemories: number
 }
 
@@ -106,7 +108,8 @@ export default class ConnectionService {
     private notifications: NotificationService,
     private outbox: OutboxService,
     private recipients: UserRecipientService,
-    private transport: ConnectorOAuthTransport
+    private transport: ConnectorOAuthTransport,
+    private resourceLimits: ResourceLimits
   ) {}
 
   // -- dashboard reads ------------------------------------------------------
@@ -162,7 +165,11 @@ export default class ConnectionService {
    * a fresh link must fit under the INT-05 cap. Throws the typed
    * invalid-request refusal the controller flashes.
    */
-  async assertConnectable(actor: Actor, connectorId: string): Promise<ConnectorDefinition> {
+  async assertConnectable(
+    actor: Actor,
+    connectorId: string,
+    intent: OAuthIntent = 'connect'
+  ): Promise<ConnectorDefinition> {
     const definition = this.registry.get(connectorId)
     if (!definition) {
       throw new InvalidConnectionRequestException('unknown_connector')
@@ -173,14 +180,61 @@ export default class ConnectionService {
     if (!(await this.credentials.hasCredentials(connectorId))) {
       throw new InvalidConnectionRequestException('connector_not_configured')
     }
-    const cap = await this.credentials.getMaxActive()
-    if (cap !== null) {
-      const active = await this.connections.countUsableForUser(actor.userId)
-      if (active >= cap) {
-        throw new InvalidConnectionRequestException('connection_limit')
+    // K062-R6: the INT-05 cap gates NEW links only — upgrade and
+    // reconnect rounds re-authorize an existing link (R5: read
+    // through the ResourceLimits seam, never the setting directly).
+    if (intent === 'connect') {
+      const cap = await this.maxConnectionsFor(actor)
+      if (cap !== null) {
+        const active = await this.connections.countUsableForUser(actor.userId)
+        if (active >= cap) {
+          throw new InvalidConnectionRequestException('connection_limit')
+        }
       }
     }
     return definition
+  }
+
+  /** INT-05 cap via the ResourceLimits seam (EXT-04); absent = unlimited. */
+  private async maxConnectionsFor(actor: Actor): Promise<number | null> {
+    const limits = await this.resourceLimits.forActor(actor)
+    return limits.maxConnections ?? null
+  }
+
+  /**
+   * K062-R2: permissions whose required scopes are all inside the
+   * PROVIDER-granted set. Scope-less providers (no permissionScopes
+   * map) grant their whole level pool.
+   */
+  private grantedPermissionsFor(
+    definition: ConnectorDefinition,
+    grantedScopes: readonly string[],
+    includeWrite: boolean
+  ): string[] {
+    const pool = includeWrite
+      ? [...definition.readPermissions, ...definition.writePermissions]
+      : definition.readPermissions
+    if (!definition.permissionScopes) {
+      return pool
+    }
+    const granted = new Set(grantedScopes)
+    return pool.filter((permission) => {
+      const needed = definition.permissionScopes?.[permission]
+      return !needed || needed.every((scope) => granted.has(scope))
+    })
+  }
+
+  /** K062-R4: the provider account must be the account this link was made for. */
+  private assertAccountMatches(connection: Connection, input: CompleteOAuthInput): void {
+    if (connection.externalAccountId !== input.externalAccountId) {
+      throw new InvalidConnectionRequestException('account_mismatch')
+    }
+  }
+
+  /** Sweeper doorway (K062-R3): is this owner's link live again? */
+  async isActiveConnection(userId: string, connectionId: string): Promise<boolean> {
+    const connection = await this.connections.findForUser(userId, connectionId)
+    return connection?.status === 'active'
   }
 
   /** Scopes an upgrade round must request: write scopes not yet granted (CN-02). */
@@ -213,9 +267,10 @@ export default class ConnectionService {
     // Key material BEFORE the transaction (K041-R1 mint tx must not
     // nest on a second pool connection — K062 deadlock note).
     const prepared = await this.secrets.prepareConnectionTokenStore(actor.userId)
+    const cap = await this.maxConnectionsFor(actor)
     return db.transaction(async (trx) => {
       if (input.intent === 'connect') {
-        return this.completeConnect(actor, definition, input, trx, prepared)
+        return this.completeConnect(actor, definition, input, trx, prepared, cap)
       }
       if (input.intent === 'upgrade') {
         return this.completeUpgrade(actor, definition, input, trx, prepared)
@@ -229,7 +284,8 @@ export default class ConnectionService {
     definition: ConnectorDefinition,
     input: CompleteOAuthInput,
     trx: TransactionClientContract,
-    prepared: PreparedConnectionTokenStore
+    prepared: PreparedConnectionTokenStore,
+    cap: number | null
   ): Promise<Connection> {
     const existing = await this.connections.findByExternalAccount(
       actor.userId,
@@ -268,7 +324,6 @@ export default class ConnectionService {
       await this.permissions.revokeAllExcept(actor.userId, existing.id, [], trx)
       connection = (await this.connections.findForUser(actor.userId, existing.id, trx))!
     } else {
-      const cap = await this.credentials.getMaxActive()
       if (cap !== null) {
         const active = await this.connections.countUsableForUser(actor.userId, trx)
         if (active >= cap) {
@@ -288,7 +343,12 @@ export default class ConnectionService {
       )
     }
 
-    await this.grantPermissions(actor, connection, definition.readPermissions, trx)
+    await this.grantPermissions(
+      actor,
+      connection,
+      this.grantedPermissionsFor(definition, input.grantedScopes, false),
+      trx
+    )
     await this.storeTokens(actor, definition, connection, input, trx, prepared)
     await this.activity.append(
       actor,
@@ -313,25 +373,48 @@ export default class ConnectionService {
     prepared: PreparedConnectionTokenStore
   ): Promise<Connection> {
     const connection = await this.ownedConnection(actor, input.connectionId, trx)
+    // K062-R4: a revoked link was disconnected by the owner — an
+    // upgrade round must not silently revive it; reconnect instead.
+    if (connection.status === 'revoked') {
+      throw new InvalidConnectionRequestException('connection_revoked')
+    }
+    this.assertAccountMatches(connection, input)
     const from = connection.accessLevel
     if (connection.status === 'stopped') {
-      await this.connections.transitionStatus(actor.userId, connection.id, ['stopped'], 'active', trx)
+      await this.connections.transitionStatus(
+        actor.userId,
+        connection.id,
+        ['stopped'],
+        'active',
+        trx
+      )
     }
     const granted = [...new Set([...connection.grantedScopeList, ...input.grantedScopes])]
+    // K062-R2: the level rises only when EVERY write scope is in the
+    // provider-granted set; permissions follow the granted scopes
+    // either way (partial grant → stays read, granted write perms only).
+    const grantedSet = new Set(granted)
+    const level: ConnectionAccessLevel = definition.writeScopes.every((scope) =>
+      grantedSet.has(scope)
+    )
+      ? 'write'
+      : (from as ConnectionAccessLevel)
     await this.connections.update(
       actor.userId,
       connection.id,
-      { accessLevel: 'write', grantedScopes: granted },
+      { accessLevel: level, grantedScopes: granted },
       trx
     )
     await this.storeTokens(actor, definition, connection, input, trx, prepared)
     await this.grantPermissions(
       actor,
       connection,
-      [...definition.readPermissions, ...definition.writePermissions],
+      this.grantedPermissionsFor(definition, granted, true),
       trx
     )
-    await this.appendLevelActivity(actor, connection, from, 'write', trx)
+    if (level !== from) {
+      await this.appendLevelActivity(actor, connection, from, level, trx)
+    }
     return (await this.connections.findForUser(actor.userId, connection.id, trx))!
   }
 
@@ -343,7 +426,9 @@ export default class ConnectionService {
     prepared: PreparedConnectionTokenStore
   ): Promise<Connection> {
     const connection = await this.ownedConnection(actor, input.connectionId, trx)
+    this.assertAccountMatches(connection, input)
     const wasStopped = connection.status === 'stopped'
+    const wasRevoked = connection.status === 'revoked'
     const moved = await this.connections.transitionStatus(
       actor.userId,
       connection.id,
@@ -366,11 +451,12 @@ export default class ConnectionService {
       trx
     )
     await this.storeTokens(actor, definition, connection, input, trx, prepared)
-    const levelPermissions =
-      connection.accessLevel === 'write'
-        ? [...definition.readPermissions, ...definition.writePermissions]
-        : definition.readPermissions
-    await this.grantPermissions(actor, connection, levelPermissions, trx)
+    await this.grantPermissions(
+      actor,
+      connection,
+      this.grantedPermissionsFor(definition, granted, connection.accessLevel === 'write'),
+      trx
+    )
     await this.activity.append(
       actor,
       {
@@ -379,11 +465,17 @@ export default class ConnectionService {
         decisionSource: 'user',
         result: 'success',
         accountLabel: connection.label,
-        params: { connector: definition.id, connectionId: connection.id, accessLevel: connection.accessLevel },
+        params: {
+          connector: definition.id,
+          connectionId: connection.id,
+          accessLevel: connection.accessLevel,
+        },
       },
       trx
     )
-    if (wasStopped) {
+    // K062-R9: reconnecting a revoked link resumes dependents too,
+    // exactly like the stopped path.
+    if (wasStopped || wasRevoked) {
       await this.resumeDependents(actor, connection, trx)
     }
     return (await this.connections.findForUser(actor.userId, connection.id, trx))!
@@ -419,7 +511,12 @@ export default class ConnectionService {
       const owned = await this.ownedConnection(actor, connectionId, trx)
       await this.connections.update(actor.userId, owned.id, { accessLevel: 'read' }, trx)
       if (definition) {
-        await this.permissions.revokeAllExcept(actor.userId, owned.id, definition.readPermissions, trx)
+        await this.permissions.revokeAllExcept(
+          actor.userId,
+          owned.id,
+          definition.readPermissions,
+          trx
+        )
       }
       await this.appendLevelActivity(actor, owned, from, 'read', trx)
     })
@@ -475,7 +572,13 @@ export default class ConnectionService {
     await this.getForUser(actor, connectionId)
     await db.transaction(async (trx) => {
       const owned = await this.ownedConnection(actor, connectionId, trx)
-      const revoked = await this.permissions.revoke(actor.userId, owned.id, permission, resource, trx)
+      const revoked = await this.permissions.revoke(
+        actor.userId,
+        owned.id,
+        permission,
+        resource,
+        trx
+      )
       if (revoked) {
         await this.activity.append(
           actor,
@@ -526,16 +629,26 @@ export default class ConnectionService {
 
       let stoppedTaskTitles: string[] = []
       let stoppedMonitorCount = 0
+      let stoppedMonitorTitles: string[] = []
       if (wasUsable) {
         stoppedTaskTitles = await this.pauseDependents(actor, connection, trx)
-        stoppedMonitorCount = (
-          await this.monitors.stopMonitorsForConnectionInTransaction(actor, connection.id, trx)
-        ).length
+        const stoppedMonitors = await this.monitors.stopMonitorsForConnectionInTransaction(
+          actor,
+          connection.id,
+          trx
+        )
+        stoppedMonitorCount = stoppedMonitors.length
+        stoppedMonitorTitles = stoppedMonitors.map((monitor) => monitor.kind)
       }
 
       let erasedMemories = 0
       if (options.eraseMemories) {
-        const learned = await this.memories.findBySourceConnectionId(actor.userId, connection.id)
+        // K062-R14: candidates read inside the disconnect tx.
+        const learned = await this.memories.findBySourceConnectionId(
+          actor.userId,
+          connection.id,
+          trx
+        )
         erasedMemories = await this.memories.deleteManyInTransaction(
           actor.userId,
           learned.map((memory) => memory.id),
@@ -565,6 +678,7 @@ export default class ConnectionService {
         connection,
         stoppedTaskTitles,
         stoppedMonitorCount,
+        stoppedMonitorTitles,
         erasedMemories,
       } satisfies DisconnectOutcome
     })
@@ -578,7 +692,11 @@ export default class ConnectionService {
    * notification naming the reconnect path. Idempotent: stopping an
    * already stopped/revoked link changes nothing.
    */
-  async markStopped(actor: Actor, connectionId: string, reason = 'refresh_failed'): Promise<Connection> {
+  async markStopped(
+    actor: Actor,
+    connectionId: string,
+    reason = 'refresh_failed'
+  ): Promise<Connection> {
     const connection = await this.getForUser(actor, connectionId)
     if (connection.status !== 'active') {
       return connection
@@ -690,7 +808,13 @@ export default class ConnectionService {
     let bundle
     try {
       bundle = await this.transport.refreshAccessToken(definition, credentials, refresh.value)
-    } catch {
+    } catch (error) {
+      // K062-R7: transient provider/network failures are retryable —
+      // no stopped state, no pause cascade. Only terminal auth
+      // failures (invalid_grant / revoked grant) stop the link.
+      if (error instanceof ConnectorRefreshError && error.transient) {
+        throw new InvalidConnectionRequestException('token_refresh_failed')
+      }
       await this.markStopped(actor, connection.id, 'refresh_failed')
       throw new ConnectorGateException({
         code: 'connection_stopped',
@@ -737,7 +861,8 @@ export default class ConnectionService {
   // -- erasure ---------------------------------------------------------------
 
   async countConnectionsForUser(userId: string): Promise<number> {
-    return this.connections.countUsableForUser(userId)
+    // K062-R14: erasure counts every link, revoked included.
+    return this.connections.countAllForUser(userId)
   }
 
   /** Tx-joining wipe for the everything erasure (K046 chunk; secrets go through their own chunk). */
@@ -850,7 +975,13 @@ export default class ConnectionService {
     const tasks: DependentTaskSummary[] = []
     for (const taskId of await this.dependentTaskIds(userId, connectionId)) {
       const task = await this.conversations.findTaskForUser(userId, taskId)
-      if (task) {
+      // K062-R14: terminal tasks are not dependents worth naming.
+      if (
+        task &&
+        task.status !== 'completed' &&
+        task.status !== 'failed' &&
+        task.status !== 'cancelled'
+      ) {
         tasks.push({ id: task.id, title: task.title, status: task.status })
       }
     }
@@ -876,7 +1007,11 @@ export default class ConnectionService {
   ): Promise<string[]> {
     const titles: string[] = []
     const locale = await this.localeFor(actor.userId)
-    for (const taskId of await this.dependentTaskIdsInTransaction(actor.userId, connection.id, trx)) {
+    for (const taskId of await this.dependentTaskIdsInTransaction(
+      actor.userId,
+      connection.id,
+      trx
+    )) {
       const task = await this.conversations.findTaskForUser(actor.userId, taskId)
       if (!task || !(PAUSABLE_TASK_STATUSES as readonly string[]).includes(task.status)) {
         continue
@@ -947,7 +1082,11 @@ export default class ConnectionService {
     trx: TransactionClientContract
   ): Promise<void> {
     await this.monitors.resumeMonitorsForConnectionInTransaction(actor, connection.id, trx)
-    for (const taskId of await this.dependentTaskIdsInTransaction(actor.userId, connection.id, trx)) {
+    for (const taskId of await this.dependentTaskIdsInTransaction(
+      actor.userId,
+      connection.id,
+      trx
+    )) {
       const task: Task | null = await this.conversations.findTaskForUser(actor.userId, taskId)
       if (!task || task.status !== 'paused' || task.pausedReason !== 'connection') {
         continue

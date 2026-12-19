@@ -43,7 +43,7 @@
   "connectedToast": "Connected. It starts read-only.",
   "upgradedToast": "Access raised. The new permissions are live.",
   "reconnectedToast": "Reconnected — dependent work resumes.",
-  "disconnected": "Disconnected.{tasks}",
+  "disconnected": "Disconnected.{tasks} Monitors stopped: {monitors}.",
   "accessLevelSaved": "Access level saved.",
   "permissionSaved": "Permission saved.",
   "taskPaused": "The task “{title}” paused because its connection ({connector}) is unavailable. It will resume when the connection is back.",
@@ -59,13 +59,24 @@
     "oauthState": "The authorization link is invalid or expired. Please try again.",
     "oauthFailed": "The provider did not complete the authorization.",
     "revoked": "That connection was disconnected.",
-    "notFound": "Connection not found."
+    "notFound": "Connection not found.",
+    "accountMismatch": "That authorization was for a different account than this connection."
   },
   "connectors": {
-    "gmail": { "name": "Gmail" },
-    "google_calendar": { "name": "Google Calendar" },
-    "google_drive": { "name": "Google Drive" },
-    "facebook": { "name": "Facebook" },
-    "notion": { "name": "Notion" }
+    "gmail": {
+      "name": "Gmail"
+    },
+    "google_calendar": {
+      "name": "Google Calendar"
+    },
+    "google_drive": {
+      "name": "Google Drive"
+    },
+    "facebook": {
+      "name": "Facebook"
+    },
+    "notion": {
+      "name": "Notion"
+    }
   }
 }

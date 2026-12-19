@@ -597,7 +597,7 @@ export class MessageSchema extends BaseModel {
 }
 
 export class MonitorSchema extends BaseModel {
-  static $columns = ['checkEvery', 'condition', 'connectionId', 'createdAt', 'endsAt', 'expiryAskedAt', 'id', 'kind', 'lastStateHash', 'lastStateText', 'nextCheckAt', 'standingApprovalId', 'status', 'targetUrl', 'updatedAt', 'userId'] as const
+  static $columns = ['checkEvery', 'condition', 'connectionId', 'createdAt', 'endsAt', 'expiryAskedAt', 'id', 'kind', 'lastStateHash', 'lastStateText', 'nextCheckAt', 'standingApprovalId', 'status', 'stoppedReason', 'targetUrl', 'updatedAt', 'userId'] as const
   $columns = MonitorSchema.$columns
   @column()
   declare checkEvery: string
@@ -625,6 +625,8 @@ export class MonitorSchema extends BaseModel {
   declare standingApprovalId: string | null
   @column()
   declare status: string
+  @column()
+  declare stoppedReason: string | null
   @column()
   declare targetUrl: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })

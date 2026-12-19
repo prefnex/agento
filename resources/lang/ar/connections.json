@@ -43,7 +43,7 @@
   "connectedToast": "اتربط. بيبدأ قراءة بس.",
   "upgradedToast": "الصلاحية اترفعت. الصلاحيات الجديدة متفعّلة.",
   "reconnectedToast": "اتربط تاني — الشغل المعتمد عليه هيرجع.",
-  "disconnected": "اتنفصل.{tasks}",
+  "disconnected": "اتنفصل.{tasks} المتابعات اللي وقفت: {monitors}.",
   "accessLevelSaved": "اتحفظ مستوى الصلاحية.",
   "permissionSaved": "اتحفظت الصلاحية.",
   "taskPaused": "المهمة «{title}» وقفت لأن الربط بتاعها ({connector}) مش متاح. هترجع تشتغل لما الربط يرجع.",
@@ -59,13 +59,24 @@
     "oauthState": "لينك التفويض مش صالح أو خلص وقته. حاول تاني.",
     "oauthFailed": "الخدمة ما كملتش التفويض.",
     "revoked": "الربط ده اتنفصل.",
-    "notFound": "الربط مش موجود."
+    "notFound": "الربط مش موجود.",
+    "accountMismatch": "التفويض ده كان لحساب تاني غير الحساب بتاع الربط ده."
   },
   "connectors": {
-    "gmail": { "name": "Gmail" },
-    "google_calendar": { "name": "Google Calendar" },
-    "google_drive": { "name": "Google Drive" },
-    "facebook": { "name": "Facebook" },
-    "notion": { "name": "Notion" }
+    "gmail": {
+      "name": "Gmail"
+    },
+    "google_calendar": {
+      "name": "Google Calendar"
+    },
+    "google_drive": {
+      "name": "Google Drive"
+    },
+    "facebook": {
+      "name": "Facebook"
+    },
+    "notion": {
+      "name": "Notion"
+    }
   }
 }

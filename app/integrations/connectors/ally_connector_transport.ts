@@ -12,6 +12,7 @@ import { FacebookDriver } from '@adonisjs/ally/drivers/facebook'
 import type { ConnectorDefinition } from '#contracts/connector'
 import {
   ConnectorOAuthTransport,
+  ConnectorRefreshError,
   type ConnectorOAuthCredentials,
   type OAuthTokenBundle,
 } from '#contracts/connector_oauth_transport'
@@ -135,7 +136,9 @@ export default class AllyConnectorTransport extends ConnectorOAuthTransport {
   ): Promise<OAuthTokenBundle> {
     const tokenUrl = REFRESH_TOKEN_URLS[definition.allyDriver]
     if (!tokenUrl) {
-      throw new Error('connector does not support token refresh')
+      throw new ConnectorRefreshError('connector does not support token refresh', {
+        transient: false,
+      })
     }
     const body = new URLSearchParams({
       grant_type: 'refresh_token',
@@ -143,13 +146,29 @@ export default class AllyConnectorTransport extends ConnectorOAuthTransport {
       client_id: credentials.clientId,
       client_secret: credentials.clientSecret,
     })
-    const response = await fetch(tokenUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body,
-    })
+    let response: Response
+    try {
+      response = await fetch(tokenUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body,
+      })
+    } catch {
+      // Network failure reaching the provider: retryable (K062-R7).
+      throw new ConnectorRefreshError('token refresh request failed', { transient: true })
+    }
     if (!response.ok) {
-      throw new Error(`token refresh failed with status ${response.status}`)
+      // Google reports the OAuth error code in the JSON body
+      // (`invalid_grant` = the grant was revoked → terminal).
+      const payload = (await response.json().catch(() => null)) as { error?: unknown } | null
+      const code = typeof payload?.error === 'string' ? payload.error : null
+      const transient = response.status >= 500 || response.status === 429
+      throw new ConnectorRefreshError(
+        code
+          ? `token refresh failed: ${code}`
+          : `token refresh failed with status ${response.status}`,
+        { transient, status: response.status }
+      )
     }
     const payload = (await response.json()) as {
       access_token?: unknown

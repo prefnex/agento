@@ -472,11 +472,13 @@ export default class MemoryService {
   /** Memories learned from one connection (K062, INT-22 disconnect erase set). */
   async findBySourceConnectionId(
     userId: string,
-    sourceConnectionId: string
+    sourceConnectionId: string,
+    trx?: TransactionClientContract
   ): Promise<MemoryResource[]> {
     const memories = await this.memoryRepository.findBySourceConnectionForUser(
       userId,
-      sourceConnectionId
+      sourceConnectionId,
+      trx
     )
     return memories.map(toResource)
   }

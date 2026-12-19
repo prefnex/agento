@@ -42,6 +42,13 @@ export interface ConnectorDefinition {
   readPermissions: string[]
   /** INT-14 permissions added at the write level. */
   writePermissions: string[]
+  /**
+   * K062-R2: scopes that must be in the PROVIDER-granted set for a
+   * permission to be granted (CN-02 partial grants). Unmapped
+   * permissions fall back to their level list; providers whose
+   * token response carries no scope field (Notion) omit the map.
+   */
+  permissionScopes?: Record<string, string[]>
   /** The single API host this connector's tokens may be sent to (SCR-04). */
   allowedHost: string
   /** Whether the provider issues refresh tokens this framework renews (SCR-07). */
