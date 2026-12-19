@@ -82,6 +82,7 @@
     "web": "Dashboard"
   },
   "saved": "Reminder saved.",
+  "snoozeRefused": "That reminder cannot be snoozed.",
   "snoozedUntil": "Snoozed until {time}",
   "card": {
     "createdMessage": "Reminder set.",

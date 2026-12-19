@@ -86,6 +86,36 @@ test.group('In-chat recurrence suggestions (K056)', (group) => {
     assert.equal((stamped.card as Record<string, unknown>).status, 'accepted')
   })
 
+  test('R3: two simultaneous accepts create exactly one reminder and one confirmation', async ({
+    assert,
+  }) => {
+    const user = await createUser('sug-r3@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const suggestions = await app.container.make(SuggestionService)
+    const main = await conversations.getOrProvisionMain(user.id)
+    await suggestions.suggestRecurrence(actorFor(user), {
+      conversationId: main.id,
+      kind: 'reminder',
+      draft: DRAFT,
+    })
+    const [card] = await suggestionMessages(user.id)
+
+    const results = await Promise.all([
+      suggestions.acceptSuggestion(actorFor(user), card.id),
+      suggestions.acceptSuggestion(actorFor(user), card.id),
+    ])
+    const outcomes = results.map((r) => r.outcome).sort()
+    assert.deepEqual(outcomes, ['accepted', 'already_accepted'])
+    assert.lengthOf(await Reminder.query().where('userId', user.id), 1)
+    const messages = await Message.query().where('userId', user.id)
+    const confirmations = messages.filter(
+      (m) => typeof m.content === 'string' && m.content.includes("Done — it's scheduled.")
+    )
+    assert.lengthOf(confirmations, 1)
+    const stamped = await Message.findOrFail(card.id)
+    assert.equal((stamped.card as Record<string, unknown>).status, 'accepted')
+  })
+
   test('SCH-04: with suggestions off, no card is ever emitted', async ({ assert }) => {
     const user = await createUser('sug-off@test.local')
     await UserPreference.create({ userId: user.id, reminderSuggestions: false })

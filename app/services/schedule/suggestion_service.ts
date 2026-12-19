@@ -289,15 +289,103 @@ export default class SuggestionService {
    * from the stored draft through its owning service, stamps the
    * card `accepted` and confirms in the same chat. A second tap
    * never creates twice.
+   *
+   * K056-R3 claim-first: the card is conditionally stamped
+   * `pending → creating` BEFORE anything is created; only the
+   * claim winner creates, then stamps `creating → accepted` with
+   * the confirmation in one transaction. A creation failure
+   * restores the pending card so the tap can be retried honestly.
    */
   async acceptSuggestion(actor: Actor, messageId: string): Promise<AcceptSuggestionOutcome> {
     const { message, action, card, status } = await this.loadSuggestion(actor.userId, messageId)
-    if (status === 'accepted') {
+    if (status === 'accepted' || status === 'creating') {
       return { outcome: 'already_accepted' }
     }
     if (status === 'dismissed') {
       return { outcome: 'already_dismissed' }
     }
+    const claimed = await db.transaction(async (trx) =>
+      this.conversations.updateMessageCardWhereStatus(
+        actor.userId,
+        messageId,
+        'pending',
+        { ...card, status: 'creating' },
+        trx
+      )
+    )
+    if (!claimed) {
+      const again = await this.loadSuggestion(actor.userId, messageId)
+      return again.status === 'dismissed'
+        ? { outcome: 'already_dismissed' }
+        : { outcome: 'already_accepted' }
+    }
+    let createdId: string
+    try {
+      createdId = await this.createFromDraft(actor, message, action)
+    } catch (error) {
+      await db
+        .transaction(async (trx) => {
+          await this.conversations.updateMessageCardWhereStatus(
+            actor.userId,
+            messageId,
+            'creating',
+            card,
+            trx
+          )
+        })
+        .catch(() => undefined)
+      throw error
+    }
+    const confirmationKey =
+      action.kind === 'reminder'
+        ? 'schedule.suggestion.acceptedReminder'
+        : 'schedule.suggestion.acceptedTask'
+    const content = await this.localeText(actor.userId, confirmationKey)
+    await db.transaction(async (trx) => {
+      const stamped = await this.conversations.updateMessageCardWhereStatus(
+        actor.userId,
+        messageId,
+        'creating',
+        { ...card, status: 'accepted', createdId },
+        trx
+      )
+      if (!stamped) {
+        throw new Error('Suggestion claim lost after creation')
+      }
+      await this.conversations.appendMessage(
+        actor,
+        {
+          conversationId: message.conversationId,
+          role: 'system',
+          inputType: 'text',
+          content,
+          card:
+            action.kind === 'reminder'
+              ? { type: 'reminder', id: createdId }
+              : { type: 'task', id: createdId },
+        },
+        trx
+      )
+      await this.activity.append(
+        actor,
+        {
+          action: 'schedule.suggestion_accepted',
+          decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+          result: 'success',
+          params: { messageId, kind: action.kind, createdId },
+        },
+        trx
+      )
+    })
+    return { outcome: 'accepted', kind: action.kind, createdId }
+  }
+
+  /** Creates the reminder/task behind an accepted suggestion draft. */
+  private async createFromDraft(
+    actor: Actor,
+    message: { conversationId: string },
+    action: SuggestionAction
+  ): Promise<string> {
     let createdId: string
     if (action.kind === 'reminder') {
       const reminder = await this.reminders.createReminder(actor, {
@@ -342,73 +430,52 @@ export default class SuggestionService {
       }
     }
 
-    const confirmationKey =
-      action.kind === 'reminder'
-        ? 'schedule.suggestion.acceptedReminder'
-        : 'schedule.suggestion.acceptedTask'
-    const content = await this.localeText(actor.userId, confirmationKey)
-    await db.transaction(async (trx) => {
-      await this.conversations.updateMessageCard(
-        actor.userId,
-        messageId,
-        { ...card, status: 'accepted', createdId },
-        trx
-      )
-      await this.conversations.appendMessage(
-        actor,
-        {
-          conversationId: message.conversationId,
-          role: 'system',
-          inputType: 'text',
-          content,
-          card:
-            action.kind === 'reminder'
-              ? { type: 'reminder', id: createdId }
-              : { type: 'task', id: createdId },
-        },
-        trx
-      )
-      await this.activity.append(
-        actor,
-        {
-          action: 'schedule.suggestion_accepted',
-          decisionSource: actor.via === 'job' ? 'automatic' : 'user',
-          result: 'success',
-          params: { messageId, kind: action.kind, createdId },
-        },
-        trx
-      )
-    })
-    return { outcome: 'accepted', kind: action.kind, createdId }
+    return createdId
   }
 
-  /** Dismisses a suggestion card in place; remembered per conversation. */
+  /**
+   * Dismisses a suggestion card in place; remembered per
+   * conversation. K056-R3: the stamp is a conditional
+   * `pending → dismissed` claim in the same transaction as the
+   * activity entry — a concurrent accept wins or loses exactly
+   * once, never both.
+   */
   async dismissSuggestion(actor: Actor, messageId: string): Promise<DismissSuggestionOutcome> {
     const { action, card, status } = await this.loadSuggestion(actor.userId, messageId)
-    if (status === 'accepted') {
+    if (status === 'accepted' || status === 'creating') {
       return { outcome: 'already_accepted' }
     }
     if (status === 'dismissed') {
       return { outcome: 'already_dismissed' }
     }
-    await db.transaction(async (trx) => {
-      await this.conversations.updateMessageCard(
+    const claimed = await db.transaction(async (trx) => {
+      const won = await this.conversations.updateMessageCardWhereStatus(
         actor.userId,
         messageId,
+        'pending',
         { ...card, status: 'dismissed' },
         trx
       )
-      await this.activity.append(
-        actor,
-        {
-          action: 'schedule.suggestion_dismissed',
-          decisionSource: actor.via === 'job' ? 'automatic' : 'user',
-          result: 'success',
-          params: { messageId, kind: action.kind },
-        },
-        trx
-      )
+      if (won) {
+        await this.activity.append(
+          actor,
+          {
+            action: 'schedule.suggestion_dismissed',
+            decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+            result: 'success',
+            params: { messageId, kind: action.kind },
+          },
+          trx
+        )
+      }
+      return won
     })
+    if (!claimed) {
+      const again = await this.loadSuggestion(actor.userId, messageId)
+      return again.status === 'dismissed'
+        ? { outcome: 'already_dismissed' }
+        : { outcome: 'already_accepted' }
+    }
     return { outcome: 'dismissed' }
   }
 

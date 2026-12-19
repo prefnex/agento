@@ -312,6 +312,26 @@ export default class ConversationService {
    * K056 SCH-06: recent suggestion-card messages of one own
    * conversation (the per-conversation dismissal memory).
    */
+  /**
+   * K056-R3: conditional card stamp — lands only while the stored
+   * card still carries `expectedStatus` (claim-first suggestion
+   * accept/dismiss). Resolves whether the claim was won.
+   */
+  async updateMessageCardWhereStatus(
+    userId: string,
+    messageId: string,
+    expectedStatus: string,
+    card: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (trx) {
+      return this.messages.updateCardWhereStatus(userId, messageId, expectedStatus, card, trx)
+    }
+    return db.transaction(async (client) =>
+      this.messages.updateCardWhereStatus(userId, messageId, expectedStatus, card, client)
+    )
+  }
+
   async findSuggestionCardsForConversation(
     userId: string,
     conversationId: string,

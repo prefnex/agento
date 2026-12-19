@@ -82,6 +82,7 @@
     "web": "اللوحة"
   },
   "saved": "اتحفظ التذكير.",
+  "snoozeRefused": "التذكير ده ما ينفعش يتأجل.",
   "snoozedUntil": "متأجل لحد {time}",
   "card": {
     "createdMessage": "اتحدد التذكير.",

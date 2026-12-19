@@ -5,6 +5,7 @@ import { pageMessages } from '#services/i18n/page_messages'
 import ReminderService from '#services/schedule/reminder_service'
 import SuggestionService from '#services/schedule/suggestion_service'
 import ScheduleDashboardService from '#services/schedule/schedule_dashboard_service'
+import InvalidReminderRequestException from '#exceptions/schedule/invalid_reminder_request_exception'
 import ReminderTransformer from '#transformers/schedule/reminder_transformer'
 import {
   createReminderValidator,
@@ -120,11 +121,21 @@ export default class ScheduleController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(snoozeReminderValidator)
-    await this.reminders.snoozeReminder(
-      { userId: user.id, via: 'dashboard' },
-      ctx.params.id,
-      payload.minutes ?? 60
-    )
+    try {
+      await this.reminders.snoozeReminder(
+        { userId: user.id, via: 'dashboard' },
+        ctx.params.id,
+        payload.minutes ?? 60
+      )
+    } catch (error) {
+      // K056-R4: a refused snooze (e.g. a third-party row's approved
+      // instant) is a flash + redirect, never a bare 422 page.
+      if (error instanceof InvalidReminderRequestException) {
+        ctx.session.flash('error', ctx.i18n.t('schedule.snoozeRefused'))
+        return ctx.response.redirect().back()
+      }
+      throw error
+    }
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
   }

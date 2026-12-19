@@ -6,12 +6,14 @@ import { DateTime } from 'luxon'
 import User from '#models/user'
 import Message from '#models/message'
 import Reminder from '#models/reminder'
+import Task from '#models/task'
 import Approval from '#models/approval'
 import ActivityLog from '#models/activity_log'
 import ReminderService from '#services/schedule/reminder_service'
 import ApprovalService from '#services/approvals/approval_service'
 import ConversationService from '#services/conversations/conversation_service'
 import DeviceService from '#services/account/device_service'
+import ChatsService from '#services/chats/chats_service'
 import {
   ScheduledMessageSender,
   type ScheduledMessageSendInput,
@@ -445,6 +447,232 @@ test.group('Scheduled third-party messages (K056)', (group) => {
       )
       assert.equal(deleted, 1)
       assert.isNull(await Reminder.find(created.reminder.id))
+    } finally {
+      h.restore()
+    }
+  })
+
+  test('R1: the approval presents recipient, exact body, localized fire time and recurrence', async ({
+    assert,
+  }) => {
+    const user = await createUser('tp-r1@test.local')
+    const h = await harness(T0)
+    try {
+      const created = await h.reminders.createThirdPartyReminder(actorFor(user), {
+        recipient: RECIPIENT,
+        body: 'النص الكامل للرسالة المعتمدة',
+        recurrence: 'RRULE:FREQ=DAILY;BYHOUR=17;BYMINUTE=0',
+      })
+      // Service-level rendered text: the approval card message.
+      const messages = await Message.query().where('userId', user.id)
+      const approvalMessage = messages.find((m) => {
+        const card = m.card as Record<string, unknown> | null
+        return card?.type === 'approval' && card?.id === created.approvalId
+      })
+      assert.exists(approvalMessage)
+      const text = approvalMessage!.content ?? ''
+      assert.include(text, 'telegram:424242')
+      assert.include(text, 'النص الكامل للرسالة المعتمدة')
+      const expectedWhen = created.reminder
+        .nextFireAt!.setZone('Africa/Cairo')
+        .setLocale('en')
+        .toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY)
+      assert.include(text, expectedWhen)
+      assert.include(text, 'Every day')
+
+      // Web approval card resource carries the same detail fields.
+      const conversations = await app.container.make(ConversationService)
+      const approval = await Approval.findOrFail(created.approvalId)
+      const anchorTask = await conversations.findTaskForUser(user.id, approval.taskId)
+      assert.exists(anchorTask)
+      const chats = await app.container.make(ChatsService)
+      const history = await chats.getHistoryPage(user.id, anchorTask!.conversationId)
+      const cardMessage = history.messages.find((m) => m.card?.type === 'approval')
+      assert.exists(cardMessage)
+      assert.equal(cardMessage!.card!.title, 'النص الكامل للرسالة المعتمدة')
+      assert.equal(cardMessage!.card!.nextFireAt, approval.payload.fireAt)
+      assert.equal(cardMessage!.card!.recurrenceLabel, 'Every day')
+    } finally {
+      h.restore()
+    }
+  })
+
+  test('R2: tampering next_fire_at on a one-shot breaks the approval hash and never sends', async ({
+    assert,
+  }) => {
+    const user = await createUser('tp-r2@test.local')
+    const h = await harness(T0)
+    try {
+      const created = await scheduleAndApprove(h, user, { body: 'النص المعتمد' })
+      const tampered = created.reminder.nextFireAt!.plus({ hours: 1 })
+      await Reminder.query()
+        .where('id', created.reminder.id)
+        .update({ nextFireAt: tampered.toJSDate() })
+      h.setNow(tampered)
+      assert.equal(
+        await h.reminders.fireReminder(created.reminder.id, tampered.toISO()!),
+        'skipped'
+      )
+      assert.lengthOf(h.sender.sent, 0)
+      const reminder = await h.reminders.getForUser(user.id, created.reminder.id)
+      assert.equal(reminder.status, 'cancelled')
+      const logs = await ActivityLog.query().where('user_id', user.id)
+      const refusedLog = logs.find((log) => log.action === 'reminder.third_party_refused')
+      assert.exists(refusedLog)
+      const params = refusedLog!.params as Record<string, unknown>
+      assert.equal(params.reason, 'hash_mismatch')
+    } finally {
+      h.restore()
+    }
+  })
+
+  test('R4: reminder chat card carries kind; HTTP snooze on third_party flashes instead of 422', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('tp-r4@test.local')
+    const h = await harness(T0)
+    try {
+      const conversations = await app.container.make(ConversationService)
+      const main = await conversations.getOrProvisionMain(user.id)
+      const created = await h.reminders.createThirdPartyReminder(actorFor(user), {
+        recipient: RECIPIENT,
+        body: 'بطاقة النوع',
+        fireAt: '2026-12-20T17:00',
+        conversationId: main.id,
+      })
+      const chats = await app.container.make(ChatsService)
+      const history = await chats.getHistoryPage(user.id, main.id)
+      const reminderCard = history.messages.find((m) => m.card?.type === 'reminder')
+      assert.exists(reminderCard)
+      assert.equal(reminderCard!.card!.kind, 'third_party')
+
+      const devices = await app.container.make(DeviceService)
+      const deviceId = await devices.registerSignIn(user.id, { userAgent: null, ip: null })
+      const response = await client
+        .post(`/schedule/reminders/${created.reminder.id}/snooze`)
+        .withSession({ auth_web: user.id, deviceId })
+        .withCsrfToken()
+        .form({ minutes: 60 })
+        .redirects(0)
+      response.assertStatus(302)
+      response.assertFlashMessage('error', 'That reminder cannot be snoozed.')
+    } finally {
+      h.restore()
+    }
+  })
+
+  test('R5: the refusal sweep never cancels the row mid-edit or while the new approval is pending', async ({
+    assert,
+  }) => {
+    const user = await createUser('tp-r5@test.local')
+    const h = await harness(T0)
+    try {
+      const created = await scheduleAndApprove(h, user, { body: 'النص القديم' })
+      // Edit step 1 simulated: a fresh pending approval exists while
+      // the row still points at the old approved one.
+      const createdApproval = await Approval.findOrFail(created.approvalId)
+      const midEditApproval = await h.approvals.requestApproval(actorFor(user), {
+        taskId: createdApproval.taskId,
+        stepId: '00000000-0000-7000-8000-000000000001',
+        actionType: 'scheduled_message',
+        display: { to: 'telegram:424242', whatKey: 'scheduled_message' },
+        payload: {
+          recipient: RECIPIENT,
+          body: 'النص الجديد',
+          fireAt: '2026-12-20T15:00:00.000Z',
+          recurrence: null,
+        },
+        bypassStanding: true,
+      })
+      await h.reminders.reconcileSchedules()
+      let row = await h.reminders.getForUser(user.id, created.reminder.id)
+      assert.equal(row.status, 'active')
+      assert.equal(row.approvalId, created.approvalId)
+
+      // The real edit swaps atomically (new approval requested,
+      // old withdrawn under the row lock).
+      const edited = await h.reminders.updateThirdPartyReminder(
+        actorFor(user),
+        created.reminder.id,
+        {
+          body: 'النص الجديد',
+        }
+      )
+      assert.equal(edited.status, 'active')
+      assert.notEqual(edited.approvalId, created.approvalId)
+      const oldApproval = await Approval.findOrFail(created.approvalId)
+      assert.equal(oldApproval.status, 'withdrawn')
+      const newApproval = await Approval.findOrFail(edited.approvalId!)
+      assert.equal(newApproval.status, 'pending')
+
+      // Post-swap the sweep must leave the pending-new row alone.
+      await h.reminders.reconcileSchedules()
+      row = await h.reminders.getForUser(user.id, created.reminder.id)
+      assert.equal(row.status, 'active')
+      assert.equal(row.approvalId, edited.approvalId)
+      assert.equal(midEditApproval.approval.status, 'pending')
+    } finally {
+      h.restore()
+    }
+  })
+
+  test('R6: a dashboard-scheduled anchor never fences a live main-conversation turn', async ({
+    assert,
+  }) => {
+    const user = await createUser('tp-r6@test.local')
+    const h = await harness(T0)
+    try {
+      const conversations = await app.container.make(ConversationService)
+      const main = await conversations.getOrProvisionMain(user.id)
+      // A live turn task in main (the fence's current owner).
+      const turnTask = await db.transaction(async (trx) =>
+        conversations.createPlannedTask(
+          {
+            userId: user.id,
+            conversationId: main.id,
+            plan: { triggerMessageId: main.id },
+            status: 'running',
+          },
+          [],
+          trx
+        )
+      )
+      const created = await h.reminders.createThirdPartyReminder(actorFor(user), {
+        recipient: RECIPIENT,
+        body: 'أثناء مهمة حية',
+        fireAt: '2026-12-20T17:00',
+      })
+      const approval = await Approval.findOrFail(created.approvalId)
+      const anchorTask = await conversations.findTaskForUser(user.id, approval.taskId)
+      assert.exists(anchorTask)
+      // The anchor is NOT in main — the fence's latest-task read is untouched.
+      assert.notEqual(anchorTask!.conversationId, main.id)
+      const mainTasks = await Task.query()
+        .where('userId', user.id)
+        .where('conversationId', main.id)
+        .orderBy('createdAt', 'desc')
+      assert.isTrue(mainTasks.every((task) => task.id !== approval.taskId))
+      assert.equal(mainTasks[0].id, turnTask.id)
+      // Approval card flow preserved: the card landed in the anchor
+      // conversation, not main.
+      const anchorMessages = await Message.query().where(
+        'conversationId',
+        anchorTask!.conversationId
+      )
+      assert.isTrue(
+        anchorMessages.some((m) => {
+          const card = m.card as Record<string, unknown> | null
+          return card?.type === 'approval' && card?.id === approval.id
+        })
+      )
+      const mainMessages = await Message.query().where('conversationId', main.id)
+      assert.isFalse(
+        mainMessages.some((m) => {
+          const card = m.card as Record<string, unknown> | null
+          return card?.type === 'approval' && card?.id === approval.id
+        })
+      )
     } finally {
       h.restore()
     }

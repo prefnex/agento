@@ -755,16 +755,19 @@ export default class ApprovalService extends ApprovalDispatchGuard {
   async withdraw(
     actor: Actor,
     approvalId: string,
-    options: { channelIdentityId?: string | null } = {}
+    options: { channelIdentityId?: string | null; trx?: TransactionClientContract } = {}
   ): Promise<DecideResult> {
-    const approval = await this.approvals.findApprovalForUser(actor.userId, approvalId)
+    const approval = await this.approvals.findApprovalForUser(actor.userId, approvalId, options.trx)
     if (!approval) {
       throw new ApprovalNotFoundException()
     }
     const recipient = await this.recipients.findRecipientById(actor.userId)
     const locale = recipient?.locale ?? 'en'
     const via = actor.via === 'channel' ? 'channel' : 'dashboard'
-    return db.transaction(async (trx) => {
+    // K056-R5: callers holding a row lock (third-party edit swap)
+    // pass their transaction so the withdrawal lands atomically
+    // with the snapshot swap instead of in a side transaction.
+    const runWithdraw = async (trx: TransactionClientContract): Promise<DecideResult> => {
       const won = await this.approvals.transitionApproval(
         actor.userId,
         approvalId,
@@ -824,7 +827,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         )
       }
       return { outcome: 'decided' as const, status: 'withdrawn', approvalId }
-    })
+    }
+    if (options.trx) {
+      return runWithdraw(options.trx)
+    }
+    return db.transaction(runWithdraw)
   }
 
   /**
@@ -1221,13 +1228,26 @@ export default class ApprovalService extends ApprovalDispatchGuard {
   }
 
   private displayFromApproval(approval: Approval): ApprovalDisplay {
-    return {
+    const display: ApprovalDisplay = {
       where: approval.targetAccount,
       to: approval.recipient,
       amountMinor: approval.amountMinor !== null ? Number(approval.amountMinor) : null,
       currency: approval.currency,
       reversible: approval.reversible,
     }
+    if (normalizeActionType(approval.actionType) === 'scheduled_message') {
+      // K056-R1: later copies (late-landing, edit successor) render
+      // the same body/time detail from the stored payload.
+      const payload = isPlainRecord(approval.payload) ? approval.payload : {}
+      const fireAt = typeof payload.fireAt === 'string' ? payload.fireAt : null
+      const when = fireAt ? DateTime.fromISO(fireAt) : null
+      display.whatParams = {
+        body: typeof payload.body === 'string' ? payload.body : '',
+        when: when && when.isValid ? when.toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY) : '',
+        recurrence: typeof payload.recurrence === 'string' ? payload.recurrence : '',
+      }
+    }
+    return display
   }
 
   /**
@@ -1291,6 +1311,24 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     }
     if (input.display.amountMinor !== null && input.display.amountMinor !== undefined) {
       lines.push(`${this.t(locale, 'amountLabel')}: ${this.amountText(locale, input.display)}`)
+    }
+    if (normalizeActionType(input.actionType) === 'scheduled_message') {
+      // K056-R1 (APR-13/15): the owner approves the EXACT future
+      // send — body verbatim, localized fire time in the owner's
+      // timezone, and the recurrence label when recurring. The
+      // caller formats `when`/`recurrence` into whatParams (the
+      // scheduling service owns the timezone); displayFromApproval
+      // re-derives them from the stored payload for later copies.
+      const params = input.display.whatParams ?? {}
+      if (params.body) {
+        lines.push(`${this.t(locale, 'scheduledBodyLabel')}: ${params.body}`)
+      }
+      if (params.when) {
+        lines.push(`${this.t(locale, 'scheduledWhenLabel')}: ${params.when}`)
+      }
+      if (params.recurrence) {
+        lines.push(`${this.t(locale, 'scheduledRecurrenceLabel')}: ${params.recurrence}`)
+      }
     }
     lines.push(
       `${this.t(locale, 'reversibleLabel')}: ${this.t(

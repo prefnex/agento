@@ -24,6 +24,8 @@ export interface ChatCardResource {
   recurrence?: string | null
   recurrenceLabel?: string | null
   snoozedUntil?: string | null
+  /** K056-R4: reminder kind (`self` | `third_party`) — the card hides snooze for third-party rows. */
+  kind?: string | null
 }
 
 export type ChatCardData = {
@@ -43,6 +45,8 @@ export type ChatCardData = {
   recurrence?: string | null
   recurrenceLabel?: string | null
   snoozedUntil?: string | null
+  /** K056-R4: reminder kind (`self` | `third_party`) — the card hides snooze for third-party rows. */
+  kind?: string | null
 }
 
 /** Plain enriched message row produced by the chats read service (K042). */

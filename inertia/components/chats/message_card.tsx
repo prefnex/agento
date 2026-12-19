@@ -56,6 +56,22 @@ export default function MessageCard({ card }: { card: ChatCard }) {
             })}
           </p>
         ) : null}
+        {card.actionType === 'scheduled_message' && card.title ? (
+          <p dir="auto" className="break-words">
+            {card.title}
+          </p>
+        ) : null}
+        {card.actionType === 'scheduled_message' && card.nextFireAt ? (
+          <p className="text-sm tabular-nums">
+            {formatDate(card.nextFireAt, locale, {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+            {card.recurrenceLabel ? <span> · {card.recurrenceLabel}</span> : null}
+          </p>
+        ) : null}
         <Link
           route="settings.approvals.show"
           className="text-brand underline-offset-4 hover:underline"
@@ -137,17 +153,19 @@ export default function MessageCard({ card }: { card: ChatCard }) {
           </Link>
           {card.status === 'active' ? (
             <>
-              <Form
-                route="schedule.reminders.snooze"
-                routeParams={{ id: card.id }}
-                method="post"
-                options={{ preserveScroll: true }}
-              >
-                <input type="hidden" name="minutes" value={60} />
-                <Button type="submit" size="sm" variant="ghost">
-                  {t('conversations.chats.card.reminderSnooze')}
-                </Button>
-              </Form>
+              {card.kind !== 'third_party' ? (
+                <Form
+                  route="schedule.reminders.snooze"
+                  routeParams={{ id: card.id }}
+                  method="post"
+                  options={{ preserveScroll: true }}
+                >
+                  <input type="hidden" name="minutes" value={60} />
+                  <Button type="submit" size="sm" variant="ghost">
+                    {t('conversations.chats.card.reminderSnooze')}
+                  </Button>
+                </Form>
+              ) : null}
               <Form
                 route="schedule.reminders.cancel"
                 routeParams={{ id: card.id }}

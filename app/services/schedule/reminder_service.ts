@@ -15,7 +15,7 @@ import UserRecipientService from '#services/account/user_recipient_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import ConversationService from '#services/conversations/conversation_service'
-import ApprovalService from '#services/approvals/approval_service'
+import ApprovalService, { type ApprovalDisplay } from '#services/approvals/approval_service'
 import { payloadMatchesHash } from '#services/approvals/payload_hash'
 import {
   ScheduledMessageSender,
@@ -418,7 +418,10 @@ export default class ReminderService {
     return {
       recipient: { channel: recipient.channel, externalId: recipient.externalId },
       body,
-      fireAt: schedule.nextFireAt.toISO(),
+      // K056-R2: UTC-normalized so the fire-time candidate rebuilt
+      // from the DB-loaded row snapshot serializes identically
+      // (a zone-carrying `+02:00` string would never re-hash).
+      fireAt: schedule.nextFireAt.toUTC().toISO(),
       recurrence: schedule.recurrence,
     }
   }
@@ -428,22 +431,22 @@ export default class ReminderService {
    * approval attaches to (K040 approvals carry a task FK): the
    * approval's resume enqueue finds no parked step and no-ops, so
    * the reminder row + fire-time gate own the lifecycle.
+   *
+   * K056-R6: the anchor lives in a DEDICATED side conversation,
+   * never the main conversation — the run loop's fence is "latest
+   * task in this conversation", so an anchor minted in main while
+   * a turn is live would stale that turn. The approval card still
+   * lands in the anchor conversation (reachable in the chats
+   * list), and channel copies are unaffected.
    */
-  private async mintApprovalAnchorTask(
-    actor: Actor,
-    conversationId: string | null
-  ): Promise<string> {
-    let hostConversationId = conversationId
-    if (!hostConversationId) {
-      const main = await this.conversations.getOrProvisionMain(actor.userId)
-      hostConversationId = main.id
-    }
+  private async mintApprovalAnchorTask(actor: Actor): Promise<string> {
     const title = await this.localeText(actor.userId, 'schedule.thirdParty.taskTitle')
     return db.transaction(async (trx) => {
+      const host = await this.conversations.createSideConversation(actor, { title }, trx)
       const task = await this.conversations.createPlannedTask(
         {
           userId: actor.userId,
-          conversationId: hostConversationId,
+          conversationId: host.id,
           title,
           plan: { source: SCHEDULED_MESSAGE_ACTION_TYPE },
           status: 'completed',
@@ -454,6 +457,38 @@ export default class ReminderService {
       )
       return task.id
     })
+  }
+
+  /**
+   * Approval display for a scheduled message (K056-R1, APR-13/15):
+   * recipient plus the exact body, the fire time formatted in the
+   * owner's timezone/locale, and the recurrence label — rendered
+   * verbatim by the approval text builder.
+   */
+  private async scheduledMessageDisplay(
+    actor: Actor,
+    recipient: ScheduledMessageRecipient,
+    body: string,
+    schedule: { recurrence: string | null; nextFireAt: DateTime },
+    timezone: string
+  ): Promise<ApprovalDisplay> {
+    const recipientRow = await this.recipients.findRecipientById(actor.userId)
+    const locale = recipientRow?.locale ?? i18nManager.defaultLocale
+    const when = schedule.nextFireAt
+      .setZone(timezone)
+      .setLocale(locale)
+      .toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY)
+    return {
+      to: `${recipient.channel}:${recipient.externalId}`,
+      whatKey: SCHEDULED_MESSAGE_ACTION_TYPE,
+      whatParams: {
+        body,
+        when,
+        ...(schedule.recurrence
+          ? { recurrence: recurrenceLabel(locale, schedule.recurrence) }
+          : {}),
+      },
+    }
   }
 
   /**
@@ -478,16 +513,12 @@ export default class ReminderService {
     const schedule = this.resolveSchedule(input, timezone, this.now())
     // Cap first: an over-limit schedule never mints a pending approval.
     await this.assertWithinActiveLimit(actor.userId)
-    const taskId =
-      input.taskId ?? (await this.mintApprovalAnchorTask(actor, input.conversationId ?? null))
+    const taskId = input.taskId ?? (await this.mintApprovalAnchorTask(actor))
     const requested = await this.approvals.requestApproval(actor, {
       taskId,
       stepId: randomUUID(),
       actionType: SCHEDULED_MESSAGE_ACTION_TYPE,
-      display: {
-        to: `${recipient.channel}:${recipient.externalId}`,
-        whatKey: SCHEDULED_MESSAGE_ACTION_TYPE,
-      },
+      display: await this.scheduledMessageDisplay(actor, recipient, body, schedule, timezone),
       payload: this.scheduledMessagePayload(recipient, body, schedule),
       bypassStanding: true,
     })
@@ -785,28 +816,37 @@ export default class ReminderService {
       // Paused after a failed fire: an explicit new time is required.
       throw new InvalidReminderRequestException('schedule_required')
     }
-    if (oldApproval && oldApproval.userId === actor.userId) {
-      await this.approvals.withdraw(actor, oldApproval.id)
-    }
+    // K056-R5 ordering: the NEW approval is requested first (the
+    // row still points at the old, approved one — the refusal sweep
+    // skips approved/pending approvals, so it can never cancel the
+    // row mid-edit); then ONE transaction locks the row, re-checks
+    // it is still active, withdraws the old approval inside the
+    // same transaction, and swaps snapshot + approval id.
     const taskId =
       oldApproval && oldApproval.userId === actor.userId
         ? oldApproval.taskId
-        : await this.mintApprovalAnchorTask(actor, existing.conversationId)
+        : await this.mintApprovalAnchorTask(actor)
     const requested = await this.approvals.requestApproval(actor, {
       taskId,
       stepId: randomUUID(),
       actionType: SCHEDULED_MESSAGE_ACTION_TYPE,
-      display: {
-        to: `${recipient.channel}:${recipient.externalId}`,
-        whatKey: SCHEDULED_MESSAGE_ACTION_TYPE,
-      },
+      display: await this.scheduledMessageDisplay(
+        actor,
+        recipient,
+        body,
+        schedule,
+        existing.timezone
+      ),
       payload: this.scheduledMessagePayload(recipient, body, schedule),
       bypassStanding: true,
     })
     return db.transaction(async (trx) => {
-      const current = await this.reminders.findByIdForUser(actor.userId, reminderId, trx)
-      if (!current || current.status !== 'active') {
+      const current = await this.reminders.findByIdForUserLocked(actor.userId, reminderId, trx)
+      if (!current || current.kind !== 'third_party' || current.status !== 'active') {
         throw new InvalidReminderRequestException('not_active')
+      }
+      if (current.approvalId && current.approvalId !== requested.approvalId) {
+        await this.approvals.withdraw(actor, current.approvalId, { trx })
       }
       await this.reminders.update(
         reminderId,
@@ -1258,10 +1298,20 @@ export default class ReminderService {
       return 'approval_not_approved'
     }
     const approved = isPlainRecord(approval.payload) ? approval.payload : {}
+    // K056-R2: the row snapshot is authoritative for a one-shot's
+    // fire instant (tampering `next_fire_at` breaks the hash); a
+    // recurring series legitimately fires after the approved first
+    // instant, so later occurrences verify against the payload's.
+    // The recipient has no row snapshot — it comes from the
+    // approved payload, so payload tampering breaks the hash too.
     const candidate = {
       recipient: approved.recipient,
       body: reminder.body,
-      fireAt: typeof approved.fireAt === 'string' ? approved.fireAt : null,
+      fireAt: reminder.recurrence
+        ? typeof approved.fireAt === 'string'
+          ? approved.fireAt
+          : null
+        : (reminder.nextFireAt?.toUTC().toISO() ?? null),
       recurrence: reminder.recurrence,
     }
     if (!payloadMatchesHash(candidate, approval.payloadHash)) {
@@ -1352,6 +1402,9 @@ export default class ReminderService {
         ? await this.approvals.findApprovalById(reminder.approvalId)
         : null
       const owned = approval && approval.userId === reminder.userId ? approval : null
+      // K056-R5: `pending` is skipped — post-swap the row points at
+      // the NEW approval while it awaits its decision, and pre-swap
+      // it consulted the old approved one; neither state may cancel.
       if (owned && (owned.status === 'approved' || owned.status === 'pending')) {
         continue
       }

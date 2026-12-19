@@ -261,6 +261,27 @@ export default class ChatsService {
       try {
         const approval = await this.approvals.getApprovalForUser(userId, stub.id)
         const data = new ApprovalTransformer(approval).toObject()
+        // K056-R1: a scheduled-message approval shows the exact
+        // body (the free-text `title` slot), the approved fire
+        // instant and its recurrence label on the web card too.
+        let title: string | null = null
+        let nextFireAt: string | null = null
+        let scheduledRecurrenceLabel: string | null = null
+        if (data.actionType === 'scheduled_message') {
+          const payload = data.payload
+          if (typeof payload === 'object' && payload !== null && !Array.isArray(payload)) {
+            const record = payload as Record<string, unknown>
+            title = typeof record.body === 'string' ? record.body : null
+            nextFireAt = typeof record.fireAt === 'string' ? record.fireAt : null
+            if (typeof record.recurrence === 'string') {
+              const recipient = await this.recipients.findRecipientById(userId)
+              scheduledRecurrenceLabel = recurrenceLabel(
+                recipient?.locale ?? 'en',
+                record.recurrence
+              )
+            }
+          }
+        }
         return {
           type: 'approval',
           id: data.id,
@@ -270,7 +291,9 @@ export default class ChatsService {
           recipient: data.recipient,
           amountMinor: data.amountMinor,
           currency: data.currency,
-          title: null,
+          title,
+          nextFireAt,
+          recurrenceLabel: scheduledRecurrenceLabel,
         }
       } catch (error) {
         if (error instanceof ApprovalNotFoundException) {
@@ -350,6 +373,7 @@ export default class ChatsService {
           recurrence: reminder.recurrence,
           recurrenceLabel: recurrenceLabel(recipient?.locale ?? 'en', reminder.recurrence),
           snoozedUntil: reminder.snoozedUntil?.toISO() ?? null,
+          kind: reminder.kind,
         }
       } catch (error) {
         if (error instanceof ReminderNotFoundException) {

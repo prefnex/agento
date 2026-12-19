@@ -51,6 +51,26 @@ export default class ReminderRepository {
     )
   }
 
+  /**
+   * Owner-scoped read locking the row `FOR UPDATE` (K056-R5): the
+   * third-party edit swap holds it while withdrawing the old
+   * approval and replacing snapshot + approval id atomically, so
+   * the fire job and the refusal sweep can never observe a
+   * half-swapped row.
+   */
+  findByIdForUserLocked(
+    userId: string,
+    reminderId: string,
+    trx: TransactionClientContract
+  ): Promise<Reminder | null> {
+    return Reminder.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', reminderId)
+      .forUpdate()
+      .first()
+      .then((row) => row ?? null)
+  }
+
   async findByIdForUser(
     userId: string,
     reminderId: string,
