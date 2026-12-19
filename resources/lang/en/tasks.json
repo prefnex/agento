@@ -59,7 +59,20 @@
     "cancel": "Cancel",
     "cancelNote": "Cancelling never un-executes steps that already ran.",
     "details": "Details",
-    "close": "Close"
+    "close": "Close",
+    "requestApproval": "Request approval again",
+    "requestApprovalSaved": "Approval requested again."
+  },
+  "runner": {
+    "completed": "Task completed: {title}",
+    "failed": "Task failed: {title}\nReason: {reason}",
+    "budgetPaused": "Task paused at its limit: {title}\nReason: {reason}",
+    "waitingInput": "Task needs details: {title}",
+    "unknownPaused": "Task paused — outcome unknown: {title}\nA step may already have happened; verify it before continuing.",
+    "resourcePaused": "Task paused — a resource is unavailable: {title}\nReason: {reason}",
+    "options": "Options: resume or cancel from the Tasks page{extra}",
+    "optionsApproval": "; request the approval again from the Tasks page",
+    "goalReport": "Goal update: {title} — {percent}%"
   },
   "goals": {
     "saved": "Goal saved.",

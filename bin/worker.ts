@@ -61,6 +61,22 @@ try {
     if (queueNames.includes('maintenance')) {
       await queue.schedule('queue.reconcile', queueConfig.outbox.reconcileEveryMs)
     }
+    // K053/Q-06 boot reconciler: rebuild task scheduling from
+    // Postgres state (a Redis wipe loses only BullMQ jobs).
+    // Dynamic import matches this file's post-boot loading pattern:
+    // app modules must not be evaluated before `app.boot()` settles.
+    try {
+      const runnerModule = await import('#services/tasks/task_runner_service')
+      const runner = await app.container.make(runnerModule.default)
+      await runner.reconcileOnBoot()
+    } catch (error) {
+      logger
+        .use('app')
+        .warn(
+          { errName: error instanceof Error ? error.name : 'UnknownError' },
+          'Task boot reconciliation failed; the per-minute sweeper will retry'
+        )
+    }
     logger.use('app').info(`Worker serving queues: ${queueNames.join(', ')}`)
   })
 

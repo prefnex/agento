@@ -346,6 +346,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['resume']>>>
     }
   }
+  'tasks.requestApproval': {
+    methods: ["POST"]
+    pattern: '/tasks/:id/request-approval'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tasks/task_validators').reRequestApprovalValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/tasks/task_validators').reRequestApprovalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['requestApproval']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['requestApproval']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['requestApproval']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'tasks.cancel': {
     methods: ["POST"]
     pattern: '/tasks/:id/cancel'

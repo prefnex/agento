@@ -12,6 +12,8 @@ export type UserAppearanceData = {
     preset: string | null
     reduceTransparency: boolean
     reduceMotion: boolean
+    quietStart: string | null
+    quietEnd: string | null
     hasPreference: boolean
   }
   allow: {
@@ -42,6 +44,8 @@ export default class UserAppearanceTransformer extends BaseTransformer<UserAppea
         preset: preference?.themePreset ?? null,
         reduceTransparency: preference?.reduceTransparency ?? false,
         reduceMotion: preference?.reduceMotion ?? false,
+        quietStart: preference?.quietStart ?? null,
+        quietEnd: preference?.quietEnd ?? null,
         hasPreference: preference !== null,
       },
       allow: {

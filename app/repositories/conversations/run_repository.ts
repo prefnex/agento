@@ -45,6 +45,10 @@ export interface NewStepRecord {
   idempotencyKey?: string | null
   attempt?: number
   error?: string | null
+  /** Step UUIDs this step depends on; null = sequential default (K053). */
+  dependsOn?: string[] | null
+  /** Planner indexes mapped to step UUIDs by the doorway after insert (K052/K053). */
+  dependsOnIndexes?: number[]
 }
 
 export interface StepPatch {
@@ -235,9 +239,100 @@ export default class RunRepository {
         idempotencyKey: record.idempotencyKey ?? null,
         attempt: record.attempt ?? 1,
         error: record.error ?? null,
+        dependsOn: record.dependsOn ?? null,
       },
       { client: trx }
     )
+  }
+
+  /**
+   * Instance-level task read for job entry points that know the task
+   * id but not yet its owner (K053 dispatch/reconciler): the caller
+   * resolves the owner from the row and owner-scopes every later
+   * write through it.
+   */
+  findTaskById(taskId: string, trx?: TransactionClientContract): Promise<Task | null> {
+    return Task.query({ client: trx }).where('id', taskId).first()
+  }
+
+  /**
+   * Planner tasks in the given states across all users, oldest first
+   * (K053 promotion sweeper/reconciler): turn bookkeeping rows never
+   * enter the background-task queues.
+   */
+  listPlannerTasksByStatuses(
+    statuses: readonly TaskStatus[],
+    limit = 100,
+    trx?: TransactionClientContract
+  ): Promise<Task[]> {
+    return Task.query({ client: trx })
+      .whereRaw(`plan->>'source' = 'planner'`)
+      .whereIn('status', [...statuses])
+      .orderBy('createdAt', 'asc')
+      .limit(limit)
+  }
+
+  /** Running planner tasks of one owner (the BG-04 concurrency count). */
+  async countRunningPlannerTasksForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    const [row] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereRaw(`plan->>'source' = 'planner'`)
+      .where('status', 'running')
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /**
+   * Stamps `started_at` once (K053 first dispatch): a conditional
+   * update so a racing re-dispatch never rewrites the start time
+   * the TSK-15 wall-clock cap measures from.
+   */
+  async stampTaskStarted(
+    userId: string,
+    taskId: string,
+    at: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [updated] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .whereNull('startedAt')
+      .update({ startedAt: at.toJSDate() })
+    return updated > 0
+  }
+
+  /** Rewrites one step's dependency UUIDs (K052 plan persistence). */
+  async updateStepDependsOn(
+    userId: string,
+    stepId: string,
+    dependsOn: string[] | null,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', stepId)
+      // Query-builder updates do not JSON-encode PG arrays for jsonb.
+      .update({ dependsOn: dependsOn ? JSON.stringify(dependsOn) : null })
+  }
+
+  /**
+   * Skips every still-open step of a task (K053 cancel, TSK-08):
+   * pending steps are marked `skipped`; started steps are never
+   * rewritten.
+   */
+  async skipPendingStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .where('status', 'pending')
+      .update({ status: 'skipped', output: { reason: 'task_cancelled' } })
   }
 
   /** Owner task count (K046 everything-scope external-actions note). */

@@ -26,6 +26,21 @@ export const updateUserAppearanceValidator = vine.create({
   themePreset: vine.enum(presetNames).nullable().optional(),
   reduceTransparency: vine.boolean().optional(),
   reduceMotion: vine.boolean().optional(),
+  // BG-03 quiet-hours window (K053): "HH:MM" local times or nulls for
+  // the product default; editing rides this endpoint until the
+  // notifications settings section lands.
+  quietStart: vine
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .optional(),
+  quietEnd: vine
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .optional(),
 })
 
 const customAccentField = () =>

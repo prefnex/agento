@@ -34,6 +34,7 @@ export type { ConversationKind, MessageCursor }
  * code speaks in these types instead of importing the models.
  */
 export type { PausedReason, TaskStatus, TaskStepKind, TaskStepStatus }
+export type { Task, TaskStep }
 export { TASK_STATUSES } from '#models/task'
 
 export type MessageRole = 'user' | 'assistant' | 'system'
@@ -754,6 +755,80 @@ export default class ConversationService {
   // (ARC-31), so the planning service never touches the run
   // repository or the models directly.
 
+  /** Instance-level task read for the K053 runner/reconciler (job entry points). */
+  async findTaskById(taskId: string, trx?: TransactionClientContract): Promise<Task | null> {
+    return this.runRepository.findTaskById(taskId, trx)
+  }
+
+  /** Planner tasks in the given states across all users (K053 sweeps). */
+  async listPlannerTasksByStatuses(statuses: readonly TaskStatus[], limit = 100): Promise<Task[]> {
+    return this.runRepository.listPlannerTasksByStatuses(statuses, limit)
+  }
+
+  /** Running planner-task count of the owner (BG-04 concurrency). */
+  async countRunningPlannerTasks(userId: string, trx?: TransactionClientContract): Promise<number> {
+    return this.runRepository.countRunningPlannerTasksForUser(userId, trx)
+  }
+
+  /** Stamps `started_at` once (K053 first dispatch); resolves whether it stamped. */
+  async stampTaskStarted(
+    userId: string,
+    taskId: string,
+    at: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.stampTaskStarted(userId, taskId, at, trx)
+  }
+
+  /** Rewrites one step's dependency UUIDs inside the caller's transaction. */
+  async updateStepDependsOn(
+    userId: string,
+    stepId: string,
+    dependsOn: string[] | null,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.updateStepDependsOn(userId, stepId, dependsOn, trx)
+  }
+
+  /** Skips every still-pending step of a task (K053 cancel). */
+  async skipPendingStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.skipPendingStepsForTask(userId, taskId, trx)
+  }
+
+  /** One owned step by id (K053 runner reads), or null. */
+  async findStepForUser(
+    userId: string,
+    stepId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep | null> {
+    return this.runRepository.findStepByIdForUser(userId, stepId, trx)
+  }
+
+  /** Conditional step transition (K053 runner claims/outcomes, DAC-33). */
+  async transitionStep(
+    userId: string,
+    stepId: string,
+    from: readonly TaskStepStatus[],
+    patch: Parameters<RunRepository['transitionStep']>[3],
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.transitionStep(userId, stepId, from, patch, trx)
+  }
+
+  /** Updates one step row's outcome (K053 runner). */
+  async updateStep(
+    userId: string,
+    stepId: string,
+    patch: Parameters<RunRepository['transitionStep']>[3],
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.updateStep(userId, stepId, patch, trx)
+  }
+
   /** All steps of one owned task in `seq` order (K052 inspector). */
   async findStepsForTask(
     userId: string,
@@ -789,10 +864,39 @@ export default class ConversationService {
     trx: TransactionClientContract
   ): Promise<Task> {
     const task = await this.runRepository.createTask(record, trx)
+    const created = []
     for (const step of steps) {
-      await this.runRepository.appendStep({ ...step, userId: record.userId, taskId: task.id }, trx)
+      created.push(
+        await this.runRepository.appendStep(
+          { ...step, userId: record.userId, taskId: task.id },
+          trx
+        )
+      )
     }
+    await this.persistStepDependencies(record.userId, created, steps, trx)
     return task
+  }
+
+  /**
+   * Maps planner dependency indexes to the inserted steps' UUIDs and
+   * stores them on `depends_on` (K053): steps written without
+   * indexes keep `null` (the sequential default).
+   */
+  private async persistStepDependencies(
+    userId: string,
+    created: TaskStep[],
+    steps: Array<Omit<NewStepRecord, 'userId' | 'taskId'>>,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    for (const [index, step] of steps.entries()) {
+      if (!step.dependsOnIndexes) {
+        continue
+      }
+      const dependsOn = step.dependsOnIndexes
+        .map((dep) => created[dep]?.id)
+        .filter((id): id is string => typeof id === 'string')
+      await this.runRepository.updateStepDependsOn(userId, created[index].id, dependsOn, trx)
+    }
   }
 
   /**
@@ -807,9 +911,11 @@ export default class ConversationService {
     trx: TransactionClientContract
   ): Promise<void> {
     await this.runRepository.deletePendingStepsForTask(userId, taskId, trx)
+    const created = []
     for (const step of steps) {
-      await this.runRepository.appendStep({ ...step, userId, taskId }, trx)
+      created.push(await this.runRepository.appendStep({ ...step, userId, taskId }, trx))
     }
+    await this.persistStepDependencies(userId, created, steps, trx)
   }
 
   /** Rewrite one task's plan jsonb (K052 re-plan); resolves whether a row changed. */

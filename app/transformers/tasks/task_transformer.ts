@@ -1,6 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 
 export interface TaskStepData {
+  id: string
   seq: number
   kind: string
   title: string

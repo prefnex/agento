@@ -30,6 +30,7 @@ export type ScannedRoutes = {
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.requestApproval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
@@ -262,6 +263,7 @@ export type ScannedRoutes = {
     'tasks.goals.store': { paramsTuple?: []; params?: {} }
     'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.requestApproval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
     'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

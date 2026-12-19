@@ -59,7 +59,20 @@
     "cancel": "ألغي",
     "cancelNote": "الإلغاء ما بيرجعش خطوة اتنفذت.",
     "details": "التفاصيل",
-    "close": "اقفل"
+    "close": "اقفل",
+    "requestApproval": "اطلب الموافقة تاني",
+    "requestApprovalSaved": "اتطلبت الموافقة تاني."
+  },
+  "runner": {
+    "completed": "المهمة خلصت: {title}",
+    "failed": "المهمة فشلت: {title}\nالسبب: {reason}",
+    "budgetPaused": "المهمة وقفت عند حدها: {title}\nالسبب: {reason}",
+    "waitingInput": "المهمة محتاجة تفاصيل: {title}",
+    "unknownPaused": "المهمة وقفت — النتيجة مش معروفة: {title}\nممكن الخطوة تكون اتعملت فعلًا؛ اتأكد قبل ما تكمل.",
+    "resourcePaused": "المهمة وقفت — مورد مش متاح: {title}\nالسبب: {reason}",
+    "options": "الاختيارات: كمّل أو ألغي من صفحة المهام{extra}",
+    "optionsApproval": "؛ اطلب الموافقة تاني من صفحة المهام",
+    "goalReport": "تحديث هدف: {title} — {percent}٪"
   },
   "goals": {
     "saved": "الهدف اتحفظ.",

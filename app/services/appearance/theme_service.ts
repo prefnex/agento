@@ -36,6 +36,9 @@ export interface UserAppearancePatch {
   themePreset?: string | null
   reduceTransparency?: boolean
   reduceMotion?: boolean
+  /** BG-03 quiet-hours window; null clears back to the default. */
+  quietStart?: string | null
+  quietEnd?: string | null
 }
 
 export interface UserAppearanceState {
@@ -45,6 +48,8 @@ export interface UserAppearanceState {
     themePreset: string | null
     reduceTransparency: boolean
     reduceMotion: boolean
+    quietStart: string | null
+    quietEnd: string | null
   } | null
   instance: InstanceThemeSettings
 }
@@ -162,7 +167,47 @@ export default class ThemeService {
   }
 
   /**
-   * PRV-07 retention pick (K047 settings): the stored
+   * BG-03 quiet-hours window as stored ("HH:MM" local strings or
+   * nulls): nulls mean the product default applies at read time in
+   * the notification service, never a stored guess.
+   */
+  async getQuietHours(
+    userId: string
+  ): Promise<{ quietStart: string | null; quietEnd: string | null }> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    return {
+      quietStart: preference?.quietStart ?? null,
+      quietEnd: preference?.quietEnd ?? null,
+    }
+  }
+
+  /** Persists the BG-03 window (validated "HH:MM" by the caller). */
+  async setQuietHours(
+    actor: Actor,
+    quietStart: string | null,
+    quietEnd: string | null
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.userPreferenceRepository.upsertAppearance(
+        actor.userId,
+        { quietStart, quietEnd },
+        trx
+      )
+      await this.activityService.append(
+        actor,
+        {
+          action: 'user_preferences.quiet_hours_updated',
+          service: 'appearance',
+          decisionSource: 'user',
+          result: 'success',
+          params: { quietStart: quietStart ?? 'default', quietEnd: quietEnd ?? 'default' },
+        },
+        trx
+      )
+    })
+  }
+
+  /** PRV-07 retention pick (K047 settings): the stored
    * `message_retention_days`, or null when unset/forever. The
    * settings section layers the instance default on top for display.
    */
@@ -256,6 +301,8 @@ export default class ThemeService {
             themePreset: preference.themePreset as PresetName | null,
             reduceTransparency: preference.reduceTransparency,
             reduceMotion: preference.reduceMotion,
+            quietStart: preference.quietStart,
+            quietEnd: preference.quietEnd,
           }
         : null,
       instance,
@@ -358,6 +405,12 @@ export default class ThemeService {
     if (validated.reduceMotion !== undefined) {
       data.reduceMotion = validated.reduceMotion
     }
+    if (validated.quietStart !== undefined) {
+      data.quietStart = validated.quietStart
+    }
+    if (validated.quietEnd !== undefined) {
+      data.quietEnd = validated.quietEnd
+    }
 
     const params: Record<string, string | number | boolean> = {}
     if (data.themeMode !== undefined) {
@@ -374,6 +427,12 @@ export default class ThemeService {
     }
     if (data.reduceMotion !== undefined) {
       params.reduceMotion = data.reduceMotion
+    }
+    if (data.quietStart !== undefined) {
+      params.quietStart = data.quietStart ?? 'default'
+    }
+    if (data.quietEnd !== undefined) {
+      params.quietEnd = data.quietEnd ?? 'default'
     }
 
     const write = async (client: TransactionClientContract) => {

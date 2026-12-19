@@ -45,6 +45,22 @@ export default class UsageRecordRepository {
     )
   }
 
+  /** Total provider cost recorded for one task (K053 TSK-15 cost cap). */
+  async sumCostForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    const conn = trx ?? db
+    const row = await conn
+      .from('usage_records')
+      .where('user_id', userId)
+      .where('task_id', taskId)
+      .select(conn.raw('coalesce(sum(provider_cost_usd), 0) as provider_cost_usd'))
+      .first()
+    return Number(row?.provider_cost_usd ?? 0)
+  }
+
   async totalsForUser(userId: string, trx?: TransactionClientContract): Promise<UserUsageTotals> {
     const conn = trx ?? db
     const row = await conn

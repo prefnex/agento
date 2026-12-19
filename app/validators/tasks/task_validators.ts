@@ -13,6 +13,11 @@ export const updateGoalValidator = vine.create({
   status: vine.enum(['active', 'done', 'archived'] as const).optional(),
 })
 
+/** Dashboard approval re-request (K053/TSK-11): the step to ask again for. */
+export const reRequestApprovalValidator = vine.create({
+  stepId: vine.string().trim().uuid(),
+})
+
 /** Admin category edit (K052 step 5): labels ar/en, icon, order, enabled. */
 export const updateGoalCategoryValidator = vine.create({
   labelAr: vine.string().trim().minLength(1).maxLength(120).optional(),

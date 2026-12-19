@@ -12,6 +12,8 @@ import GoalService from '#services/tasks/goal_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
+import OutboxService from '#services/queue/outbox_service'
+import { TASK_DISPATCH_JOB_NAME } from '#services/approvals/approval_service'
 import type { Actor } from '#services/actor'
 import TaskNotFoundException from '#exceptions/tasks/task_not_found_exception'
 import InvalidTaskPlanException from '#exceptions/tasks/invalid_task_plan_exception'
@@ -66,6 +68,7 @@ export interface PlanTaskResult {
 }
 
 export interface TaskStepView {
+  id: string
   seq: number
   kind: string
   title: string
@@ -163,7 +166,8 @@ export default class TaskPlanningService {
     private registry: AssistantToolRegistry,
     private capStore: InstanceSettingStoreService,
     private activity: ActivityService,
-    private recipients: UserRecipientService
+    private recipients: UserRecipientService,
+    private outbox: OutboxService
   ) {}
 
   /** Current instance caps (TSK-15); K053 reads the same snapshot shape. */
@@ -313,6 +317,10 @@ export default class TaskPlanningService {
       sensitive: step.sensitive,
       input: step.input,
       status: 'pending' as const,
+      // K053: planner dependencies persist as step UUIDs — an
+      // explicit empty list stays empty (independent step); the
+      // sequential default applies only to rows with no plan data.
+      dependsOnIndexes: step.dependsOnIndexes,
     }))
   }
 
@@ -435,6 +443,12 @@ export default class TaskPlanningService {
           trx
         )
       }
+      // K053: immediately-runnable plans wake the background runner
+      // through the outbox in the creation transaction (DAC-22);
+      // review/input plans dispatch on resume instead.
+      if (status === 'queued') {
+        await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId: created.id }, trx)
+      }
       return created
     })
 
@@ -489,6 +503,7 @@ export default class TaskPlanningService {
       plan: unknown
     },
     steps: Array<{
+      id: string
       seq: number
       kind: string
       toolName: string | null
@@ -511,6 +526,7 @@ export default class TaskPlanningService {
         step.toolName ??
         step.kind
       return {
+        id: step.id,
         seq: step.seq,
         kind: step.kind,
         title,
@@ -765,6 +781,8 @@ export default class TaskPlanningService {
         },
         trx
       )
+      // K053: a resumed task wakes the runner in the same transaction.
+      await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx)
       return 'queued' as TaskStatus
     })
   }
@@ -787,6 +805,8 @@ export default class TaskPlanningService {
         }
         throw new InvalidTaskTransitionException('not_cancellable')
       }
+      // K053/TSK-08: open steps are skipped; executed steps stand.
+      await this.conversations.skipPendingStepsForTask(actor.userId, taskId, trx)
       await this.activity.append(
         actor,
         {
