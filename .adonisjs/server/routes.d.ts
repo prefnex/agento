@@ -37,6 +37,11 @@ export type ScannedRoutes = {
     'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.requestApproval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.index': { paramsTuple?: []; params?: {} }
+    'schedule.reminders.store': { paramsTuple?: []; params?: {} }
+    'schedule.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
@@ -180,6 +185,7 @@ export type ScannedRoutes = {
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.index': { paramsTuple?: []; params?: {} }
+    'schedule.index': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -226,6 +232,7 @@ export type ScannedRoutes = {
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.index': { paramsTuple?: []; params?: {} }
+    'schedule.index': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -276,6 +283,9 @@ export type ScannedRoutes = {
     'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.requestApproval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.store': { paramsTuple?: []; params?: {} }
+    'schedule.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
     'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.store': { paramsTuple?: []; params?: {} }
@@ -332,6 +342,7 @@ export type ScannedRoutes = {
   }
   PATCH: {
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.autoMemory': { paramsTuple?: []; params?: {} }
     'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

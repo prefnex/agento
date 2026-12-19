@@ -65,6 +65,15 @@ export interface ApiDefinition {
     requestApproval: typeof routes['tasks.requestApproval']
     cancel: typeof routes['tasks.cancel']
   }
+  schedule: {
+    index: typeof routes['schedule.index']
+    reminders: {
+      store: typeof routes['schedule.reminders.store']
+      update: typeof routes['schedule.reminders.update']
+      cancel: typeof routes['schedule.reminders.cancel']
+      snooze: typeof routes['schedule.reminders.snooze']
+    }
+  }
   memory: {
     index: typeof routes['memory.index']
     importShow: typeof routes['memory.importShow']

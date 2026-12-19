@@ -1,0 +1,87 @@
+{
+  "title": "Reminders",
+  "subtitle": "One-shot and repeating reminders you set, in your own words.",
+  "new": "New reminder",
+  "empty": "No reminders yet. Ask in chat, like “remind me tomorrow at 5”.",
+  "fields": {
+    "body": "Reminder text",
+    "bodyPlaceholder": "What should I remind you about?",
+    "fireAt": "Date and time",
+    "recurrence": "Recurrence (RRULE)",
+    "time": "Time",
+    "weekday": "Weekday",
+    "modeOneShot": "Once",
+    "modeRecurring": "Repeating"
+  },
+  "presets": {
+    "label": "Preset",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "monthly": "Every month on this day",
+    "monthlyOrdinal": "Monthly on the {ordinal} {weekday}",
+    "custom": "Custom rule"
+  },
+  "actions": {
+    "edit": "Edit",
+    "cancel": "Cancel reminder",
+    "snooze1h": "Snooze 1h",
+    "snooze1d": "Snooze 1 day",
+    "save": "Save",
+    "create": "Create reminder",
+    "menu": "Reminder actions"
+  },
+  "dialog": {
+    "createTitle": "New reminder",
+    "editTitle": "Edit reminder",
+    "description": "Pick a time or a repeating pattern. Repeat rules use RRULE text; presets fill it for you."
+  },
+  "status": {
+    "active": "Active",
+    "done": "Done",
+    "cancelled": "Cancelled"
+  },
+  "recurrence": {
+    "oneShot": "Once",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "weeklyOn": "Every week on {days}",
+    "monthly": "Every month",
+    "monthlyOrdinal": "Every {ordinal} {weekday} of the month",
+    "yearly": "Every year",
+    "hourly": "Every hour",
+    "custom": "Custom schedule"
+  },
+  "weekday": {
+    "mo": "Monday",
+    "tu": "Tuesday",
+    "we": "Wednesday",
+    "th": "Thursday",
+    "fr": "Friday",
+    "sa": "Saturday",
+    "su": "Sunday"
+  },
+  "ordinal": {
+    "1": "first",
+    "2": "second",
+    "3": "third",
+    "4": "fourth",
+    "5": "fifth",
+    "-1": "last",
+    "-2": "second last"
+  },
+  "channel": {
+    "web": "Dashboard"
+  },
+  "saved": "Reminder saved.",
+  "snoozedUntil": "Snoozed until {time}",
+  "card": {
+    "createdMessage": "Reminder set.",
+    "snooze1h": "Snooze 1h",
+    "cancel": "Cancel"
+  },
+  "callback": {
+    "snoozed": "Snoozed for one hour.",
+    "cancelled": "Reminder cancelled.",
+    "notAvailable": "That reminder is no longer available."
+  }
+}

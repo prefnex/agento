@@ -45,6 +45,9 @@ export const controllers = {
   privacy: {
     Erasure: () => import('#controllers/privacy/erasure_controller'),
   },
+  schedule: {
+    Schedule: () => import('#controllers/schedule/schedule_controller'),
+  },
   Session: () => import('#controllers/session_controller'),
   settings: {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),

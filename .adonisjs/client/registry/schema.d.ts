@@ -437,6 +437,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['cancel']>>>
     }
   }
+  'schedule.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/schedule'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['index']>>>
+    }
+  }
+  'schedule.reminders.store': {
+    methods: ["POST"]
+    pattern: '/schedule/reminders'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/schedule/schedule_validators').createReminderValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/schedule/schedule_validators').createReminderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['storeReminder']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['storeReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['storeReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'schedule.reminders.update': {
+    methods: ["PATCH"]
+    pattern: '/schedule/reminders/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/schedule/schedule_validators').updateReminderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/schedule/schedule_validators').updateReminderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['updateReminder']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['updateReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['updateReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'schedule.reminders.cancel': {
+    methods: ["POST"]
+    pattern: '/schedule/reminders/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['cancelReminder']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['cancelReminder']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['cancelReminder']>>>
+    }
+  }
+  'schedule.reminders.snooze': {
+    methods: ["POST"]
+    pattern: '/schedule/reminders/:id/snooze'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/schedule/schedule_validators').snoozeReminderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/schedule/schedule_validators').snoozeReminderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['snoozeReminder']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['snoozeReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['snoozeReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'memory.index': {
     methods: ["GET","HEAD"]
     pattern: '/memory'

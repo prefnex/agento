@@ -1,0 +1,385 @@
+import { useState } from 'react'
+import { Head } from '@inertiajs/react'
+import { Form } from '@adonisjs/inertia/react'
+import { Bell, MoreHorizontal, Plus } from 'lucide-react'
+import AppLayout from '~/layouts/app'
+import PageHeader from '~/components/common/page_header'
+import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
+import Segmented from '~/components/common/segmented'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown_menu'
+import { Field, FieldLabel } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { useTranslation } from '~/hooks/use_translation'
+import { formatDate } from '~/lib/format'
+import type { Data } from '@generated/data'
+import type { InertiaProps } from '~/types'
+
+type Reminder = Data.Schedule.Reminder
+
+type PageProps = InertiaProps<{
+  reminders: Reminder[]
+}>
+
+type Mode = 'oneShot' | 'recurring'
+type Preset = 'daily' | 'weekly' | 'monthlyOrdinal' | 'custom'
+
+const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
+const ORDINALS = ['1', '2', '3', '4', '-1'] as const
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+/** ISO instant -> `datetime-local` value in the browser's local zone. */
+function toLocalInputValue(iso: string | null): string {
+  const date = iso ? new Date(iso) : null
+  if (!date || Number.isNaN(date.getTime())) {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    tomorrow.setMinutes(0, 0, 0)
+    return `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T${pad(tomorrow.getHours())}:${pad(tomorrow.getMinutes())}`
+  }
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function buildRule(
+  preset: Exclude<Preset, 'custom'>,
+  weekday: string,
+  ordinal: string,
+  time: string
+): string {
+  const [hour = '9', minute = '0'] = time.split(':')
+  const byTime = `BYHOUR=${Number(hour)};BYMINUTE=${Number(minute)}`
+  if (preset === 'daily') {
+    return `RRULE:FREQ=DAILY;${byTime}`
+  }
+  if (preset === 'weekly') {
+    return `RRULE:FREQ=WEEKLY;BYDAY=${weekday};${byTime}`
+  }
+  return `RRULE:FREQ=MONTHLY;BYDAY=${ordinal}${weekday};${byTime}`
+}
+
+export default function Schedule({ reminders }: PageProps) {
+  const { t, locale } = useTranslation()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<Reminder | null>(null)
+  const [mode, setMode] = useState<Mode>('oneShot')
+  const [preset, setPreset] = useState<Preset>('daily')
+  const [weekday, setWeekday] = useState<string>('TH')
+  const [ordinal, setOrdinal] = useState<string>('1')
+  const [time, setTime] = useState('09:00')
+  const [fireAt, setFireAt] = useState(() => toLocalInputValue(null))
+  const [customText, setCustomText] = useState('RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0')
+
+  // Presets derive the RRULE text; custom edits it freely.
+  const recurrenceText =
+    preset === 'custom' ? customText : buildRule(preset, weekday, ordinal, time)
+
+  const statusLabel = (status: string) => {
+    const key = `schedule.status.${status}`
+    const label = t(key)
+    return label === key ? status : label
+  }
+
+  const channelLabel = (channel: string) => {
+    const key = `schedule.channel.${channel}`
+    const label = t(key)
+    return label === key ? channel : label
+  }
+
+  const openCreate = () => {
+    setEditing(null)
+    setMode('oneShot')
+    setPreset('daily')
+    setFireAt(toLocalInputValue(null))
+    setCustomText(buildRule('daily', weekday, ordinal, time))
+    setDialogOpen(true)
+  }
+
+  const openEdit = (reminder: Reminder) => {
+    setEditing(reminder)
+    if (reminder.recurrence) {
+      setMode('recurring')
+      setPreset('custom')
+      setCustomText(reminder.recurrence)
+    } else {
+      setMode('oneShot')
+      setFireAt(toLocalInputValue(reminder.nextFireAt))
+    }
+    setDialogOpen(true)
+  }
+
+  return (
+    <AppLayout>
+      <Head title={t('schedule.title')} />
+      <PageHeader title={t('schedule.title')} />
+      <p className="text-sm text-muted-foreground">{t('schedule.subtitle')}</p>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t('schedule.title')}
+        </h2>
+        <Button type="button" size="sm" onClick={openCreate}>
+          <Plus aria-hidden="true" className="size-4" />
+          {t('schedule.new')}
+        </Button>
+      </div>
+
+      {reminders.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('schedule.empty')}</p>
+      ) : (
+        <GroupedList>
+          {reminders.map((reminder) => (
+            <GroupedListRow key={reminder.id}>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <Bell aria-hidden="true" className="size-4 shrink-0" />
+                  {reminder.effectiveFireAt ? (
+                    <span className="text-lg font-medium tabular-nums">
+                      {formatDate(reminder.effectiveFireAt, locale, {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  ) : null}
+                  <Badge variant="neutral">{statusLabel(reminder.status)}</Badge>
+                </span>
+                <span dir="auto" className="break-words">
+                  {reminder.body}
+                </span>
+                <span className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                  <span>{reminder.recurrenceLabel}</span>
+                  <span>{channelLabel(reminder.channel)}</span>
+                  {reminder.snoozedUntil ? (
+                    <span>
+                      {t('schedule.snoozedUntil', {
+                        time: formatDate(reminder.snoozedUntil, locale, {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
+                      })}
+                    </span>
+                  ) : null}
+                </span>
+              </div>
+              {reminder.status === 'active' ? (
+                <span className="flex shrink-0 items-center gap-1">
+                  <Form
+                    route="schedule.reminders.snooze"
+                    routeParams={{ id: reminder.id }}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                  >
+                    <input type="hidden" name="minutes" value={60} />
+                    <Button type="submit" variant="ghost" size="sm">
+                      {t('schedule.actions.snooze1h')}
+                    </Button>
+                  </Form>
+                  <Form
+                    route="schedule.reminders.snooze"
+                    routeParams={{ id: reminder.id }}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                  >
+                    <input type="hidden" name="minutes" value={1440} />
+                    <Button type="submit" variant="ghost" size="sm">
+                      {t('schedule.actions.snooze1d')}
+                    </Button>
+                  </Form>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={t('schedule.actions.menu')}
+                      className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"
+                    >
+                      <MoreHorizontal aria-hidden="true" className="size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem>
+                        <button
+                          type="button"
+                          className="w-full text-start"
+                          onClick={() => openEdit(reminder)}
+                        >
+                          {t('schedule.actions.edit')}
+                        </button>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <Form
+                          route="schedule.reminders.cancel"
+                          routeParams={{ id: reminder.id }}
+                          method="post"
+                          options={{ preserveScroll: true }}
+                        >
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="sm"
+                            className="w-full justify-start"
+                          >
+                            {t('schedule.actions.cancel')}
+                          </Button>
+                        </Form>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </span>
+              ) : null}
+            </GroupedListRow>
+          ))}
+        </GroupedList>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? t('schedule.dialog.editTitle') : t('schedule.dialog.createTitle')}
+            </DialogTitle>
+            <DialogDescription>{t('schedule.dialog.description')}</DialogDescription>
+          </DialogHeader>
+          <Form
+            route={editing ? 'schedule.reminders.update' : 'schedule.reminders.store'}
+            routeParams={editing ? { id: editing.id } : undefined}
+            method={editing ? 'patch' : 'post'}
+            options={{ preserveScroll: true }}
+            onSuccess={() => setDialogOpen(false)}
+          >
+            {({ processing }) => (
+              <div className="flex flex-col gap-3">
+                <Field>
+                  <FieldLabel>{t('schedule.fields.body')}</FieldLabel>
+                  <Input
+                    name="body"
+                    required
+                    maxLength={1000}
+                    placeholder={t('schedule.fields.bodyPlaceholder')}
+                    defaultValue={editing?.body ?? ''}
+                    autoFocus
+                  />
+                </Field>
+                <Segmented
+                  ariaLabel={t('schedule.title')}
+                  value={mode}
+                  onChange={(value) => setMode(value as Mode)}
+                  options={[
+                    { value: 'oneShot', label: t('schedule.fields.modeOneShot') },
+                    { value: 'recurring', label: t('schedule.fields.modeRecurring') },
+                  ]}
+                />
+                {mode === 'oneShot' ? (
+                  <Field>
+                    <FieldLabel>{t('schedule.fields.fireAt')}</FieldLabel>
+                    <Input
+                      name="fireAt"
+                      type="datetime-local"
+                      required
+                      value={fireAt}
+                      onChange={(event) => setFireAt(event.target.value)}
+                    />
+                  </Field>
+                ) : (
+                  <>
+                    <Field>
+                      <FieldLabel>{t('schedule.presets.label')}</FieldLabel>
+                      <Segmented
+                        ariaLabel={t('schedule.presets.label')}
+                        value={preset}
+                        onChange={(value) => setPreset(value as Preset)}
+                        options={[
+                          { value: 'daily', label: t('schedule.presets.daily') },
+                          { value: 'weekly', label: t('schedule.presets.weekly') },
+                          { value: 'monthlyOrdinal', label: t('schedule.presets.monthlyOrdinal') },
+                          { value: 'custom', label: t('schedule.presets.custom') },
+                        ]}
+                      />
+                    </Field>
+                    {preset === 'weekly' || preset === 'monthlyOrdinal' ? (
+                      <Field>
+                        <FieldLabel>{t('schedule.fields.weekday')}</FieldLabel>
+                        <div className="flex flex-wrap gap-1">
+                          {WEEKDAYS.map((day) => (
+                            <Button
+                              key={day}
+                              type="button"
+                              size="sm"
+                              variant={weekday === day ? 'secondary' : 'ghost'}
+                              onClick={() => setWeekday(day)}
+                            >
+                              {t(`schedule.weekday.${day.toLowerCase()}`)}
+                            </Button>
+                          ))}
+                        </div>
+                      </Field>
+                    ) : null}
+                    {preset === 'monthlyOrdinal' ? (
+                      <Field>
+                        <FieldLabel>{t('schedule.presets.label')}</FieldLabel>
+                        <div className="flex flex-wrap gap-1">
+                          {ORDINALS.map((value) => (
+                            <Button
+                              key={value}
+                              type="button"
+                              size="sm"
+                              variant={ordinal === value ? 'secondary' : 'ghost'}
+                              onClick={() => setOrdinal(value)}
+                            >
+                              {t(`schedule.ordinal.${value}`)}
+                            </Button>
+                          ))}
+                        </div>
+                      </Field>
+                    ) : null}
+                    {preset !== 'custom' ? (
+                      <Field>
+                        <FieldLabel>{t('schedule.fields.time')}</FieldLabel>
+                        <Input
+                          type="time"
+                          value={time}
+                          onChange={(event) => setTime(event.target.value)}
+                        />
+                      </Field>
+                    ) : null}
+                    <Field>
+                      <FieldLabel>{t('schedule.fields.recurrence')}</FieldLabel>
+                      <Input
+                        name="recurrence"
+                        required
+                        dir="ltr"
+                        value={recurrenceText}
+                        onChange={(event) => setCustomText(event.target.value)}
+                      />
+                    </Field>
+                  </>
+                )}
+                <div className="flex items-center gap-2">
+                  <Button type="submit" disabled={processing}>
+                    {editing ? t('schedule.actions.save') : t('schedule.actions.create')}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
+                    {t('schedule.actions.cancel')}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </AppLayout>
+  )
+}

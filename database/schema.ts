@@ -570,6 +570,37 @@ export class RecoveryCodeSchema extends BaseModel {
   declare userId: string
 }
 
+export class ReminderSchema extends BaseModel {
+  static $columns = ['approvalId', 'body', 'conversationId', 'createdAt', 'id', 'kind', 'nextFireAt', 'recurrence', 'snoozedUntil', 'status', 'timezone', 'updatedAt', 'userId'] as const
+  $columns = ReminderSchema.$columns
+  @column()
+  declare approvalId: string | null
+  @column()
+  declare body: string
+  @column()
+  declare conversationId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column.dateTime()
+  declare nextFireAt: DateTime | null
+  @column()
+  declare recurrence: string | null
+  @column.dateTime()
+  declare snoozedUntil: DateTime | null
+  @column()
+  declare status: string
+  @column()
+  declare timezone: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class StandingApprovalSchema extends BaseModel {
   static $columns = ['actionType', 'amountCapMinor', 'constraints', 'counterparty', 'createdAt', 'currency', 'expiresAt', 'id', 'revokedAt', 'updatedAt', 'userId'] as const
   $columns = StandingApprovalSchema.$columns

@@ -1,6 +1,7 @@
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
 import {
+  Bell,
   Brain,
   LayoutDashboard,
   Lightbulb,
@@ -100,6 +101,15 @@ export default function Rail() {
               {ideasCount}
             </span>
           ) : null}
+        </Link>
+        <Link
+          route="schedule.index"
+          aria-label={t('common.nav.schedule')}
+          title={t('common.nav.schedule')}
+          aria-current={isActive(url, '/schedule') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/schedule'))}
+        >
+          <Bell aria-hidden="true" />
         </Link>
         <Link
           route="memory.index"

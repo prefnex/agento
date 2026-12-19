@@ -14,6 +14,12 @@ import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_
 import MemoryService from '#services/memory/memory_service'
 import ErasureService from '#services/privacy/erasure_service'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
+import ReminderService, {
+  effectiveFireAt,
+  recurrenceLabel,
+} from '#services/schedule/reminder_service'
+import ReminderNotFoundException from '#exceptions/schedule/reminder_not_found_exception'
+import UserRecipientService from '#services/account/user_recipient_service'
 
 /** History page size (K038 default): the service fetches one extra row
  * to know whether an older page exists without a second query. */
@@ -106,7 +112,9 @@ export default class ChatsService {
     private approvals: ApprovalService,
     private channelLinks: ChannelLinkService,
     private memories: MemoryService,
-    private erasures: ErasureService
+    private erasures: ErasureService,
+    private reminders: ReminderService,
+    private recipients: UserRecipientService
   ) {}
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
@@ -317,6 +325,33 @@ export default class ChatsService {
         }
       } catch {
         return unresolvedCard(stub)
+      }
+    }
+    if (stub.type === 'reminder' && stub.id) {
+      // K055: the reminder card resolves LIVE from its row —
+      // status, body (the free-text `title` slot), effective next
+      // fire (snooze-aware) and the localized recurrence label, so
+      // the chat card's snooze/cancel buttons always act on the
+      // current schedule. Foreign/gone ids stay unresolved
+      // placeholders (existence hiding).
+      try {
+        const reminder = await this.reminders.getForUser(userId, stub.id)
+        const recipient = await this.recipients.findRecipientById(userId)
+        const effective = effectiveFireAt(reminder)
+        return {
+          ...unresolvedCard(stub),
+          status: reminder.status,
+          title: reminder.body,
+          nextFireAt: effective ? effective.toISO() : null,
+          recurrence: reminder.recurrence,
+          recurrenceLabel: recurrenceLabel(recipient?.locale ?? 'en', reminder.recurrence),
+          snoozedUntil: reminder.snoozedUntil?.toISO() ?? null,
+        }
+      } catch (error) {
+        if (error instanceof ReminderNotFoundException) {
+          return unresolvedCard(stub)
+        }
+        throw error
       }
     }
     return unresolvedCard(stub)

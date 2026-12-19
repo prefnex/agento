@@ -51,7 +51,7 @@ export interface OutboundIdentity {
 
 export type OutboundSendKind = Extract<
   OutboundJobKind,
-  'link_result' | 'reply' | 'notification' | 'security_notice'
+  'link_result' | 'reply' | 'notification' | 'reminder' | 'security_notice'
 >
 
 export interface SendOptions {
@@ -331,7 +331,7 @@ export default class OutboundDeliveryService {
     assertValidButtons(options.buttons)
     const kind: OutboundSendKind = options.kind ?? 'reply'
 
-    if (kind === 'notification' && !identity.notificationsEnabled) {
+    if ((kind === 'notification' || kind === 'reminder') && !identity.notificationsEnabled) {
       logger.use('app').warn(
         {
           identityId: identity.id,
