@@ -124,6 +124,12 @@ export interface ApiDefinition {
       lifecycle: {
         update: typeof routes['admin.instance.lifecycle.update']
       }
+      retentionOptions: {
+        update: typeof routes['admin.instance.retentionOptions.update']
+      }
+      dataExport: {
+        update: typeof routes['admin.instance.dataExport.update']
+      }
     }
     channels: {
       show: typeof routes['admin.channels.show']
@@ -239,6 +245,20 @@ export interface ApiDefinition {
       store: typeof routes['settings.secrets.store']
       rotate: typeof routes['settings.secrets.rotate']
       destroy: typeof routes['settings.secrets.destroy']
+    }
+    privacy: {
+      show: typeof routes['settings.privacy.show']
+      autoMemory: {
+        update: typeof routes['settings.privacy.autoMemory.update']
+      }
+      retention: {
+        update: typeof routes['settings.privacy.retention.update']
+      }
+      export: {
+        request: typeof routes['settings.privacy.export.request']
+        download: typeof routes['settings.privacy.export.download']
+      }
+      eraseEverything: typeof routes['settings.privacy.eraseEverything']
     }
   }
   account: {

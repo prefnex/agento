@@ -188,6 +188,13 @@ export default class UserRepository {
     return user
   }
 
+  /** Every user id (K047-R3 retention purge enumerates accounts). */
+  async listAllIds(trx?: TransactionClientContract): Promise<string[]> {
+    const { default: UserModel } = await import('#models/user')
+    const rows = await UserModel.query({ client: trx }).select('id')
+    return rows.map((row) => row.id)
+  }
+
   /** Active instance admins (role `instance_admin`), oldest first. */
   async listInstanceAdmins(trx?: TransactionClientContract): Promise<User[]> {
     const { default: UserModel } = await import('#models/user')

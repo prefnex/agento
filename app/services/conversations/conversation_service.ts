@@ -620,6 +620,94 @@ export default class ConversationService {
     return this.runRepository.countTasksForUser(userId)
   }
 
+  /**
+   * K047-R10 data export reads: conversations/tasks headers here,
+   * messages and steps in chunks (the export service streams the
+   * archive section by section without materializing it whole).
+   * Plain JSON-safe rows; nothing secret-shaped lives here.
+   */
+  async listExportConversations(userId: string) {
+    const conversations = await this.listConversations(userId)
+    return conversations.map((conversation) => ({
+      id: conversation.id,
+      kind: conversation.kind,
+      title: conversation.title,
+      channelIdentityId: conversation.channelIdentityId,
+      createdAt: conversation.createdAt?.toISO() ?? null,
+      lastMessageAt: conversation.lastMessageAt?.toISO() ?? null,
+    }))
+  }
+
+  /** One keyset page of a conversation's messages for the export stream. */
+  async listExportMessagesChunk(
+    userId: string,
+    conversationId: string,
+    cursor: MessageCursor | null,
+    limit: number
+  ): Promise<{ messages: Array<Record<string, unknown>>; nextCursor: MessageCursor | null }> {
+    const rows = await this.messages.findAfterCursor(userId, conversationId, cursor, limit)
+    const messages = rows.map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      inputType: message.inputType,
+      channel: message.channel,
+      externalMessageId: message.externalMessageId,
+      card: message.card,
+      attachmentSummary: message.attachmentSummary,
+      createdAt: message.createdAt?.toISO() ?? null,
+    }))
+    const last = rows[rows.length - 1]
+    return {
+      messages,
+      nextCursor: last ? { createdAt: last.createdAt, id: last.id } : null,
+    }
+  }
+
+  /** Every task header (steps stream separately, K047-R10). */
+  async listExportTasks(userId: string) {
+    const tasks = await this.runRepository.listExportTasksForUser(userId)
+    return tasks.map((task) => ({
+      id: task.id,
+      conversationId: task.conversationId,
+      goalId: task.goalId,
+      title: task.title,
+      status: task.status,
+      plan: task.plan,
+      pausedReason: task.pausedReason,
+      unitsSpent: task.unitsSpent,
+      startedAt: task.startedAt?.toISO() ?? null,
+      finishedAt: task.finishedAt?.toISO() ?? null,
+      createdAt: task.createdAt?.toISO() ?? null,
+      updatedAt: task.updatedAt?.toISO() ?? null,
+    }))
+  }
+
+  /** One offset page of a task's steps for the export stream. */
+  async listExportStepsChunk(
+    userId: string,
+    taskId: string,
+    offset: number,
+    limit: number
+  ): Promise<Array<Record<string, unknown>>> {
+    const steps = await this.runRepository.findStepsPageForTask(userId, taskId, offset, limit)
+    return steps.map((step) => ({
+      id: step.id,
+      seq: step.seq,
+      kind: step.kind,
+      status: step.status,
+      toolName: step.toolName,
+      connectionId: step.connectionId,
+      input: step.input,
+      output: step.output,
+      error: step.error,
+      sensitive: step.sensitive,
+      attempt: step.attempt,
+      idempotencyKey: step.idempotencyKey,
+      createdAt: step.createdAt?.toISO() ?? null,
+    }))
+  }
+
   /** Task ids inside the given conversations (K046 approval counting). */
   async listTaskIdsForConversations(userId: string, conversationIds: string[]): Promise<string[]> {
     return this.runRepository.listTaskIdsForConversations(userId, conversationIds)

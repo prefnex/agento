@@ -34,6 +34,24 @@ export default class ActivityService {
     return this.activityLogRepository.hasRecentAction(userId, action, since)
   }
 
+  /** The owner's own rows as plain JSON-safe entries (K047 export). */
+  async listForUser(userId: string) {
+    const rows = await this.activityLogRepository.listForUser(userId)
+    return rows.map((row) => ({
+      id: row.id,
+      occurredAt: row.occurredAt?.toISO() ?? null,
+      action: row.action,
+      service: row.service,
+      accountLabel: row.accountLabel,
+      counterparty: row.counterparty,
+      decisionSource: row.decisionSource,
+      result: row.result,
+      params: row.params,
+      approvalId: row.approvalId,
+      taskId: row.taskId,
+    }))
+  }
+
   async append(
     actor: Actor,
     entry: ActivityEntry,

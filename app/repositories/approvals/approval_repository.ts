@@ -106,6 +106,14 @@ export default class ApprovalRepository {
     return rows.map((row) => ({ id: row.id, actionType: row.actionType }))
   }
 
+  /** Every approval row of the owner (K047 export; payloads included). */
+  listExportForUser(userId: string): Promise<Approval[]> {
+    return Approval.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
   createApproval(record: NewApprovalRecord, trx?: TransactionClientContract): Promise<Approval> {
     return Approval.create(
       {

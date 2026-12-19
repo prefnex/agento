@@ -193,6 +193,25 @@
     },
     "save": "Save lifecycle settings"
   },
+  "retentionOptions": {
+    "title": "Message retention options",
+    "optionsText": {
+      "label": "Available retention choices (days)",
+      "hint": "Comma-separated day values (1–3650), up to 6 choices; write forever for keep-forever. Duplicates are not allowed."
+    },
+    "defaultDays": {
+      "label": "Default choice (days)",
+      "hint": "Applied to accounts that haven't picked yet; must be one of the choices above."
+    },
+    "save": "Save retention options",
+    "dataExport": {
+      "label": "Allow users to export their data",
+      "hint": "When off, users cannot request a new export; exports already prepared can still be downloaded."
+    },
+    "errors": {
+      "invalid": "Those retention options are invalid — check for duplicates, values outside 1–3650, or a default that is not one of the choices."
+    }
+  },
   "legal": {
     "title": "Legal & age",
     "minimumAge": {

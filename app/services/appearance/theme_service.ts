@@ -143,6 +143,66 @@ export default class ThemeService {
   }
 
   /**
+   * PRV-07 retention pick (K047 settings): the stored
+   * `message_retention_days`, or null when unset/forever. The
+   * settings section layers the instance default on top for display.
+   */
+  async getRetentionDays(userId: string): Promise<number | null> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    return preference?.messageRetentionDays ?? null
+  }
+
+  /**
+   * Persists the PRV-07 pick (validated against the instance options
+   * list by the caller): one update path through the preferences row,
+   * with the content-free activity entry beside it.
+   */
+  async setRetentionDays(actor: Actor, retentionDays: number | null): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.userPreferenceRepository.upsertAppearance(
+        actor.userId,
+        { messageRetentionDays: retentionDays },
+        trx
+      )
+      await this.activityService.append(
+        actor,
+        {
+          action: 'user_preferences.message_retention_updated',
+          service: 'appearance',
+          decisionSource: 'user',
+          result: 'success',
+          params: { retentionDays: retentionDays ?? 'forever' },
+        },
+        trx
+      )
+    })
+  }
+
+  /** Plain preferences snapshot for the K047 data export (no secrets here). */
+  async getPreferencesSnapshot(userId: string): Promise<Record<string, unknown>> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    if (!preference) {
+      return {}
+    }
+    return {
+      autoMemory: preference.autoMemory,
+      messageRetentionDays: preference.messageRetentionDays,
+      defaultAskLevel: preference.defaultAskLevel,
+      themeMode: preference.themeMode,
+      themeAccent: preference.themeAccent,
+      themePreset: preference.themePreset,
+      reduceTransparency: preference.reduceTransparency,
+      reduceMotion: preference.reduceMotion,
+      voiceReplies: preference.voiceReplies,
+      reminderSuggestions: preference.reminderSuggestions,
+      quietStart: preference.quietStart,
+      quietEnd: preference.quietEnd,
+      webAccess: preference.webAccess,
+      aiSignature: preference.aiSignature,
+    }
+  }
+
+  /**
    * APR-25 ask level (K040 read path): `always` asks before every
    * tool run, `sensitive` (the default) only before sensitive ones.
    * Per-connection/site overrides land with R38/R41 and plug in here

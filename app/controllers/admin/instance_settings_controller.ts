@@ -11,6 +11,7 @@ import MailSettingsService from '#services/settings/mail_settings_service'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
 import LifecycleSettingsService from '#services/settings/lifecycle_settings_service'
+import RetentionOptionsSettingsService from '#services/settings/retention_options_settings_service'
 import AdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import {
   generalSettingsValidator,
@@ -18,6 +19,8 @@ import {
   lifecycleSettingsValidator,
   mailSettingsFormValidator,
   registrationSettingsValidator,
+  dataExportAvailabilityValidator,
+  retentionOptionsFormValidator,
   securitySettingsValidator,
   testMailValidator,
 } from '#validators/settings/instance_settings_validators'
@@ -32,7 +35,8 @@ export default class InstanceSettingsController {
     private mailService: MailService,
     private adminExtensions: AdminExtensions,
     private securitySettings: SecuritySettingsService,
-    private lifecycleSettings: LifecycleSettingsService
+    private lifecycleSettings: LifecycleSettingsService,
+    private retentionOptionsSettings: RetentionOptionsSettingsService
   ) {}
 
   private actor(ctx: HttpContext, via: Actor['via']): Actor {
@@ -46,6 +50,8 @@ export default class InstanceSettingsController {
     const mail = await this.mailSettings.readPublic()
     const security = await this.securitySettings.getSettings()
     const lifecycle = await this.lifecycleSettings.getSettings()
+    const retentionOptions = await this.retentionOptionsSettings.getSettings()
+    const dataExportEnabled = await this.retentionOptionsSettings.getDataExportEnabled()
     const pages = await this.adminExtensions.pages(actor)
     const extensionPages = pages.map((page) => ({ ...page }))
 
@@ -57,6 +63,8 @@ export default class InstanceSettingsController {
       mailConfigured: mail.configured,
       security,
       lifecycle,
+      retentionOptions,
+      dataExportEnabled,
       extensionPages,
     }).toObject()
 
@@ -97,6 +105,37 @@ export default class InstanceSettingsController {
   async updateLifecycle(ctx: HttpContext) {
     const payload = await ctx.request.validateUsing(lifecycleSettingsValidator)
     await this.lifecycleSettings.save(this.actor(ctx, 'admin'), payload)
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  /**
+   * K047 retention-options editor (PRV-07): parses the comma list
+   * (`forever` = keep forever) and delegates the strict validation
+   * (duplicates, range, default-in-list) to the service.
+   */
+  async updateRetentionOptions(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(retentionOptionsFormValidator)
+    const options = payload.optionsText
+      .split(',')
+      .map((token) => token.trim())
+      .filter((token) => token.length > 0)
+      .map((token) => (token.toLowerCase() === 'forever' ? null : Number(token)))
+    await this.retentionOptionsSettings.save(this.actor(ctx, 'admin'), {
+      options: options as Array<number | null>,
+      defaultDays: payload.defaultDays ?? null,
+    })
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  /** K047-R2: PRV-05 availability toggle (same editor surface). */
+  async updateDataExport(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(dataExportAvailabilityValidator)
+    await this.retentionOptionsSettings.setDataExportEnabled(
+      this.actor(ctx, 'admin'),
+      payload.enabled
+    )
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()
   }

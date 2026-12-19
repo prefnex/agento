@@ -198,18 +198,41 @@ export default class ErasureService {
    * positive integers or null, falling back to the default list.
    */
   async retentionOptions(): Promise<Array<number | null>> {
+    const settings = await this.retentionSettings()
+    return settings.options
+  }
+
+  /**
+   * Options + effective default (K047-R3): the configured
+   * `defaultDays` when it is one of the options, otherwise the
+   * first option — never a fabricated value. Accounts without a
+   * stored pick are governed by this default.
+   */
+  async retentionSettings(): Promise<{
+    options: Array<number | null>
+    defaultDays: number | null
+  }> {
     const row = await this.instanceSettings.read(MESSAGE_RETENTION_SETTING_KEY)
     const configured = row?.value.options
+    let options: Array<number | null> = [...MESSAGE_RETENTION_OPTIONS]
     if (Array.isArray(configured) && configured.length > 0) {
       const valid = configured.filter(
         (option): option is number | null =>
           option === null || (typeof option === 'number' && Number.isInteger(option) && option > 0)
       )
       if (valid.length > 0) {
-        return valid
+        options = valid
       }
     }
-    return [...MESSAGE_RETENTION_OPTIONS]
+    if (!row) {
+      return { options, defaultDays: DEFAULT_MESSAGE_RETENTION_DAYS }
+    }
+    const rawDefault = row?.value.defaultDays
+    const defaultDays =
+      typeof rawDefault === 'number' && Number.isInteger(rawDefault) && options.includes(rawDefault)
+        ? rawDefault
+        : (options[0] ?? null)
+    return { options, defaultDays }
   }
 
   /** Resolve the exact affected set WITHOUT deleting (FGT-03 preview). */
@@ -562,15 +585,25 @@ export default class ErasureService {
    * keys, same transaction per chunk). Memories stay.
    */
   async purgePastRetention(): Promise<{ users: number; messages: number }> {
-    const settings = await this.theme.listRetentionSettings()
+    // K047-R3: effective retention = stored pick ?? instance default.
+    // `listRetentionSettings` only surfaces finite stored picks, so
+    // every other account (unset, or stored null) falls back to the
+    // configured default; a null default means keep forever.
+    const { defaultDays } = await this.retentionSettings()
+    const storedList = await this.theme.listRetentionSettings()
+    const stored = new Map(storedList.map((setting) => [setting.userId, setting.retentionDays]))
+    const userIds = await this.recipients.listAllUserIds()
     let messages = 0
-    for (const setting of settings) {
-      messages += await this.conversations.purgeExpiredMessagesForUser(
-        setting.userId,
-        setting.retentionDays
-      )
+    let users = 0
+    for (const userId of userIds) {
+      const effective = stored.get(userId) ?? defaultDays
+      if (effective === null) {
+        continue
+      }
+      users++
+      messages += await this.conversations.purgeExpiredMessagesForUser(userId, effective)
     }
-    return { users: settings.length, messages }
+    return { users, messages }
   }
 
   /**

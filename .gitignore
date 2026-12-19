@@ -28,3 +28,5 @@ yarn-error.log
 # Vault runtime storage (K049): encrypted objects + download-all temp zips
 storage/vault/
 storage/vault-downloads/
+# K047 data-export archives (worker temp storage, single-use download)
+storage/exports/

@@ -1360,6 +1360,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'admin.instance.retentionOptions.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/retention-options'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').retentionOptionsFormValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').retentionOptionsFormValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateRetentionOptions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateRetentionOptions']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateRetentionOptions']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.dataExport.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/data-export'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').dataExportAvailabilityValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').dataExportAvailabilityValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateDataExport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateDataExport']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateDataExport']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'admin.channels.show': {
     methods: ["GET","HEAD"]
     pattern: '/admin/channels'
@@ -1566,6 +1592,84 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['destroy']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['destroy']>>>
+    }
+  }
+  'settings.privacy.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/privacy'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['show']>>>
+    }
+  }
+  'settings.privacy.autoMemory.update': {
+    methods: ["PATCH"]
+    pattern: '/settings/privacy/auto-memory'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').updateAutoMemoryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').updateAutoMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['updateAutoMemory']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.privacy.retention.update': {
+    methods: ["PATCH"]
+    pattern: '/settings/privacy/retention'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').retentionUpdateValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').retentionUpdateValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['updateRetention']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['updateRetention']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['updateRetention']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.privacy.export.request': {
+    methods: ["POST"]
+    pattern: '/settings/privacy/export'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['requestExport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['requestExport']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['requestExport']>>>
+    }
+  }
+  'settings.privacy.export.download': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/privacy/export/download'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['downloadExport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['downloadExport']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['downloadExport']>>>
+    }
+  }
+  'settings.privacy.eraseEverything': {
+    methods: ["POST"]
+    pattern: '/settings/privacy/erase-everything'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').eraseEverythingValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').eraseEverythingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['eraseEverything']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['eraseEverything']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/privacy_settings_controller').default['eraseEverything']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'approvals.show': {

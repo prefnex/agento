@@ -54,6 +54,14 @@ export default class DeletionRequestRepository {
     )
   }
 
+  /** Every proof row of the owner (K047 export: ids/counts/status). */
+  async listForUser(userId: string): Promise<DeletionRequest[]> {
+    return DeletionRequest.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
   findForUser(
     userId: string,
     id: string,

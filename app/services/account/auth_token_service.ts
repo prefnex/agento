@@ -41,6 +41,10 @@ export default class AuthTokenService {
     trx?: TransactionClientContract
   ): Promise<IssueAuthTokenResult> {
     const now = DateTime.now()
+    // K047-R9: clear expired-unconsumed rows first so the
+    // one-active partial unique index never blocks a fresh issue
+    // on a stale token.
+    await this.tokens.deleteExpiredUnconsumed(params.userId, params.purpose, trx)
     if (params.invalidatePrevious) {
       await this.tokens.invalidateActiveForUser(params.userId, params.purpose, now, trx)
     }
@@ -66,6 +70,24 @@ export default class AuthTokenService {
   async peekValid(rawToken: string, purpose: AuthTokenPurpose, userId: string): Promise<boolean> {
     const token = await this.tokens.findValidToken(hashRawToken(rawToken), purpose, userId)
     return token !== null
+  }
+
+  /** The user's active token row for a purpose, or null (K047). */
+  async findActiveForUser(userId: string, purpose: AuthTokenPurpose): Promise<AuthToken | null> {
+    return this.tokens.findActiveForUser(userId, purpose)
+  }
+
+  /**
+   * Consumes by the stored hash (K047): the session-scoped download
+   * resolves the active row server-side and burns it by hash — the
+   * raw token never needs to round-trip through the client.
+   */
+  async consumeByHash(tokenHash: Buffer, purpose: AuthTokenPurpose): Promise<AuthToken> {
+    const token = await this.tokens.consumeValidToken(tokenHash, purpose, DateTime.now())
+    if (!token) {
+      throw new InvalidAuthTokenException()
+    }
+    return token
   }
 
   async consume(

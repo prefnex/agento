@@ -14,6 +14,36 @@ export const securitySettingsValidator = vine.create({
   requireTwoFactorForAdmins: vine.boolean().optional(),
 })
 
+/**
+ * K047 retention-options editor: the stored shape validated by
+ * `RetentionOptionsSettingsService.save` (≤6 entries, 1..3650 days
+ * or null for forever). Duplicates and the default-in-list rule are
+ * domain checks in the service.
+ */
+export const retentionOptionsValidator = vine.create({
+  options: vine
+    .array(vine.unionOfTypes([vine.number().withoutDecimals().min(1).max(3650), vine.null()]))
+    .minLength(1)
+    .maxLength(6),
+  defaultDays: vine.number().withoutDecimals().min(1).max(3650).nullable(),
+})
+
+/**
+ * Request shape for the retention-options editor form: the admin
+ * types the day values comma-separated (`30, 90, 365, forever`);
+ * the controller parses tokens and the service re-validates the
+ * stored shape strictly.
+ */
+export const retentionOptionsFormValidator = vine.create({
+  optionsText: vine.string().trim().minLength(1).maxLength(200),
+  defaultDays: vine.number().withoutDecimals().min(1).max(3650).nullable().optional(),
+})
+
+/** K047-R2: the data-export availability toggle (admin). */
+export const dataExportAvailabilityValidator = vine.create({
+  enabled: vine.boolean(),
+})
+
 export const lifecycleSettingsValidator = vine.create({
   closureGraceDays: vine.number().withoutDecimals().min(1).max(365),
 })

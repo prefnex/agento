@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Head } from '@inertiajs/react'
+import { Head, router } from '@inertiajs/react'
+import { urlFor } from '~/client'
 import { Form } from '@adonisjs/inertia/react'
 import AdminLayout from '~/layouts/admin'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
@@ -29,6 +30,8 @@ export default function InstanceSettings({
   mail,
   security,
   lifecycle,
+  retentionOptions,
+  dataExportEnabled,
 }: Data.Settings.AdminInstanceSettings) {
   const { t } = useTranslation()
   const [registrationOpen, setRegistrationOpen] = useState(registration.open)
@@ -255,6 +258,105 @@ export default function InstanceSettings({
                 <div className="flex justify-end">
                   <Button type="submit" disabled={processing} aria-busy={processing}>
                     {t('admin.lifecycle.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.retentionOptions.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+            const optionsText = (retentionOptions?.options ?? []).length
+              ? (retentionOptions.options ?? [])
+                  .map((option) => (option === null ? 'forever' : String(option)))
+                  .join(', ')
+              : '30, 90, 365, forever'
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.retentionOptions.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="retentionOptionsText">
+                        {t('admin.retentionOptions.optionsText.label')}
+                      </FieldLabel>
+                      <Input
+                        id="retentionOptionsText"
+                        name="optionsText"
+                        type="text"
+                        dir="ltr"
+                        defaultValue={optionsText}
+                        aria-invalid={allErrors.optionsText ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.optionsText
+                            ? 'retentionOptionsText-error'
+                            : 'retentionOptionsText-hint'
+                        }
+                      />
+                      <FieldDescription id="retentionOptionsText-hint">
+                        {t('admin.retentionOptions.optionsText.hint')}
+                      </FieldDescription>
+                      {allErrors.optionsText && (
+                        <FieldError id="retentionOptionsText-error">
+                          {allErrors.optionsText}
+                        </FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="retentionDefaultDays">
+                        {t('admin.retentionOptions.defaultDays.label')}
+                      </FieldLabel>
+                      <Input
+                        id="retentionDefaultDays"
+                        name="defaultDays"
+                        type="number"
+                        min={1}
+                        max={3650}
+                        defaultValue={retentionOptions?.defaultDays ?? 365}
+                        aria-invalid={allErrors.defaultDays ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.defaultDays
+                            ? 'retentionDefaultDays-error'
+                            : 'retentionDefaultDays-hint'
+                        }
+                      />
+                      <FieldDescription id="retentionDefaultDays-hint">
+                        {t('admin.retentionOptions.defaultDays.hint')}
+                      </FieldDescription>
+                      {allErrors.defaultDays && (
+                        <FieldError id="retentionDefaultDays-error">
+                          {allErrors.defaultDays}
+                        </FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-medium">
+                        {t('admin.retentionOptions.dataExport.label')}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {t('admin.retentionOptions.dataExport.hint')}
+                      </span>
+                    </span>
+                    <Switch
+                      checked={dataExportEnabled ?? true}
+                      aria-label={t('admin.retentionOptions.dataExport.label')}
+                      onCheckedChange={(checked) => {
+                        router.patch(urlFor('admin.instance.dataExport.update'), {
+                          enabled: checked,
+                        })
+                      }}
+                    />
+                  </GroupedListRow>
+                </GroupedList>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.retentionOptions.save')}
                   </Button>
                 </div>
               </div>

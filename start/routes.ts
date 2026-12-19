@@ -268,7 +268,7 @@ router
       .as('admin.storageBackends.update')
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
-       .use(middleware.admin())
+      .use(middleware.admin())
     router
       .post('/memory/:id/forget', [controllers.privacy.Erasure, 'forgetItem'])
       .as('privacy.forgetItem')
@@ -501,6 +501,22 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
+      .patch('/admin/instance/retention-options', [
+        controllers.admin.InstanceSettings,
+        'updateRetentionOptions',
+      ])
+      .as('admin.instance.retentionOptions.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/data-export', [
+        controllers.admin.InstanceSettings,
+        'updateDataExport',
+      ])
+      .as('admin.instance.dataExport.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .get('/admin/channels', [controllers.admin.ChannelsSettings, 'show'])
       .as('admin.channels.show')
       .use(middleware.requireTerms())
@@ -568,6 +584,42 @@ router
     router
       .delete('/settings/secrets/:id', [controllers.settings.SecretsSettings, 'destroy'])
       .as('settings.secrets.destroy')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/privacy', [controllers.settings.PrivacySettings, 'show'])
+      .as('settings.privacy.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/privacy/auto-memory', [
+        controllers.settings.PrivacySettings,
+        'updateAutoMemory',
+      ])
+      .as('settings.privacy.autoMemory.update')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/privacy/retention', [
+        controllers.settings.PrivacySettings,
+        'updateRetention',
+      ])
+      .as('settings.privacy.retention.update')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/privacy/export', [controllers.settings.PrivacySettings, 'requestExport'])
+      .as('settings.privacy.export.request')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/privacy/export/download', [
+        controllers.settings.PrivacySettings,
+        'downloadExport',
+      ])
+      .as('settings.privacy.export.download')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/privacy/erase-everything', [
+        controllers.settings.PrivacySettings,
+        'eraseEverything',
+      ])
+      .as('settings.privacy.eraseEverything')
       .use(middleware.requireTerms())
     router
       .get('/approvals/:id', [controllers.approvals.Approvals, 'show'])

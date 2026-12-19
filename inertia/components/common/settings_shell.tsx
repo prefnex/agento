@@ -10,6 +10,7 @@ import {
   Palette,
   Send,
   Shield,
+  ShieldCheck,
   User,
   X,
 } from 'lucide-react'
@@ -25,6 +26,7 @@ import ApprovalsSettings from '~/pages/settings/approvals'
 import SecretsSettings from '~/pages/settings/secrets'
 import ChannelsSettings from '~/pages/settings/channels'
 import SystemSettings from '~/pages/settings/system'
+import PrivacySettings from '~/pages/settings/privacy'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
 import type { Data } from '@generated/data'
@@ -37,6 +39,7 @@ export type SettingsSection =
   | 'approvals'
   | 'secrets'
   | 'channels'
+  | 'privacy'
   | 'system'
 
 const SETTINGS_SECTIONS: SettingsSection[] = [
@@ -47,6 +50,7 @@ const SETTINGS_SECTIONS: SettingsSection[] = [
   'approvals',
   'secrets',
   'channels',
+  'privacy',
   'system',
 ]
 
@@ -84,6 +88,7 @@ const TITLE_KEYS: Record<SettingsSection, string> = {
   approvals: 'settings.approvals.title',
   secrets: 'settings.secrets.title',
   channels: 'settings.channels.title',
+  privacy: 'settings.privacy.title',
   system: 'settings.system.title',
 }
 
@@ -99,6 +104,7 @@ const NAV_ITEMS: Array<{
   { section: 'approvals', labelKey: 'settings.nav.approvals', icon: BadgeCheck },
   { section: 'secrets', labelKey: 'settings.nav.secrets', icon: KeyRound },
   { section: 'channels', labelKey: 'settings.nav.channels', icon: Send },
+  { section: 'privacy', labelKey: 'settings.nav.privacy', icon: ShieldCheck },
   { section: 'system', labelKey: 'settings.nav.system', icon: Activity },
 ]
 
@@ -139,6 +145,8 @@ export default function SettingsShell({
     <SecretsSettings {...(sectionData as unknown as Data.Secrets.UserSecrets)} />
   ) : section === 'channels' ? (
     <ChannelsSettings {...(sectionData as unknown as Data.Channels.ChannelSettings)} />
+  ) : section === 'privacy' ? (
+    <PrivacySettings {...(sectionData as unknown as Data.Privacy.PrivacySettings)} />
   ) : section === 'system' ? (
     <SystemSettings {...(sectionData as unknown as Data.System.SystemSettings)} />
   ) : (
