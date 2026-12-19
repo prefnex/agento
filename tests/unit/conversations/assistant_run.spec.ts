@@ -47,6 +47,8 @@ import RedisConversationLockStore from '#integrations/queue/redis_conversation_l
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import RunRepository from '#repositories/conversations/run_repository'
 import { assistantTurnJob } from '#jobs/conversations/assistant_turn_job'
+import { CreateTaskTool, resolveTaskToolDepsFromContainer } from '#agent/tools/task_tools'
+import TasksDashboardService from '#services/tasks/tasks_dashboard_service'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
 import { DeferredJobError, PermanentJobError } from '#jobs/define_job'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
@@ -662,6 +664,76 @@ test.group('AssistantRunService (K039)', (group) => {
     assert.include(system, 'Concise')
     assert.include(system, 'Answer concisely.')
     assert.include(system, 'Europe/Berlin')
+  })
+
+  test('K052-R1: create_task mid-turn does not fence the live turn', async ({
+    assert,
+    cleanup,
+  }) => {
+    const sendEmailTool: AssistantTool = {
+      name: 'send_email',
+      description: 'Fake sensitive email sender',
+      sensitive: true,
+      execution: 'inline',
+      parametersSchema: { type: 'object', properties: {} },
+      parametersValidator: vine.create({}),
+      async execute() {
+        return { sent: true }
+      },
+    }
+    const { gateway } = await setupRun(cleanup, [
+      new CreateTaskTool(resolveTaskToolDepsFromContainer),
+      sendEmailTool,
+    ])
+    gateway.legs.push(
+      {
+        chunks: [],
+        toolCalls: [
+          {
+            id: 'plan-1',
+            name: 'create_task',
+            args: {
+              title: 'Email the team',
+              steps: [{ kind: 'tool', toolName: 'send_email', title: 'Send the update' }],
+            },
+          },
+        ],
+      },
+      { chunks: ['Planned it — waiting for your confirmation.'] }
+    )
+    const { user, identity, conversationId } = await makeChannelUser()
+    const message = await appendUser(user.id, conversationId, 'email the team the update')
+    const runService = await app.container.make(AssistantRunService)
+
+    // The planned row is newer than the turn row, yet the fence must
+    // not go stale: reply appended, turn completes.
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity,
+      }),
+      'completed'
+    )
+    const replies = await assistantMessages(conversationId)
+    assert.isTrue(replies.some((m) => (m.content ?? '').includes('waiting for your confirmation')))
+
+    const tasks = await Task.query().where('conversation_id', conversationId)
+    assert.lengthOf(tasks, 2)
+    const planned = tasks.find((t) => (t.plan as { source?: string } | null)?.source === 'planner')
+    const turn = tasks.find((t) => t.id !== planned?.id)
+    assert.isDefined(planned)
+    assert.equal(planned!.status, 'waiting_input')
+    assert.equal(turn!.status, 'completed')
+
+    // K052-R2/R8: the dashboard read shows the planned task only.
+    const dashboard = await app.container.make(TasksDashboardService)
+    const view = await dashboard.getDashboard(user.id)
+    assert.deepEqual(
+      view.tasks.map((t) => t.id),
+      [planned!.id]
+    )
   })
 
   test('AC3/PRV-03: temporary conversations neither read nor leak into memory context', async ({

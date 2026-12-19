@@ -835,6 +835,12 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     return this.approvals.countForTasks(userId, taskIds)
   }
 
+  /** Per-task approval counts (K052 dashboard inspector): taskId → count. */
+  async countApprovalsPerTask(userId: string, taskIds: string[]): Promise<Record<string, number>> {
+    const rows = await this.approvals.countForTasksGrouped(userId, taskIds)
+    return Object.fromEntries(rows.map((row) => [row.taskId, row.count]))
+  }
+
   /** Approval id+actionType attached to the given tasks (K046 preview items). */
   async listApprovalsForTasks(
     userId: string,

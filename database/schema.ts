@@ -291,6 +291,52 @@ export class DeletionRequestSchema extends BaseModel {
   declare userId: string
 }
 
+export class GoalCategorySchema extends BaseModel {
+  static $columns = ['createdAt', 'enabled', 'icon', 'id', 'key', 'label', 'sortOrder', 'updatedAt'] as const
+  $columns = GoalCategorySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column()
+  declare icon: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare key: string
+  @column()
+  declare label: any
+  @column()
+  declare sortOrder: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class GoalSchema extends BaseModel {
+  static $columns = ['categoryId', 'createdAt', 'id', 'nextReportAt', 'progressPercent', 'reportEvery', 'status', 'title', 'updatedAt', 'userId'] as const
+  $columns = GoalSchema.$columns
+  @column()
+  declare categoryId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare nextReportAt: DateTime | null
+  @column()
+  declare progressPercent: number
+  @column()
+  declare reportEvery: string
+  @column()
+  declare status: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns

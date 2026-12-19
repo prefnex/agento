@@ -25,6 +25,12 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.goals.store': { paramsTuple?: []; params?: {} }
+    'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
@@ -60,6 +66,8 @@ export type ScannedRoutes = {
     'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
+    'admin.goalCategories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'privacy.forgetTopic': { paramsTuple?: []; params?: {} }
     'privacy.forgetConversation': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -108,6 +116,7 @@ export type ScannedRoutes = {
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.taskCaps.update': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
     'admin.channels.update': { paramsTuple?: []; params?: {} }
     'admin.channels.test': { paramsTuple?: []; params?: {} }
@@ -153,6 +162,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.index': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -161,6 +171,7 @@ export type ScannedRoutes = {
     'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
     'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
@@ -194,6 +205,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.index': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -202,6 +214,7 @@ export type ScannedRoutes = {
     'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
     'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
@@ -232,6 +245,10 @@ export type ScannedRoutes = {
     'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
+    'tasks.goals.store': { paramsTuple?: []; params?: {} }
+    'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
     'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.store': { paramsTuple?: []; params?: {} }
@@ -283,6 +300,36 @@ export type ScannedRoutes = {
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
+  PATCH: {
+    'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.goalCategories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.account.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.general.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.security.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.taskCaps.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.update': { paramsTuple?: []; params?: {} }
+    'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.appearance.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
+    'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
+  }
   DELETE: {
     'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.dismissPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -296,33 +343,6 @@ export type ScannedRoutes = {
     'settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-  }
-  PATCH: {
-    'memory.autoMemory': { paramsTuple?: []; params?: {} }
-    'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'vault.files.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
-    'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'settings.account.update': { paramsTuple?: []; params?: {} }
-    'admin.instance.general.update': { paramsTuple?: []; params?: {} }
-    'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
-    'admin.instance.legal.update': { paramsTuple?: []; params?: {} }
-    'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
-    'admin.instance.security.update': { paramsTuple?: []; params?: {} }
-    'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
-    'admin.channels.update': { paramsTuple?: []; params?: {} }
-    'settings.assistant.update': { paramsTuple?: []; params?: {} }
-    'settings.appearance.update': { paramsTuple?: []; params?: {} }
-    'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'admin.appearance.update': { paramsTuple?: []; params?: {} }
-    'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
-    'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

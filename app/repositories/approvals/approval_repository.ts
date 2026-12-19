@@ -77,6 +77,27 @@ export default class ApprovalRepository {
       .count('* as total')
     return Number(row?.$extras?.total ?? 0)
   }
+  /** Per-task approval counts for the given tasks (K052 dashboard inspector). */
+  async countForTasksGrouped(
+    userId: string,
+    taskIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Array<{ taskId: string; count: number }>> {
+    if (taskIds.length === 0) {
+      return []
+    }
+    const rows = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('taskId', taskIds)
+      .groupBy('taskId')
+      .count('* as total')
+      .select('taskId')
+    return rows.map((row) => ({
+      taskId: row.taskId as string,
+      count: Number(row.$extras.total ?? 0),
+    }))
+  }
+
   /** Approval id+actionType attached to the given tasks (K046 preview items). */
   async listForTasks(
     userId: string,

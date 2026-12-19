@@ -17,6 +17,7 @@ declare module '@adonisjs/inertia/types' {
     'admin/appearance': ExtractProps<(typeof import('../../inertia/pages/admin/appearance.tsx'))['default']>
     'admin/assistant_presets': ExtractProps<(typeof import('../../inertia/pages/admin/assistant_presets.tsx'))['default']>
     'admin/channels': ExtractProps<(typeof import('../../inertia/pages/admin/channels.tsx'))['default']>
+    'admin/goal_categories': ExtractProps<(typeof import('../../inertia/pages/admin/goal_categories.tsx'))['default']>
     'admin/instance': ExtractProps<(typeof import('../../inertia/pages/admin/instance.tsx'))['default']>
     'admin/storage_backends': ExtractProps<(typeof import('../../inertia/pages/admin/storage_backends.tsx'))['default']>
     'auth/accept_terms': ExtractProps<(typeof import('../../inertia/pages/auth/accept_terms.tsx'))['default']>
@@ -44,6 +45,7 @@ declare module '@adonisjs/inertia/types' {
     'settings/secrets': ExtractProps<(typeof import('../../inertia/pages/settings/secrets.tsx'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.tsx'))['default']>
     'settings/system': ExtractProps<(typeof import('../../inertia/pages/settings/system.tsx'))['default']>
+    'tasks/index': ExtractProps<(typeof import('../../inertia/pages/tasks/index.tsx'))['default']>
     'vault/index': ExtractProps<(typeof import('../../inertia/pages/vault/index.tsx'))['default']>
   }
 }

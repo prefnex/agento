@@ -8,6 +8,7 @@ import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
 import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
+import { createTaskTools, resolveTaskToolDepsFromContainer } from '#agent/tools/task_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -49,6 +50,11 @@ export default class AiServiceProvider {
       // lazily from the container at call time, so registering it
       // here never pulls the erasure graph into provider boot.
       registry.register(new ForgetTool(resolveForgetToolDepsFromContainer))
+      // K052: goals + task planning tools (TSK-14/03/04/05/08/10/15) —
+      // deps resolve lazily from the container at call time.
+      for (const tool of createTaskTools(resolveTaskToolDepsFromContainer)) {
+        registry.register(tool)
+      }
       return registry
     })
   }

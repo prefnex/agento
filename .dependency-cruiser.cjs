@@ -268,6 +268,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-goal',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/goal.ts is owned by the tasks module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!tasks/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/goal\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-goal-category',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/goal_category.ts is owned by the tasks module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!tasks/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/goal_category\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-approval',
       severity: 'error',
       comment:

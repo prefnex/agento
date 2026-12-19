@@ -20,7 +20,8 @@
     "settings": "Settings",
     "admin": "Admin",
     "more": "More",
-    "vault": "Vault"
+    "vault": "Vault",
+    "tasks": "Tasks"
   },
   "breadcrumb": "Breadcrumb",
   "assistant": {

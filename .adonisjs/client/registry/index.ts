@@ -134,6 +134,42 @@ const routes = {
     tokens: [[0,"chats"],[1,"id"]],
     types: placeholder as Registry['chats.show']['types'],
   },
+  'tasks.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/tasks',
+    tokens: [[0,"tasks"]],
+    types: placeholder as Registry['tasks.index']['types'],
+  },
+  'tasks.goals.store': {
+    methods: ["POST"],
+    pattern: '/tasks/goals',
+    tokens: [[0,"tasks"],[0,"goals"]],
+    types: placeholder as Registry['tasks.goals.store']['types'],
+  },
+  'tasks.goals.update': {
+    methods: ["PATCH"],
+    pattern: '/tasks/goals/:id',
+    tokens: [[0,"tasks"],[0,"goals"],[1,"id"]],
+    types: placeholder as Registry['tasks.goals.update']['types'],
+  },
+  'tasks.pause': {
+    methods: ["POST"],
+    pattern: '/tasks/:id/pause',
+    tokens: [[0,"tasks"],[1,"id"],[0,"pause"]],
+    types: placeholder as Registry['tasks.pause']['types'],
+  },
+  'tasks.resume': {
+    methods: ["POST"],
+    pattern: '/tasks/:id/resume',
+    tokens: [[0,"tasks"],[1,"id"],[0,"resume"]],
+    types: placeholder as Registry['tasks.resume']['types'],
+  },
+  'tasks.cancel': {
+    methods: ["POST"],
+    pattern: '/tasks/:id/cancel',
+    tokens: [[0,"tasks"],[1,"id"],[0,"cancel"]],
+    types: placeholder as Registry['tasks.cancel']['types'],
+  },
   'memory.index': {
     methods: ["GET","HEAD"],
     pattern: '/memory',
@@ -343,6 +379,18 @@ const routes = {
     pattern: '/admin/storage-backends/:id',
     tokens: [[0,"admin"],[0,"storage-backends"],[1,"id"]],
     types: placeholder as Registry['admin.storageBackends.update']['types'],
+  },
+  'admin.goalCategories.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/goal-categories',
+    tokens: [[0,"admin"],[0,"goal-categories"]],
+    types: placeholder as Registry['admin.goalCategories.show']['types'],
+  },
+  'admin.goalCategories.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/goal-categories/:id',
+    tokens: [[0,"admin"],[0,"goal-categories"],[1,"id"]],
+    types: placeholder as Registry['admin.goalCategories.update']['types'],
   },
   'privacy.forgetItem': {
     methods: ["POST"],
@@ -631,6 +679,12 @@ const routes = {
     pattern: '/admin/instance/lifecycle',
     tokens: [[0,"admin"],[0,"instance"],[0,"lifecycle"]],
     types: placeholder as Registry['admin.instance.lifecycle.update']['types'],
+  },
+  'admin.instance.taskCaps.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/task-caps',
+    tokens: [[0,"admin"],[0,"instance"],[0,"task-caps"]],
+    types: placeholder as Registry['admin.instance.taskCaps.update']['types'],
   },
   'admin.channels.show': {
     methods: ["GET","HEAD"],

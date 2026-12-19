@@ -5,6 +5,7 @@ import type { LegalSettings } from '#services/settings/legal_settings_service'
 import type { PublicMailSettings } from '#services/settings/mail_settings_service'
 import type { SecuritySettings } from '#services/settings/security_settings_service'
 import type { LifecycleSettings } from '#services/settings/lifecycle_settings_service'
+import type { TaskCaps } from '#services/tasks/task_planning_service'
 
 export interface AdminInstanceSettingsResource {
   general: GeneralSettings
@@ -14,6 +15,7 @@ export interface AdminInstanceSettingsResource {
   mailConfigured: boolean
   security: SecuritySettings
   lifecycle: LifecycleSettings
+  taskCaps: TaskCaps
   extensionPages: AdminExtensionPage[]
 }
 
@@ -25,6 +27,7 @@ export interface AdminInstanceSettingsData {
   mailConfigured: boolean
   security: SecuritySettings
   lifecycle: LifecycleSettings
+  taskCaps: TaskCaps
   extensionPages: AdminExtensionPage[]
 }
 
@@ -44,6 +47,7 @@ export default class AdminInstanceSettingsTransformer extends BaseTransformer<Ad
       mailConfigured: this.resource.mailConfigured,
       security: { ...this.resource.security },
       lifecycle: { ...this.resource.lifecycle },
+      taskCaps: { ...this.resource.taskCaps },
       extensionPages: this.resource.extensionPages.map((page) => ({ ...page })),
     }
   }

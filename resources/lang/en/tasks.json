@@ -1,0 +1,94 @@
+{
+  "title": "Tasks & goals",
+  "subtitle": "Background tasks the assistant planned for you, and the goals they advance.",
+  "tabs": {
+    "running": "Running",
+    "waiting": "Waiting",
+    "done": "Done",
+    "goals": "Goals"
+  },
+  "status": {
+    "queued": "Queued",
+    "running": "Running",
+    "waiting_approval": "Waiting for approval",
+    "waiting_input": "Waiting for input",
+    "paused": "Paused",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "stepStatus": {
+    "pending": "Pending",
+    "executing": "Running",
+    "succeeded": "Done",
+    "failed": "Failed",
+    "unknown": "Unknown outcome",
+    "skipped": "Skipped"
+  },
+  "empty": {
+    "running": "Nothing running right now.",
+    "waiting": "Nothing is waiting.",
+    "done": "Nothing finished yet.",
+    "goals": "No goals yet. Start one below."
+  },
+  "currentStep": "Current step",
+  "noCurrentStep": "—",
+  "toolsLabel": "Services used",
+  "plan": {
+    "title": "Plan",
+    "empty": "No steps recorded."
+  },
+  "timeline": {
+    "title": "Timeline",
+    "created": "Created",
+    "started": "Started",
+    "finished": "Finished"
+  },
+  "result": {
+    "title": "Result",
+    "empty": "No result yet."
+  },
+  "approvals": {
+    "title": "Linked approvals",
+    "count": "{count} approval(s)"
+  },
+  "actions": {
+    "saved": "Saved.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "cancelNote": "Cancelling never un-executes steps that already ran.",
+    "details": "Details",
+    "close": "Close"
+  },
+  "goals": {
+    "saved": "Goal saved.",
+    "new": "New goal",
+    "pickCategory": "First, pick a category",
+    "title": "Goal title",
+    "titlePlaceholder": "What are you working towards?",
+    "create": "Create goal",
+    "cancel": "Cancel",
+    "progress": "Progress",
+    "tasks": "Linked tasks",
+    "lastUpdate": "Last update",
+    "nextReport": "Next report",
+    "archive": "Archive",
+    "markDone": "Mark done",
+    "reportProgress": "Report progress",
+    "percent": "Percent (0–100)",
+    "save": "Save",
+    "uncategorized": "No category",
+    "status": {
+      "active": "Active",
+      "done": "Done",
+      "archived": "Archived"
+    }
+  },
+  "planReview": {
+    "heading": "Plan: {title}",
+    "assumption": "Assumption: {text}",
+    "inputNeeded": "I need one more detail before starting — reply here and I'll continue.",
+    "confirm": "Reply to confirm and I'll start; the full plan is on the Tasks page."
+  }
+}
