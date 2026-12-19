@@ -24,6 +24,14 @@ import CustomDescriptionNotAllowedException from '#exceptions/personalization/cu
 import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
 import ThemeChoiceNotAllowedException from '#exceptions/appearance/theme_choice_not_allowed_exception'
 import CustomAccentContrastException from '#exceptions/appearance/custom_accent_contrast_exception'
+import AiProviderNotFoundException from '#exceptions/ai/ai_provider_not_found_exception'
+import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exception'
+import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
+import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
+import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
+import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -67,6 +75,18 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'CUSTOM_DESCRIPTION_TOO_LONG',
     'THEME_CHOICE_NOT_ALLOWED',
     'CUSTOM_ACCENT_CONTRAST',
+    'AI_PROVIDER_NOT_FOUND',
+    'AI_MODEL_NOT_FOUND',
+    'AI_MODEL_FETCH_FAILED',
+    'AI_UNAVAILABLE',
+    'AI_REQUEST_REJECTED',
+    'CONVERSATION_NOT_FOUND',
+    'INVALID_MESSAGE',
+    'INVALID_CONVERSATION_REQUEST',
+    'SECRET_NOT_FOUND',
+    'SECRET_REFUSED',
+    'INVALID_SECRET',
+    'SECRET_DECRYPT_FAILED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -409,6 +429,93 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         'settings.appearance.errors.choiceNotAllowed',
         'That appearance choice is not available.'
       )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (
+      error instanceof AiProviderNotFoundException ||
+      error instanceof AiModelNotFoundException ||
+      error instanceof AiModelFetchFailedException ||
+      error instanceof AiUnavailableException ||
+      error instanceof AiRequestRejectedException
+    ) {
+      const message =
+        error instanceof AiProviderNotFoundException
+          ? this.translated(
+              ctx,
+              'admin.aiProviders.errors.providerNotFound',
+              'The AI provider was not found.'
+            )
+          : error instanceof AiModelNotFoundException
+            ? this.translated(
+                ctx,
+                'admin.aiProviders.errors.modelNotFound',
+                'The AI model was not found.'
+              )
+            : error instanceof AiModelFetchFailedException
+              ? this.translated(
+                  ctx,
+                  'admin.aiProviders.errors.fetchFailed',
+                  'The provider model list could not be fetched. Check the provider key and try again.'
+                )
+              : error instanceof AiRequestRejectedException
+                ? this.translated(
+                    ctx,
+                    'admin.aiProviders.errors.requestRejected',
+                    'The provider rejected the request.'
+                  )
+                : this.translated(
+                    ctx,
+                    'admin.aiProviders.errors.unavailable',
+                    'No AI model is currently available.'
+                  )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof ConversationNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K042): a foreign or temporary
+      // conversation id renders the localized not-found page, never a
+      // redirect-with-data or a permission leak.
+      const message = this.translated(
+        ctx,
+        'conversations.errors.notFound',
+        'The conversation was not found.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (
+      error instanceof InvalidMessageException ||
+      error instanceof InvalidConversationRequestException
+    ) {
+      const message =
+        error instanceof InvalidMessageException
+          ? this.translated(ctx, 'conversations.errors.invalidMessage', 'The message is invalid.')
+          : this.translated(
+              ctx,
+              'conversations.errors.invalidRequest',
+              'The conversation request is invalid.'
+            )
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
         return ctx.response.status(error.status).send({ errors: [{ message }] })

@@ -21,6 +21,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/home_controller').default['index']>>>
     }
   }
+  'telegram.webhook': {
+    methods: ["POST"]
+    pattern: '/telegram/webhook'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channels/telegram_webhook_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channels/telegram_webhook_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/channels/telegram_webhook_controller').default['handle']>>>
+    }
+  }
   'locale.store': {
     methods: ["POST"]
     pattern: '/locale'
@@ -242,6 +255,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['index']>>>
     }
   }
+  'chats.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/chats'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
+    }
+  }
+  'chats.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/chats/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/chats/chat_validators').chatHistoryQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'terms.accept.show': {
     methods: ["GET","HEAD"]
     pattern: '/terms/accept'
@@ -357,6 +396,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
+    }
+  }
+  'settings.channels.telegram.linkCode': {
+    methods: ["POST"]
+    pattern: '/settings/channels/telegram/link-code'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['store']>>>
+    }
+  }
+  'settings.channels.telegram.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/channels/telegram/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['destroy']>>>
     }
   }
   'account.closed.show': {
@@ -749,6 +814,136 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/appearance_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'settings.approvals.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/approvals'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['show']>>>
+    }
+  }
+  'settings.approvals.store': {
+    methods: ["POST"]
+    pattern: '/settings/approvals'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/approvals/approval_validators').createStandingApprovalValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/approvals/approval_validators').createStandingApprovalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.approvals.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/approvals/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/approvals_settings_controller').default['destroy']>>>
+    }
+  }
+  'settings.secrets.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/secrets'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['show']>>>
+    }
+  }
+  'settings.secrets.store': {
+    methods: ["POST"]
+    pattern: '/settings/secrets'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/secrets/secret_validators').createUserSecretValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/secrets/secret_validators').createUserSecretValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.secrets.rotate': {
+    methods: ["PATCH"]
+    pattern: '/settings/secrets/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/secrets/secret_validators').rotateUserSecretValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/secrets/secret_validators').rotateUserSecretValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['rotate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['rotate']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['rotate']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'settings.secrets.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/secrets/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/secrets_settings_controller').default['destroy']>>>
+    }
+  }
+  'approvals.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/approvals/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['show']>>>
+    }
+  }
+  'approvals.decide': {
+    methods: ["POST"]
+    pattern: '/approvals/:id/decide'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/approvals/approval_validators').decideApprovalValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/approvals/approval_validators').decideApprovalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['decide']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['decide']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['decide']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'approvals.withdraw': {
+    methods: ["POST"]
+    pattern: '/approvals/:id/withdraw'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['withdraw']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['withdraw']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/approvals/approvals_controller').default['withdraw']>>>
+    }
+  }
   'admin.appearance.show': {
     methods: ["GET","HEAD"]
     pattern: '/admin/appearance'
@@ -838,6 +1033,71 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
+    }
+  }
+  'admin.aiProviders.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/ai-providers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['show']>>>
+    }
+  }
+  'admin.aiProviders.store': {
+    methods: ["POST"]
+    pattern: '/admin/ai-providers'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').createAiProviderValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').createAiProviderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.aiProviders.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/ai-providers/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiProviderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiProviderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.aiProviders.fetchModels': {
+    methods: ["POST"]
+    pattern: '/admin/ai-providers/:id/fetch-models'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
+    }
+  }
+  'admin.aiProviders.updateModel': {
+    methods: ["PATCH"]
+    pattern: '/admin/ai-providers/:id/models/:modelId'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiModelValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; modelId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiModelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

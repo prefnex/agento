@@ -4,7 +4,8 @@ import { Redis } from 'ioredis'
 import logger from '@adonisjs/core/services/logger'
 import queueConfig, { QUEUE_NAMES } from '#config/queue'
 import type { QueueConfig, QueueName } from '#config/queue'
-import type { JobDefinition } from '#jobs/define_job'
+import { DeferredJobError, PermanentJobError, type JobDefinition } from '#jobs/define_job'
+import { TransientChannelError } from '#contracts/channel_sender'
 
 /**
  * The data every job is enqueued with: the payload version it was written
@@ -37,11 +38,122 @@ export interface EnqueueOptions {
   version?: number
   attempts?: number
   backoff?: BackoffOptions
+  /** Forwarded to BullMQ: hold the job back this many milliseconds. */
+  delay?: number
+}
+
+/**
+ * Creates one ioredis client from the queue config — the single
+ * connection factory for the queue integration. BullMQ cannot construct
+ * ioredis clients from plain connection options in a native ESM
+ * process, so callers build clients themselves. The no-op `error`
+ * listener prevents an unhandled ioredis `error` event (e.g. on a
+ * worker's caller-supplied client, which BullMQ duplicates and
+ * otherwise does not use itself) from crashing the process; BullMQ
+ * surfaces connection failures through its own queue/worker events.
+ */
+export function createQueueRedisConnection(
+  config: QueueConfig,
+  options: { failFast?: boolean } = {}
+): Redis {
+  const connection = new Redis({
+    host: config.connection.host,
+    port: config.connection.port,
+    password: config.connection.password,
+    db: config.connection.db,
+    // Worker clients keep `maxRetriesPerRequest: null`, which BullMQ
+    // requires; the shared queue/store client fails fast instead.
+    maxRetriesPerRequest: options.failFast ? 1 : null,
+    ...(options.failFast ? { enableOfflineQueue: false } : {}),
+  })
+  connection.on('error', () => {})
+  return connection
+}
+
+/**
+ * Worker backoff strategy (QL-30): a {@link TransientChannelError}
+ * carrying `retryAfterMs` (Telegram `retry_after` on `429`) delays the
+ * retry by exactly that long; every other error mirrors BullMQ's
+ * builtin formulas exactly, jitter included (`fixed`: the delay, drawn
+ * down by `jitter`; `exponential`: `delay * 2^(attempts-1)`, likewise).
+ * BullMQ only consults a custom strategy for non-builtin backoff types,
+ * so `enqueue` rewrites builtin types to `channel:<type>` (see
+ * {@link withChannelRetryStrategy}); any other `channel:*` type is a
+ * programming error and throws, like BullMQ's own unknown-strategy
+ * failure, instead of silently defaulting.
+ */
+export function outboundAwareBackoffStrategy(
+  attemptsMade: number,
+  type: string | undefined,
+  err: Error | undefined,
+  job: { opts?: { backoff?: BackoffOptions | number } } | undefined
+): number {
+  if (err instanceof TransientChannelError && err.retryAfterMs !== undefined) {
+    return err.retryAfterMs
+  }
+  const backoff = job?.opts?.backoff
+  const baseDelay =
+    typeof backoff === 'object' && backoff !== null && typeof backoff.delay === 'number'
+      ? backoff.delay
+      : typeof backoff === 'number'
+        ? backoff
+        : 1000
+  const jitter =
+    typeof backoff === 'object' && backoff !== null && typeof backoff.jitter === 'number'
+      ? backoff.jitter
+      : 0
+
+  if (type === 'channel:fixed') {
+    if (jitter > 0) {
+      const minDelay = baseDelay * (1 - jitter)
+      return Math.floor(Math.random() * baseDelay * jitter + minDelay)
+    }
+    return baseDelay
+  }
+  if (type === 'channel:exponential') {
+    const maxDelay = Math.round(2 ** Math.max(0, attemptsMade - 1) * baseDelay)
+    if (jitter > 0) {
+      const minDelay = maxDelay * (1 - jitter)
+      return Math.floor(Math.random() * maxDelay * jitter + minDelay)
+    }
+    return maxDelay
+  }
+  throw new Error(
+    `Unknown backoff strategy ${type}. ` +
+      `If a custom backoff strategy is used, specify it when the queue is created.`
+  )
+}
+
+/**
+ * Rewrites a builtin BullMQ backoff (`exponential`/`fixed`) to the
+ * `channel:<type>` custom strategy above, preserving delay and jitter,
+ * so a transient channel error's `retryAfterMs` is honored on retry.
+ *
+ * Rolling-deploy hazard (QL-24): jobs enqueued by new code carry the
+ * `channel:*` type; an old worker without this strategy throws
+ * "Unknown backoff strategy" when such a job fails and is retried.
+ * Ship workers with this strategy before/with producers in the same
+ * release — never enqueue from a newer web process against older
+ * workers.
+ */
+function withChannelRetryStrategy(
+  backoff: BackoffOptions | number | undefined
+): BackoffOptions | undefined {
+  if (backoff === undefined) {
+    return undefined
+  }
+  if (typeof backoff === 'number') {
+    return { type: 'channel:fixed', delay: backoff }
+  }
+  if (backoff.type === 'exponential' || backoff.type === 'fixed') {
+    return { ...backoff, type: `channel:${backoff.type}` }
+  }
+  return backoff
 }
 
 /**
  * BullMQ-backed implementation of the app's background queue (ARC-21).
- * This is the only file allowed to import `bullmq` or `ioredis`.
+ * Only files under `integrations/queue` may import `bullmq` or `ioredis`.
  *
  * Constructing the instance and registering job definitions never opens a
  * Redis connection, so booting the app (web server, ace commands such as
@@ -115,7 +227,8 @@ export default class BullmqQueue {
       {
         jobId: options.jobId,
         attempts: options.attempts ?? this.config.defaultJobOptions.attempts,
-        backoff: options.backoff ?? this.config.defaultJobOptions.backoff,
+        backoff: withChannelRetryStrategy(options.backoff ?? this.config.defaultJobOptions.backoff),
+        delay: options.delay,
       }
     )
   }
@@ -171,6 +284,8 @@ export default class BullmqQueue {
       const worker = new Worker<QueuePayload>(queueName, this.processor, {
         connection,
         concurrency: this.config.queues[queueName].concurrency,
+        limiter: this.config.queues[queueName].limiter,
+        settings: { backoffStrategy: outboundAwareBackoffStrategy },
       })
       worker.on('error', (error) => {
         logger.use('app').error({ err: error }, `Queue worker "${queueName}" error`)
@@ -230,7 +345,7 @@ export default class BullmqQueue {
     return [...this.workers.values()].map(({ worker }) => worker)
   }
 
-  private processor = async (job: Job<QueuePayload>): Promise<void> => {
+  private processor = async (job: Job<QueuePayload>, token?: string): Promise<void> => {
     const definition = this.definitions.get(job.name)
     if (!definition) {
       throw new UnrecoverableError(`Unknown job "${job.name}" on queue "${job.queueName}"`)
@@ -254,12 +369,31 @@ export default class BullmqQueue {
 
     const attempt = (job.attemptsMade ?? 0) + 1
     const maxAttempts = job.opts.attempts ?? 1
-    await definition.handle(validatedData, {
-      version,
-      attempt,
-      maxAttempts,
-      isFinalAttempt: attempt >= maxAttempts,
-    })
+    try {
+      await definition.handle(validatedData, {
+        version,
+        attempt,
+        maxAttempts,
+        isFinalAttempt: attempt >= maxAttempts,
+      })
+    } catch (error) {
+      // Attempt-free deferral (per-chat pacing, QL-30): move the job
+      // back to delayed without consuming an attempt (`skipAttempt`),
+      // then return — BullMQ's completion step no-ops on a job that is
+      // no longer active, so the job simply waits for its slot.
+      if (error instanceof DeferredJobError) {
+        await job.moveToDelayed(error.wakeAtMs, token)
+        return
+      }
+      // A handler's permanent failure dead-letters immediately (QL-25):
+      // BullMQ's UnrecoverableError fails the job without burning the
+      // remaining retry attempts. The handler already logged the
+      // keyed failure entry; only a generic message crosses here.
+      if (error instanceof PermanentJobError) {
+        throw new UnrecoverableError(`Job "${job.name}" failed permanently`)
+      }
+      throw error
+    }
   }
 
   /**
@@ -317,19 +451,7 @@ export default class BullmqQueue {
    * for worker clients, in `stopWorkers()`).
    */
   private createConnection(options: { failFast?: boolean } = {}): Redis {
-    const connection = new Redis({
-      host: this.config.connection.host,
-      port: this.config.connection.port,
-      password: this.config.connection.password,
-      db: this.config.connection.db,
-      maxRetriesPerRequest: options.failFast ? 1 : null,
-      ...(options.failFast ? { enableOfflineQueue: false } : {}),
-    })
-    // BullMQ surfaces connection failures through its own queue/worker
-    // error events; this only prevents an unhandled ioredis 'error' event
-    // (e.g. on a worker's caller-supplied client, which BullMQ duplicates
-    // and otherwise does not use itself) from crashing the process.
-    connection.on('error', () => {})
+    const connection = createQueueRedisConnection(this.config, options)
     this.connections.add(connection)
     return connection
   }

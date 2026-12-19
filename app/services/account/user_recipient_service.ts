@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import i18nManager from '@adonisjs/i18n/services/main'
+import type User from '#models/user'
 import UserRepository from '#repositories/account/user_repository'
 
 export interface UserRecipient {
@@ -17,7 +18,16 @@ export default class UserRecipientService {
   async findRecipientById(userId: string): Promise<UserRecipient | null> {
     const user = await this.userRepository.findById(userId)
     if (!user) return null
+    return this.toRecipient(user)
+  }
 
+  /** Active instance admins as recipients (system alerts fan out to them). */
+  async listInstanceAdmins(): Promise<UserRecipient[]> {
+    const admins = await this.userRepository.listInstanceAdmins()
+    return admins.map((user) => this.toRecipient(user))
+  }
+
+  private toRecipient(user: User): UserRecipient {
     const locale =
       user.locale && i18nManager.supportedLocales().includes(user.locale)
         ? user.locale

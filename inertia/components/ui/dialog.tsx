@@ -19,7 +19,7 @@ function DialogBackdrop({ className, ...props }: DialogPrimitive.Backdrop.Props)
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-backdrop"
-      className={cn('fixed inset-0 z-50 bg-black/30 backdrop-blur-sm', className)}
+      className={cn('fixed inset-0 z-50 bg-black/10', className)}
       {...props}
     />
   )

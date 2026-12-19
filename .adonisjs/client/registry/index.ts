@@ -14,6 +14,12 @@ const routes = {
     tokens: [[0,"/"]],
     types: placeholder as Registry['home']['types'],
   },
+  'telegram.webhook': {
+    methods: ["POST"],
+    pattern: '/telegram/webhook',
+    tokens: [[0,"telegram"],[0,"webhook"]],
+    types: placeholder as Registry['telegram.webhook']['types'],
+  },
   'locale.store': {
     methods: ["POST"],
     pattern: '/locale',
@@ -116,6 +122,18 @@ const routes = {
     tokens: [[0,"dashboard"]],
     types: placeholder as Registry['dashboard']['types'],
   },
+  'chats.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/chats',
+    tokens: [[0,"chats"]],
+    types: placeholder as Registry['chats.index']['types'],
+  },
+  'chats.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/chats/:id',
+    tokens: [[0,"chats"],[1,"id"]],
+    types: placeholder as Registry['chats.show']['types'],
+  },
   'terms.accept.show': {
     methods: ["GET","HEAD"],
     pattern: '/terms/accept',
@@ -169,6 +187,18 @@ const routes = {
     pattern: '/settings/account/close',
     tokens: [[0,"settings"],[0,"account"],[0,"close"]],
     types: placeholder as Registry['settings.account.close']['types'],
+  },
+  'settings.channels.telegram.linkCode': {
+    methods: ["POST"],
+    pattern: '/settings/channels/telegram/link-code',
+    tokens: [[0,"settings"],[0,"channels"],[0,"telegram"],[0,"link-code"]],
+    types: placeholder as Registry['settings.channels.telegram.linkCode']['types'],
+  },
+  'settings.channels.telegram.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/channels/telegram/:id',
+    tokens: [[0,"settings"],[0,"channels"],[0,"telegram"],[1,"id"]],
+    types: placeholder as Registry['settings.channels.telegram.destroy']['types'],
   },
   'account.closed.show': {
     methods: ["GET","HEAD"],
@@ -350,6 +380,66 @@ const routes = {
     tokens: [[0,"settings"],[0,"appearance"]],
     types: placeholder as Registry['settings.appearance.update']['types'],
   },
+  'settings.approvals.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/approvals',
+    tokens: [[0,"settings"],[0,"approvals"]],
+    types: placeholder as Registry['settings.approvals.show']['types'],
+  },
+  'settings.approvals.store': {
+    methods: ["POST"],
+    pattern: '/settings/approvals',
+    tokens: [[0,"settings"],[0,"approvals"]],
+    types: placeholder as Registry['settings.approvals.store']['types'],
+  },
+  'settings.approvals.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/approvals/:id',
+    tokens: [[0,"settings"],[0,"approvals"],[1,"id"]],
+    types: placeholder as Registry['settings.approvals.destroy']['types'],
+  },
+  'settings.secrets.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/secrets',
+    tokens: [[0,"settings"],[0,"secrets"]],
+    types: placeholder as Registry['settings.secrets.show']['types'],
+  },
+  'settings.secrets.store': {
+    methods: ["POST"],
+    pattern: '/settings/secrets',
+    tokens: [[0,"settings"],[0,"secrets"]],
+    types: placeholder as Registry['settings.secrets.store']['types'],
+  },
+  'settings.secrets.rotate': {
+    methods: ["PATCH"],
+    pattern: '/settings/secrets/:id',
+    tokens: [[0,"settings"],[0,"secrets"],[1,"id"]],
+    types: placeholder as Registry['settings.secrets.rotate']['types'],
+  },
+  'settings.secrets.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/secrets/:id',
+    tokens: [[0,"settings"],[0,"secrets"],[1,"id"]],
+    types: placeholder as Registry['settings.secrets.destroy']['types'],
+  },
+  'approvals.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/approvals/:id',
+    tokens: [[0,"approvals"],[1,"id"]],
+    types: placeholder as Registry['approvals.show']['types'],
+  },
+  'approvals.decide': {
+    methods: ["POST"],
+    pattern: '/approvals/:id/decide',
+    tokens: [[0,"approvals"],[1,"id"],[0,"decide"]],
+    types: placeholder as Registry['approvals.decide']['types'],
+  },
+  'approvals.withdraw': {
+    methods: ["POST"],
+    pattern: '/approvals/:id/withdraw',
+    tokens: [[0,"approvals"],[1,"id"],[0,"withdraw"]],
+    types: placeholder as Registry['approvals.withdraw']['types'],
+  },
   'admin.appearance.show': {
     methods: ["GET","HEAD"],
     pattern: '/admin/appearance',
@@ -391,6 +481,36 @@ const routes = {
     pattern: '/admin/assistant-presets/:id',
     tokens: [[0,"admin"],[0,"assistant-presets"],[1,"id"]],
     types: placeholder as Registry['admin.assistantPresets.destroy']['types'],
+  },
+  'admin.aiProviders.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/ai-providers',
+    tokens: [[0,"admin"],[0,"ai-providers"]],
+    types: placeholder as Registry['admin.aiProviders.show']['types'],
+  },
+  'admin.aiProviders.store': {
+    methods: ["POST"],
+    pattern: '/admin/ai-providers',
+    tokens: [[0,"admin"],[0,"ai-providers"]],
+    types: placeholder as Registry['admin.aiProviders.store']['types'],
+  },
+  'admin.aiProviders.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/ai-providers/:id',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"]],
+    types: placeholder as Registry['admin.aiProviders.update']['types'],
+  },
+  'admin.aiProviders.fetchModels': {
+    methods: ["POST"],
+    pattern: '/admin/ai-providers/:id/fetch-models',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"fetch-models"]],
+    types: placeholder as Registry['admin.aiProviders.fetchModels']['types'],
+  },
+  'admin.aiProviders.updateModel': {
+    methods: ["PATCH"],
+    pattern: '/admin/ai-providers/:id/models/:modelId',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
+    types: placeholder as Registry['admin.aiProviders.updateModel']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

@@ -1,7 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Passkey from '#models/passkey'
 
-export interface PasskeyData {
+export type PasskeyData = {
   id: string
   name: string
   createdAt: string

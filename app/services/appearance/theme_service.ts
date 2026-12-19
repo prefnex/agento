@@ -88,6 +88,20 @@ export default class ThemeService {
     return this.themeSettings.getSettings(trx)
   }
 
+  /**
+   * APR-25 ask level (K040 read path): `always` asks before every
+   * tool run, `sensitive` (the default) only before sensitive ones.
+   * Per-connection/site overrides land with R38/R41 and plug in here
+   * without changing callers.
+   */
+  async getDefaultAskLevel(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<'sensitive' | 'always'> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId, trx)
+    return preference?.defaultAskLevel === 'always' ? 'always' : 'sensitive'
+  }
+
   async saveInstanceTheme(
     actor: Actor,
     input: AdminThemeInput,

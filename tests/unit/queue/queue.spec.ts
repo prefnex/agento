@@ -8,8 +8,9 @@ import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import queueConfig, { parseWorkerQueues, QUEUE_NAMES } from '#config/queue'
 import type { QueueName } from '#config/queue'
-import { defineJob } from '#jobs/define_job'
-import BullmqQueue from '#integrations/queue/bullmq_queue'
+import { defineJob, PermanentJobError } from '#jobs/define_job'
+import BullmqQueue, { outboundAwareBackoffStrategy } from '#integrations/queue/bullmq_queue'
+import { TransientChannelError } from '#contracts/channel_sender'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -71,6 +72,21 @@ const failingJob = defineJob({
   async handle() {
     invocationTimes.push(Date.now())
     throw new Error('test failure')
+  },
+})
+
+let permanentInvocations = 0
+
+const permanentJob = defineJob({
+  name: 'test.permanent',
+  queue: 'background',
+  version: 1,
+  payload: vine.create({
+    label: vine.string(),
+  }),
+  async handle() {
+    permanentInvocations++
+    throw new PermanentJobError('test permanent failure')
   },
 })
 
@@ -149,10 +165,11 @@ test.group('Queue foundation', (group) => {
   group.each.setup(async () => {
     received = []
     invocationTimes = []
+    permanentInvocations = 0
     sleepStarted = false
     sleepCompleted = false
     const queue = await getBullmqQueue()
-    queue.register(echoJob, versionedJob, failingJob, slowJob)
+    queue.register(echoJob, versionedJob, failingJob, slowJob, permanentJob)
     await obliterateAllQueues()
   })
 
@@ -232,7 +249,7 @@ test.group('Queue foundation', (group) => {
     )
     assert.deepEqual(queueConfig.queues, {
       interactive: { concurrency: 20 },
-      outbound: { concurrency: 10 },
+      outbound: { concurrency: 10, limiter: { max: 30, duration: 1000 } },
       scheduled: { concurrency: 10 },
       background: { concurrency: 5 },
       cpu: { concurrency: 1 },
@@ -257,11 +274,16 @@ test.group('Queue foundation', (group) => {
     for (const worker of workers) {
       assert.equal(worker.concurrency, queueConfig.queues[worker.name as QueueName].concurrency)
     }
+    // QL-30: the outbound worker carries the bot-wide rate limiter.
+    const outboundWorker = workers.find((worker) => worker.name === 'outbound')
+    assert.deepEqual(outboundWorker?.opts.limiter, { max: 30, duration: 1000 })
 
     const job = await queue.enqueue('test.echo', { message: 'hello', count: 1 })
     assert.equal(job.queueName, 'background')
     assert.equal(job.opts.attempts, 3)
-    assert.deepEqual(job.opts.backoff, { type: 'exponential', delay: 1000 })
+    // Enqueue rewrites the builtin exponential backoff to the custom
+    // channel-retry strategy so `retry_after` delays are honored (QL-30).
+    assert.deepEqual(job.opts.backoff, { type: 'channel:exponential', delay: 1000 })
   })
 
   test('AC3: an enqueued job is processed on the queue its definition names, with a validated payload', async ({
@@ -320,6 +342,24 @@ test.group('Queue foundation', (group) => {
     assert.lengthOf(received, 0)
   })
 
+  test('AC5b: a PermanentJobError dead-letters on the first attempt without burning retries', async ({
+    assert,
+  }) => {
+    const queue = await getBullmqQueue()
+    queue.startWorkers(['background'])
+
+    const job = await queue.enqueue(
+      'test.permanent',
+      { label: 'dead' },
+      { attempts: 3, backoff: { type: 'exponential', delay: 50 } }
+    )
+
+    await waitUntil(async () => (await jobState('background', job.id!)) === 'failed')
+    const failed = await queue.getQueue('background').getJob(job.id!)
+    assert.equal(permanentInvocations, 1)
+    assert.equal(failed?.attemptsMade, 1)
+  })
+
   test('AC5: a failing job is retried with the configured attempts and growing backoff', async ({
     assert,
   }) => {
@@ -355,6 +395,84 @@ test.group('Queue foundation', (group) => {
     assert.deepEqual(parseWorkerQueues('cpu'), ['cpu'])
     assert.deepEqual(parseWorkerQueues(' interactive , outbound '), ['interactive', 'outbound'])
     assert.throws(() => parseWorkerQueues('interactive, bogus'), /Unknown queue/)
+  })
+
+  test('R4: the channel backoff strategy mirrors builtin fixed/exponential incl. jitter, throws on unknown types', async ({
+    assert,
+  }) => {
+    const jobWith = (backoff: Record<string, unknown>) => ({
+      opts: { backoff: backoff as never },
+    })
+
+    // retry_after wins over every shape
+    assert.equal(
+      outboundAwareBackoffStrategy(
+        1,
+        'channel:exponential',
+        new TransientChannelError({ retryAfterMs: 7000, code: 429 }),
+        jobWith({ type: 'channel:exponential', delay: 100 })
+      ),
+      7000
+    )
+    // fixed: stays at the delay
+    assert.equal(
+      outboundAwareBackoffStrategy(
+        3,
+        'channel:fixed',
+        new Error('x'),
+        jobWith({ type: 'channel:fixed', delay: 100 })
+      ),
+      100
+    )
+    // exponential: delay * 2^(attempts-1), attemptsMade is 1-based at failure
+    assert.equal(
+      outboundAwareBackoffStrategy(
+        1,
+        'channel:exponential',
+        new Error('x'),
+        jobWith({ type: 'channel:exponential', delay: 100 })
+      ),
+      100
+    )
+    assert.equal(
+      outboundAwareBackoffStrategy(
+        3,
+        'channel:exponential',
+        new Error('x'),
+        jobWith({ type: 'channel:exponential', delay: 100 })
+      ),
+      400
+    )
+    // jitter draws within [delay*(1-jitter), delay] for fixed...
+    for (let index = 0; index < 20; index++) {
+      const fixed = outboundAwareBackoffStrategy(
+        1,
+        'channel:fixed',
+        new Error('x'),
+        jobWith({ type: 'channel:fixed', delay: 100, jitter: 0.5 })
+      )
+      assert.isAtLeast(fixed, 50)
+      assert.isAtMost(fixed, 100)
+      const exponential = outboundAwareBackoffStrategy(
+        2,
+        'channel:exponential',
+        new Error('x'),
+        jobWith({ type: 'channel:exponential', delay: 100, jitter: 0.5 })
+      )
+      assert.isAtLeast(exponential, 100)
+      assert.isAtMost(exponential, 200)
+    }
+    // unknown channel:* types are programming errors, never silent defaults
+    assert.throws(
+      () =>
+        outboundAwareBackoffStrategy(
+          1,
+          'channel:bogus',
+          new Error('x'),
+          jobWith({ type: 'channel:bogus', delay: 100 })
+        ),
+      /Unknown backoff strategy channel:bogus/
+    )
   })
 
   test('AC7: stopping the worker waits for a running job', async ({ assert }) => {

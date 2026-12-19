@@ -47,7 +47,7 @@ async function createUser(email: string, overrides: Partial<User> = {}) {
 test.group('Assistant settings (K024)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
-  test('AC1/AC2: settings page renders localized presets and PATCH persists the profile', async ({
+  test('AC1/AC2: settings overlay renders localized presets and PATCH persists the profile', async ({
     assert,
     client,
   }) => {
@@ -62,16 +62,19 @@ test.group('Assistant settings (K024)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('settings/assistant')
-    assert.equal(page.inertiaProps.profile.assistantName, 'Assistant')
+    page.assertInertiaComponent('dashboard')
+    assert.equal(page.inertiaProps.settingsSection, 'assistant')
+    assert.equal(page.inertiaProps.settingsData.assistant.profile.assistantName, 'Assistant')
     assert.include(
-      page.inertiaProps.personalityPresets.map((preset: { label: string }) => preset.label),
+      page.inertiaProps.settingsData.assistant.personalityPresets.map(
+        (preset: { label: string }) => preset.label
+      ),
       'Serious'
     )
-    assert.equal(page.inertiaProps.allowCustomDescription, true)
-    assert.equal(page.inertiaProps.maxCustomDescriptionLength, 500)
+    assert.equal(page.inertiaProps.settingsData.assistant.allowCustomDescription, true)
+    assert.equal(page.inertiaProps.settingsData.assistant.maxCustomDescriptionLength, 500)
     // K024-R2: 3 seeded presets + "None" = 4 total choices (segmented branch).
-    assert.lengthOf(page.inertiaProps.personalityPresets, 3)
+    assert.lengthOf(page.inertiaProps.settingsData.assistant.personalityPresets, 3)
 
     const response = await client
       .patch('/settings/assistant')
@@ -102,7 +105,9 @@ test.group('Assistant settings (K024)', (group) => {
       .withInertia()
     page.assertStatus(200)
     assert.include(
-      page.inertiaProps.personalityPresets.map((preset: { label: string }) => preset.label),
+      page.inertiaProps.settingsData.assistant.personalityPresets.map(
+        (preset: { label: string }) => preset.label
+      ),
       'جاد'
     )
   })
@@ -334,7 +339,7 @@ test.group('Assistant settings (K024)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    assert.lengthOf(page.inertiaProps.personalityPresets, 4)
+    assert.lengthOf(page.inertiaProps.settingsData.assistant.personalityPresets, 4)
   })
 
   test('AC2: suspended user receives 403 on GET /settings/assistant', async ({ client }) => {

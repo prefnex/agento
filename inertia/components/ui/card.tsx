@@ -5,9 +5,9 @@ import { cn } from '~/lib/utils'
 const cardVariants = cva('group/card flex flex-col gap-5 overflow-hidden rounded-xl text-sm', {
   variants: {
     variant: {
-      default: 'bg-card p-5 text-card-foreground shadow-elevation-1',
+      default: 'glass-card p-5 text-card-foreground',
       interactive:
-        'press bg-card p-5 text-card-foreground shadow-elevation-1 hover:shadow-elevation-2',
+        'press glass-card p-5 text-card-foreground hover:[--glass-shadow:var(--shadow-elevation-2)]',
       inset: 'bg-muted p-5 text-foreground',
     },
   },

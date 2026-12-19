@@ -1,6 +1,7 @@
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig, syncDestination, targets } from '@adonisjs/core/logger'
+import { scrubSecretsInValue } from '#services/secrets/secret_patterns'
 
 const loggerConfig = defineConfig({
   /**
@@ -24,6 +25,21 @@ const loggerConfig = defineConfig({
        * Minimum level to output (trace, debug, info, warn, error, fatal).
        */
       level: env.get('LOG_LEVEL'),
+
+      /**
+       * Log scrubber (SCR-05): credential-shaped values are redacted
+       * from messages, metadata and error objects before anything is
+       * written. Pattern-based (see `secret_patterns.ts`): known key
+       * prefixes, bearer tokens and credential assignments — arbitrary
+       * high-entropy strings with no credential shape are the documented
+       * limit and pass through.
+       */
+      hooks: {
+        logMethod(args, method) {
+          const scrubbed = args.map((arg) => scrubSecretsInValue(arg))
+          method.apply(this, scrubbed as typeof args)
+        },
+      },
 
       /**
        * Use sync destination in non-production for immediate flush.

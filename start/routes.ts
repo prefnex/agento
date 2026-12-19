@@ -18,8 +18,17 @@ import {
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
+import { webhookLimiter } from '#start/limiter'
 
 router.get('/', [controllers.Home, 'index']).as('home')
+
+// Telegram webhook (CH-13): machine endpoint outside the session/auth
+// groups below; CSRF-exempt via shield exceptRoutes, authenticated by
+// the Telegram secret token header inside the ingest service.
+router
+  .post('/telegram/webhook', [controllers.channels.TelegramWebhook])
+  .as('telegram.webhook')
+  .use(webhookLimiter)
 
 router.post('locale', [controllers.locale.Locale, 'store']).as('locale.store')
 
@@ -81,6 +90,15 @@ router
       .as('dashboard')
       .use(middleware.requireTerms())
     router
+      .get('/chats', [controllers.chats.Chats, 'index'])
+      .as('chats.index')
+      .use(middleware.requireTerms())
+    router
+      .get('/chats/:id', [controllers.chats.Chats, 'show'])
+      .as('chats.show')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
       .as('terms.accept.show')
     router
@@ -110,6 +128,18 @@ router
     router
       .post('/settings/account/close', [controllers.account.AccountLifecycle, 'close'])
       .as('settings.account.close')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/channels/telegram/link-code', [
+        controllers.settings.ChannelSettings,
+        'store',
+      ])
+      .as('settings.channels.telegram.linkCode')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/channels/telegram/:id', [controllers.settings.ChannelSettings, 'destroy'])
+      .as('settings.channels.telegram.destroy')
+      .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
       .get('/account/closed', [controllers.account.AccountLifecycle, 'showClosed'])
@@ -259,6 +289,46 @@ router
       .as('settings.appearance.update')
       .use(middleware.requireTerms())
     router
+      .get('/settings/approvals', [controllers.settings.ApprovalsSettings, 'show'])
+      .as('settings.approvals.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/approvals', [controllers.settings.ApprovalsSettings, 'store'])
+      .as('settings.approvals.store')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/approvals/:id', [controllers.settings.ApprovalsSettings, 'destroy'])
+      .as('settings.approvals.destroy')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/secrets', [controllers.settings.SecretsSettings, 'show'])
+      .as('settings.secrets.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/secrets', [controllers.settings.SecretsSettings, 'store'])
+      .as('settings.secrets.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/secrets/:id', [controllers.settings.SecretsSettings, 'rotate'])
+      .as('settings.secrets.rotate')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/secrets/:id', [controllers.settings.SecretsSettings, 'destroy'])
+      .as('settings.secrets.destroy')
+      .use(middleware.requireTerms())
+    router
+      .get('/approvals/:id', [controllers.approvals.Approvals, 'show'])
+      .as('approvals.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/approvals/:id/decide', [controllers.approvals.Approvals, 'decide'])
+      .as('approvals.decide')
+      .use(middleware.requireTerms())
+    router
+      .post('/approvals/:id/withdraw', [controllers.approvals.Approvals, 'withdraw'])
+      .as('approvals.withdraw')
+      .use(middleware.requireTerms())
+    router
       .get('/admin/appearance', [controllers.admin.Appearance, 'show'])
       .as('admin.appearance.show')
       .use(middleware.requireTerms())
@@ -297,6 +367,38 @@ router
       .delete('/admin/assistant-presets/:id', [controllers.admin.AssistantPresets, 'destroy'])
       .as('admin.assistantPresets.destroy')
       .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/ai-providers', [controllers.admin.AiProviders, 'show'])
+      .as('admin.aiProviders.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/ai-providers', [controllers.admin.AiProviders, 'store'])
+      .as('admin.aiProviders.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/ai-providers/:id', [controllers.admin.AiProviders, 'update'])
+      .as('admin.aiProviders.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/ai-providers/:id/fetch-models', [controllers.admin.AiProviders, 'fetchModels'])
+      .as('admin.aiProviders.fetchModels')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/ai-providers/:id/models/:modelId', [
+        controllers.admin.AiProviders,
+        'updateModel',
+      ])
+      .as('admin.aiProviders.updateModel')
+      .where('id', router.matchers.uuid())
+      .where('modelId', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
   })

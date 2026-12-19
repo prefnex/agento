@@ -4,15 +4,8 @@ import AccountPolicy from '#policies/account_policy'
 import CredentialChangeService from '#services/account/credential_change_service'
 import PasswordResetService from '#services/account/password_reset_service'
 import ReauthService from '#services/account/reauth_service'
-import TwoFactorService from '#services/account/two_factor_service'
-import DeviceService from '#services/account/device_service'
-import PasskeyService from '#services/account/passkey_service'
-import SecuritySettingsService from '#services/settings/security_settings_service'
 import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_exception'
 import { messagesForLocale, pageMessages } from '#services/i18n/page_messages'
-import SecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
-import PasskeyTransformer from '#transformers/account/passkey_transformer'
-import UserDeviceTransformer from '#transformers/account/user_device_transformer'
 import {
   changeEmailValidator,
   changePasswordValidator,
@@ -23,11 +16,7 @@ export default class SecuritySettingsController {
   constructor(
     private credentialChange: CredentialChangeService,
     private passwordReset: PasswordResetService,
-    private reauth: ReauthService,
-    private twoFactor: TwoFactorService,
-    private securitySettings: SecuritySettingsService,
-    private passkeys: PasskeyService,
-    private devices: DeviceService
+    private reauth: ReauthService
   ) {}
 
   async show(ctx: HttpContext) {
@@ -36,58 +25,17 @@ export default class SecuritySettingsController {
     // The re-auth dialog (auth.reauth.*) renders on this page too.
     const messages = {
       pageMessages: {
+        ...messagesForLocale(ctx.i18n.locale, 'dashboard'),
         ...messagesForLocale(ctx.i18n.locale, 'settings'),
         ...messagesForLocale(ctx.i18n.locale, 'auth'),
       },
     }
 
-    const user = ctx.auth.getUserOrFail()
-    const passkeyRows = await this.passkeys.listForUser(user.id)
-    const twoFactorStatus = await this.twoFactor.getStatus(user.id)
-    const mandatory = await this.securitySettings.isMandatoryForRole(user.role)
-
-    const setupFlash: unknown = ctx.session.get('twoFactorSetup')
-    let setup: { qrSvg: string; manualSecret: string } | null = null
-    if (
-      setupFlash !== null &&
-      typeof setupFlash === 'object' &&
-      'qrSvg' in setupFlash &&
-      'manualSecret' in setupFlash &&
-      typeof setupFlash.qrSvg === 'string' &&
-      typeof setupFlash.manualSecret === 'string'
-    ) {
-      setup = { qrSvg: setupFlash.qrSvg, manualSecret: setupFlash.manualSecret }
-    }
-
-    const codesFlash: unknown = ctx.session.get('twoFactorRecoveryCodes')
-    let recoveryCodes: string[] | null = null
-    if (Array.isArray(codesFlash)) {
-      const valid = codesFlash.filter((code): code is string => typeof code === 'string')
-      recoveryCodes = valid.length === codesFlash.length ? valid : null
-    }
-
-    const sessionDeviceId = ctx.session.get('deviceId')
-    const deviceRows = await this.devices.listActiveForUser(user.id)
-
-    const data = new SecuritySettingsTransformer({
-      reauthFresh: this.reauth.isFresh(ctx.session.get('reauthenticatedAt')),
-      twoFactorEnabled: twoFactorStatus.enabled,
-      remainingRecoveryCodes: twoFactorStatus.remainingRecoveryCodes,
-      twoFactorMandatory: mandatory,
-      twoFactorSetup: setup,
-      twoFactorRecoveryCodes: recoveryCodes,
-      passkeys: passkeyRows.map((passkey) => new PasskeyTransformer(passkey).toObject()),
-      devices: deviceRows.map((device) =>
-        new UserDeviceTransformer(
-          device,
-          typeof sessionDeviceId === 'string' ? sessionDeviceId : null
-        ).toObject()
-      ),
-    }).toObject()
-
-    return ctx.inertia.render('settings/security', {
+    // K033: section data comes from the shared `settingsData` prop; this
+    // render only carries the section for the overlay's server-prop sync.
+    return ctx.inertia.render('dashboard', {
       ...messages,
-      ...data,
+      settingsSection: 'security',
     })
   }
 

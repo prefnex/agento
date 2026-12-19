@@ -1,0 +1,548 @@
+import logger from '@adonisjs/core/services/logger'
+import AiGateway, {
+  decryptAiProviderKey,
+  type AiCallOutcome,
+  type AiEmbedInput,
+  type AiByokOverride,
+  type AiEmbedResult,
+  type AiExhaustionAlert,
+  type AiGenerateTextInput,
+  type AiGenerateTextResult,
+  type AiListProviderModelsInput,
+  type AiStreamTextInput,
+  type AiStreamTextResult,
+  type AiTokenUsage,
+  type AiToolCall,
+  type AiByokResolver,
+} from '#contracts/ai_gateway'
+import { AI_PROVIDER_API_HOSTS } from '#contracts/ai_gateway'
+import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
+import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import type AiModelRepository from '#repositories/ai/ai_model_repository'
+import { type ResolvedAiCandidate } from '#repositories/ai/ai_model_repository'
+import type AiProviderRepository from '#repositories/ai/ai_provider_repository'
+import type UsageRecordRepository from '#repositories/ai/usage_record_repository'
+import type AiProvider from '#models/ai_provider'
+import type { AiCapability } from '#models/ai_model'
+import type { UsageKind } from '#models/usage_record'
+import { computeProviderCostUsd } from '#integrations/ai/provider_cost'
+import {
+  AI_SDK_EMBEDDING_SUPPORT,
+  createAiSdkCaller,
+  UnsupportedAiSdkProviderError,
+  type AiSdkCaller,
+  type AiSdkCallerFactory,
+  type AiSdkStreamHandle,
+} from '#integrations/ai/sdk_caller'
+
+export type AiExhaustionAlertHandler = (alert: AiExhaustionAlert) => Promise<void>
+
+interface AttemptContext {
+  userId: string
+  taskId: string | null
+  kind: UsageKind
+  capability: string
+  byok?: AiByokOverride
+}
+
+interface UsableCandidate extends ResolvedAiCandidate {
+  apiKey: string
+  viaByok: boolean
+}
+
+function providerStatusCode(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined
+  }
+  if ('statusCode' in error && typeof error.statusCode === 'number') {
+    return error.statusCode
+  }
+  if ('status' in error && typeof error.status === 'number') {
+    return error.status
+  }
+  return undefined
+}
+
+function providerIsRetryable(error: unknown): boolean | undefined {
+  if (typeof error === 'object' && error !== null && 'isRetryable' in error) {
+    return Boolean(error.isRetryable)
+  }
+  return undefined
+}
+
+/** Node/undici network failure codes: the request never reached a model. */
+const NETWORK_ERROR_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EPIPE',
+])
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined
+  }
+  if ('code' in error && typeof error.code === 'string') {
+    return error.code
+  }
+  if ('cause' in error) {
+    return errorCode(error.cause)
+  }
+  return undefined
+}
+
+function errorName(error: unknown): string | undefined {
+  if (error instanceof Error) {
+    return error.name
+  }
+  return undefined
+}
+
+/**
+ * Fallback classification (AIM-07, aligned with AI SDK v7): retryable iff
+ * the SDK flags `isRetryable`, or the status is 408/409/429/5xx, or it is
+ * a network failure (known code, checked on the error and its cause).
+ * Everything else — other 4xx, and status-less configuration errors such
+ * as InvalidPromptError/NoSuchModelError/TypeErrors — is non-retryable
+ * and surfaces immediately: another model would fail the same way, so we
+ * neither burn fallback attempts nor raise the exhaustion alert. Only
+ * codes/names are ever inspected, never error bodies or messages.
+ */
+function isRetryableAiError(error: unknown): boolean {
+  if (providerIsRetryable(error) === true) {
+    return true
+  }
+  const status = providerStatusCode(error)
+  if (status !== undefined) {
+    return status === 408 || status === 409 || status === 429 || status >= 500
+  }
+  const code = errorCode(error)
+  if (code !== undefined && NETWORK_ERROR_CODES.has(code)) {
+    return true
+  }
+  return false
+}
+
+const ZERO_USAGE: AiTokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 }
+
+/**
+ * The AiGateway implementation over the Vercel AI SDK (T300 AI-01..06):
+ * catalog-driven resolution, same-price-tier fallback, per-attempt usage
+ * ledger rows (AI-03) and BYOK override for a single call (AI-05).
+ * Nothing outside this integration talks to a model vendor.
+ */
+export default class AiSdkGateway extends AiGateway {
+  constructor(
+    private providerRepository: AiProviderRepository,
+    private modelRepository: AiModelRepository,
+    private usageRepository: UsageRecordRepository,
+    private callerFactory: AiSdkCallerFactory = createAiSdkCaller,
+    private onExhausted: AiExhaustionAlertHandler | null = null,
+    private byokResolver: AiByokResolver | null = null
+  ) {
+    super()
+  }
+
+  async generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult> {
+    const ctx = this.#context(input)
+    const pool = await this.#resolvePool(ctx)
+
+    let attemptIndex = 0
+    for (const candidate of pool) {
+      const caller = this.#callerFor(candidate)
+      if (!caller) {
+        continue
+      }
+      try {
+        const result = await caller.generateText({
+          modelKey: candidate.model.modelKey,
+          messages: input.messages,
+          tools: input.tools,
+        })
+        const outcome = await this.#recordSuccess(candidate, ctx, result.usage, attemptIndex)
+        return { text: result.text, toolCalls: result.toolCalls, ...outcome }
+      } catch (error) {
+        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        attemptIndex += 1
+        if (!isRetryableAiError(error)) {
+          throw new AiRequestRejectedException(providerStatusCode(error))
+        }
+      }
+    }
+
+    await this.#alertExhausted(ctx)
+    throw new AiUnavailableException()
+  }
+
+  async streamText(input: AiStreamTextInput): Promise<AiStreamTextResult> {
+    const ctx = this.#context(input)
+    const pool = await this.#resolvePool(ctx)
+
+    const usageResolver = Promise.withResolvers<AiCallOutcome>()
+    // Consumers may read only the stream; keep a rejection from surfacing
+    // as unhandled when nobody awaits `usage`. Awaiting it still rejects.
+    usageResolver.promise.catch(() => {})
+    const toolCallsResolver = Promise.withResolvers<readonly AiToolCall[]>()
+    toolCallsResolver.promise.catch(() => {})
+
+    return {
+      textStream: this.#stream(pool, ctx, input, usageResolver, toolCallsResolver),
+      usage: usageResolver.promise,
+      toolCalls: toolCallsResolver.promise,
+    }
+  }
+
+  async embed(input: AiEmbedInput): Promise<AiEmbedResult> {
+    const ctx: AttemptContext = {
+      userId: input.userId,
+      taskId: input.taskId ?? null,
+      kind: 'embedding',
+      capability: 'embedding',
+      byok: input.byok,
+    }
+    const pool = await this.#resolvePool(ctx)
+
+    let attemptIndex = 0
+    for (const candidate of pool) {
+      const caller = this.#callerFor(candidate)
+      if (!caller) {
+        continue
+      }
+      let dimsMismatch = false
+      try {
+        const result = await caller.embed({
+          modelKey: candidate.model.modelKey,
+          texts: input.texts,
+          dimensions: candidate.model.embeddingDims,
+        })
+        // R6: a wrong-width embedding would poison the vector store, so a
+        // dimension mismatch is a non-retryable config error. The attempt
+        // is recorded as a zero-token failure row (same convention as
+        // provider failures) and never as a successful usage row.
+        if (
+          candidate.model.embeddingDims > 0 &&
+          result.embeddings.some((embedding) => embedding.length !== candidate.model.embeddingDims)
+        ) {
+          dimsMismatch = true
+          await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+          throw new AiRequestRejectedException()
+        }
+        const usage: AiTokenUsage = {
+          inputTokens: result.tokens,
+          outputTokens: 0,
+          cachedTokens: 0,
+        }
+        const outcome = await this.#recordSuccess(candidate, ctx, usage, attemptIndex)
+        return {
+          embeddings: result.embeddings,
+          embeddingDims: candidate.model.embeddingDims,
+          ...outcome,
+        }
+      } catch (error) {
+        if (dimsMismatch) {
+          // Already recorded above; surface without a second failure row.
+          throw error
+        }
+        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        attemptIndex += 1
+        if (!isRetryableAiError(error)) {
+          throw new AiRequestRejectedException(providerStatusCode(error))
+        }
+      }
+    }
+
+    await this.#alertExhausted(ctx)
+    throw new AiUnavailableException()
+  }
+
+  async listProviderModelIds(input: AiListProviderModelsInput): Promise<string[]> {
+    const caller = this.callerFactory(input.sdkProvider, input.apiKey)
+    return caller.listModelIds()
+  }
+
+  async *#stream(
+    pool: UsableCandidate[],
+    ctx: AttemptContext,
+    input: AiStreamTextInput,
+    usageResolver: PromiseWithResolvers<AiCallOutcome>,
+    toolCallsResolver: PromiseWithResolvers<readonly AiToolCall[]>
+  ): AsyncGenerator<string> {
+    let attemptIndex = 0
+    for (const candidate of pool) {
+      const caller = this.#callerFor(candidate)
+      if (!caller) {
+        continue
+      }
+
+      // Whether any chunk already reached the consumer: once streaming
+      // has started, restarting on another model would duplicate text, so
+      // a late failure can only fail the stream honestly.
+      let started = false
+      let handle: AiSdkStreamHandle | undefined
+      try {
+        handle = caller.streamText({
+          modelKey: candidate.model.modelKey,
+          messages: input.messages,
+          tools: input.tools,
+        })
+        const iterator = handle.textStream[Symbol.asyncIterator]()
+
+        for (;;) {
+          const next = await iterator.next()
+          if (next.done) {
+            break
+          }
+          started = true
+          yield next.value
+        }
+
+        const streamUsage = await Promise.resolve(handle.usage).catch(() => ZERO_USAGE)
+        const outcome = await this.#recordSuccess(candidate, ctx, streamUsage, attemptIndex)
+        usageResolver.resolve(outcome)
+        // A failed tool-call collection on an otherwise successful
+        // stream reads as "no calls" rather than masking the reply.
+        toolCallsResolver.resolve(
+          await Promise.resolve(handle.toolCalls).catch(() => [] as AiToolCall[])
+        )
+        return
+      } catch (error) {
+        // R7a: the SDK usage promise rejects when the stream errors; always
+        // observe it so no unhandled rejection can escape the generator.
+        if (handle) {
+          await Promise.resolve(handle.usage).catch(() => {})
+          await Promise.resolve(handle.toolCalls).catch(() => {})
+        }
+        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        attemptIndex += 1
+        if (!isRetryableAiError(error)) {
+          const rejected = new AiRequestRejectedException(providerStatusCode(error))
+          usageResolver.reject(rejected)
+          toolCallsResolver.reject(rejected)
+          throw rejected
+        }
+        if (started) {
+          const unavailable = new AiUnavailableException()
+          usageResolver.reject(unavailable)
+          toolCallsResolver.reject(unavailable)
+          throw unavailable
+        }
+      }
+    }
+
+    await this.#alertExhausted(ctx)
+    const unavailable = new AiUnavailableException()
+    usageResolver.reject(unavailable)
+    toolCallsResolver.reject(unavailable)
+    throw unavailable
+  }
+
+  #context(input: AiGenerateTextInput): AttemptContext {
+    const capability = input.capability ?? 'chat'
+    return {
+      userId: input.userId,
+      taskId: input.taskId ?? null,
+      // The ledger kind follows the capability actually served (R5);
+      // embedding never arrives here (embed sets its kind directly).
+      kind: capability === 'vision' ? 'vision' : 'chat',
+      capability,
+      byok: input.byok,
+    }
+  }
+
+  /**
+   * Same-tier attempt pool (AIM-07): resolution order is price tier
+   * ascending, then priority descending; only candidates in the primary
+   * (first usable) candidate's tier may be attempted. Candidates without
+   * a usable key (no BYOK override bound to their provider and no stored
+   * provider key, or an undecryptable stored key) are skipped.
+   *
+   * Q2 (intended semantics): candidates are usable-filtered BEFORE tier
+   * ordering, so when the cheapest tier has no usable candidate the next
+   * tier becomes primary — that is promotion by resolution, not fallback.
+   * Exhaustion of whichever tier becomes primary alerts the admins.
+   */
+  async #resolvePool(ctx: AttemptContext): Promise<UsableCandidate[]> {
+    const providers = await this.providerRepository.listAll()
+    const providersById = new Map<string, AiProvider>(providers.map((p) => [p.id, p]))
+    const candidates = await this.modelRepository.resolveCandidates(
+      ctx.capability as AiCapability,
+      providersById
+    )
+
+    const usable: UsableCandidate[] = []
+    // K041: BYOK resolution is cached per call/provider — a secret is
+    // decrypted at most once per gateway call and never beyond it.
+    const byokCache = new Map<string, Promise<string | null>>()
+    for (const candidate of candidates) {
+      // R7b: embedding resolution skips providers with no embeddings in
+      // the real caller (e.g. Anthropic) instead of failing at call time.
+      if (
+        ctx.capability === 'embedding' &&
+        AI_SDK_EMBEDDING_SUPPORT[candidate.provider.sdkProvider] !== true
+      ) {
+        continue
+      }
+      const apiKey = await this.#apiKeyFor(candidate.provider, ctx, byokCache)
+      if (apiKey) {
+        usable.push({ ...candidate, apiKey: apiKey.key, viaByok: apiKey.viaByok })
+      }
+    }
+
+    if (usable.length === 0) {
+      await this.#alertExhausted(ctx)
+      throw new AiUnavailableException()
+    }
+
+    const primaryTier = usable[0].model.priceTier
+    return usable.filter((candidate) => candidate.model.priceTier === primaryTier)
+  }
+
+  async #apiKeyFor(
+    provider: AiProvider,
+    ctx: AttemptContext,
+    byokCache: Map<string, Promise<string | null>>
+  ): Promise<{ key: string; viaByok: boolean } | null> {
+    // R2: the BYOK override is bound to one provider — it applies only to
+    // that provider's candidates; everyone else uses their stored key.
+    // An explicit override (K037 contract) always wins over stored
+    // BYOK secrets (K041).
+    if (ctx.byok && ctx.byok.providerId === provider.id) {
+      return { key: ctx.byok.apiKey, viaByok: true }
+    }
+    const resolved = await this.#resolveStoredByok(provider, ctx, byokCache)
+    if (resolved) {
+      return { key: resolved, viaByok: true }
+    }
+    if (!provider.apiKeyEncrypted) {
+      return null
+    }
+    try {
+      return { key: decryptAiProviderKey(provider.apiKeyEncrypted), viaByok: false }
+    } catch {
+      logger.use('app').warn({ providerId: provider.id }, 'AI provider key could not be decrypted')
+      return null
+    }
+  }
+
+  /**
+   * K041: the user's stored BYOK secret for this provider, resolved
+   * through the injected resolver only when the provider has a known
+   * API host to bind against (SCR-04). Resolver failures read as "no
+   * usable secret" (instance key applies) and are logged keyed by
+   * provider id only — never the key or the error payload.
+   */
+  async #resolveStoredByok(
+    provider: AiProvider,
+    ctx: AttemptContext,
+    byokCache: Map<string, Promise<string | null>>
+  ): Promise<string | null> {
+    if (!this.byokResolver) {
+      return null
+    }
+    const providerHost = AI_PROVIDER_API_HOSTS[provider.sdkProvider]
+    if (!providerHost) {
+      return null
+    }
+    let pending = byokCache.get(provider.id)
+    if (!pending) {
+      const resolver = this.byokResolver
+      pending = resolver({
+        userId: ctx.userId,
+        providerId: provider.id,
+        providerHost,
+      }).catch((error: unknown) => {
+        logger
+          .use('app')
+          .warn(
+            { providerId: provider.id, errName: errorName(error) },
+            'AI BYOK secret resolution failed'
+          )
+        return null
+      })
+      byokCache.set(provider.id, pending)
+    }
+    return pending
+  }
+
+  #callerFor(candidate: UsableCandidate): AiSdkCaller | null {
+    try {
+      return this.callerFactory(candidate.provider.sdkProvider, candidate.apiKey)
+    } catch (error) {
+      if (error instanceof UnsupportedAiSdkProviderError) {
+        return null
+      }
+      throw error
+    }
+  }
+
+  async #recordSuccess(
+    candidate: UsableCandidate,
+    ctx: AttemptContext,
+    usage: AiTokenUsage,
+    attemptIndex: number
+  ): Promise<AiCallOutcome> {
+    const providerCostUsd = computeProviderCostUsd(candidate.model, usage)
+    await this.#recordAttempt(candidate, ctx, usage, attemptIndex, providerCostUsd)
+    return {
+      ...usage,
+      modelId: candidate.model.id,
+      providerId: candidate.provider.id,
+      providerCostUsd,
+      viaByok: candidate.viaByok,
+      fallbackUsed: attemptIndex > 0,
+    }
+  }
+
+  async #recordAttempt(
+    candidate: UsableCandidate,
+    ctx: AttemptContext,
+    usage: AiTokenUsage,
+    attemptIndex: number,
+    providerCostUsd = 0
+  ): Promise<void> {
+    try {
+      await this.usageRepository.append({
+        userId: ctx.userId,
+        taskId: ctx.taskId,
+        modelId: candidate.model.id,
+        kind: ctx.kind,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        cachedTokens: usage.cachedTokens,
+        audioSeconds: null,
+        providerCostUsd: providerCostUsd.toFixed(6),
+        viaByok: candidate.viaByok,
+        fallbackUsed: attemptIndex > 0,
+      })
+    } catch (error) {
+      // A ledger write must never mask a completed provider call (or the
+      // typed error about to surface). Only the error name and its
+      // PG/driver code (R8) are logged — never the message or payload,
+      // which can carry key material.
+      logger.use('app').warn(
+        {
+          userId: ctx.userId,
+          modelId: candidate.model.id,
+          errName: errorName(error),
+          errCode: errorCode(error),
+        },
+        'AI usage record failed'
+      )
+    }
+  }
+
+  async #alertExhausted(ctx: AttemptContext): Promise<void> {
+    if (!this.onExhausted) {
+      return
+    }
+    try {
+      await this.onExhausted({ userId: ctx.userId, capability: ctx.capability })
+    } catch {
+      // Alerting must never mask the AiUnavailable about to surface.
+      logger.use('app').warn({ capability: ctx.capability }, 'AI exhaustion admin alert failed')
+    }
+  }
+}

@@ -263,9 +263,196 @@ test('AC3: defaults.ts drives the render', ({ assert }) => {
   assert.equal(invalidCookie.attributes['data-scheme'], 'light')
 })
 
+test('K027-AC2/K028-AC1-AC3/K032: flat dim backdrop, glass-thick settings panel, thin token scrollbars', async ({
+  assert,
+}) => {
+  const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
+  const dialog = await readFile(app.makePath('inertia/components/ui/dialog.tsx'), 'utf8')
+  const settingsShell = await readFile(
+    app.makePath('inertia/components/common/settings_shell.tsx'),
+    'utf8'
+  )
+
+  // K028 supersedes K027-AC1: no backdrop blur at all, flat bg-black/10 dim + slot retained.
+  assert.isFalse(dialog.includes('backdrop-blur'), 'dialog backdrop still carries a blur class')
+  assert.include(dialog, 'bg-black/10')
+  assert.isFalse(dialog.includes('bg-black/30'), 'old dim is still present')
+  assert.include(dialog, 'data-slot="dialog-backdrop"')
+
+  // K032 supersedes the K028-AC2 solid panel: the shared DialogContent base
+  // glass-thick applies to the settings panel again, with no solid override
+  // in settings_shell. The K028 flat backdrop assertions above stay.
+  assert.include(dialog, 'glass-thick')
+  assert.isFalse(settingsShell.includes('bg-card!'), 'K032: solid panel override returned')
+  assert.isFalse(
+    settingsShell.includes('backdrop-blur-none!'),
+    'K032: blur-killing panel override returned'
+  )
+  assert.include(settingsShell, 'rounded-xl')
+
+  // K028-AC3: sidebar active item is a neutral pill, no brand fill.
+  assert.isFalse(settingsShell.includes('bg-brand-soft'), 'settings nav still uses bg-brand-soft')
+  assert.include(settingsShell, 'bg-accent text-accent-foreground')
+
+  // AC2: standard thin scrollbar with a token-mixed thumb color.
+  assert.include(css, 'scrollbar-width: thin')
+  const scrollbarColor = css.match(/scrollbar-color:\s*([^;]+);/)?.[1] ?? ''
+  assert.include(scrollbarColor, 'color-mix')
+  assert.include(scrollbarColor, 'var(--foreground)')
+
+  // AC2: WebKit bar is 6px (<= 8px), transparent track, token thumb.
+  const barWidth = Number(
+    css.match(/::-webkit-scrollbar\s*\{[^}]*width:\s*(\d+)px/)?.[1] ?? Number.NaN
+  )
+  assert.isTrue(barWidth > 0 && barWidth <= 8, `webkit scrollbar width ${barWidth} exceeds 8px`)
+  assert.include(css, '::-webkit-scrollbar-track { background: transparent; }')
+  const thumb = css.match(/::-webkit-scrollbar-thumb\s*\{([^}]*)\}/)?.[1] ?? ''
+  assert.include(thumb, 'color-mix')
+  assert.include(thumb, 'var(--foreground)')
+  assert.include(thumb, 'border-radius: var(--radius-pill)')
+
+  // The scrollbar rules add no hex literals (tokens only).
+  const scrollbarSection = css.slice(css.indexOf('Thin token-colored scrollbars'))
+  assert.isFalse(
+    /#[0-9a-fA-F]{3,8}\b/.test(scrollbarSection),
+    'scrollbar rules use a raw hex color'
+  )
+})
+
 test('AC5: no font or asset from an outside host', async ({ assert }) => {
   const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
 
   assert.isFalse(/https?:\/\//.test(css), 'app.css references an outside host')
   assert.isFalse(/url\(\s*['"]?https?:/.test(css))
+})
+
+test('K030: select popup disables alignItemWithTrigger so side placement anchors it in dialogs', async ({
+  assert,
+}) => {
+  const select = await readFile(app.makePath('inertia/components/ui/select.tsx'), 'utf8')
+
+  // Mechanism: Base UI's default align-with-trigger mode ignores
+  // side/align/sideOffset and, with this wrapper's Popup-level max-h-72
+  // scrollport, pinned long-list popups (selected item at the end, e.g.
+  // UTC) to the viewport top inside the Settings dialog. The wrapper must
+  // default it off and forward it to the Positioner (overridable by callers).
+  assert.include(select, 'alignItemWithTrigger = false')
+  assert.include(select, 'alignItemWithTrigger={alignItemWithTrigger}')
+
+  // Declared placement defaults stay: below the trigger, start-aligned,
+  // 4px offset — Floating UI flips above the trigger when space is short.
+  assert.include(select, "side = 'bottom'")
+  assert.include(select, "align = 'start'")
+  assert.include(select, 'sideOffset = 4')
+
+  // Visual classes unchanged: portal at body, z-60 positioner, glass popup.
+  assert.include(select, '<SelectPrimitive.Portal>')
+  assert.include(select, 'className="z-60"')
+  assert.include(select, 'glass-thick max-h-72')
+  assert.include(select, 'shadow-elevation-2')
+})
+
+test('K032: html backdrop is the three brand-tinted radial gradients over --background, fixed', async ({
+  assert,
+}) => {
+  const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
+
+  // The --backdrop token (consumed by `html { background: var(--backdrop) }`)
+  // carries the mockup .ag recipe verbatim in values, token references only.
+  const backdrop = css.match(/--backdrop:\s*([^;]+);/)?.[1] ?? ''
+  assert.equal((backdrop.match(/radial-gradient/g) ?? []).length, 3)
+  assert.include(
+    backdrop,
+    'radial-gradient(900px 640px at 0% 0%, color-mix(in oklab, var(--brand) 30%, transparent), transparent 62%)'
+  )
+  assert.include(
+    backdrop,
+    'radial-gradient(760px 600px at 100% 30%, color-mix(in oklab, var(--brand) 18%, transparent), transparent 60%)'
+  )
+  assert.include(
+    backdrop,
+    'radial-gradient(900px 700px at 40% 110%, color-mix(in oklab, var(--brand) 20%, transparent), transparent 60%)'
+  )
+  assert.include(backdrop, 'var(--background)')
+  assert.isFalse(/#[0-9a-fA-F]{3,8}\b/.test(backdrop), '--backdrop uses a hex literal')
+  assert.include(css, 'html { background: var(--backdrop); background-attachment: fixed; }')
+})
+
+test('K032: glass-card utility and Card default/interactive variants are liquid glass, inset stays solid', async ({
+  assert,
+}) => {
+  const css = await readFile(app.makePath('inertia/css/app.css'), 'utf8')
+  const card = await readFile(app.makePath('inertia/components/ui/card.tsx'), 'utf8')
+  const groupedList = await readFile(
+    app.makePath('inertia/components/common/grouped_list.tsx'),
+    'utf8'
+  )
+
+  const glassCard = css.match(/@utility glass-card\s*\{([^}]*)\}/)?.[1] ?? ''
+  assert.include(glassCard, '@apply glass-base')
+  assert.include(glassCard, '--glass-fill: 58%')
+  assert.include(glassCard, '--glass-blur: 24px')
+  assert.include(glassCard, '--glass-sat: 180%')
+  assert.include(glassCard, '--glass-shadow: var(--shadow-elevation-1)')
+
+  // glass-base supplies the 1px glass-line border, the inset edge highlight,
+  // and the elevation-2 default shadow that --glass-shadow overrides per utility.
+  assert.include(css, 'border: 1px solid var(--glass-line)')
+  assert.include(
+    css,
+    'box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow, var(--shadow-elevation-2))'
+  )
+
+  assert.include(card, "default: 'glass-card p-5 text-card-foreground'")
+  assert.include(
+    card,
+    "'press glass-card p-5 text-card-foreground hover:[--glass-shadow:var(--shadow-elevation-2)]'"
+  )
+  const insetVariant = card.match(/inset:\s*'([^']*)'/)?.[1] ?? ''
+  assert.include(insetVariant, 'bg-muted')
+  assert.isFalse(insetVariant.includes('glass-card'), 'inset variant took the glass surface')
+
+  // GroupedList renders through Card (default variant) and carries no own surface.
+  assert.include(groupedList, '<Card ')
+  assert.isFalse(groupedList.includes('bg-card'), 'GroupedList carries its own solid bg')
+})
+
+test('K032: settings panel is glass-thick again over the flat K028 backdrop, dialog size unchanged', async ({
+  assert,
+}) => {
+  const dialog = await readFile(app.makePath('inertia/components/ui/dialog.tsx'), 'utf8')
+  const settingsShell = await readFile(
+    app.makePath('inertia/components/common/settings_shell.tsx'),
+    'utf8'
+  )
+
+  // Panel surface: shared DialogContent base glass-thick, no solid override.
+  assert.include(dialog, "'glass-thick relative")
+  assert.isFalse(settingsShell.includes('bg-card!'), 'solid panel override returned')
+  assert.isFalse(settingsShell.includes('backdrop-blur-none!'), 'blur-killing override returned')
+  assert.include(
+    settingsShell,
+    'h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-xl p-0 shadow-elevation-3'
+  )
+
+  // Backdrop stays the K028 flat dim: bg-black/10, no blur class.
+  assert.include(dialog, 'bg-black/10')
+  assert.isFalse(dialog.includes('backdrop-blur'), 'dialog backdrop carries a blur class again')
+})
+
+test('K032: AdminLayout mounts SettingsOverlayProvider around Rail and BottomBar', async ({
+  assert,
+}) => {
+  const admin = await readFile(app.makePath('inertia/layouts/admin.tsx'), 'utf8')
+
+  assert.include(
+    admin,
+    "import SettingsOverlayProvider from '~/components/common/settings_overlay_provider'"
+  )
+  const providerOpen = admin.indexOf('<SettingsOverlayProvider>')
+  const rail = admin.indexOf('<Rail />')
+  const bottomBar = admin.indexOf('<BottomBar />')
+  const providerClose = admin.indexOf('</SettingsOverlayProvider>')
+  assert.isTrue(providerOpen >= 0 && providerOpen < rail, 'provider does not wrap Rail')
+  assert.isTrue(bottomBar > rail && bottomBar < providerClose, 'provider does not wrap BottomBar')
 })

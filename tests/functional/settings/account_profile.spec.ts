@@ -34,13 +34,15 @@ test.group('Account settings profile (K017)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('settings/account')
-    assert.include(page.inertiaProps.timezones, 'Africa/Cairo')
-    assert.include(page.inertiaProps.timezones, 'UTC')
+    page.assertInertiaComponent('dashboard')
+    assert.equal(page.inertiaProps.settingsSection, 'account')
+    assert.include(page.inertiaProps.settingsData.account.timezones, 'Africa/Cairo')
+    assert.include(page.inertiaProps.settingsData.account.timezones, 'UTC')
 
     const response = await client
       .patch('/settings/account')
       .withSession(await authSessionFor(user))
+      .header('referer', '/settings/account')
       .form({
         fullName: 'Updated Name',
         locale: 'ar',
@@ -50,6 +52,7 @@ test.group('Account settings profile (K017)', (group) => {
       .redirects(0)
 
     response.assertStatus(302)
+    response.assertHeader('location', '/settings/account')
 
     await user.refresh()
     assert.equal(user.fullName, 'Updated Name')

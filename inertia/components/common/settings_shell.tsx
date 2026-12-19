@@ -1,12 +1,41 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Form, Link, useRouter } from '@adonisjs/inertia/react'
-import { usePage } from '@inertiajs/react'
-import { Bot, LogOut, Palette, Shield, User, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Form } from '@adonisjs/inertia/react'
+import { Head, usePage } from '@inertiajs/react'
+import { BadgeCheck, Bot, KeyRound, LogOut, Palette, Shield, User, X } from 'lucide-react'
+import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import { Avatar } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
+import AccountSettings from '~/pages/settings/account'
+import SecuritySettings from '~/pages/settings/security'
+import AssistantSettings from '~/pages/settings/assistant'
+import AppearanceSettings from '~/pages/settings/appearance'
+import ApprovalsSettings from '~/pages/settings/approvals'
+import SecretsSettings from '~/pages/settings/secrets'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
+import type { Data } from '@generated/data'
+
+export type SettingsSection =
+  'account' | 'security' | 'assistant' | 'appearance' | 'approvals' | 'secrets'
+
+const SETTINGS_SECTIONS: SettingsSection[] = [
+  'account',
+  'security',
+  'assistant',
+  'appearance',
+  'approvals',
+  'secrets',
+]
+
+export function settingsSectionFromProps(
+  props: Record<string, unknown>
+): SettingsSection | undefined {
+  const value = props.settingsSection
+  return typeof value === 'string' && (SETTINGS_SECTIONS as string[]).includes(value)
+    ? (value as SettingsSection)
+    : undefined
+}
 
 const DESKTOP_QUERY = '(min-width: 768px)'
 
@@ -25,79 +54,110 @@ function useIsDesktop(): boolean {
   return isDesktop
 }
 
-export default function SettingsShell({ children }: { children: ReactNode }) {
+const TITLE_KEYS: Record<SettingsSection, string> = {
+  account: 'settings.title',
+  security: 'settings.security.title',
+  assistant: 'settings.assistant.title',
+  appearance: 'settings.appearance.title',
+  approvals: 'settings.approvals.title',
+  secrets: 'settings.secrets.title',
+}
+
+const NAV_ITEMS: Array<{
+  section: SettingsSection
+  labelKey: string
+  icon: typeof User
+}> = [
+  { section: 'account', labelKey: 'settings.nav.account', icon: User },
+  { section: 'security', labelKey: 'settings.nav.security', icon: Shield },
+  { section: 'assistant', labelKey: 'settings.nav.assistant', icon: Bot },
+  { section: 'appearance', labelKey: 'settings.nav.appearance', icon: Palette },
+  { section: 'approvals', labelKey: 'settings.nav.approvals', icon: BadgeCheck },
+  { section: 'secrets', labelKey: 'settings.nav.secrets', icon: KeyRound },
+]
+
+interface SettingsShellProps {
+  open: boolean
+  section: SettingsSection
+  onOpenChange: (open: boolean) => void
+  onSectionChange: (section: SettingsSection) => void
+}
+
+export default function SettingsShell({
+  open,
+  section,
+  onOpenChange,
+  onSectionChange,
+}: SettingsShellProps) {
   const { t } = useTranslation()
-  const router = useRouter()
   const page = usePage()
   const user = page.props.user
+  const assistantSummary = page.props.assistantSummary
   const displayName = user?.fullName?.trim() || user?.email || ''
   const isDesktop = useIsDesktop()
+
+  // K033: the active panel renders from the shared `settingsData` prop
+  // for the locally selected section. While it is absent (share failed
+  // server-side) render nothing inside the dialog body instead of
+  // crashing on undefined panel props.
+  const sectionData = page.props.settingsData?.[section]
+  const panel = !sectionData ? null : section === 'account' ? (
+    <AccountSettings {...(sectionData as unknown as Data.Settings.AccountSettings)} />
+  ) : section === 'security' ? (
+    <SecuritySettings {...(sectionData as unknown as Data.Settings.SecuritySettings)} />
+  ) : section === 'assistant' ? (
+    <AssistantSettings {...(sectionData as unknown as Data.Personalization.AssistantProfile)} />
+  ) : section === 'approvals' ? (
+    <ApprovalsSettings {...(sectionData as unknown as Data.Approvals.StandingApprovals)} />
+  ) : section === 'secrets' ? (
+    <SecretsSettings {...(sectionData as unknown as Data.Secrets.UserSecrets)} />
+  ) : (
+    <AppearanceSettings {...(sectionData as unknown as Data.Appearance.UserAppearance)} />
+  )
 
   const aside = (
     <aside className="flex flex-row items-center gap-2 border-b border-border p-3 md:h-full md:flex-col md:items-stretch md:border-b-0 md:border-e md:p-4">
       <div className="flex min-w-0 items-center gap-2.5 px-1 py-1 md:pb-3">
-        <Avatar size="md">{user?.initials ?? ''}</Avatar>
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{displayName}</span>
-          {user?.email ? (
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-          ) : null}
-        </div>
+        {assistantSummary ? (
+          <>
+            <AssistantAvatar
+              preset={assistantSummary.avatarPreset}
+              size="md"
+              status={assistantSummary.status.state}
+              label={t('common.assistant.avatar.label')}
+            />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium">{assistantSummary.name}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <Avatar size="md">{user?.initials ?? ''}</Avatar>
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium">{displayName}</span>
+            </div>
+          </>
+        )}
       </div>
 
       <nav aria-label={t('settings.title')} className="flex flex-row gap-1 md:flex-col">
-        <Link
-          route="settings.account.show"
-          aria-current={page.url.startsWith('/settings/account') ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            page.url.startsWith('/settings/account')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
-              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-          )}
-        >
-          <User aria-hidden="true" className="size-4 shrink-0" />
-          {t('settings.nav.account')}
-        </Link>
-        <Link
-          route="settings.security.show"
-          aria-current={page.url.startsWith('/settings/security') ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            page.url.startsWith('/settings/security')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
-              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-          )}
-        >
-          <Shield aria-hidden="true" className="size-4 shrink-0" />
-          {t('settings.nav.security')}
-        </Link>
-        <Link
-          route="settings.assistant.show"
-          aria-current={page.url.startsWith('/settings/assistant') ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            page.url.startsWith('/settings/assistant')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
-              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-          )}
-        >
-          <Bot aria-hidden="true" className="size-4 shrink-0" />
-          {t('settings.nav.assistant')}
-        </Link>
-        <Link
-          route="settings.appearance.show"
-          aria-current={page.url.startsWith('/settings/appearance') ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            page.url.startsWith('/settings/appearance')
-              ? 'bg-brand-soft text-brand shadow-elevation-1'
-              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-          )}
-        >
-          <Palette aria-hidden="true" className="size-4 shrink-0" />
-          {t('settings.nav.appearance')}
-        </Link>
+        {NAV_ITEMS.map(({ section: itemSection, labelKey, icon: Icon }) => (
+          <button
+            key={itemSection}
+            type="button"
+            onClick={() => onSectionChange(itemSection)}
+            aria-current={section === itemSection ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              section === itemSection
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            {t(labelKey)}
+          </button>
+        ))}
       </nav>
 
       <div className="ms-auto md:mt-auto md:ms-0 md:pt-4">
@@ -111,45 +171,64 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
     </aside>
   )
 
+  // The panels' old per-page `<Head>` titles moved here (K031-R1): the
+  // page underneath always sets its own title, so while the overlay is
+  // open the shell carries the active section's title instead.
+  const titleHead = open ? <Head key={section} title={t(TITLE_KEYS[section])} /> : null
+
+  const closeButton = (
+    <button
+      type="button"
+      onClick={() => onOpenChange(false)}
+      aria-label={t('common.actions.close')}
+      className="press absolute top-3 end-3 z-10 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+    >
+      <X aria-hidden="true" />
+    </button>
+  )
+
   if (!isDesktop) {
+    if (!open) {
+      return null
+    }
     return (
-      <div data-slot="settings-shell" className="flex w-full flex-col">
-        {aside}
-        <div className="flex min-w-0 flex-col gap-6 py-6">{children}</div>
-      </div>
+      <>
+        {titleHead}
+        <div data-slot="settings-shell" className="fixed inset-0 z-50 flex flex-col bg-card">
+          {aside}
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {closeButton}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
+              {panel}
+            </div>
+          </div>
+        </div>
+      </>
     )
   }
 
   return (
-    <Dialog
-      open={true}
-      onOpenChange={(open) => {
-        if (!open) {
-          router.visit({ route: 'dashboard' })
-        }
-      }}
-    >
-      <DialogContent
-        data-slot="settings-shell"
-        className="glass-thick h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-2xl p-0 shadow-elevation-3"
-      >
-        <DialogTitle className="sr-only">{t('settings.title')}</DialogTitle>
-        <div className="grid h-full md:grid-cols-[14rem_1fr]">
-          {aside}
-          <div className="relative flex min-h-0 min-w-0 flex-col">
-            <Link
-              route="dashboard"
-              aria-label={t('common.actions.close')}
-              className="press absolute top-3 end-3 z-10 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
-            >
-              <X aria-hidden="true" />
-            </Link>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
-              {children}
+    <>
+      {titleHead}
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        {/* K032: the panel surface is the shared DialogContent base glass-thick
+            (T106 UI-31 as amended); the flat dim backdrop from K028 stays. */}
+        <DialogContent
+          data-slot="settings-shell"
+          className="h-[min(640px,85dvh)] max-w-4xl overflow-hidden rounded-xl p-0 shadow-elevation-3"
+        >
+          <DialogTitle className="sr-only">{t('settings.title')}</DialogTitle>
+          <div className="grid h-full md:grid-cols-[14rem_1fr]">
+            {aside}
+            <div className="relative flex min-h-0 min-w-0 flex-col">
+              {closeButton}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
+                {panel}
+              </div>
             </div>
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

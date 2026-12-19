@@ -1,6 +1,10 @@
 import type { ApplicationService } from '@adonisjs/core/types'
 import queueConfig from '#config/queue'
+import { OutboundStateStore } from '#contracts/outbound_state_store'
+import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import BullmqQueue from '#integrations/queue/bullmq_queue'
+import RedisOutboundStateStore from '#integrations/queue/redis_outbound_state_store'
+import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
 
 declare module '@adonisjs/core/types' {
   export interface ContainerBindings {
@@ -16,6 +20,8 @@ declare module '@adonisjs/core/types' {
  */
 export default class QueueProvider {
   private queue: BullmqQueue | undefined
+  private outboundStateStore: RedisOutboundStateStore | undefined
+  private conversationLockStore: RedisConversationLockStore | undefined
 
   constructor(protected app: ApplicationService) {}
 
@@ -24,9 +30,25 @@ export default class QueueProvider {
       this.queue = new BullmqQueue(queueConfig)
       return this.queue
     })
+    // Outbound pacing/replay state (QL-30): Redis-backed so reservations
+    // and sent markers are atomic across worker processes. The client
+    // connects lazily on first use, like the queue itself.
+    this.app.container.singleton(OutboundStateStore, () => {
+      this.outboundStateStore = new RedisOutboundStateStore(queueConfig)
+      return this.outboundStateStore
+    })
+    // Per-conversation turn locks (QL-13): Redis-backed so a
+    // conversation's turns serialize across worker processes. The lock
+    // is advisory — Postgres fencing remains the truth (DAC-44).
+    this.app.container.singleton(ConversationLockStore, () => {
+      this.conversationLockStore = new RedisConversationLockStore(queueConfig)
+      return this.conversationLockStore
+    })
   }
 
   async shutdown(): Promise<void> {
+    this.conversationLockStore?.close()
+    this.outboundStateStore?.close()
     await this.queue?.close()
   }
 }

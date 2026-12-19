@@ -253,8 +253,8 @@ test.group('Two-factor sign-in and mandatory 2FA (K020)', (group) => {
       .withSession(await authSessionFor(admin))
       .withInertia()
     securityPage.assertStatus(200)
-    assert.isFalse(securityPage.inertiaProps.twoFactorEnabled)
-    assert.isTrue(securityPage.inertiaProps.twoFactorMandatory)
+    assert.isFalse(securityPage.inertiaProps.settingsData.security.twoFactorEnabled)
+    assert.isTrue(securityPage.inertiaProps.settingsData.security.twoFactorMandatory)
 
     const service = await app.container.make(TwoFactorService)
     await enableTwoFactor(service, admin)

@@ -36,6 +36,122 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AiModelSchema extends BaseModel {
+  static $columns = ['capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt'] as const
+  $columns = AiModelSchema.$columns
+  @column()
+  declare capabilities: any
+  @column()
+  declare costCachePerMtok: string | null
+  @column()
+  declare costInputPerMtok: string
+  @column()
+  declare costOutputPerMtok: string
+  @column()
+  declare costPerMinute: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare embeddingDims: number
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare missingSince: DateTime | null
+  @column()
+  declare modelKey: string
+  @column()
+  declare priceTier: string
+  @column()
+  declare priority: number
+  @column()
+  declare providerId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class AiProviderSchema extends BaseModel {
+  static $columns = ['apiKeyEncrypted', 'createdAt', 'enabled', 'id', 'name', 'sdkProvider', 'updatedAt'] as const
+  $columns = AiProviderSchema.$columns
+  @column()
+  declare apiKeyEncrypted: Buffer | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare sdkProvider: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class ApprovalSchema extends BaseModel {
+  static $columns = ['actionType', 'amountMinor', 'createdAt', 'currency', 'decidedAt', 'decidedChannelIdentityId', 'decidedVia', 'expiresAt', 'id', 'payload', 'payloadHash', 'recipient', 'reversible', 'standingApprovalId', 'status', 'targetAccount', 'taskId', 'taskStepId', 'updatedAt', 'userId'] as const
+  $columns = ApprovalSchema.$columns
+  @column()
+  declare actionType: string
+  @column()
+  declare amountMinor: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string | null
+  @column.dateTime()
+  declare decidedAt: DateTime | null
+  @column()
+  declare decidedChannelIdentityId: string | null
+  @column()
+  declare decidedVia: string | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare payload: any
+  @column()
+  declare payloadHash: Buffer
+  @column()
+  declare recipient: string | null
+  @column()
+  declare reversible: boolean
+  @column()
+  declare standingApprovalId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare targetAccount: string | null
+  @column()
+  declare taskId: string
+  @column()
+  declare taskStepId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class ApprovalDeliverySchema extends BaseModel {
+  static $columns = ['approvalId', 'channelIdentityId', 'createdAt', 'externalMessageId', 'id', 'userId'] as const
+  $columns = ApprovalDeliverySchema.$columns
+  @column()
+  declare approvalId: string
+  @column()
+  declare channelIdentityId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalMessageId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare userId: string
+}
+
 export class AssistantPresetSchema extends BaseModel {
   static $columns = ['createdAt', 'enabled', 'id', 'instructions', 'kind', 'label', 'sortOrder', 'updatedAt'] as const
   $columns = AssistantPresetSchema.$columns
@@ -97,6 +213,63 @@ export class AuthTokenSchema extends BaseModel {
   declare userId: string
 }
 
+export class ChannelIdentitySchema extends BaseModel {
+  static $columns = ['approvalsEnabled', 'channel', 'displayName', 'externalId', 'id', 'linkedAt', 'notificationsEnabled', 'userId'] as const
+  $columns = ChannelIdentitySchema.$columns
+  @column()
+  declare approvalsEnabled: boolean
+  @column()
+  declare channel: string
+  @column()
+  declare displayName: string | null
+  @column()
+  declare externalId: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare linkedAt: DateTime
+  @column()
+  declare notificationsEnabled: boolean
+  @column()
+  declare userId: string
+}
+
+export class ChannelLinkCodeSchema extends BaseModel {
+  static $columns = ['channel', 'codeHash', 'expiresAt', 'id', 'usedAt', 'userId'] as const
+  $columns = ChannelLinkCodeSchema.$columns
+  @column()
+  declare channel: string
+  @column()
+  declare codeHash: Buffer
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
+export class ConversationSchema extends BaseModel {
+  static $columns = ['channelIdentityId', 'createdAt', 'id', 'kind', 'lastMessageAt', 'title', 'userId'] as const
+  $columns = ConversationSchema.$columns
+  @column()
+  declare channelIdentityId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column.dateTime()
+  declare lastMessageAt: DateTime | null
+  @column()
+  declare title: string | null
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns
@@ -108,6 +281,52 @@ export class InstanceSettingSchema extends BaseModel {
   declare updatedAt: DateTime
   @column()
   declare value: any
+}
+
+export class MessageDedupeKeySchema extends BaseModel {
+  static $columns = ['channel', 'conversationId', 'createdAt', 'externalChatId', 'externalMessageId', 'messageId', 'userId'] as const
+  $columns = MessageDedupeKeySchema.$columns
+  @column({ isPrimary: true })
+  declare channel: string
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalChatId: string
+  @column()
+  declare externalMessageId: string
+  @column()
+  declare messageId: string | null
+  @column()
+  declare userId: string
+}
+
+export class MessageSchema extends BaseModel {
+  static $columns = ['attachmentSummary', 'card', 'channel', 'content', 'conversationId', 'createdAt', 'externalMessageId', 'id', 'inputType', 'role', 'userId'] as const
+  $columns = MessageSchema.$columns
+  @column()
+  declare attachmentSummary: any | null
+  @column()
+  declare card: any | null
+  @column()
+  declare channel: string | null
+  @column()
+  declare content: string | null
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalMessageId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare inputType: string
+  @column()
+  declare role: string
+  @column()
+  declare userId: string
 }
 
 export class OutboxSchema extends BaseModel {
@@ -165,6 +384,114 @@ export class RecoveryCodeSchema extends BaseModel {
   declare userId: string
 }
 
+export class StandingApprovalSchema extends BaseModel {
+  static $columns = ['actionType', 'amountCapMinor', 'constraints', 'counterparty', 'createdAt', 'currency', 'expiresAt', 'id', 'revokedAt', 'updatedAt', 'userId'] as const
+  $columns = StandingApprovalSchema.$columns
+  @column()
+  declare actionType: string
+  @column()
+  declare amountCapMinor: string | null
+  @column()
+  declare constraints: any | null
+  @column()
+  declare counterparty: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class TaskStepKeySchema extends BaseModel {
+  static $columns = ['createdAt', 'idempotencyKey', 'taskId', 'taskStepId', 'userId'] as const
+  $columns = TaskStepKeySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare idempotencyKey: string
+  @column()
+  declare taskId: string
+  @column()
+  declare taskStepId: string
+  @column()
+  declare userId: string
+}
+
+export class TaskStepSchema extends BaseModel {
+  static $columns = ['attempt', 'connectionId', 'createdAt', 'error', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
+  $columns = TaskStepSchema.$columns
+  @column()
+  declare attempt: number
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare error: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare idempotencyKey: string | null
+  @column()
+  declare input: any | null
+  @column()
+  declare kind: string
+  @column()
+  declare output: any | null
+  @column()
+  declare sensitive: boolean
+  @column()
+  declare seq: number
+  @column()
+  declare status: string
+  @column()
+  declare taskId: string
+  @column()
+  declare toolName: string | null
+  @column()
+  declare userId: string
+}
+
+export class TaskSchema extends BaseModel {
+  static $columns = ['conversationId', 'createdAt', 'finishedAt', 'goalId', 'id', 'pausedReason', 'plan', 'startedAt', 'status', 'title', 'unitsSpent', 'updatedAt', 'userId'] as const
+  $columns = TaskSchema.$columns
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column()
+  declare goalId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare pausedReason: string | null
+  @column()
+  declare plan: any | null
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column()
+  declare title: string | null
+  @column()
+  declare unitsSpent: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class TermsAcceptanceSchema extends BaseModel {
   static $columns = ['acceptedAt', 'id', 'termsVersion', 'userId'] as const
   $columns = TermsAcceptanceSchema.$columns
@@ -176,6 +503,37 @@ export class TermsAcceptanceSchema extends BaseModel {
   declare termsVersion: string
   @column()
   declare userId: string
+}
+
+export class UsageRecordSchema extends BaseModel {
+  static $columns = ['audioSeconds', 'cachedTokens', 'createdAt', 'fallbackUsed', 'id', 'inputTokens', 'kind', 'modelId', 'outputTokens', 'providerCostUsd', 'taskId', 'userId', 'viaByok'] as const
+  $columns = UsageRecordSchema.$columns
+  @column()
+  declare audioSeconds: string | null
+  @column()
+  declare cachedTokens: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare fallbackUsed: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare inputTokens: number
+  @column()
+  declare kind: string
+  @column()
+  declare modelId: string
+  @column()
+  declare outputTokens: number
+  @column()
+  declare providerCostUsd: string
+  @column()
+  declare taskId: string | null
+  @column()
+  declare userId: string
+  @column()
+  declare viaByok: boolean
 }
 
 export class UserDeviceSchema extends BaseModel {
@@ -201,8 +559,31 @@ export class UserDeviceSchema extends BaseModel {
   declare userId: string
 }
 
+export class UserKeySchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'keyProvider', 'masterKeyRef', 'nonce', 'status', 'userId', 'version', 'wrappedKey'] as const
+  $columns = UserKeySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare keyProvider: string
+  @column()
+  declare masterKeyRef: string | null
+  @column()
+  declare nonce: Buffer
+  @column()
+  declare status: string
+  @column()
+  declare userId: string
+  @column()
+  declare version: number
+  @column()
+  declare wrappedKey: Buffer
+}
+
 export class UserPreferenceSchema extends BaseModel {
-  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2faOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
+  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
   $columns = UserPreferenceSchema.$columns
   @column()
   declare aiSignature: boolean
@@ -222,8 +603,8 @@ export class UserPreferenceSchema extends BaseModel {
   declare reduceTransparency: boolean
   @column()
   declare reminderSuggestions: boolean
-  @column()
-  declare require2faOverride: boolean
+  @column({ columnName: 'require_2fa_override' })
+  declare require2FaOverride: boolean
   @column()
   declare themeAccent: string | null
   @column()
@@ -238,6 +619,39 @@ export class UserPreferenceSchema extends BaseModel {
   declare voiceReplies: boolean
   @column()
   declare webAccess: string
+}
+
+export class UserSecretSchema extends BaseModel {
+  static $columns = ['aiProviderId', 'allowedHost', 'ciphertext', 'connectionId', 'createdAt', 'expiresAt', 'id', 'kind', 'label', 'nonce', 'rotatedAt', 'updatedAt', 'userId', 'userKeyId'] as const
+  $columns = UserSecretSchema.$columns
+  @column()
+  declare aiProviderId: string | null
+  @column()
+  declare allowedHost: string
+  @column()
+  declare ciphertext: Buffer
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare label: string
+  @column()
+  declare nonce: Buffer
+  @column.dateTime()
+  declare rotatedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+  @column()
+  declare userKeyId: string
 }
 
 export class UserTotpSchema extends BaseModel {

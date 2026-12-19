@@ -43,6 +43,14 @@ function SelectContent({
   side = 'bottom',
   align = 'start',
   sideOffset = 4,
+  // K030: Base UI's align-with-trigger mode (the default) ignores
+  // side/align/sideOffset and positions by aligning the selected item with
+  // the trigger. With this wrapper's Popup-level max-h-72 scrollport that
+  // math pins the popup to the viewport top for long lists whose selected
+  // item sits at the end (e.g. UTC in Time zone) inside the Settings
+  // dialog. Disabling it by default restores the declared side placement:
+  // below the trigger, flipped directly above it when space is short.
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props & SelectPrimitive.Positioner.Props) {
   return (
@@ -51,6 +59,7 @@ function SelectContent({
         side={side}
         align={align}
         sideOffset={sideOffset}
+        alignItemWithTrigger={alignItemWithTrigger}
         className="z-60"
       >
         <SelectPrimitive.Popup

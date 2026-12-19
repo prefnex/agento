@@ -72,4 +72,15 @@ export default await Env.create(new URL('../', import.meta.url), {
   MAIL_USER: Env.schema.string.optional(),
   MAIL_BASE_URL: Env.schema.string.optional({ format: 'url', tld: false }),
   MAIL_SECRET: Env.schema.secret.optional(),
+
+  // Telegram channel (CH-20..22). Optional so the app boots without a
+  // bot; the webhook fails closed (503) while the secret is unset and
+  // the grammY bot is only constructed when a token is present.
+  TELEGRAM_BOT_TOKEN: Env.schema.secret.optional(),
+  TELEGRAM_WEBHOOK_SECRET: Env.schema.secret.optional(),
+  // Long polling instead of webhooks (CH-22, self-hosted without a domain).
+  TELEGRAM_POLLING: Env.schema.boolean.optional(),
+  // Bot username for the Settings deep link (`t.me/<name>?start=<code>`);
+  // optional, the page falls back to generic instructions without it.
+  TELEGRAM_BOT_USERNAME: Env.schema.string.optional(),
 })

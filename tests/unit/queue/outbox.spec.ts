@@ -661,4 +661,61 @@ test.group('Transactional outbox', (group) => {
       1
     )
   }).timeout(20000)
+
+  test('R5: enqueue options persist in the outbox payload and the reconciler replays them', async ({
+    assert,
+  }) => {
+    const service = await app.container.make(OutboxService)
+    const user = await createUser('outbox-r5@example.com')
+    const queue = await getBullmqQueue()
+
+    // Hold the after-commit enqueue by throwing: the row stays pending
+    // with its payload-carried options intact.
+    const originalEnqueue = queue.enqueue.bind(queue)
+    queue.enqueue = (async () => {
+      throw new Error('test hold: keep the outbox row pending')
+    }) as typeof queue.enqueue
+
+    let rowId = ''
+    try {
+      await db.transaction(async (trx) => {
+        rowId = await service.add(user.id, 'test.echo', { message: 'later', count: 3 }, trx, {
+          attempts: 5,
+          delay: 1234,
+        })
+      })
+    } finally {
+      queue.enqueue = originalEnqueue
+    }
+
+    const held = await OutboxEntry.findByOrFail('id', rowId)
+    assert.equal(held.payload.attempts, 5)
+    assert.equal(held.payload.delayMs, 1234)
+
+    // Simulate the reconciler grace period, then reconcile with a
+    // recording enqueue: attempts/delay must come back from the payload.
+    await db.rawQuery("update outbox set created_at = now() - interval '2 minutes' where id = ?", [
+      rowId,
+    ])
+    const recorded: Array<{ options: Record<string, unknown> }> = []
+    queue.enqueue = (async (
+      _jobName: string,
+      _payload: unknown,
+      options?: Record<string, unknown>
+    ) => {
+      recorded.push({ options: options ?? {} })
+      return { id: rowId } as never
+    }) as typeof queue.enqueue
+    try {
+      const enqueued = await service.reconcile()
+      assert.equal(enqueued, 1)
+    } finally {
+      queue.enqueue = originalEnqueue
+    }
+
+    assert.lengthOf(recorded, 1)
+    assert.equal(recorded[0].options.attempts, 5)
+    assert.equal(recorded[0].options.delay, 1234)
+    assert.isNull(await OutboxEntry.findBy('id', rowId))
+  })
 })

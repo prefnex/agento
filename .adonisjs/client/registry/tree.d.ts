@@ -3,6 +3,9 @@ import type { routes } from './index.ts'
 
 export interface ApiDefinition {
   home: typeof routes['home']
+  telegram: {
+    webhook: typeof routes['telegram.webhook']
+  }
   locale: {
     store: typeof routes['locale.store']
   }
@@ -40,6 +43,10 @@ export interface ApiDefinition {
     update: typeof routes['password_reset.update']
   }
   dashboard: typeof routes['dashboard']
+  chats: {
+    index: typeof routes['chats.index']
+    show: typeof routes['chats.show']
+  }
   terms: {
     accept: {
       show: typeof routes['terms.accept.show']
@@ -55,6 +62,12 @@ export interface ApiDefinition {
       close: typeof routes['settings.account.close']
       email: {
         request: typeof routes['settings.account.email.request']
+      }
+    }
+    channels: {
+      telegram: {
+        linkCode: typeof routes['settings.channels.telegram.linkCode']
+        destroy: typeof routes['settings.channels.telegram.destroy']
       }
     }
     reauth: {
@@ -92,6 +105,17 @@ export interface ApiDefinition {
     appearance: {
       show: typeof routes['settings.appearance.show']
       update: typeof routes['settings.appearance.update']
+    }
+    approvals: {
+      show: typeof routes['settings.approvals.show']
+      store: typeof routes['settings.approvals.store']
+      destroy: typeof routes['settings.approvals.destroy']
+    }
+    secrets: {
+      show: typeof routes['settings.secrets.show']
+      store: typeof routes['settings.secrets.store']
+      rotate: typeof routes['settings.secrets.rotate']
+      destroy: typeof routes['settings.secrets.destroy']
     }
   }
   account: {
@@ -136,5 +160,17 @@ export interface ApiDefinition {
       update: typeof routes['admin.assistantPresets.update']
       destroy: typeof routes['admin.assistantPresets.destroy']
     }
+    aiProviders: {
+      show: typeof routes['admin.aiProviders.show']
+      store: typeof routes['admin.aiProviders.store']
+      update: typeof routes['admin.aiProviders.update']
+      fetchModels: typeof routes['admin.aiProviders.fetchModels']
+      updateModel: typeof routes['admin.aiProviders.updateModel']
+    }
+  }
+  approvals: {
+    show: typeof routes['approvals.show']
+    decide: typeof routes['approvals.decide']
+    withdraw: typeof routes['approvals.withdraw']
   }
 }

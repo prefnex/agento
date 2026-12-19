@@ -45,6 +45,37 @@ export interface JobDefinition<Data = unknown> {
 }
 
 /**
+ * A handler throws this to defer the job to `wakeAtMs` WITHOUT consuming
+ * a retry attempt (per-chat pacing): the queue integration moves the
+ * job back to delayed via BullMQ `moveToDelayed` instead of failing it,
+ * so pacing waits never burn the bounded attempts reserved for real
+ * send errors.
+ */
+export class DeferredJobError extends Error {
+  readonly wakeAtMs: number
+
+  constructor(wakeAtMs: number) {
+    super('Job deferred')
+    this.name = 'DeferredJobError'
+    this.wakeAtMs = wakeAtMs
+  }
+}
+
+/**
+ * A handler throws this to fail the job permanently: the queue
+ * integration maps it to BullMQ's `UnrecoverableError`, so the job lands
+ * in the failed (dead-letter) state on the first attempt without
+ * burning retries (QL-25). Carries no payload — message text and
+ * secrets never belong in an error.
+ */
+export class PermanentJobError extends Error {
+  constructor(message = 'Job failed permanently') {
+    super(message)
+    this.name = 'PermanentJobError'
+  }
+}
+
+/**
  * Define a background job.
  *
  * @example

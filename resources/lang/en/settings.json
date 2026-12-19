@@ -5,7 +5,36 @@
     "account": "Account",
     "security": "Security",
     "assistant": "Assistant",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "approvals": "Approvals",
+    "secrets": "Secrets"
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Standing pre-approvals let the assistant act on recurring things without asking each time — always for one action type, one named counterparty, and within your limits.",
+    "empty": "No standing approvals yet.",
+    "created": "Standing approval created.",
+    "cancelled": "Standing approval cancelled.",
+    "cancel": "Cancel",
+    "counterparty": "Counterparty",
+    "actionType": "Action type",
+    "amountCapMinor": "Amount cap (minor units)",
+    "currency": "Currency",
+    "expiresInDays": "Expires in days (max 30)",
+    "create": "Create standing approval",
+    "expiresAt": "Expires",
+    "errors": {
+      "paymentCapRequired": "Payments need an amount cap.",
+      "counterpartyRequired": "Amount-bearing approvals need a named counterparty.",
+      "currencyRequired": "Amount-bearing approvals need a currency.",
+      "expiryTooFar": "Standing approvals expire within 30 days.",
+      "expiryInPast": "The expiry must be in the future.",
+      "notPreapprovable": "This action type cannot be pre-approved.",
+      "passwordSharingRefused": "Passwords and secrets can never be pre-approved.",
+      "invalidAmount": "The amount cap must be a non-negative whole number.",
+      "invalidConstraints": "Those window constraints are invalid.",
+      "notFound": "Standing approval not found."
+    }
   },
   "assistant": {
     "title": "Assistant",
@@ -197,6 +226,29 @@
       "submit": "Request email change",
       "submitting": "Sending…",
       "hint": "We will email a confirmation link to the new address and a warning to your current address."
+    },
+    "telegram": {
+      "title": "Telegram",
+      "hint": "Link your Telegram account so you can talk to your assistant from the bot.",
+      "link": "Link Telegram",
+      "linking": "Generating code…",
+      "codeLabel": "Your linking code",
+      "codeHint": "Send this to the bot:",
+      "codeHintWithBot": "Send this to {bot}:",
+      "openBot": "Open the bot",
+      "expiresIn": "Expires in {time}",
+      "expired": "This code has expired.",
+      "regenerate": "Generate a new code",
+      "refresh": "I've linked it — refresh",
+      "linked": "Linked",
+      "linkedOn": "Linked on {date}",
+      "unknownName": "Telegram account",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Telegram?",
+      "unlinkBody": "Messages from this Telegram account will no longer reach your assistant.",
+      "unlinkConfirm": "Unlink",
+      "cancel": "Cancel",
+      "unlinked": "Telegram account unlinked."
     }
   },
   "profile": {
@@ -214,5 +266,41 @@
       "label": "Time zone"
     },
     "save": "Save changes"
+  },
+  "secrets": {
+    "title": "Secrets",
+    "description": "Your API keys and sign-in tokens live here, encrypted. The assistant uses them without ever seeing them, and each one can only be sent to the one service you name.",
+    "empty": "No secrets yet.",
+    "label": "Label",
+    "kind": "Kind",
+    "allowedHost": "Allowed host",
+    "value": "Value",
+    "valueHint": "Entered values are encrypted and never shown again.",
+    "aiProvider": "AI provider",
+    "expiresAt": "Expires (optional, ISO date)",
+    "createdAt": "Created",
+    "rotatedAt": "Last rotated",
+    "create": "Add secret",
+    "rotate": "Replace value",
+    "delete": "Delete",
+    "kinds": {
+      "oauthAccess": "OAuth access token",
+      "oauthRefresh": "OAuth refresh token",
+      "apiKey": "API key",
+      "byok": "BYOK provider key"
+    },
+    "deleteConfirm": {
+      "title": "Delete this secret?",
+      "body": "The assistant will no longer be able to use this credential for its service.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "created": "Secret added.",
+    "rotated": "Secret value replaced.",
+    "deleted": "Secret deleted.",
+    "errors": {
+      "notFound": "Secret not found.",
+      "invalid": "Those secret details are not valid."
+    }
   }
 }

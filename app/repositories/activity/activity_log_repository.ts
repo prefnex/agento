@@ -16,6 +16,20 @@ export interface NewActivityLogRecord {
 }
 
 export default class ActivityLogRepository {
+  /** True when the user already has an entry for `action` at/after `since`. */
+  async hasRecentAction(
+    userId: string,
+    action: string,
+    since: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const row = await ActivityLog.query({ client: trx })
+      .where({ userId, action })
+      .where('occurred_at', '>=', since.toJSDate())
+      .select('id')
+      .first()
+    return row !== null
+  }
   async appendForUser(
     userId: string,
     entry: NewActivityLogRecord,

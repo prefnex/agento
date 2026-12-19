@@ -1,0 +1,43 @@
+{
+  "errors": {
+    "notFound": "The conversation was not found.",
+    "invalidMessage": "The message is invalid.",
+    "invalidRequest": "The conversation request is invalid."
+  },
+  "chats": {
+    "title": "Chats",
+    "emptyList": "No conversations yet. When you talk to your assistant, your chats will appear here.",
+    "main": "Main chat",
+    "channel": "Channel chat",
+    "side": "Side chat",
+    "sideUntitled": "Side chat",
+    "noPreview": "No messages yet",
+    "readOnlyNotice": "This chat is read-only on the web. Replies happen in your channel app.",
+    "emptyConversation": "No messages yet.",
+    "loadOlder": "Load older messages",
+    "back": "Back to chats",
+    "card": {
+      "approval": "Approval",
+      "task": "Task",
+      "placeholder": "Attached item",
+      "viewApprovals": "View approvals",
+      "status": "Status: {status}"
+    },
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "edited": "Edited",
+      "expired": "Expired",
+      "withdrawn": "Withdrawn",
+      "queued": "Queued",
+      "running": "Running",
+      "waiting_approval": "Waiting for approval",
+      "waiting_input": "Waiting for input",
+      "paused": "Paused",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
+  }
+}

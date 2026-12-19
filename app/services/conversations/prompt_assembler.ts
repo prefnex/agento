@@ -1,0 +1,95 @@
+import { inject } from '@adonisjs/core'
+import i18nManager from '@adonisjs/i18n/services/main'
+import { DateTime } from 'luxon'
+
+export interface PromptAssemblyInput {
+  /** Assistant display name from the K024 profile (ACC-20). */
+  assistantName: string
+  /** Resolved personality preset label, in the user's locale. */
+  personaLabel?: string | null
+  /** Personality preset instructions text (admin-authored, K024). */
+  personaInstructions?: string | null
+  /** Resolved style preset label, in the user's locale. */
+  styleLabel?: string | null
+  /** Style preset instructions text (admin-authored, K024). */
+  styleInstructions?: string | null
+  /** The user's free-text persona description (ACC-23), when set. */
+  customDescription?: string | null
+  locale: string
+  /** IANA timezone name from the user row; invalid values read as UTC. */
+  timezone: string
+  /** Turn start; injectable for tests. */
+  now?: DateTime
+}
+
+/**
+ * Assembles the system prompt for one turn (K039): identity from the
+ * K024 profile, persona/style preset text, the current date/time in
+ * the user's timezone, the reply-locale instruction, and the
+ * instruction-hierarchy guardrails (owner-only instructions APR-31;
+ * external content is data APR-30 — system-prompt level here, depth
+ * grows with R38 tools). Every line is a localized template
+ * (`common.assistant.system.*`); preset labels arrive already resolved
+ * to the user's locale by the caller.
+ *
+ * The static prefix (identity → presets → guardrails) comes first and
+ * the per-turn-variable parts (date/time) last, so the stable head is
+ * identical across turns (QL-43 prompt-caching shape).
+ */
+@inject()
+export default class PromptAssembler {
+  assemble(input: PromptAssemblyInput): string {
+    const i18n = i18nManager.locale(input.locale)
+    const lines: string[] = []
+
+    const name = input.assistantName.trim()
+    lines.push(i18n.t('common.assistant.system.identity', { name: name || 'Agento' }))
+
+    const personaLabel = input.personaLabel?.trim()
+    if (personaLabel) {
+      lines.push(i18n.t('common.assistant.system.persona', { label: personaLabel }))
+    }
+    const personaInstructions = input.personaInstructions?.trim()
+    if (personaInstructions) {
+      lines.push(personaInstructions)
+    }
+
+    const styleLabel = input.styleLabel?.trim()
+    if (styleLabel) {
+      lines.push(i18n.t('common.assistant.system.style', { label: styleLabel }))
+    }
+    const styleInstructions = input.styleInstructions?.trim()
+    if (styleInstructions) {
+      lines.push(styleInstructions)
+    }
+
+    const customDescription = input.customDescription?.trim()
+    if (customDescription) {
+      lines.push(
+        i18n.t('common.assistant.system.customDescription', { description: customDescription })
+      )
+    }
+
+    lines.push(i18n.t('common.assistant.system.ownerOnly'))
+    lines.push(i18n.t('common.assistant.system.externalData'))
+
+    const zoned = this.zonedNow(input)
+    lines.push(
+      i18n.t('common.assistant.system.now', {
+        datetime: zoned.toFormat('EEEE, d MMMM yyyy, HH:mm'),
+        timezone: zoned.zoneName ?? 'UTC',
+      })
+    )
+    lines.push(i18n.t('common.assistant.system.locale', { locale: input.locale }))
+
+    return lines.join('\n')
+  }
+
+  private zonedNow(input: PromptAssemblyInput): DateTime {
+    const now = input.now ?? DateTime.now()
+    // Locale-aware (K039-R9): weekday/month names render in the user's
+    // language (Arabic names for an `ar` user), not Luxon's default.
+    const zoned = now.setZone(input.timezone).setLocale(input.locale)
+    return zoned.isValid ? zoned : now.setZone('UTC').setLocale(input.locale)
+  }
+}

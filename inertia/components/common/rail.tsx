@@ -1,11 +1,11 @@
-import { Form, Link } from '@adonisjs/inertia/react'
+import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { LayoutDashboard, LogOut, Settings, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, MessagesSquare, ShieldCheck } from 'lucide-react'
 import Logo from '~/components/common/logo'
+import MoreMenu from '~/components/common/more_menu'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import AssistantStatusBadge from '~/components/assistant/assistant_status_badge'
-import { Avatar } from '~/components/ui/avatar'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { buttonVariants } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
 
@@ -17,7 +17,6 @@ function isActive(url: string, path: string): boolean {
 export default function Rail() {
   const { t } = useTranslation()
   const page = usePage()
-  const user = page.props.user
   const assistantSummary = page.props.assistantSummary
   const manageInstance = page.props.can?.manageInstance === true
   const url = page.url ?? ''
@@ -36,22 +35,11 @@ export default function Rail() {
     >
       <Logo size={26} />
 
-      {user ? (
-        <Link
-          route="settings.account.show"
-          aria-label={t('common.nav.settings')}
-          title={t('common.nav.settings')}
-          className="mt-2 inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Avatar size="md">{user.initials}</Avatar>
-        </Link>
-      ) : null}
-
       {assistantSummary ? (
         <div className="mt-3 flex w-full flex-col items-center gap-1.5 px-0.5">
           <AssistantAvatar
             preset={assistantSummary.avatarPreset}
-            size="md"
+            size={44}
             status={assistantSummary.status.state}
             label={t('common.assistant.avatar.label')}
           />
@@ -73,13 +61,13 @@ export default function Rail() {
           <LayoutDashboard aria-hidden="true" />
         </Link>
         <Link
-          route="settings.account.show"
-          aria-label={t('common.nav.settings')}
-          title={t('common.nav.settings')}
-          aria-current={isActive(url, '/settings/account') ? 'page' : undefined}
-          className={linkClassName(isActive(url, '/settings/account'))}
+          route="chats.index"
+          aria-label={t('common.nav.chats')}
+          title={t('common.nav.chats')}
+          aria-current={isActive(url, '/chats') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/chats'))}
         >
-          <Settings aria-hidden="true" />
+          <MessagesSquare aria-hidden="true" />
         </Link>
         {manageInstance ? (
           <Link
@@ -95,18 +83,7 @@ export default function Rail() {
       </nav>
 
       <div className="mt-auto">
-        <Form route="session.destroy">
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon"
-            className="size-11"
-            aria-label={t('common.actions.signOut')}
-            title={t('common.actions.signOut')}
-          >
-            <LogOut aria-hidden="true" />
-          </Button>
-        </Form>
+        <MoreMenu triggerClassName={linkClassName(false)} />
       </div>
     </aside>
   )

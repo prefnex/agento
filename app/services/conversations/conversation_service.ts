@@ -1,0 +1,439 @@
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import type Conversation from '#models/conversation'
+import type Message from '#models/message'
+import ConversationRepository, {
+  CONVERSATION_KINDS,
+  type ConversationKind,
+} from '#repositories/conversations/conversation_repository'
+import MessageRepository, {
+  type MessageCursor,
+} from '#repositories/conversations/message_repository'
+import RunRepository from '#repositories/conversations/run_repository'
+import type Task from '#models/task'
+import type { Actor } from '#services/actor'
+import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
+import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
+import SecretTextDetector from '#services/secrets/secret_text_detector'
+
+export type { ConversationKind, MessageCursor }
+
+export type MessageRole = 'user' | 'assistant' | 'system'
+export type MessageInputType = 'text' | 'voice' | 'file'
+
+const MESSAGE_ROLES: readonly MessageRole[] = ['user', 'assistant', 'system']
+const MESSAGE_INPUT_TYPES: readonly MessageInputType[] = ['text', 'voice', 'file']
+
+const DEFAULT_HISTORY_LIMIT = 50
+const MAX_HISTORY_LIMIT = 200
+const MAX_CONTEXT_LIMIT = 1000
+
+export interface AppendMessageInput {
+  conversationId: string
+  role: MessageRole
+  channel?: string | null
+  inputType: MessageInputType
+  content?: string | null
+  attachmentSummary?: Record<string, unknown> | null
+  /**
+   * Display stub pointing at a reminder, approval or task row
+   * (`{ type, id }`) or a suggestion (`{ type: 'suggestion', action }`,
+   * SCH-06; `id` optional there) — database.md section 3. Unknown types
+   * are accepted as stubs; state resolution is display-side (K042).
+   */
+  card?: Record<string, unknown> | null
+}
+
+export interface HistoryOptions {
+  /** Page boundary: rows strictly older than this `(createdAt, id)` cursor. */
+  beforeCursor?: MessageCursor | null
+  limit?: number
+}
+
+/** Plain latest-message summary for the K042 chats list (no model leaks). */
+export interface LatestMessageSummary {
+  conversationId: string
+  role: string
+  channel: string | null
+  content: string | null
+  createdAt: string | null
+}
+
+export interface ContextMessagesOptions {
+  /** Hard cap (max 1000): only the most recent `limit` messages are returned. */
+  limit: number
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function requireHistoryLimit(limit: number | undefined): number {
+  const value = limit ?? DEFAULT_HISTORY_LIMIT
+  if (!Number.isInteger(value) || value < 1 || value > MAX_HISTORY_LIMIT) {
+    throw new InvalidConversationRequestException(
+      `limit must be an integer between 1 and ${MAX_HISTORY_LIMIT}.`
+    )
+  }
+  return value
+}
+
+function requireContextLimit(limit: number): number {
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_CONTEXT_LIMIT) {
+    throw new InvalidConversationRequestException(
+      `limit must be an integer between 1 and ${MAX_CONTEXT_LIMIT}.`
+    )
+  }
+  return limit
+}
+
+function normalizeTitle(title?: string | null): string | null {
+  const trimmed = title?.trim()
+  return trimmed ? trimmed : null
+}
+
+function validateCard(
+  card: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (card === undefined || card === null) {
+    return null
+  }
+  if (!isPlainRecord(card) || typeof card.type !== 'string' || card.type.trim().length === 0) {
+    throw new InvalidMessageException('card.type must be a non-empty string.')
+  }
+  if (card.type.trim() === 'suggestion') {
+    // SCH-06 suggestion stub: `{ type: 'suggestion', action }`, id optional.
+    if (typeof card.action !== 'string' || card.action.trim().length === 0) {
+      throw new InvalidMessageException('card.action must be a non-empty string.')
+    }
+    if (
+      card.id !== undefined &&
+      card.id !== null &&
+      (typeof card.id !== 'string' || card.id.trim().length === 0)
+    ) {
+      throw new InvalidMessageException('card.id must be a non-empty string when present.')
+    }
+    return card
+  }
+  if (typeof card.id !== 'string' || card.id.trim().length === 0) {
+    throw new InvalidMessageException('card.id must be a non-empty string.')
+  }
+  return card
+}
+
+/**
+ * The conversations domain (PRV-07): one `main` conversation per user, one
+ * `channel` conversation per linked identity, user-opened `side` chats and
+ * `temporary` chats (PRV-03). Memory and tasks are one across all of them
+ * (OVR-12), so `getContextMessages` merges every non-temporary
+ * conversation chronologically.
+ *
+ * Write split: channel-sourced inbound messages keep K034's
+ * `ChannelMessageService` path (dedupe key + outbox in one transaction,
+ * DAC-41); `appendMessage` here is the one write path for
+ * assistant/system/web-sourced messages. Both touch `last_message_at` in
+ * the same transaction as the message row.
+ */
+@inject()
+export default class ConversationService {
+  constructor(
+    private conversations: ConversationRepository,
+    private messages: MessageRepository,
+    private runRepository: RunRepository,
+    private secretDetector: SecretTextDetector
+  ) {}
+
+  /**
+   * One of the owner's tasks by id (K040 approval reads reach tasks
+   * through here per ARC-31): null for foreign/unknown ids.
+   */
+  async findTaskForUser(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task | null> {
+    return this.runRepository.findTaskByIdForUser(userId, taskId, trx)
+  }
+
+  /**
+   * Replaces one step's input (K040 edit decisions): the approved
+   * version's payload lands on the parked step only after its hash
+   * is recorded on the new approval row (APR-14/15). Owner-scoped.
+   */
+  async updateStepInput(
+    userId: string,
+    stepId: string,
+    input: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    if (trx) {
+      await this.runRepository.updateStep(userId, stepId, { input }, trx)
+      return
+    }
+    await db.transaction(async (client) => {
+      await this.runRepository.updateStep(userId, stepId, { input }, client)
+    })
+  }
+
+  /**
+   * The user's main conversation, created on first use. Race-safe against
+   * the partial unique (concurrent first messages): the insert runs in a
+   * savepoint and a losing racer re-reads the winner's row. Pass `trx` to
+   * provision inside a caller-owned transaction (registration does).
+   */
+  async getOrProvisionMain(userId: string, trx?: TransactionClientContract): Promise<Conversation> {
+    if (trx) {
+      return this.conversations.resolveOrCreateMain(userId, trx)
+    }
+    return db.transaction((inner) => this.conversations.resolveOrCreateMain(userId, inner))
+  }
+
+  /**
+   * Resolve-or-create the identity's channel conversation. The channels
+   * module reaches this service instead of the conversations repository
+   * (ARC-31); `ChannelMessageService` delegates here.
+   */
+  async getOrCreateChannelConversation(
+    userId: string,
+    channelIdentityId: string,
+    trx: TransactionClientContract
+  ): Promise<Conversation> {
+    return this.conversations.resolveOrCreateChannelConversation(userId, channelIdentityId, trx)
+  }
+
+  /**
+   * A user-opened side chat. No title is generated when the caller gives
+   * none: `title` stays `null` and K042 renders a localized fallback
+   * label (no AI titling in this task).
+   */
+  async createSideConversation(
+    actor: Actor,
+    input: { title?: string | null } = {},
+    trx?: TransactionClientContract
+  ): Promise<Conversation> {
+    return this.conversations.createConversation(
+      actor.userId,
+      { kind: 'side', title: normalizeTitle(input.title) },
+      trx
+    )
+  }
+
+  /** A provisional chat (PRV-03). Its messages never enter context/memory. */
+  async createTemporaryConversation(
+    actor: Actor,
+    input: { title?: string | null } = {},
+    trx?: TransactionClientContract
+  ): Promise<Conversation> {
+    return this.conversations.createConversation(
+      actor.userId,
+      { kind: 'temporary', title: normalizeTitle(input.title) },
+      trx
+    )
+  }
+
+  /**
+   * One of the user's own conversations by id. A foreign or unknown id is
+   * a 404 either way (existence hiding, IAM-12): the caller can never
+   * learn that another user's conversation exists.
+   */
+  async getConversationForUser(
+    userId: string,
+    conversationId: string,
+    trx?: TransactionClientContract
+  ): Promise<Conversation> {
+    const conversation = await this.conversations.findByIdForUser(userId, conversationId, trx)
+    if (!conversation) {
+      throw new ConversationNotFoundException()
+    }
+    return conversation
+  }
+
+  /** Conversations for listing (K042): main first, then recent activity. */
+  async listConversations(
+    userId: string,
+    options: { kinds?: readonly ConversationKind[] } = {},
+    trx?: TransactionClientContract
+  ): Promise<Conversation[]> {
+    const kinds = options.kinds
+    if (kinds) {
+      for (const kind of kinds) {
+        if (!CONVERSATION_KINDS.includes(kind)) {
+          throw new InvalidConversationRequestException(
+            'kinds must contain only known conversation kinds.'
+          )
+        }
+      }
+    }
+    return this.conversations.listForUser(userId, kinds, trx)
+  }
+
+  /**
+   * Append one assistant/system/web-sourced message to a conversation the
+   * actor owns, touching `last_message_at` in the same transaction.
+   * Role, input type and card shape are validated at this boundary
+   * (bad values are a 422, never a database CHECK failure).
+   */
+  async appendMessage(
+    actor: Actor,
+    input: AppendMessageInput,
+    trx?: TransactionClientContract
+  ): Promise<Message> {
+    if (!MESSAGE_ROLES.includes(input.role)) {
+      throw new InvalidMessageException('role must be one of: user, assistant, system.')
+    }
+    if (!MESSAGE_INPUT_TYPES.includes(input.inputType)) {
+      throw new InvalidMessageException('inputType must be one of: text, voice, file.')
+    }
+    const card = validateCard(input.card)
+    if (
+      input.attachmentSummary !== undefined &&
+      input.attachmentSummary !== null &&
+      !isPlainRecord(input.attachmentSummary)
+    ) {
+      throw new InvalidMessageException('attachmentSummary must be a plain object.')
+    }
+    if (
+      input.channel !== undefined &&
+      input.channel !== null &&
+      typeof input.channel !== 'string'
+    ) {
+      throw new InvalidMessageException('channel must be a string.')
+    }
+
+    const run = async (client: TransactionClientContract): Promise<Message> => {
+      const conversation = await this.getConversationForUser(
+        actor.userId,
+        input.conversationId,
+        client
+      )
+      const message = await this.messages.createMessage(
+        {
+          userId: actor.userId,
+          conversationId: conversation.id,
+          role: input.role,
+          channel: input.channel ?? null,
+          externalMessageId: null,
+          inputType: input.inputType,
+          // K041 (SCR-06): user-supplied content is screened for
+          // credential-shaped values before it is stored — a detected
+          // secret persists only as its redaction. (Channel-sourced
+          // messages are screened at ingest instead, on the same
+          // detector; this boundary covers the dashboard/append path.)
+          // The detector is for user secrets: assistant/system content
+          // is stored untouched (those writers never hold user
+          // secrets, SCR-02).
+          content:
+            input.role === 'user' && input.content
+              ? this.secretDetector.redact(input.content).redactedText
+              : (input.content ?? null),
+          attachmentSummary: input.attachmentSummary ?? null,
+          card,
+        },
+        client
+      )
+      await this.conversations.touchLastMessageAt(
+        conversation.id,
+        message.createdAt ?? DateTime.now(),
+        client
+      )
+      return message
+    }
+
+    return trx ? run(trx) : db.transaction(run)
+  }
+
+  /**
+   * Latest-message summaries for the requested conversations the user
+   * owns (K042 list previews), in request order. Two single-query
+   * distinct-on picks (R3): `content` is the newest content-bearing
+   * message — card-only messages (content null) never shadow real text
+   * in a preview (R5); `channel` is the newest message with a stored
+   * channel, for the unlinked-since channel-name fallback (R4).
+   * Foreign conversation ids contribute no row; `temporary` ids are
+   * the caller's to filter (the chats read service never asks).
+   */
+  async getLatestMessages(
+    userId: string,
+    conversationIds: readonly string[]
+  ): Promise<LatestMessageSummary[]> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const [contentRows, channelRows] = await Promise.all([
+      this.messages.findLatestByConversations(userId, conversationIds, 'content'),
+      this.messages.findLatestByConversations(userId, conversationIds, 'channel'),
+    ])
+    const contentByConversation = new Map(contentRows.map((row) => [row.conversationId, row]))
+    const channelByConversation = new Map(channelRows.map((row) => [row.conversationId, row]))
+
+    const summaries: LatestMessageSummary[] = []
+    for (const conversationId of conversationIds) {
+      const contentMessage = contentByConversation.get(conversationId)
+      const channelMessage = channelByConversation.get(conversationId)
+      if (!contentMessage && !channelMessage) {
+        continue
+      }
+      summaries.push({
+        conversationId,
+        role: contentMessage?.role ?? channelMessage!.role,
+        channel: channelMessage?.channel ?? null,
+        content: contentMessage?.content ?? null,
+        createdAt: contentMessage?.createdAt?.toISO() ?? null,
+      })
+    }
+    return summaries
+  }
+
+  /**
+   * Chronological history of one of the user's conversations, newest page
+   * first internally but returned oldest-first. `beforeCursor` pages
+   * backwards by the composite `(createdAt, id)` cursor; derive the next
+   * cursor from the first returned message. Cards come back as stored
+   * stubs, unresolved (K042). A foreign conversation id is a 404.
+   */
+  async getHistory(
+    userId: string,
+    conversationId: string,
+    options: HistoryOptions = {}
+  ): Promise<Message[]> {
+    await this.getConversationForUser(userId, conversationId)
+    const limit = requireHistoryLimit(options.limit)
+    let before: MessageCursor | null = null
+    if (options.beforeCursor) {
+      const createdAt =
+        options.beforeCursor.createdAt instanceof DateTime
+          ? options.beforeCursor.createdAt
+          : DateTime.fromISO(String(options.beforeCursor.createdAt))
+      if (
+        !createdAt.isValid ||
+        typeof options.beforeCursor.id !== 'string' ||
+        options.beforeCursor.id.trim().length === 0
+      ) {
+        throw new InvalidConversationRequestException(
+          'beforeCursor must carry a valid createdAt and id.'
+        )
+      }
+      before = { createdAt, id: options.beforeCursor.id }
+    }
+    return this.messages.findHistoryPage(userId, conversationId, before, limit)
+  }
+
+  /**
+   * Run-loop context (K039): the most recent `limit` messages merged
+   * chronologically across main + channel + side conversations.
+   * `temporary` conversations are always excluded (PRV-03 is absolute:
+   * nothing from a temporary chat enters memory/context); read a
+   * temporary chat's own messages through `getHistory`. Permission and
+   * link state are never cached here (DAC-45) — this reads Postgres
+   * directly on every call. The caller sets the hard cap (max 1000);
+   * beyond it the oldest messages drop and the latest `limit` remain,
+   * chronological.
+   */
+  async getContextMessages(userId: string, options: ContextMessagesOptions): Promise<Message[]> {
+    const limit = requireContextLimit(options.limit)
+    return this.messages.findContextMessages(userId, limit)
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "errors": {
+    "notFound": "لم يتم العثور على المحادثة.",
+    "invalidMessage": "الرسالة غير صالحة.",
+    "invalidRequest": "طلب المحادثة غير صالح."
+  },
+  "chats": {
+    "title": "المحادثات",
+    "emptyList": "لا توجد محادثات بعد. عندما تتحدث مع مساعدك ستظهر محادثاتك هنا.",
+    "main": "المحادثة الرئيسية",
+    "channel": "محادثة القناة",
+    "side": "محادثة جانبية",
+    "sideUntitled": "محادثة جانبية",
+    "noPreview": "لا توجد رسائل بعد",
+    "readOnlyNotice": "هذه المحادثة للعرض فقط على الويب. الردود تتم من تطبيق القناة الخاص بك.",
+    "emptyConversation": "لا توجد رسائل بعد.",
+    "loadOlder": "تحميل رسائل أقدم",
+    "back": "الرجوع إلى المحادثات",
+    "card": {
+      "approval": "موافقة",
+      "task": "مهمة",
+      "placeholder": "عنصر مرفق",
+      "viewApprovals": "عرض الموافقات",
+      "status": "الحالة: {status}"
+    },
+    "status": {
+      "pending": "في الانتظار",
+      "approved": "تمت الموافقة",
+      "rejected": "تم الرفض",
+      "edited": "تم التعديل",
+      "expired": "منتهية",
+      "withdrawn": "مسحوبة",
+      "queued": "في الانتظار",
+      "running": "تعمل الآن",
+      "waiting_approval": "في انتظار الموافقة",
+      "waiting_input": "في انتظار إدخال",
+      "paused": "موقوفة مؤقتًا",
+      "completed": "اكتملت",
+      "failed": "فشلت",
+      "cancelled": "ملغاة"
+    }
+  }
+}

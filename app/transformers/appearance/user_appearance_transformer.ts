@@ -5,7 +5,7 @@ export interface UserAppearanceResource {
   state: UserAppearanceState
 }
 
-export interface UserAppearanceData {
+export type UserAppearanceData = {
   appearance: {
     mode: string
     accent: string | null

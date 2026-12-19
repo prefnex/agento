@@ -229,6 +229,40 @@ test.group('Assistant avatar and status (K025)', (group) => {
     assert.equal(profile.avatarPreset, VALID_AVATAR)
   })
 
+  test('K027-AC3/AC4: settings pages receive assistantSummary (preset + name) for a signed-in user', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('avatar-settings-shell@test.local')
+
+    const saved = await client
+      .patch('/settings/assistant')
+      .withSession(await authSessionFor(user))
+      .form({ assistantName: 'Nova', avatarPreset: VALID_AVATAR })
+      .withCsrfToken()
+      .redirects(0)
+    saved.assertStatus(302)
+
+    // The settings shell (step 3) and rail (step 4) render from this
+    // shared prop, so a settings page must carry it fresh from the DB.
+    const settings = await client
+      .get('/settings/account')
+      .withSession(await authSessionFor(user))
+      .withInertia()
+    settings.assertStatus(200)
+    assert.deepEqual(settings.inertiaProps.assistantSummary, {
+      name: 'Nova',
+      avatarPreset: VALID_AVATAR,
+      status: { state: 'idle', taskTitle: null },
+    })
+    // The shell's avatar label resolves from the shared common namespace.
+    assert.isString(settings.inertiaProps.messages['common.assistant.avatar.label'])
+    assert.notEqual(
+      settings.inertiaProps.messages['common.assistant.avatar.label'],
+      'common.assistant.avatar.label'
+    )
+  })
+
   test('AC2: guests receive no assistantSummary and the login page still renders', async ({
     assert,
     client,

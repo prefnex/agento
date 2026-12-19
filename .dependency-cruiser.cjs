@@ -184,6 +184,186 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-channel-identity',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/channel_identity.ts is owned by the channels module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!channels/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/channel_identity\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-conversation',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/conversation.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/conversation\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-message',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/message.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/message\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-message-dedupe-key',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/message_dedupe_key.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/message_dedupe_key\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-task',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/task.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/task\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-task-step',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/task_step.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/task_step\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-task-step-key',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/task_step_key.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/task_step_key\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-approval',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/approval.ts is owned by the approvals module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!approvals/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/approval\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-approval-delivery',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/approval_delivery.ts is owned by the approvals module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!approvals/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/approval_delivery\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-standing-approval',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/standing_approval.ts is owned by the approvals module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!approvals/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/standing_approval\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-ai-provider',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/ai_provider.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/ai_provider\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-ai-model',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/ai_model.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/ai_model\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-usage-record',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/usage_record.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/usage_record\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-user-secret',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_secret.ts is owned by the secrets module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!secrets/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_secret\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-user-key',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/user_key.ts is owned by the secrets module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!secrets/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/user_key\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

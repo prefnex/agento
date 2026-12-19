@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
+import Conversation from '#models/conversation'
 import DeviceService from '#services/account/device_service'
 import ActivityLog from '#models/activity_log'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
@@ -128,6 +129,31 @@ test.group('Registration availability (K014)', (group) => {
 
     const registerLogs = await ActivityLog.query().where('user_id', second.id)
     assert.isTrue(registerLogs.some((row) => row.action === 'account.registered'))
+  })
+
+  test('K038: registration provisions exactly one main conversation for the new user', async ({
+    assert,
+    client,
+  }) => {
+    const response = await client
+      .post('/signup')
+      .form({
+        fullName: 'First User',
+        email: 'first-main@test.local',
+        password: 'secret-password',
+        passwordConfirmation: 'secret-password',
+        ageConfirmed: true,
+      })
+      .withCsrfToken()
+      .redirects(0)
+    response.assertStatus(302)
+
+    const user = await User.findByOrFail('email', 'first-main@test.local')
+    const conversations = await Conversation.query().where('user_id', user.id)
+    assert.lengthOf(conversations, 1)
+    assert.equal(conversations[0].kind, 'main')
+    assert.isNull(conversations[0].channelIdentityId)
+    assert.isNull(conversations[0].lastMessageAt)
   })
 
   test('AC4: closing registration again blocks a third sign-up', async ({ assert, client }) => {

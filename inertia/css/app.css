@@ -91,8 +91,9 @@
   --success-soft: color-mix(in oklab, var(--success) 14%, transparent);
   --warning-soft: color-mix(in oklab, var(--warning) 14%, transparent);
   --backdrop:
-    radial-gradient(1200px 800px at 100% -10%, color-mix(in oklab, var(--brand) 16%, transparent), transparent 60%),
-    radial-gradient(900px 700px at 0% 110%, color-mix(in oklab, var(--brand) 9%, transparent), transparent 60%),
+    radial-gradient(900px 640px at 0% 0%, color-mix(in oklab, var(--brand) 30%, transparent), transparent 62%),
+    radial-gradient(760px 600px at 100% 30%, color-mix(in oklab, var(--brand) 18%, transparent), transparent 60%),
+    radial-gradient(900px 700px at 40% 110%, color-mix(in oklab, var(--brand) 20%, transparent), transparent 60%),
     var(--background);
 }
 
@@ -155,12 +156,13 @@
 @utility glass-regular  { @apply glass-base; --glass-fill: 68%; --glass-blur: 28px; --glass-sat: 170%; }
 @utility glass-thin     { @apply glass-base; --glass-fill: 54%; --glass-blur: 20px; --glass-sat: 160%; }
 @utility glass-ultrathin{ @apply glass-base; --glass-fill: 38%; --glass-blur: 12px; --glass-sat: 150%; }
+@utility glass-card    { @apply glass-base; --glass-fill: 58%; --glass-blur: 24px; --glass-sat: 180%; --glass-shadow: var(--shadow-elevation-1); }
 
 @utility glass-base {
   background: color-mix(in oklab, var(--card) var(--glass-fill), transparent);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   border: 1px solid var(--glass-line);
-  box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-elevation-2);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow, var(--shadow-elevation-2));
 
   @supports not (backdrop-filter: blur(1px)) {
     background: color-mix(in oklab, var(--card) 94%, transparent);
@@ -218,5 +220,20 @@
   [data-motion="reduced"], [data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
+  }
+  /* Thin token-colored scrollbars (K027): standard + WebKit, thumb from
+     the foreground token at reduced opacity, transparent track. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
+  }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 28%, transparent);
+    border-radius: var(--radius-pill);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 42%, transparent);
   }
 }
