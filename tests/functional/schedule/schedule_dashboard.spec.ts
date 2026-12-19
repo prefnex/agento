@@ -4,6 +4,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
 import Reminder from '#models/reminder'
 import DeviceService from '#services/account/device_service'
+import ReminderService from '#services/schedule/reminder_service'
 
 async function authSessionFor(user: User): Promise<Record<string, string | number>> {
   const devices = await app.container.make(DeviceService)
@@ -160,5 +161,47 @@ test.group('Schedule dashboard (K055)', (group) => {
       .form({ minutes: 60 })
       .redirects(0)
     foreignSnooze.assertStatus(404)
+  })
+
+  test('R2: snoozing from a delivered fire card (occurrenceAt hint) re-fires +1h, cadence untouched', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('schedule-r2@test.local')
+    const session = await authSessionFor(user)
+    const remindersSvc = await app.container.make(ReminderService)
+
+    const reminder = await remindersSvc.createReminder(
+      { userId: user.id, via: 'dashboard' },
+      {
+        body: 'Daily delivered snooze over HTTP',
+        recurrence: 'RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
+      }
+    )
+    const deliveredIso = reminder.nextFireAt!.toISO()!
+    assert.equal(await remindersSvc.fireReminder(reminder.id, deliveredIso), 'fired')
+    await reminder.refresh()
+    const cadenceNext = reminder.nextFireAt
+
+    const before = Date.now()
+    const pressed = await client
+      .post(`/schedule/reminders/${reminder.id}/snooze`)
+      .withSession(session)
+      .withCsrfToken()
+      .form({ minutes: 60, occurrenceAt: deliveredIso })
+      .redirects(0)
+    pressed.assertStatus(302)
+    const after = Date.now()
+
+    await reminder.refresh()
+    assert.exists(reminder.snoozedUntil)
+    const snoozedMs = reminder.snoozedUntil!.toMillis()
+    assert.isAtLeast(snoozedMs, before + 59 * 60 * 1000, 're-fire is ~now+1h, not next+1h')
+    assert.isAtMost(snoozedMs, after + 61 * 60 * 1000)
+    assert.equal(
+      reminder.nextFireAt?.toMillis(),
+      cadenceNext?.toMillis(),
+      'cadence anchor unchanged by a delivered-occurrence snooze'
+    )
   })
 })

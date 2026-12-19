@@ -41,6 +41,8 @@
     },
     "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",
     "status": {
+      "active": "نشط",
+      "done": "خلص",
       "pending": "في الانتظار",
       "approved": "تمت الموافقة",
       "rejected": "تم الرفض",

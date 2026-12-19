@@ -24,6 +24,8 @@ export interface ChatCardResource {
   recurrence?: string | null
   recurrenceLabel?: string | null
   snoozedUntil?: string | null
+  /** K055-R2: delivered-occurrence snooze hint from the fire stub. */
+  occurrenceAt?: string | null
 }
 
 export type ChatCardData = {
@@ -43,6 +45,8 @@ export type ChatCardData = {
   recurrence?: string | null
   recurrenceLabel?: string | null
   snoozedUntil?: string | null
+  /** K055-R2: delivered-occurrence snooze hint from the fire stub. */
+  occurrenceAt?: string | null
 }
 
 /** Plain enriched message row produced by the chats read service (K042). */

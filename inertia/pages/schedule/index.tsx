@@ -178,7 +178,7 @@ export default function Schedule({ reminders }: PageProps) {
                   ) : null}
                 </span>
               </div>
-              {reminder.status === 'active' ? (
+              {reminder.status !== 'cancelled' ? (
                 <span className="flex shrink-0 items-center gap-1">
                   <Form
                     route="schedule.reminders.snooze"
@@ -202,42 +202,44 @@ export default function Schedule({ reminders }: PageProps) {
                       {t('schedule.actions.snooze1d')}
                     </Button>
                   </Form>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      aria-label={t('schedule.actions.menu')}
-                      className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"
-                    >
-                      <MoreHorizontal aria-hidden="true" className="size-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>
-                        <button
-                          type="button"
-                          className="w-full text-start"
-                          onClick={() => openEdit(reminder)}
-                        >
-                          {t('schedule.actions.edit')}
-                        </button>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <Form
-                          route="schedule.reminders.cancel"
-                          routeParams={{ id: reminder.id }}
-                          method="post"
-                          options={{ preserveScroll: true }}
-                        >
-                          <Button
-                            type="submit"
-                            variant="ghost"
-                            size="sm"
-                            className="w-full justify-start"
+                  {reminder.status === 'active' ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        aria-label={t('schedule.actions.menu')}
+                        className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"
+                      >
+                        <MoreHorizontal aria-hidden="true" className="size-4" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem>
+                          <button
+                            type="button"
+                            className="w-full text-start"
+                            onClick={() => openEdit(reminder)}
                           >
-                            {t('schedule.actions.cancel')}
-                          </Button>
-                        </Form>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                            {t('schedule.actions.edit')}
+                          </button>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Form
+                            route="schedule.reminders.cancel"
+                            routeParams={{ id: reminder.id }}
+                            method="post"
+                            options={{ preserveScroll: true }}
+                          >
+                            <Button
+                              type="submit"
+                              variant="ghost"
+                              size="sm"
+                              className="w-full justify-start"
+                            >
+                              {t('schedule.actions.cancel')}
+                            </Button>
+                          </Form>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null}
                 </span>
               ) : null}
             </GroupedListRow>
@@ -304,7 +306,13 @@ export default function Schedule({ reminders }: PageProps) {
                         options={[
                           { value: 'daily', label: t('schedule.presets.daily') },
                           { value: 'weekly', label: t('schedule.presets.weekly') },
-                          { value: 'monthlyOrdinal', label: t('schedule.presets.monthlyOrdinal') },
+                          {
+                            value: 'monthlyOrdinal',
+                            label: t('schedule.presets.monthlyOrdinal', {
+                              ordinal: t(`schedule.ordinal.${ordinal}`),
+                              weekday: t(`schedule.weekday.${weekday.toLowerCase()}`),
+                            }),
+                          },
                           { value: 'custom', label: t('schedule.presets.custom') },
                         ]}
                       />

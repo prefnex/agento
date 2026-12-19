@@ -81,7 +81,8 @@ export default class ScheduleController {
     await this.reminders.snoozeReminder(
       { userId: user.id, via: 'dashboard' },
       ctx.params.id,
-      payload.minutes ?? 60
+      payload.minutes ?? 60,
+      payload.occurrenceAt ?? null
     )
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()

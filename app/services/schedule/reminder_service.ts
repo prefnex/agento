@@ -544,9 +544,37 @@ export default class ReminderService {
    * recurring cadence resumes from the original schedule. On an
    * already-fired one-shot (`done`) the snooze re-arms it one
    * interval from now.
+   *
+   * R2 (P014 AC3, "from the message itself"): when the caller
+   * names the occurrence it presses snooze on — a delivered fire
+   * card carries its occurrence instant as a routing hint — and
+   * that instant is already behind the row's `next_fire_at`, the
+   * occurrence has been delivered, so the snooze re-fires
+   * `minutes` from NOW without touching the cadence anchor
+   * (`next_fire_at` unchanged; the re-fire consumes only
+   * `snoozed_until`). The hint is never trusted: the guard is
+   * re-derived from the row — a named instant strictly before
+   * `next_fire_at` can only be an occurrence the row has already
+   * advanced past (delivered), the cadence anchor being the
+   * first not-yet-delivered occurrence. Any other named (or
+   * absent) occurrence keeps the pending-defer semantics below.
    */
-  async snoozeReminder(actor: Actor, reminderId: string, minutes = 60): Promise<Reminder> {
+  async snoozeReminder(
+    actor: Actor,
+    reminderId: string,
+    minutes = 60,
+    occurrenceAt?: string | DateTime | null
+  ): Promise<Reminder> {
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > SNOOZE_MAX_MINUTES) {
+      throw new InvalidReminderRequestException('invalid_snooze')
+    }
+    const named =
+      occurrenceAt === undefined || occurrenceAt === null
+        ? null
+        : occurrenceAt instanceof DateTime
+          ? occurrenceAt
+          : DateTime.fromISO(occurrenceAt)
+    if (named && !named.isValid) {
       throw new InvalidReminderRequestException('invalid_snooze')
     }
     const now = this.now()
@@ -558,8 +586,17 @@ export default class ReminderService {
       if (reminder.status === 'cancelled') {
         throw new InvalidReminderRequestException('cancelled')
       }
+      const delivered =
+        reminder.status === 'active' &&
+        reminder.recurrence !== null &&
+        named !== null &&
+        reminder.nextFireAt !== null &&
+        named.toMillis() < reminder.nextFireAt.toMillis()
       let occurrence: DateTime
-      if (reminder.status === 'done') {
+      if (delivered) {
+        occurrence = now.plus({ minutes })
+        await this.reminders.update(reminder.id, { snoozedUntil: occurrence }, trx)
+      } else if (reminder.status === 'done') {
         occurrence = now.plus({ minutes })
         await this.reminders.update(
           reminder.id,
@@ -622,6 +659,62 @@ export default class ReminderService {
         // Superseded (edited/snoozed) or already advanced: stale job.
         return 'skipped'
       }
+      // R2 delivered-occurrence re-fire: a snooze taken on an
+      // already-delivered occurrence parks `snoozed_until` BEFORE
+      // the cadence anchor (`next_fire_at`). This job is that
+      // re-fire — clear only the snooze and deliver; the anchor
+      // and its already-queued job stay untouched. (A pending
+      // defer parks `snoozed_until` AFTER the anchor and takes
+      // the normal advance path below.) The conditional advance
+      // keyed on both instants keeps replays idempotent: once
+      // cleared, `effective` no longer matches this job.
+      const isRefire =
+        reminder.snoozedUntil !== null &&
+        reminder.nextFireAt !== null &&
+        reminder.snoozedUntil.toMillis() < reminder.nextFireAt.toMillis()
+      if (isRefire) {
+        const cleared = await this.reminders.advanceOccurrence(
+          reminder.id,
+          reminder.nextFireAt,
+          reminder.snoozedUntil,
+          { snoozedUntil: null },
+          trx
+        )
+        if (!cleared) {
+          return 'skipped'
+        }
+        snapshot = reminder
+        const actor: Actor = { userId: reminder.userId, via: 'job' }
+        const conversation = reminder.conversationId
+          ? await this.conversations.getConversationForUser(
+              reminder.userId,
+              reminder.conversationId,
+              trx
+            )
+          : await this.conversations.getOrProvisionMain(reminder.userId, trx)
+        await this.conversations.appendMessage(
+          actor,
+          {
+            conversationId: conversation.id,
+            role: 'system',
+            inputType: 'text',
+            content: reminder.body,
+            card: { type: 'reminder', id: reminder.id, occurrenceAt: expected.toISO() },
+          },
+          trx
+        )
+        await this.activity.append(
+          actor,
+          {
+            action: 'reminder.fired',
+            decisionSource: 'automatic',
+            result: 'success',
+            params: { reminderId: reminder.id, kind: reminder.kind, refire: true },
+          },
+          trx
+        )
+        return 'fired'
+      }
       missed = effective.toMillis() < now.toMillis() - 60_000
       const actor: Actor = { userId: reminder.userId, via: 'job' }
       let nextFireAt: DateTime | null = reminder.nextFireAt
@@ -670,7 +763,9 @@ export default class ReminderService {
           role: 'system',
           inputType: 'text',
           content: reminder.body,
-          card: { type: 'reminder', id: reminder.id },
+          // R2: the fire card carries its delivered instant as a
+          // snooze-routing hint (re-validated server-side).
+          card: { type: 'reminder', id: reminder.id, occurrenceAt: expected.toISO() },
         },
         trx
       )
@@ -721,7 +816,11 @@ export default class ReminderService {
           buttons: [
             {
               label: labels.t('schedule.card.snooze1h'),
-              callbackData: `reminder_snooze:${fired.id}`,
+              // Epoch SECONDS keep the payload within Telegram's
+              // 64-byte callback_data cap (15+36+1+10 = 62); the
+              // millis form would be 65. Legacy buttons without
+              // the suffix still parse (pending/next semantics).
+              callbackData: `reminder_snooze:${fired.id}:${Math.floor(expected.toMillis() / 1000)}`,
             },
             {
               label: labels.t('schedule.card.cancel'),
@@ -793,21 +892,29 @@ export default class ReminderService {
 
   /**
    * Telegram button presses on a fired reminder (K036 callbacks):
-   * `reminder_snooze:<id>` defers one hour, `reminder_cancel:<id>`
-   * cancels. Foreign ids answer "not available" (existence
-   * hiding, K040 precedent) and never act.
+   * `reminder_snooze:<id>[:<epoch>]` defers one hour — with the
+   * epoch suffix (seconds; millis accepted) it names the delivered
+   * occurrence and takes the R2 re-fire path, without it the
+   * legacy pending/next semantics apply — and
+   * `reminder_cancel:<id>` cancels. Foreign ids answer
+   * "not available" (existence hiding, K040 precedent) and never act.
    */
   async handleChannelCallback(input: {
     userId: string
     callbackData: string | undefined | null
   }): Promise<{ outcome: 'snoozed' | 'cancelled' | 'ignored'; text: string }> {
     const data = input.callbackData ?? ''
-    const snooze = data.match(/^reminder_snooze:([0-9a-f-]{36})$/i)
+    const snooze = data.match(/^reminder_snooze:([0-9a-f-]{36})(?::(\d{9,13}))?$/i)
     const cancel = data.match(/^reminder_cancel:([0-9a-f-]{36})$/i)
     const actor: Actor = { userId: input.userId, via: 'channel' }
     try {
       if (snooze) {
-        await this.snoozeReminder(actor, snooze[1], 60)
+        const rawEpoch = snooze[2] ? Number(snooze[2]) : null
+        const occurrenceAt =
+          rawEpoch === null
+            ? null
+            : DateTime.fromMillis(rawEpoch >= 100_000_000_000 ? rawEpoch : rawEpoch * 1000)
+        await this.snoozeReminder(actor, snooze[1], 60, occurrenceAt)
         return {
           outcome: 'snoozed',
           text: await this.localeText(input.userId, 'schedule.callback.snoozed'),
