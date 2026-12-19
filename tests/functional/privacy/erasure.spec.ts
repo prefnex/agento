@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -28,6 +28,8 @@ import MemoryService from '#services/memory/memory_service'
 import MemoryRecallService from '#services/memory/memory_recall_service'
 import ConversationService from '#services/conversations/conversation_service'
 import ErasureService from '#services/privacy/erasure_service'
+import VaultService from '#services/vault/vault_service'
+import VaultFile from '#models/vault_file'
 import DeviceService from '#services/account/device_service'
 import { ForgetTool } from '#agent/tools/forget_tool'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
@@ -696,24 +698,28 @@ test.group('Erasure service + dashboard (K046)', (group) => {
     assert.isNotNull(await Memory.find(foreignMemory.id), 'foreign data untouched')
   })
 
-  test('file scope: absent vault table is the typed unavailable state; stub table erases row + bytes via the seam', async ({
+  test('file scope (post-K049): missing file 404s; uploaded file erases row + bytes via the seam', async ({
     assert,
     cleanup,
   }) => {
     await setupEmbeddingModel(cleanup)
     const user = await createUser('k046-file@test.local')
     const erasures = await app.container.make(ErasureService)
-    const fileId = randomUUID()
 
+    // Post-K049 the vault table exists: a nonexistent file is a plain
+    // not-found (the typed vault_unavailable state only fires when the
+    // table itself is absent, pre-K049).
     resetVaultFilesTableProbe()
-    const absent = await erasures.preview(user.id, 'file', { fileId })
-    assert.equal(absent.unavailable, 'vault_unavailable', 'honest unavailable state pre-K049')
-    assert.lengthOf(absent.items, 0)
+    let notFound = false
+    try {
+      await erasures.preview(user.id, 'file', { fileId: randomUUID() })
+    } catch {
+      notFound = true
+    }
+    assert.isTrue(notFound, 'nonexistent vault file previews as not-found')
 
     const storageDir = join(tmpdir(), `k046-vault-${randomUUID()}`)
     mkdirSync(storageDir, { recursive: true })
-    const storageKey = 'file1.bin'
-    writeFileSync(join(storageDir, storageKey), 'encrypted-bytes')
     const previousDir = process.env.VAULT_STORAGE_DIR
     process.env.VAULT_STORAGE_DIR = storageDir
     cleanup(async () => {
@@ -725,42 +731,45 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       rmSync(storageDir, { recursive: true, force: true })
     })
 
-    await db.rawQuery(
-      `CREATE TABLE vault_files (
-         id uuid PRIMARY KEY,
-         user_id uuid NOT NULL,
-         user_key_id uuid,
-         storage_key text NOT NULL,
-         wrapped_file_key bytea NOT NULL,
-         backend_id text,
-         status text NOT NULL DEFAULT 'available',
-         deleted_at timestamptz,
-         created_at timestamptz NOT NULL DEFAULT now()
-       )`
+    const vault = await app.container.make(VaultService)
+    const data = Buffer.from('encrypted-bytes')
+    async function* fileChunks() {
+      yield data
+    }
+    const uploaded = await vault.upload(
+      { userId: user.id, via: 'dashboard' },
+      {
+        name: 'file1.bin',
+        mimeType: 'application/octet-stream',
+        declaredSizeBytes: data.length,
+        source: fileChunks(),
+        folderId: null,
+      }
     )
     resetVaultFilesTableProbe()
-    try {
-      await db.rawQuery(
-        `INSERT INTO vault_files (id, user_id, storage_key, wrapped_file_key)
-         VALUES (?, ?, ?, ?)`,
-        [fileId, user.id, storageKey, Buffer.alloc(56, 7)]
-      )
-      const present = await erasures.preview(user.id, 'file', { fileId })
-      assert.isNull(present.unavailable)
-      assert.deepEqual(present.items, [{ kind: 'file', id: fileId, label: storageKey }])
+    const present = await erasures.preview(user.id, 'file', { fileId: uploaded.id })
+    assert.isNull(present.unavailable)
+    assert.lengthOf(present.items, 1)
+    assert.equal(present.items[0].kind, 'file')
+    assert.equal(present.items[0].id, uploaded.id)
 
-      const result = await erasures.eraseImmediate({ userId: user.id, via: 'dashboard' }, 'file', {
-        fileId,
-      })
-      assert.isFalse(result.unavailable)
-      const rows = await db.rawQuery('SELECT id FROM vault_files WHERE id = ?', [fileId])
-      const remaining = Array.isArray(rows) ? rows : (rows as { rows: unknown[] }).rows
-      assert.lengthOf(remaining as unknown[], 0, 'vault row deleted in tx')
-      assert.isFalse(existsSync(join(storageDir, storageKey)), 'bytes deleted via seam after tx')
-    } finally {
-      await db.rawQuery('DROP TABLE IF EXISTS vault_files')
-      resetVaultFilesTableProbe()
+    const result = await erasures.eraseImmediate({ userId: user.id, via: 'dashboard' }, 'file', {
+      fileId: uploaded.id,
+    })
+    assert.isFalse(result.unavailable)
+    assert.isNull(await VaultFile.find(uploaded.id), 'vault row deleted in tx')
+    const remaining: string[] = []
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          walk(join(dir, entry.name))
+        } else {
+          remaining.push(entry.name)
+        }
+      }
     }
+    walk(storageDir)
+    assert.lengthOf(remaining, 0, 'bytes deleted via seam after tx')
   })
 
   test('chat tool: topic previews a card and waits; telegram yes erases, no cancels', async ({
