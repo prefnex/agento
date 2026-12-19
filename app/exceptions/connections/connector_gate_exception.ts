@@ -7,6 +7,7 @@ export type ConnectorGateCode =
   | 'ambiguous_connection'
   | 'account_mismatch'
   | 'connector_disabled'
+  | 'approval_required'
 
 export interface ConnectorCandidate {
   connectionId: string

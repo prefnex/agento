@@ -948,6 +948,93 @@ test.group('AssistantRunService (K039)', (group) => {
     assert.include(String(notice?.payload.text), 'approval')
   })
 
+  test('K064-R8 chat: classifier-lowered personal tool executes inline; attendee args park', async ({
+    assert,
+    cleanup,
+  }) => {
+    // Mirrors calendar_create_event's INT-31 contract: static
+    // sensitive=true, classifier lowers only with the explicit
+    // opt-in, computed from validated args.attendees.
+    const executions: Array<Record<string, unknown>> = []
+    const dynamicTool: AssistantTool = {
+      name: 'calendar_create_event',
+      description: 'Create a calendar event',
+      sensitive: true,
+      classifierMayLowerSensitivity: true,
+      classifySensitivity: async (_ctx, args) =>
+        Array.isArray(args.attendees) && args.attendees.length > 0,
+      execution: 'inline',
+      parametersSchema: {
+        type: 'object',
+        properties: {
+          summary: { type: 'string' },
+          attendees: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['summary'],
+      },
+      parametersValidator: vine.create({
+        summary: vine.string().minLength(1),
+        attendees: vine.array(vine.string()).optional(),
+      }),
+      async execute(_ctx, args) {
+        executions.push(args)
+        return { created: true }
+      },
+    }
+    const { gateway } = await setupRun(cleanup, [dynamicTool])
+    const { user, identity, conversationId } = await makeChannelUser()
+    const runService = await app.container.make(AssistantRunService)
+
+    // Personal (no attendees): executes inline in the turn.
+    gateway.legs.push({
+      chunks: [],
+      toolCalls: [
+        {
+          id: 'call-p1',
+          name: 'calendar_create_event',
+          args: { summary: 'Focus time' },
+        },
+      ],
+    })
+    gateway.legs.push({ chunks: ['Booked.'] })
+    const personal = await appendUser(user.id, conversationId, 'book focus time')
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: personal.id,
+        identity,
+      }),
+      'completed'
+    )
+    assert.lengthOf(executions, 1)
+
+    // Attendee invite: parks for approval, zero executions.
+    gateway.legs.push({
+      chunks: [],
+      toolCalls: [
+        {
+          id: 'call-a1',
+          name: 'calendar_create_event',
+          args: { summary: 'Sync', attendees: ['bob@example.test'] },
+        },
+      ],
+    })
+    const attendee = await appendUser(user.id, conversationId, 'book a sync with bob')
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: attendee.id,
+        identity,
+      }),
+      'parked'
+    )
+    assert.lengthOf(executions, 1, 'attendee call must not execute before approval')
+    const tasks = await Task.query().where('conversation_id', conversationId).orderBy('created_at')
+    assert.equal(tasks[tasks.length - 1].status, 'waiting_approval')
+  })
+
   test('AC4: an unclassified tool is treated as sensitive and parks the turn', async ({
     assert,
     cleanup,

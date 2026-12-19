@@ -31,6 +31,14 @@ export interface AssistantToolContext {
    * never a silent switch.
    */
   gatedConnectionId?: string
+  /**
+   * K064-R5: true when this execution carries an approved approval
+   * (runner approved path / turn-loop approved step). Tools whose
+   * classification could change between approval and execution
+   * (TOCTOU re-checks) must never use this to bypass the approval —
+   * it only ever confirms the approval already happened.
+   */
+  approved?: boolean
 }
 
 export interface AssistantTool {
@@ -82,15 +90,25 @@ export interface AssistantTool {
    * K064 (INT-31): deterministic per-call sensitivity classifier
    * owned by the tool module — computed from VALIDATED args (and,
    * for updates, the existing resource), never from the model's
-   * claim. When present it overrides the static `sensitive` field
-   * at every classification site (planner step creation, runner,
-   * chat turn loop) via `resolveToolSensitive`; any classifier
-   * failure fails safe to sensitive=true.
+   * claim. Classification sites (planner step creation, runner,
+   * chat turn loop) run the tool's `parametersValidator` FIRST
+   * (K063-R3/K064-R3 validate-then-classify; malformed args follow
+   * the existing invalid-args path and never park); any classifier
+   * failure fails safe to sensitive=true. Lowering below the static
+   * classification additionally requires `classifierMayLowerSensitivity`.
    */
   classifySensitivity?: (
     ctx: AssistantToolContext,
     args: Record<string, unknown>
   ) => Promise<boolean>
+  /**
+   * K064-R4: explicit opt-in for a classifier to LOWER sensitivity
+   * below the static `sensitive` classification (e.g. INT-31
+   * personal calendar events). Without this, a classifier may only
+   * RAISE sensitivity (static || classifier). Only tools whose
+   * module owns a deterministic rule may set this.
+   */
+  classifierMayLowerSensitivity?: boolean
   /**
    * Runs the tool with already-validated arguments. The return value is
    * fed back to the model as a JSON tool result, so it must be
@@ -119,7 +137,13 @@ export async function resolveToolSensitive(
   }
   if (tool.classifySensitivity) {
     try {
-      return await tool.classifySensitivity(ctx, args)
+      const classified = await tool.classifySensitivity(ctx, args)
+      // K064-R4: lowering below the static classification requires
+      // the tool's explicit opt-in; otherwise classifiers only raise.
+      if (!classified && tool.sensitive !== false && !tool.classifierMayLowerSensitivity) {
+        return true
+      }
+      return classified
     } catch {
       return true
     }

@@ -142,12 +142,20 @@ function displayFromArgs(args: Record<string, unknown>) {
     return null
   }
   const amount = args.amountMinor ?? args.amount
+  // K064-R9: calendar approvals show what/when/who — summary, start
+  // time and attendee emails.
+  const attendees = Array.isArray(args.attendees)
+    ? args.attendees.filter((value): value is string => typeof value === 'string')
+    : []
+  const summary = text('summary')
+  const start = text('start')
   return {
     where: text('account', 'targetAccount', 'target_account'),
     to: text('to', 'recipient', 'counterparty'),
     amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
     currency: text('currency'),
     reversible: args.reversible === true,
+    ...(summary || start || attendees.length > 0 ? { summary, start, attendees } : {}),
   }
 }
 
@@ -741,19 +749,37 @@ export default class TaskRunnerService {
     // the stored step flag is a planner hint and never downgrades it.
     const stepTool =
       step.kind === 'tool' && step.toolName ? this.registry.get(step.toolName) : undefined
-    const classifierSensitive = stepTool?.classifySensitivity
-      ? await resolveToolSensitive(
-          stepTool,
-          {
-            userId: task.userId,
-            conversationId: task.conversationId,
-            taskId: task.id,
-            signal: new AbortController().signal,
-            gatedConnectionId: step.connectionId ?? undefined,
-          },
+    // K064-R3 validate-then-classify: malformed args follow the
+    // invalid-args path (step failed), never an approval park.
+    let classifierArgs: Record<string, unknown> | null = null
+    if (stepTool?.classifySensitivity) {
+      try {
+        const validated = await stepTool.parametersValidator.validate(
           isPlainRecord(step.input) ? step.input : {}
         )
-      : undefined
+        classifierArgs = isPlainRecord(validated) ? validated : { value: validated }
+      } catch {
+        await this.conversations.updateStep(task.userId, step.id, {
+          status: 'failed',
+          error: 'invalid_tool_arguments',
+        })
+        return 'failed'
+      }
+    }
+    const classifierSensitive =
+      stepTool?.classifySensitivity && classifierArgs
+        ? await resolveToolSensitive(
+            stepTool,
+            {
+              userId: task.userId,
+              conversationId: task.conversationId,
+              taskId: task.id,
+              signal: new AbortController().signal,
+              gatedConnectionId: step.connectionId ?? undefined,
+            },
+            classifierArgs
+          )
+        : undefined
     const sensitive =
       step.kind === 'approval' ||
       (classifierSensitive !== undefined
@@ -1056,7 +1082,8 @@ export default class TaskRunnerService {
         task,
         validated,
         limits.toolTimeoutMs,
-        gatedConnectionId
+        gatedConnectionId,
+        approvalId !== undefined
       )
       const output = toJsonValue(raw)
       await this.conversations.updateStep(userId, step.id, {
@@ -1227,7 +1254,8 @@ export default class TaskRunnerService {
     task: Task,
     args: Record<string, unknown>,
     timeoutMs: number,
-    gatedConnectionId?: string
+    gatedConnectionId?: string,
+    approved?: boolean
   ): Promise<unknown> {
     const controller = new AbortController()
     const { promise: timeoutPromise, reject: rejectTimeout } = Promise.withResolvers<never>()
@@ -1244,6 +1272,7 @@ export default class TaskRunnerService {
             taskId: task.id,
             signal: controller.signal,
             gatedConnectionId,
+            approved,
           },
           args
         ),

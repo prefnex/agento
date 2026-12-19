@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
@@ -39,6 +40,7 @@ import ConnectionService, {
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import ConnectorToolGate from '#services/connections/connector_tool_gate'
 import TaskRunnerService from '#services/tasks/task_runner_service'
+import TaskPlanningService from '#services/tasks/task_planning_service'
 import {
   CalendarCreateEventTool,
   CalendarDeleteEventTool,
@@ -112,6 +114,7 @@ interface RecordedCall {
 
 class FakeCalendarClient extends CalendarClient {
   calls: RecordedCall[] = []
+  failGetEvent = false
   calendars: CalendarInfo[] = CANNED_CALENDARS
   eventsById: Map<string, CalendarEventInfo> = new Map([
     ['evt-personal', cannedEvent({ id: 'evt-personal', summary: 'Focus time', attendees: [] })],
@@ -152,6 +155,9 @@ class FakeCalendarClient extends CalendarClient {
       calendarId: input.calendarId,
       eventId: input.eventId,
     })
+    if (this.failGetEvent) {
+      throw new Error('provider unavailable')
+    }
     return this.eventsById.get(input.eventId) ?? cannedEvent({ id: input.eventId })
   }
 
@@ -166,11 +172,13 @@ class FakeCalendarClient extends CalendarClient {
       allDay?: boolean
       attendees?: string[]
     }
+    sendUpdates?: string
   }) {
     this.record('insertEvent', input.auth.accessToken, {
       calendarId: input.calendarId,
       summary: input.event.summary,
       attendees: input.event.attendees ?? [],
+      sendUpdates: input.sendUpdates,
     })
     return cannedEvent({
       id: 'evt-new',
@@ -188,11 +196,13 @@ class FakeCalendarClient extends CalendarClient {
     calendarId: string
     eventId: string
     patch: Record<string, unknown>
+    sendUpdates?: string
   }) {
     this.record('patchEvent', input.auth.accessToken, {
       calendarId: input.calendarId,
       eventId: input.eventId,
       patch: input.patch,
+      sendUpdates: input.sendUpdates,
     })
     const existing = this.eventsById.get(input.eventId) ?? cannedEvent({ id: input.eventId })
     return {
@@ -203,10 +213,16 @@ class FakeCalendarClient extends CalendarClient {
     }
   }
 
-  async deleteEvent(input: { auth: { accessToken: string }; calendarId: string; eventId: string }) {
+  async deleteEvent(input: {
+    auth: { accessToken: string }
+    calendarId: string
+    eventId: string
+    sendUpdates?: string
+  }) {
     this.record('deleteEvent', input.auth.accessToken, {
       calendarId: input.calendarId,
       eventId: input.eventId,
+      sendUpdates: input.sendUpdates,
     })
   }
 }
@@ -718,6 +734,397 @@ test.group('Google Calendar connector (K064)', (group) => {
     assert.equal(rows[0].params.calendarId, 'primary')
     assert.equal(rows[0].params.eventId, 'evt-new')
     assert.notInclude(JSON.stringify(rows[0].params), 'Secret planning title')
+  })
+
+  test('K064-R1: floating datetimes rejected at validator; cross-field shape mismatches typed with zero API calls', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k064-timeshape@test.local')
+    await configureCalendar(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const create = new CalendarCreateEventTool(harness.resolveDeps)
+    await assert.rejects(() =>
+      create.parametersValidator.validate({
+        summary: 'X',
+        start: '2026-12-21T09:00:00',
+        end: '2026-12-21T10:00:00Z',
+      })
+    )
+    await assert.rejects(() =>
+      create.parametersValidator.validate({
+        summary: 'X',
+        start: '2026-12-21 09:00:00Z',
+        end: '2026-12-21T10:00:00Z',
+      })
+    )
+
+    const expectShape = async (fn: () => Promise<unknown>) => {
+      let caught: unknown = null
+      try {
+        await fn()
+      } catch (error) {
+        caught = error
+      }
+      assert.instanceOf(caught, InvalidConnectionRequestException)
+      assert.equal((caught as InvalidConnectionRequestException).reason, 'invalid_time_shape')
+    }
+
+    // Timed event with date-only start → cross-field mismatch.
+    await expectShape(() =>
+      create.execute(ctxFor(user), {
+        summary: 'X',
+        start: '2026-12-21',
+        end: '2026-12-21T10:00:00Z',
+        connectionId: connection.id,
+      })
+    )
+    assert.lengthOf(harness.calendar.callsFor('insertEvent'), 0)
+
+    // Partial patch: start without end → mismatch.
+    const update = new CalendarUpdateEventTool(harness.resolveDeps)
+    await expectShape(() =>
+      update.execute(ctxFor(user), {
+        eventId: 'evt-personal',
+        start: '2026-12-22T09:00:00Z',
+        connectionId: connection.id,
+      })
+    )
+    // Timed → allDay single-field conversion → mismatch.
+    await expectShape(() =>
+      update.execute(ctxFor(user), {
+        eventId: 'evt-personal',
+        allDay: true,
+        start: '2026-12-25',
+        connectionId: connection.id,
+      })
+    )
+    assert.lengthOf(harness.calendar.callsFor('patchEvent'), 0)
+  })
+
+  test('K064-R2 planner: personal create/move queued; attendee create and shared move waiting_input', async ({
+    assert,
+    cleanup,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k064-planner@test.local')
+    await configureCalendar(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const registry = new AssistantToolRegistry()
+    registry.register(new CalendarCreateEventTool(async () => harness.resolveDeps()))
+    registry.register(new CalendarUpdateEventTool(async () => harness.resolveDeps()))
+    app.container.swap(AssistantToolRegistry, () => registry)
+    cleanup(() => app.container.restore(AssistantToolRegistry))
+
+    const planning = await app.container.make(TaskPlanningService)
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    const plan = (steps: Array<Record<string, unknown>>) =>
+      planning.planTask(actorFor(user), {
+        title: 'Plan',
+        conversationId: conversation.id,
+        steps: steps as never,
+      })
+
+    const personal = await plan([
+      {
+        kind: 'tool',
+        toolName: 'calendar_create_event',
+        title: 'Book focus',
+        input: {
+          summary: 'Focus',
+          start: '2026-12-21T09:00:00Z',
+          end: '2026-12-21T10:00:00Z',
+          connectionId: connection.id,
+        },
+      },
+    ])
+    assert.equal(personal.status, 'queued', 'planned personal create queues without review')
+
+    const attendee = await plan([
+      {
+        kind: 'tool',
+        toolName: 'calendar_create_event',
+        title: 'Book sync',
+        input: {
+          summary: 'Sync',
+          start: '2026-12-21T09:00:00Z',
+          end: '2026-12-21T10:00:00Z',
+          attendees: ['bob@example.com'],
+          connectionId: connection.id,
+        },
+      },
+    ])
+    assert.equal(attendee.status, 'waiting_input', 'planned attendee create needs review')
+
+    const sharedMove = await plan([
+      {
+        kind: 'tool',
+        toolName: 'calendar_update_event',
+        title: 'Move sync',
+        input: {
+          eventId: 'evt-shared',
+          start: '2026-12-22T09:00:00Z',
+          end: '2026-12-22T10:00:00Z',
+          connectionId: connection.id,
+        },
+      },
+    ])
+    assert.equal(sharedMove.status, 'waiting_input', 'planned shared-event move needs review')
+
+    const personalMove = await plan([
+      {
+        kind: 'tool',
+        toolName: 'calendar_update_event',
+        title: 'Move focus',
+        input: {
+          eventId: 'evt-personal',
+          start: '2026-12-22T09:00:00Z',
+          end: '2026-12-22T10:00:00Z',
+          connectionId: connection.id,
+        },
+      },
+    ])
+    assert.equal(personalMove.status, 'queued', 'planned personal move queues')
+  })
+
+  test('K064-R4: lowering requires opt-in; registry scan pins classifiers to the two calendar tools', async ({
+    assert,
+  }) => {
+    const base = {
+      name: 'probe_tool',
+      description: 'probe',
+      sensitive: true,
+      execution: 'inline' as const,
+      parametersSchema: { type: 'object', properties: {} },
+      parametersValidator: vine.create({}),
+      classifySensitivity: async () => false,
+      async execute() {
+        return {}
+      },
+    }
+    const ctx = ctxFor(await createUser('k064-lowering@test.local'))
+    assert.isTrue(
+      await resolveToolSensitive(base, ctx, {}),
+      'without opt-in a classifier may only raise'
+    )
+    assert.isFalse(
+      await resolveToolSensitive({ ...base, classifierMayLowerSensitivity: true }, ctx, {}),
+      'opt-in permits lowering'
+    )
+
+    const registry = await app.container.make(AssistantToolRegistry)
+    const withClassifier = registry.list().filter((tool) => tool.classifySensitivity)
+    assert.deepEqual(withClassifier.map((tool) => tool.name).sort(), [
+      'calendar_create_event',
+      'calendar_update_event',
+    ])
+    for (const tool of withClassifier) {
+      assert.isTrue(tool.classifierMayLowerSensitivity === true, `${tool.name} must opt in`)
+    }
+  })
+
+  test('K064-R5/R8: TOCTOU attendee appearance refuses unapproved; classifier fetch-failure and []-clearing stay sensitive', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k064-toctou@test.local')
+    await configureCalendar(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+    const ctx = ctxFor(user, connection.id)
+    const update = new CalendarUpdateEventTool(harness.resolveDeps)
+
+    // Classifier sees a personal event → non-sensitive.
+    assert.isFalse(
+      await resolveToolSensitive(update, ctx, {
+        eventId: 'evt-personal',
+        start: '2026-12-22T09:00:00Z',
+        end: '2026-12-22T10:00:00Z',
+        connectionId: connection.id,
+      })
+    )
+    // An attendee appears between classify and execute.
+    const personal = harness.calendar.eventsById.get('evt-personal')!
+    harness.calendar.eventsById.set('evt-personal', {
+      ...personal,
+      attendees: ['bob@example.com'],
+    })
+    await expectGate(
+      () =>
+        update.execute(ctx, {
+          eventId: 'evt-personal',
+          start: '2026-12-22T09:00:00Z',
+          end: '2026-12-22T10:00:00Z',
+          connectionId: connection.id,
+        }),
+      'approval_required'
+    )
+    assert.lengthOf(harness.calendar.callsFor('patchEvent'), 0, 'never patches unapproved')
+
+    // The same execution carrying an approval proceeds (never downgraded).
+    const approved = (await update.execute(
+      { ...ctx, approved: true },
+      {
+        eventId: 'evt-personal',
+        start: '2026-12-22T09:00:00Z',
+        end: '2026-12-22T10:00:00Z',
+        connectionId: connection.id,
+      }
+    )) as unknown as { outcome: string }
+    assert.equal(approved.outcome, 'updated')
+    assert.lengthOf(harness.calendar.callsFor('patchEvent'), 1)
+
+    // Fetch failure at classify time → sensitive (fail-safe).
+    harness.calendar.eventsById.set('evt-personal', personal)
+    harness.calendar.failGetEvent = true
+    assert.isTrue(
+      await resolveToolSensitive(update, ctx, {
+        eventId: 'evt-personal',
+        start: '2026-12-22T09:00:00Z',
+        end: '2026-12-22T10:00:00Z',
+        connectionId: connection.id,
+      })
+    )
+    harness.calendar.failGetEvent = false
+
+    // attendees: [] removal on a shared event → sensitive (existing wins).
+    assert.isTrue(
+      await resolveToolSensitive(update, ctx, {
+        eventId: 'evt-shared',
+        attendees: [],
+        connectionId: connection.id,
+      })
+    )
+  })
+
+  test('K064-R7/R8 runner: shared update and delete park for approval, then execute with externalOnly', async ({
+    assert,
+    cleanup,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k064-park@test.local')
+    await configureCalendar(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    async function makeStep(toolName: string, input: Record<string, unknown>) {
+      const taskRow = await Task.create({
+        userId: user.id,
+        conversationId: conversation.id,
+        title: 'Calendar step',
+        status: 'queued',
+        pausedReason: null,
+        plan: { source: 'planner', steps: [{ index: 0, kind: 'tool' }] },
+        unitsSpent: '0',
+        startedAt: null,
+        finishedAt: null,
+      })
+      await TaskStep.create({
+        userId: user.id,
+        taskId: taskRow.id,
+        seq: 1,
+        kind: 'tool',
+        toolName,
+        sensitive: true,
+        connectionId: connection.id,
+        input,
+        output: null,
+        status: 'pending',
+        idempotencyKey: null,
+        attempt: 1,
+        error: null,
+        dependsOn: [],
+      })
+      return taskRow
+    }
+
+    const registry = new AssistantToolRegistry()
+    registry.register(new CalendarUpdateEventTool(async () => harness.resolveDeps()))
+    registry.register(new CalendarDeleteEventTool(async () => harness.resolveDeps()))
+    app.container.swap(AssistantToolRegistry, () => registry)
+    cleanup(() => app.container.restore(AssistantToolRegistry))
+    const runner = await app.container.make(TaskRunnerService)
+    const approvals = await app.container.make(ApprovalService)
+
+    const updateTask = await makeStep('calendar_update_event', {
+      eventId: 'evt-shared',
+      start: '2026-12-22T09:00:00Z',
+      end: '2026-12-22T10:00:00Z',
+    })
+    await runner.dispatchTask(updateTask.id)
+    const waitingUpdate = await Task.findOrFail(updateTask.id)
+    assert.equal(waitingUpdate.status, 'waiting_approval')
+    assert.lengthOf(harness.calendar.callsFor('patchEvent'), 0)
+    const pendingUpdate = await Approval.query()
+      .where('taskId', updateTask.id)
+      .where('status', 'pending')
+    assert.lengthOf(pendingUpdate, 1)
+    await approvals.decide(actorFor(user), pendingUpdate[0].id, 'approve', { via: 'dashboard' })
+    assert.equal(await runner.dispatchTask(updateTask.id), 'completed')
+    assert.lengthOf(harness.calendar.callsFor('patchEvent'), 1)
+    assert.equal(harness.calendar.callsFor('patchEvent')[0].args.sendUpdates, 'externalOnly')
+
+    const deleteTask = await makeStep('calendar_delete_event', { eventId: 'evt-shared' })
+    await runner.dispatchTask(deleteTask.id)
+    const waitingDelete = await Task.findOrFail(deleteTask.id)
+    assert.equal(waitingDelete.status, 'waiting_approval')
+    assert.lengthOf(harness.calendar.callsFor('deleteEvent'), 0)
+    const pendingDelete = await Approval.query()
+      .where('taskId', deleteTask.id)
+      .where('status', 'pending')
+    assert.lengthOf(pendingDelete, 1)
+    await approvals.decide(actorFor(user), pendingDelete[0].id, 'approve', { via: 'dashboard' })
+    assert.equal(await runner.dispatchTask(deleteTask.id), 'completed')
+    assert.lengthOf(harness.calendar.callsFor('deleteEvent'), 1)
+    assert.equal(harness.calendar.callsFor('deleteEvent')[0].args.sendUpdates, 'externalOnly')
+  })
+
+  test('K064-R7: personal insert/patch/delete omit sendUpdates; attendee insert sends externalOnly', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k064-sendupdates@test.local')
+    await configureCalendar(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const create = new CalendarCreateEventTool(harness.resolveDeps)
+    await create.execute(ctxFor(user), {
+      summary: 'Solo',
+      start: '2026-12-21T09:00:00Z',
+      end: '2026-12-21T10:00:00Z',
+      connectionId: connection.id,
+    })
+    assert.isUndefined(harness.calendar.callsFor('insertEvent')[0].args.sendUpdates)
+
+    await create.execute(
+      { ...ctxFor(user), approved: true },
+      {
+        summary: 'With Bob',
+        start: '2026-12-21T09:00:00Z',
+        end: '2026-12-21T10:00:00Z',
+        attendees: ['bob@example.com'],
+        connectionId: connection.id,
+      }
+    )
+    assert.equal(harness.calendar.callsFor('insertEvent')[1].args.sendUpdates, 'externalOnly')
+
+    const del = new CalendarDeleteEventTool(harness.resolveDeps)
+    await del.execute(
+      { ...ctxFor(user), approved: true },
+      {
+        eventId: 'evt-personal',
+        connectionId: connection.id,
+      }
+    )
+    assert.isUndefined(harness.calendar.callsFor('deleteEvent')[0].args.sendUpdates)
   })
 
   test('definition: calendar scopes URI-form (calendar.events, never full calendar scope)', async ({

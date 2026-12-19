@@ -278,8 +278,54 @@ const calendarSchema = {
   calendarRef: { type: 'string' },
 }
 
-const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/
-const timeValue = vine.string().trim().minLength(8).maxLength(100).regex(ISO_TIME_RE)
+/**
+ * K064-R1: field shapes the client can actually send — offset-
+ * bearing date-times or date-only values (never floating or
+ * space-separated). Cross-field consistency (allDay ↔ kinds,
+ * start/end pairing) is enforced in execute against the effective
+ * shape, typed `invalid_time_shape`, before any API call.
+ */
+const OFFSET_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
+const timeValue = vine
+  .string()
+  .trim()
+  .minLength(8)
+  .maxLength(100)
+  .regex(
+    /^(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$|\d{4}-\d{2}-\d{2})$/
+  )
+
+function timeKind(value: string): 'date' | 'datetime' | 'invalid' {
+  if (DATE_ONLY_RE.test(value)) {
+    return 'date'
+  }
+  if (OFFSET_DATETIME_RE.test(value)) {
+    return 'datetime'
+  }
+  return 'invalid'
+}
+
+function assertTimePairConsistent(input: { start?: string; end?: string; allDay: boolean }): void {
+  for (const [field, value] of [
+    ['start', input.start],
+    ['end', input.end],
+  ] as const) {
+    if (value === undefined) {
+      continue
+    }
+    const expected = input.allDay ? 'date' : 'datetime'
+    if (timeKind(value) !== expected) {
+      throw new InvalidConnectionRequestException('invalid_time_shape')
+    }
+    void field
+  }
+}
+
+/** CN-07 trim for mutation results (K064-R6), same bound as list. */
+function trimmedEvent<T extends { description: string | null }>(event: T): T {
+  return { ...event, description: event.description?.slice(0, 500) ?? null }
+}
 const attendeesValue = vine
   .array(
     vine
@@ -310,7 +356,7 @@ export class CalendarListCalendarsTool extends CalendarTool {
     return this.run(ctx, args, async (calendar, auth) => {
       const calendars = await calendar.listCalendars(auth)
       return {
-        value: { outcome: 'listed', calendars },
+        value: { outcome: 'listed', framing: CALENDAR_EXTERNAL_DATA_FRAMING, calendars },
         calendarId: calendars.find((entry) => entry.primary)?.id,
       }
     })
@@ -356,10 +402,7 @@ export class CalendarListEventsTool extends CalendarTool {
           outcome: 'listed',
           framing: CALENDAR_EXTERNAL_DATA_FRAMING,
           calendarId,
-          events: events.map((event) => ({
-            ...event,
-            description: event.description?.slice(0, 500) ?? null,
-          })),
+          events: events.map((event) => trimmedEvent(event)),
         },
         calendarId,
       }
@@ -374,6 +417,7 @@ export class CalendarListEventsTool extends CalendarTool {
  * deterministically from the validated args, never the model.
  */
 export class CalendarCreateEventTool extends CalendarTool {
+  classifierMayLowerSensitivity = true
   name = 'calendar_create_event'
   description =
     'Create a calendar event. With no attendees it is personal and needs no approval; with attendees it requires approval (sensitive).'
@@ -416,6 +460,8 @@ export class CalendarCreateEventTool extends CalendarTool {
     return this.run(ctx, args, async (calendar, auth) => {
       const calendarId = await resolveCalendarId(calendar, auth, args)
       const attendees = (args.attendees as string[] | undefined) ?? []
+      const allDay = (args.allDay as boolean | undefined) ?? false
+      assertTimePairConsistent({ start: String(args.start), end: String(args.end), allDay })
       const event = await calendar.insertEvent({
         auth,
         calendarId,
@@ -424,16 +470,19 @@ export class CalendarCreateEventTool extends CalendarTool {
           description: (args.description as string | undefined) ?? null,
           start: String(args.start),
           end: String(args.end),
-          allDay: (args.allDay as boolean | undefined) ?? false,
+          allDay,
           attendees,
         },
+        // K064-R7: attendee-involving inserts notify external guests only.
+        sendUpdates: attendees.length > 0 ? 'externalOnly' : undefined,
       })
       return {
         value: {
           outcome: 'created',
+          framing: CALENDAR_EXTERNAL_DATA_FRAMING,
           personal: attendees.length === 0,
           calendarId,
-          event,
+          event: trimmedEvent(event),
         },
         calendarId,
         eventId: event.id,
@@ -450,6 +499,7 @@ export class CalendarCreateEventTool extends CalendarTool {
  * fetches the current event; any failure fails safe to sensitive.
  */
 export class CalendarUpdateEventTool extends CalendarTool {
+  classifierMayLowerSensitivity = true
   name = 'calendar_update_event'
   description =
     'Patch an existing calendar event (time, all-day, title, description, attendees). Personal no-attendee updates need no approval; anything involving attendees requires approval.'
@@ -517,21 +567,59 @@ export class CalendarUpdateEventTool extends CalendarTool {
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (calendar, auth) => {
       const calendarId = await resolveCalendarId(calendar, auth, args)
+      const eventId = String(args.eventId)
+      // K064-R5 TOCTOU: re-fetch + re-classify immediately before
+      // patching. Attendees that appeared (or are being added)
+      // after classification refuse typed unless this execution
+      // already carries an approval — never patch unapproved.
+      const existing = await calendar.getEvent({ auth, calendarId, eventId })
+      const patchAttendees = args.attendees as string[] | undefined
+      const resultingAttendees = patchAttendees ?? existing.attendees
+      if (resultingAttendees.length > 0 && !ctx.approved) {
+        throw new ConnectorGateException({
+          code: 'approval_required',
+          permission: this.connectionPermission,
+          message: 'This event involves attendees, so the update needs approval before it runs.',
+        })
+      }
+      // K064-R1 partial patch: start/end come as a consistent pair
+      // (or neither) matching the EFFECTIVE all-day shape.
+      const start = args.start as string | undefined
+      const end = args.end as string | undefined
+      if ((start === undefined) !== (end === undefined)) {
+        throw new InvalidConnectionRequestException('invalid_time_shape')
+      }
+      const effectiveAllDay = (args.allDay as boolean | undefined) ?? existing.allDay
+      if (args.allDay !== undefined && start === undefined) {
+        throw new InvalidConnectionRequestException('invalid_time_shape')
+      }
+      if (start !== undefined && end !== undefined) {
+        assertTimePairConsistent({ start, end, allDay: effectiveAllDay })
+      }
+      const patch = {
+        summary: args.summary as string | undefined,
+        description: args.description as string | undefined,
+        start,
+        end,
+        allDay: args.allDay as boolean | undefined,
+        attendees: patchAttendees,
+      }
       const event = await calendar.patchEvent({
         auth,
         calendarId,
-        eventId: String(args.eventId),
-        patch: {
-          summary: args.summary as string | undefined,
-          description: args.description as string | undefined,
-          start: args.start as string | undefined,
-          end: args.end as string | undefined,
-          allDay: args.allDay as boolean | undefined,
-          attendees: args.attendees as string[] | undefined,
-        },
+        eventId,
+        patch,
+        // K064-R7: resulting attendees involved → externalOnly updates.
+        sendUpdates: resultingAttendees.length > 0 ? 'externalOnly' : undefined,
       })
       return {
-        value: { outcome: 'updated', personal: event.attendees.length === 0, calendarId, event },
+        value: {
+          outcome: 'updated',
+          framing: CALENDAR_EXTERNAL_DATA_FRAMING,
+          personal: event.attendees.length === 0,
+          calendarId,
+          event: trimmedEvent(event),
+        },
         calendarId,
         eventId: event.id,
       }
@@ -565,10 +653,17 @@ export class CalendarDeleteEventTool extends CalendarTool {
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (calendar, auth) => {
       const calendarId = await resolveCalendarId(calendar, auth, args)
+      const existing = await calendar.getEvent({
+        auth,
+        calendarId,
+        eventId: String(args.eventId),
+      })
       await calendar.deleteEvent({
         auth,
         calendarId,
         eventId: String(args.eventId),
+        // K064-R7: deleting a shared event notifies external guests only.
+        sendUpdates: existing.attendees.length > 0 ? 'externalOnly' : undefined,
       })
       return {
         value: { outcome: 'deleted', eventId: String(args.eventId), calendarId },

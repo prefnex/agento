@@ -67,6 +67,8 @@ export abstract class CalendarClient {
     auth: { accessToken: string }
     calendarId: string
     event: CalendarEventInput
+    /** K064-R7: 'externalOnly' when attendees are involved; omitted for personal events. */
+    sendUpdates?: string
   }): Promise<CalendarEventInfo>
 
   abstract patchEvent(input: {
@@ -74,11 +76,15 @@ export abstract class CalendarClient {
     calendarId: string
     eventId: string
     patch: CalendarEventPatch
+    /** K064-R7: 'externalOnly' when the resulting event has attendees. */
+    sendUpdates?: string
   }): Promise<CalendarEventInfo>
 
   abstract deleteEvent(input: {
     auth: { accessToken: string }
     calendarId: string
     eventId: string
+    /** K064-R7: 'externalOnly' when the deleted event had attendees. */
+    sendUpdates?: string
   }): Promise<void>
 }

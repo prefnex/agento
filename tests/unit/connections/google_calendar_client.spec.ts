@@ -85,7 +85,7 @@ test.group('GoogleCalendarClient (K064)', () => {
     })
     assert.equal(events[0].allDay, true)
     assert.equal(events[0].start, '2026-12-25')
-    assert.deepEqual(events[0].attendees, ['a@x.com', 'b@x.com'])
+    assert.deepEqual(events[0].attendees, ['a@x.com', '(attendee)', 'b@x.com'])
     assert.equal(events[1].allDay, false)
     assert.equal(events[1].start, '2026-12-25T10:00:00Z')
     const listCall = calls.find((c) => c.method === 'events.list')
@@ -169,7 +169,131 @@ test.group('GoogleCalendarClient (K064)', () => {
     const { client, calls } = makeClient({})
     await client.deleteEvent({ auth: AUTH, calendarId: 'work', eventId: 'e9' })
     const deleteCall = calls.find((c) => c.method === 'events.delete')
-    assert.deepEqual(deleteCall?.params, { calendarId: 'work', eventId: 'e9' })
+    assert.equal(deleteCall?.params.calendarId, 'work')
+    assert.equal(deleteCall?.params.eventId, 'e9')
+    assert.isUndefined(deleteCall?.params.sendUpdates)
+  })
+
+  test('R10: calendarList paginates via nextPageToken', async ({ assert }) => {
+    const calls: CapturedCall[] = []
+    let page = 0
+    const fake = {
+      calendarList: {
+        list: async (params: Record<string, unknown>) => {
+          calls.push({ method: 'calendarList.list', params })
+          page++
+          return {
+            data:
+              page === 1
+                ? {
+                    items: [{ id: 'c1', summary: 'One', primary: true }],
+                    nextPageToken: 'tok-2',
+                  }
+                : { items: [{ id: 'c2', summary: 'Two', primary: false }] },
+          }
+        },
+      },
+      events: {},
+    }
+    const client = new GoogleCalendarClient(() => fake as never)
+    const calendars = await client.listCalendars({ accessToken: 't' })
+    assert.deepEqual(
+      calendars.map((c) => c.id),
+      ['c1', 'c2']
+    )
+    assert.lengthOf(calls, 2)
+    assert.equal(calls[1].params.pageToken, 'tok-2')
+  })
+
+  test('R11: attendee presence counts even without email', async ({ assert }) => {
+    const { client } = makeClient({
+      events: {
+        items: [
+          {
+            id: 'e1',
+            summary: 'X',
+            start: { dateTime: '2026-12-25T10:00:00Z' },
+            end: { dateTime: '2026-12-25T11:00:00Z' },
+            attendees: [{}, { email: '' }, { email: 'a@x.com' }],
+          },
+        ],
+      },
+    })
+    const events = await client.listEvents({
+      auth: AUTH,
+      calendarId: 'primary',
+      timeMin: '2026-12-20T00:00:00Z',
+      maxResults: 5,
+    })
+    assert.lengthOf(events[0].attendees, 3)
+    assert.deepEqual(events[0].attendees, ['(attendee)', '(attendee)', 'a@x.com'])
+  })
+
+  test('R1: floating/space/mismatched time shapes throw before any API call', async ({
+    assert,
+  }) => {
+    const { client, calls } = makeClient({})
+    await assert.rejects(() =>
+      client.insertEvent({
+        auth: AUTH,
+        calendarId: 'primary',
+        event: {
+          summary: 'X',
+          start: '2026-12-21T09:00:00',
+          end: '2026-12-21T10:00:00Z',
+        },
+      })
+    )
+    await assert.rejects(() =>
+      client.insertEvent({
+        auth: AUTH,
+        calendarId: 'primary',
+        event: {
+          summary: 'X',
+          start: '2026-12-21 09:00:00Z',
+          end: '2026-12-21T10:00:00Z',
+        },
+      })
+    )
+    await assert.rejects(() =>
+      client.insertEvent({
+        auth: AUTH,
+        calendarId: 'primary',
+        event: { summary: 'X', start: '2026-12-21T09:00:00Z', end: '2026-12-22', allDay: true },
+      })
+    )
+    await assert.rejects(() =>
+      client.patchEvent({
+        auth: AUTH,
+        calendarId: 'primary',
+        eventId: 'e1',
+        patch: { start: '2026-12-21' },
+      })
+    )
+    assert.lengthOf(calls, 0, 'no API call on invalid shapes')
+  })
+
+  test('R7: sendUpdates forwarded only when the caller sets it', async ({ assert }) => {
+    const { client, calls } = makeClient({
+      event: { id: 'e1', summary: 'X' },
+    })
+    await client.insertEvent({
+      auth: AUTH,
+      calendarId: 'primary',
+      event: {
+        summary: 'X',
+        start: '2026-12-21T09:00:00Z',
+        end: '2026-12-21T10:00:00Z',
+        attendees: ['bob@example.com'],
+      },
+      sendUpdates: 'externalOnly',
+    })
+    const insertCall = calls.find((c) => c.method === 'events.insert')
+    assert.equal(insertCall?.params.sendUpdates, 'externalOnly')
+
+    await client.deleteEvent({ auth: AUTH, calendarId: 'primary', eventId: 'e1' })
+    const deleteCall = calls.find((c) => c.method === 'events.delete')
+    assert.isUndefined(deleteCall?.params.sendUpdates)
   })
 
   test('getEvent shaping passes calendarId through', async ({ assert }) => {

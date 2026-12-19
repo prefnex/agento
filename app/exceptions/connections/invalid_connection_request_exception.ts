@@ -16,6 +16,7 @@ export type InvalidConnectionReason =
   | 'no_labels'
   | 'ambiguous_calendar'
   | 'calendar_not_found'
+  | 'invalid_time_shape'
 
 const MESSAGES: Record<InvalidConnectionReason, string> = {
   unknown_connector: 'Unknown connector.',
@@ -33,6 +34,8 @@ const MESSAGES: Record<InvalidConnectionReason, string> = {
   no_labels: 'At least one label to add or remove is required.',
   ambiguous_calendar: 'More than one calendar matches that name; use its id.',
   calendar_not_found: 'No calendar matches that name.',
+  invalid_time_shape:
+    'Event times must be date-only (all-day) or offset-bearing date-times, consistently for start and end.',
 }
 
 /**

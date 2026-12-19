@@ -117,6 +117,12 @@ export interface ApprovalDisplay {
   amountMinor?: number | null
   currency?: string | null
   reversible?: boolean
+  /** K064-R9: calendar event title for the approval card. */
+  summary?: string | null
+  /** K064-R9: calendar event start (ISO) for the approval card. */
+  start?: string | null
+  /** K064-R9: attendee emails involved (INT-31 approval context). */
+  attendees?: string[]
 }
 
 export interface RequestApprovalInput {
