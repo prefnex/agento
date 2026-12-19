@@ -260,6 +260,26 @@ export default class ConversationService {
   }
 
   /**
+   * K051 FIL-20: the chat-attachment worker records the understood
+   * summary onto the ingest-time stub through here (the vault module
+   * reaches message rows only via this service, ARC-31). Joins the
+   * caller's transaction when one is given.
+   */
+  async updateMessageAttachmentSummary(
+    userId: string,
+    messageId: string,
+    summary: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (trx) {
+      return this.messages.updateAttachmentSummary(userId, messageId, summary, trx)
+    }
+    return db.transaction(async (client) =>
+      this.messages.updateAttachmentSummary(userId, messageId, summary, client)
+    )
+  }
+
+  /**
    * K044 extraction claim on a run row: returns the claim step id
    * for `runId`, or null when a previous delivery already processed
    * the run. The marker is a purpose-keyed step on the K039 run row

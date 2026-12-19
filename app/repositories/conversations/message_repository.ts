@@ -36,6 +36,24 @@ function isUniqueViolation(error: unknown): boolean {
  * written in the same transaction as the message.
  */
 export default class MessageRepository {
+  /**
+   * Replaces one own message's attachment summary (K051 FIL-20: the
+   * worker writes the understood summary onto the ingest-time stub).
+   * Returns false for foreign/unknown ids.
+   */
+  async updateAttachmentSummary(
+    userId: string,
+    messageId: string,
+    summary: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', messageId)
+      .update({ attachmentSummary: summary })
+    return Number(rows[0] ?? 0) === 1
+  }
+
   createMessage(record: NewMessageRecord, trx: TransactionClientContract): Promise<Message> {
     return Message.create(
       {

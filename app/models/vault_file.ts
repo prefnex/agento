@@ -4,6 +4,10 @@ import { VaultFileSchema } from '#database/schema'
 export const VAULT_FILE_ORIGINS = ['user', 'generated', 'draft'] as const
 export type VaultFileOrigin = (typeof VAULT_FILE_ORIGINS)[number]
 
+/** K051 understanding pipeline state (FIL-22); orthogonal to `status`. */
+export const VAULT_UNDERSTANDING_STATUSES = ['pending', 'ready', 'failed'] as const
+export type VaultUnderstandingStatus = (typeof VAULT_UNDERSTANDING_STATUSES)[number]
+
 export const VAULT_FILE_STATUSES = [
   'pending_upload',
   'available',

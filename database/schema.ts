@@ -717,12 +717,14 @@ export class UserKeySchema extends BaseModel {
 }
 
 export class UserPreferenceSchema extends BaseModel {
-  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
+  static $columns = ['aiSignature', 'autoMemory', 'deepFileSearch', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
   $columns = UserPreferenceSchema.$columns
   @column()
   declare aiSignature: boolean
   @column()
   declare autoMemory: boolean
+  @column()
+  declare deepFileSearch: boolean
   @column()
   declare defaultAskLevel: string
   @column()
@@ -835,8 +837,10 @@ export class UserSchema extends BaseModel {
 }
 
 export class VaultFileEmbeddingSchema extends BaseModel {
-  static $columns = ['embedding', 'fileId', 'model', 'userId'] as const
+  static $columns = ['chunkIndex', 'embedding', 'fileId', 'model', 'userId'] as const
   $columns = VaultFileEmbeddingSchema.$columns
+  @column()
+  declare chunkIndex: number
   @column()
   declare embedding: any
   @column({ isPrimary: true })
@@ -848,7 +852,7 @@ export class VaultFileEmbeddingSchema extends BaseModel {
 }
 
 export class VaultFileSchema extends BaseModel {
-  static $columns = ['backendId', 'createdAt', 'deletedAt', 'draftExpiresAt', 'folderId', 'id', 'locationId', 'mediaKind', 'mimeType', 'name', 'origin', 'sizeBytes', 'status', 'storageKey', 'summaryEncrypted', 'updatedAt', 'userId', 'userKeyId', 'wrappedFileKey'] as const
+  static $columns = ['backendId', 'createdAt', 'deletedAt', 'draftExpiresAt', 'folderId', 'id', 'locationId', 'mediaKind', 'mimeType', 'name', 'origin', 'sizeBytes', 'status', 'storageKey', 'summaryEncrypted', 'understandingStatus', 'updatedAt', 'userId', 'userKeyId', 'wrappedFileKey'] as const
   $columns = VaultFileSchema.$columns
   @column()
   declare backendId: string | null
@@ -880,6 +884,8 @@ export class VaultFileSchema extends BaseModel {
   declare storageKey: string
   @column()
   declare summaryEncrypted: Buffer | null
+  @column()
+  declare understandingStatus: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
   @column()

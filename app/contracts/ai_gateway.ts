@@ -37,6 +37,19 @@ export type AiGatewayContentPart =
   | { type: 'text'; text: string }
   | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
   | { type: 'tool-result'; toolCallId: string; toolName: string; output: unknown }
+  /**
+   * One image for a vision-capable model (K051, T300/FIL-03): base64
+   * bytes + media type in memory for this call only — never persisted
+   * or logged (SCR-05). Served only when the resolved candidate
+   * carries the `vision` capability.
+   */
+  | { type: 'image'; data: string; mimeType: string }
+  /**
+   * One file for a vision-capable model (K051): a scanned PDF whose
+   * pages cannot be rasterized in-process travels as a file part;
+   * providers that accept PDF file parts read it directly.
+   */
+  | { type: 'file'; data: string; mimeType: string; filename?: string }
 
 export interface AiGatewayMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'

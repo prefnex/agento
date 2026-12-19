@@ -110,6 +110,25 @@ export default class ThemeService {
     return this.userPreferenceRepository.deleteForUser(userId, trx)
   }
 
+  /** ENC-42 deep-file-search opt-in; the column default is off (K051). */
+  async isDeepFileSearchEnabled(userId: string, trx?: TransactionClientContract): Promise<boolean> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId, trx)
+    return preference?.deepFileSearch ?? false
+  }
+
+  /**
+   * Tx-joining deep-search write (K051): the vault module owns the
+   * flip transaction (preference + chunk cleanup/backfill enqueue),
+   * this module owns the row — same split as the K046 reset seam.
+   */
+  async setDeepFileSearchInTransaction(
+    userId: string,
+    enabled: boolean,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await this.userPreferenceRepository.upsertDeepFileSearch(userId, enabled, trx)
+  }
+
   /** PRV-02 auto-save preference; the column default is on (true). */
   async isAutoMemoryEnabled(userId: string): Promise<boolean> {
     const preference = await this.userPreferenceRepository.findByUserId(userId)

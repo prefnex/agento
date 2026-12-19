@@ -21,7 +21,10 @@ import VectorStore, {
  * Table names never come from callers: the allowlist below is the only
  * interpolation into SQL, everything else is a bound parameter.
  */
-const VECTOR_TABLES: Record<string, true> = { memory_embeddings: true }
+const VECTOR_TABLES: Record<string, true> = {
+  memory_embeddings: true,
+  vault_file_embeddings: true,
+}
 
 function assertTable(table: VectorStoreTable): void {
   if (VECTOR_TABLES[table] !== true) {
@@ -38,6 +41,11 @@ function vectorLiteral(vector: readonly number[]): string {
   return `[${vector.join(',')}]`
 }
 
+/** Escapes LIKE wildcards in a user query (vault name search, K051). */
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`)
+}
+
 function rowsOf(result: unknown): Array<Record<string, unknown>> {
   let rows: unknown = []
   if (Array.isArray(result)) {
@@ -52,6 +60,26 @@ export default class PgVectorStore extends VectorStore {
   async store(record: VectorStoreRecord, trx?: TransactionClientContract): Promise<void> {
     assertTable(record.table)
     const client: QueryClientContract = trx ?? db.connection()
+    if (record.table === 'vault_file_embeddings') {
+      await client.rawQuery(
+        `
+          INSERT INTO vault_file_embeddings (file_id, chunk_index, user_id, model, embedding)
+          VALUES (?, ?, ?, ?, ?::halfvec(1024))
+          ON CONFLICT (file_id, chunk_index) DO UPDATE
+            SET user_id = EXCLUDED.user_id,
+                model = EXCLUDED.model,
+                embedding = EXCLUDED.embedding
+        `,
+        [
+          record.recordId,
+          record.chunkIndex ?? -1,
+          record.ownerId,
+          record.model,
+          vectorLiteral(record.vector),
+        ]
+      )
+      return
+    }
     await client.rawQuery(
       `
         INSERT INTO ${record.table} (memory_id, user_id, model, embedding)
@@ -68,6 +96,35 @@ export default class PgVectorStore extends VectorStore {
   async searchByVector(search: VectorSimilaritySearch): Promise<VectorSearchHit[]> {
     assertTable(search.table)
     const client = db.connection()
+    if (search.table === 'vault_file_embeddings') {
+      // Vault semantic half (K051): exact cosine over the owner's
+      // live files, grouped per file (summary row and chunk rows
+      // compete; the file's best score ranks it). Trashed/missing
+      // files never surface.
+      const result: unknown = await client.rawQuery(
+        `
+          SELECT ranked.file_id AS record_id, MAX(ranked.score) AS score
+          FROM (
+            SELECT e.file_id, 1 - (e.embedding <=> ?::halfvec(1024)) AS score
+            FROM vault_file_embeddings e
+            JOIN vault_files f ON f.id = e.file_id
+            WHERE e.user_id = ?
+              AND e.model = ?
+              AND f.deleted_at IS NULL
+              AND f.status = 'available'
+              ${search.summaryOnly ? 'AND e.chunk_index = -1' : ''}
+          ) ranked
+          GROUP BY ranked.file_id
+          ORDER BY score DESC
+          LIMIT ?
+        `,
+        [vectorLiteral(search.vector), search.ownerId, search.model, search.limit]
+      )
+      return rowsOf(result).map((row) => ({
+        recordId: String(row.record_id),
+        score: Number(row.score),
+      }))
+    }
     const result: unknown = await client.rawQuery(
       `
         SELECT ranked.memory_id AS record_id, 1 - ranked.distance AS score
@@ -94,6 +151,28 @@ export default class PgVectorStore extends VectorStore {
   async searchByKeyword(search: VectorKeywordSearch): Promise<VectorSearchHit[]> {
     assertTable(search.table)
     const client = db.connection()
+    if (search.table === 'vault_file_embeddings') {
+      // Vault keyword half (K051): summaries are encrypted, so the
+      // keyword half matches live file NAMES (ilike over the owner's
+      // rows only); the semantic half carries content meaning.
+      const result: unknown = await client.rawQuery(
+        `
+          SELECT f.id AS record_id, 1.0 AS score
+          FROM vault_files f
+          WHERE f.user_id = ?
+            AND f.deleted_at IS NULL
+            AND f.status = 'available'
+            AND f.name ILIKE '%' || ? || '%'
+          ORDER BY f.created_at DESC
+          LIMIT ?
+        `,
+        [search.ownerId, escapeLikePattern(search.query), search.limit]
+      )
+      return rowsOf(result).map((row) => ({
+        recordId: String(row.record_id),
+        score: Number(row.score),
+      }))
+    }
     const result: unknown = await client.rawQuery(
       `
         SELECT m.id AS record_id,
@@ -120,6 +199,10 @@ export default class PgVectorStore extends VectorStore {
   ): Promise<void> {
     assertTable(table)
     const client: QueryClientContract = trx ?? db.connection()
+    if (table === 'vault_file_embeddings') {
+      await client.rawQuery(`DELETE FROM vault_file_embeddings WHERE file_id = ?`, [recordId])
+      return
+    }
     await client.rawQuery(`DELETE FROM ${table} WHERE memory_id = ?`, [recordId])
   }
 }

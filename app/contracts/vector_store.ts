@@ -7,12 +7,18 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
  * joins through this same shape when the VEC-10..12 transfer conditions
  * are met. K051 adds vault-file embeddings as a second table.
  */
-export type VectorStoreTable = 'memory_embeddings'
+export type VectorStoreTable = 'memory_embeddings' | 'vault_file_embeddings'
 
 export interface VectorStoreRecord {
   table: VectorStoreTable
-  /** Row the vector belongs to (memory id). */
+  /** Row the vector belongs to (memory id / vault file id). */
   recordId: string
+  /**
+   * Vault chunk discriminator (K051, ENC-42): -1 = the file's summary
+   * row, 0..n = deep-search chunk rows. Memory rows always use -1
+   * (their table has no such column).
+   */
+  chunkIndex?: number
   ownerId: string
   /** Catalog model key that computed the vector (VEC-33). */
   model: string
@@ -32,6 +38,11 @@ export interface VectorSimilaritySearch {
   /** Only vectors computed by this model are compared (VEC-33). */
   model: string
   limit: number
+  /**
+   * Vault only (K051): restrict to summary rows (chunk_index -1),
+   * skipping deep-search chunks. Ignored for memories.
+   */
+  summaryOnly?: boolean
 }
 
 export interface VectorKeywordSearch {

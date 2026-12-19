@@ -4,6 +4,8 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
+import ThemeService from '#services/appearance/theme_service'
+import FileUnderstandingService from '#services/vault/file_understanding_service'
 import VaultService, { type VaultOpenedFile } from '#services/vault/vault_service'
 import StorageLocationService from '#services/vault/storage_location_service'
 import VaultTransferService from '#services/vault/vault_transfer_service'
@@ -18,6 +20,7 @@ import {
   renameVaultFileValidator,
   renameVaultFolderValidator,
   transferVaultFileValidator,
+  updateDeepSearchValidator,
   vaultIndexQueryValidator,
   vaultUploadValidator,
 } from '#validators/vault/vault_validators'
@@ -54,7 +57,9 @@ export default class VaultController {
   constructor(
     private vault: VaultService,
     private locations: StorageLocationService,
-    private transfers: VaultTransferService
+    private transfers: VaultTransferService,
+    private understanding: FileUnderstandingService,
+    private theme: ThemeService
   ) {}
 
   async index(ctx: HttpContext) {
@@ -96,6 +101,7 @@ export default class VaultController {
       search: query.q ?? null,
       view: trashed ? 'trash' : 'files',
       downloadAll,
+      deepFileSearch: await this.theme.isDeepFileSearchEnabled(actor.userId),
       ...pageMessages(ctx.i18n, 'vault'),
     })
   }
@@ -230,6 +236,26 @@ export default class VaultController {
   async resumeTransfer(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     await this.transfers.resumeTransfer(actorOf(ctx), ctx.params.id)
+    return ctx.response.redirect().back()
+  }
+
+  /** K051: re-run understanding for one own file (failed state retry). */
+  async retryUnderstanding(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const actor = actorOf(ctx)
+    await this.vault.getFile(actor, ctx.params.id)
+    await this.understanding.enqueueUnderstanding(actor.userId, ctx.params.id)
+    return ctx.response.redirect().back()
+  }
+
+  /** K051 ENC-42: flip the deep-file-search preference. */
+  async updateDeepSearch(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const actor = actorOf(ctx)
+    const payload = await ctx.request.validateUsing(updateDeepSearchValidator)
+    // K051 R3: absent field ⇒ false, explicitly (validator defaults
+    // it; the comparison keeps the contract obvious at the call site).
+    await this.understanding.setDeepFileSearch(actor, payload.enabled === true)
     return ctx.response.redirect().back()
   }
 

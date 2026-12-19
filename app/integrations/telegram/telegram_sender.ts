@@ -1,4 +1,4 @@
-import { GrammyError, HttpError, InlineKeyboard, type Bot, type Context } from 'grammy'
+import { GrammyError, HttpError, InlineKeyboard, InputFile, type Bot, type Context } from 'grammy'
 import type { OutboundButton } from '#contracts/channel_adapter'
 import {
   ChannelSender,
@@ -121,6 +121,29 @@ export default class TelegramSender extends ChannelSender {
       await api.editMessageText(externalChatId, Number(externalMessageId), text, {
         reply_markup: buildInlineKeyboard(options.buttons ?? []),
       })
+    } catch (error) {
+      throw asChannelError(error)
+    }
+  }
+
+  /**
+   * Document send (K051 R7): the decrypted vault stream rides a
+   * grammY `InputFile` straight into the Bot API upload — the whole
+   * file is never buffered in memory here.
+   */
+  async sendDocument(
+    externalChatId: string,
+    document: AsyncIterable<Uint8Array>,
+    options: { filename?: string; caption?: string } = {}
+  ): Promise<{ externalMessageId: string }> {
+    const api = await this.requireApi()
+    try {
+      const message = await api.sendDocument(
+        externalChatId,
+        new InputFile(document, options.filename),
+        options.caption ? { caption: options.caption } : undefined
+      )
+      return { externalMessageId: String(message.message_id) }
     } catch (error) {
       throw asChannelError(error)
     }

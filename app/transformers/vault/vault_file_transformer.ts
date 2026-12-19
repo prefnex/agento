@@ -21,6 +21,7 @@ export default class VaultFileTransformer extends BaseTransformer<VaultFileResou
       'sizeBytes',
       'origin',
       'status',
+      'understandingStatus',
       'deletedAt',
       'createdAt',
     ])

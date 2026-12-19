@@ -159,6 +159,20 @@ export abstract class ChannelSender {
   ): Promise<void>
   /** Shows the channel's "typing…" indicator in the chat (QL-41). */
   abstract sendTyping(externalChatId: string): Promise<void>
+  /**
+   * Sends a document from a stream (K051 R7): implementations must
+   * stream the bytes to the channel (grammY InputFile over the
+   * decrypted stream) — never buffer the whole file. Default:
+   * permanent unsupported, so channels/fakes without documents
+   * fail closed instead of silently dropping the file.
+   */
+  async sendDocument(
+    _externalChatId: string,
+    _document: AsyncIterable<Uint8Array>,
+    _options?: { filename?: string; caption?: string }
+  ): Promise<SendTextResult> {
+    throw new PermanentChannelError({ reason: 'document_unsupported' })
+  }
   /** Deletes a previously sent message, where the channel allows it. */
   abstract deleteMessage(externalChatId: string, externalMessageId: string): Promise<void>
   /**

@@ -71,6 +71,7 @@ export interface ApiDefinition {
       trash: typeof routes['vault.files.trash']
       restore: typeof routes['vault.files.restore']
       transfer: typeof routes['vault.files.transfer']
+      understandRetry: typeof routes['vault.files.understandRetry']
     }
     folders: {
       store: typeof routes['vault.folders.store']
@@ -85,6 +86,9 @@ export interface ApiDefinition {
     }
     transfers: {
       resume: typeof routes['vault.transfers.resume']
+    }
+    deepSearch: {
+      update: typeof routes['vault.deepSearch.update']
     }
     downloadAll: {
       store: typeof routes['vault.downloadAll.store']

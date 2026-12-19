@@ -53,6 +53,8 @@ export type ScannedRoutes = {
     'vault.locations.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.understandRetry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
     'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
@@ -254,6 +256,7 @@ export type ScannedRoutes = {
     'vault.locations.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.understandRetry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
     'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
@@ -319,6 +322,7 @@ export type ScannedRoutes = {
     'vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.account.update': { paramsTuple?: []; params?: {} }
