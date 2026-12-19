@@ -484,21 +484,38 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       return ctx.response.redirect().back()
     }
 
+    if (error instanceof ConversationNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K042): a foreign or temporary
+      // conversation id renders the localized not-found page, never a
+      // redirect-with-data or a permission leak.
+      const message = this.translated(
+        ctx,
+        'conversations.errors.notFound',
+        'The conversation was not found.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
     if (
-      error instanceof ConversationNotFoundException ||
       error instanceof InvalidMessageException ||
       error instanceof InvalidConversationRequestException
     ) {
       const message =
-        error instanceof ConversationNotFoundException
-          ? this.translated(ctx, 'conversations.errors.notFound', 'The conversation was not found.')
-          : error instanceof InvalidMessageException
-            ? this.translated(ctx, 'conversations.errors.invalidMessage', 'The message is invalid.')
-            : this.translated(
-                ctx,
-                'conversations.errors.invalidRequest',
-                'The conversation request is invalid.'
-              )
+        error instanceof InvalidMessageException
+          ? this.translated(ctx, 'conversations.errors.invalidMessage', 'The message is invalid.')
+          : this.translated(
+              ctx,
+              'conversations.errors.invalidRequest',
+              'The conversation request is invalid.'
+            )
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
         return ctx.response.status(error.status).send({ errors: [{ message }] })

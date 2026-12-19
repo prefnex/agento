@@ -280,6 +280,18 @@ export default class ChannelLinkService {
     }
   }
 
+  /** All of the owner's currently linked identities (K042 chats list). */
+  async listLinkedIdentitiesForUser(userId: string): Promise<LinkedIdentitySummary[]> {
+    const identities = await this.identities.findAllForUser(userId)
+    return identities.map((identity) => ({
+      id: identity.id,
+      channel: identity.channel,
+      externalId: identity.externalId,
+      displayName: identity.displayName,
+      linkedAt: identity.linkedAt.toISO() ?? identity.linkedAt.toString(),
+    }))
+  }
+
   /** Bot username for the deep link (`t.me/<name>?start=<code>`), when configured. */
   getBotUsername(): string | null {
     const username = env.get('TELEGRAM_BOT_USERNAME')

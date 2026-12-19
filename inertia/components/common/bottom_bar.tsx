@@ -1,6 +1,6 @@
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { LayoutDashboard, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, MessagesSquare, ShieldCheck } from 'lucide-react'
 import { buttonVariants } from '~/components/ui/button'
 import MoreMenu from '~/components/common/more_menu'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
@@ -54,6 +54,14 @@ export default function BottomBar() {
         className={linkClassName(isActive(url, '/dashboard'))}
       >
         <LayoutDashboard aria-hidden="true" />
+      </Link>
+      <Link
+        route="chats.index"
+        aria-label={t('common.nav.chats')}
+        aria-current={isActive(url, '/chats') ? 'page' : undefined}
+        className={linkClassName(isActive(url, '/chats'))}
+      >
+        <MessagesSquare aria-hidden="true" />
       </Link>
       {manageInstance ? (
         <Link

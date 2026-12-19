@@ -15,6 +15,9 @@ import type AppearanceAdminAppearanceTransformer from '#transformers/appearance/
 import type AppearanceUserAppearanceTransformer from '#transformers/appearance/user_appearance_transformer'
 import type ApprovalsApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type ApprovalsStandingApprovalsTransformer from '#transformers/approvals/standing_approvals_transformer'
+import type ChatsChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
+import type ChatsChatMessageTransformer from '#transformers/chats/chat_message_transformer'
+import type ChatsChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
 import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secrets_transformer'
@@ -67,6 +70,20 @@ export namespace Data {
     export type StandingApprovals = InferData<ApprovalsStandingApprovalsTransformer>
     export namespace StandingApprovals {
       export type Variants = InferVariants<ApprovalsStandingApprovalsTransformer>
+    }
+  }
+  export namespace Chats {
+    export type ChatConversation = InferData<ChatsChatConversationTransformer>
+    export namespace ChatConversation {
+      export type Variants = InferVariants<ChatsChatConversationTransformer>
+    }
+    export type ChatMessage = InferData<ChatsChatMessageTransformer>
+    export namespace ChatMessage {
+      export type Variants = InferVariants<ChatsChatMessageTransformer>
+    }
+    export type ChatSummary = InferData<ChatsChatSummaryTransformer>
+    export namespace ChatSummary {
+      export type Variants = InferVariants<ChatsChatSummaryTransformer>
     }
   }
   export namespace Personalization {

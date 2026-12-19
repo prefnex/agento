@@ -27,6 +27,9 @@ export const controllers = {
   channels: {
     TelegramWebhook: () => import('#controllers/channels/telegram_webhook_controller'),
   },
+  chats: {
+    Chats: () => import('#controllers/chats/chats_controller'),
+  },
   Dashboard: () => import('#controllers/dashboard_controller'),
   Home: () => import('#controllers/home_controller'),
   locale: {

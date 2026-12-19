@@ -15,6 +15,7 @@
   "nav": {
     "primary": "Primary",
     "dashboard": "Dashboard",
+    "chats": "Chats",
     "settings": "Settings",
     "admin": "Admin",
     "more": "More"

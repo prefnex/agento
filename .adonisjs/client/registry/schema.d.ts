@@ -255,6 +255,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['index']>>>
     }
   }
+  'chats.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/chats'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
+    }
+  }
+  'chats.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/chats/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/chats/chat_validators').chatHistoryQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'terms.accept.show': {
     methods: ["GET","HEAD"]
     pattern: '/terms/accept'

@@ -122,6 +122,18 @@ const routes = {
     tokens: [[0,"dashboard"]],
     types: placeholder as Registry['dashboard']['types'],
   },
+  'chats.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/chats',
+    tokens: [[0,"chats"]],
+    types: placeholder as Registry['chats.index']['types'],
+  },
+  'chats.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/chats/:id',
+    tokens: [[0,"chats"],[1,"id"]],
+    types: placeholder as Registry['chats.show']['types'],
+  },
   'terms.accept.show': {
     methods: ["GET","HEAD"],
     pattern: '/terms/accept',

@@ -90,6 +90,15 @@ router
       .as('dashboard')
       .use(middleware.requireTerms())
     router
+      .get('/chats', [controllers.chats.Chats, 'index'])
+      .as('chats.index')
+      .use(middleware.requireTerms())
+    router
+      .get('/chats/:id', [controllers.chats.Chats, 'show'])
+      .as('chats.show')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
       .as('terms.accept.show')
     router

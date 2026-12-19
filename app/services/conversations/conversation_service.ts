@@ -53,6 +53,15 @@ export interface HistoryOptions {
   limit?: number
 }
 
+/** Plain latest-message summary for the K042 chats list (no model leaks). */
+export interface LatestMessageSummary {
+  conversationId: string
+  role: string
+  channel: string | null
+  content: string | null
+  createdAt: string | null
+}
+
 export interface ContextMessagesOptions {
   /** Hard cap (max 1000): only the most recent `limit` messages are returned. */
   limit: number
@@ -334,6 +343,48 @@ export default class ConversationService {
     }
 
     return trx ? run(trx) : db.transaction(run)
+  }
+
+  /**
+   * Latest-message summaries for the requested conversations the user
+   * owns (K042 list previews), in request order. Two single-query
+   * distinct-on picks (R3): `content` is the newest content-bearing
+   * message — card-only messages (content null) never shadow real text
+   * in a preview (R5); `channel` is the newest message with a stored
+   * channel, for the unlinked-since channel-name fallback (R4).
+   * Foreign conversation ids contribute no row; `temporary` ids are
+   * the caller's to filter (the chats read service never asks).
+   */
+  async getLatestMessages(
+    userId: string,
+    conversationIds: readonly string[]
+  ): Promise<LatestMessageSummary[]> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const [contentRows, channelRows] = await Promise.all([
+      this.messages.findLatestByConversations(userId, conversationIds, 'content'),
+      this.messages.findLatestByConversations(userId, conversationIds, 'channel'),
+    ])
+    const contentByConversation = new Map(contentRows.map((row) => [row.conversationId, row]))
+    const channelByConversation = new Map(channelRows.map((row) => [row.conversationId, row]))
+
+    const summaries: LatestMessageSummary[] = []
+    for (const conversationId of conversationIds) {
+      const contentMessage = contentByConversation.get(conversationId)
+      const channelMessage = channelByConversation.get(conversationId)
+      if (!contentMessage && !channelMessage) {
+        continue
+      }
+      summaries.push({
+        conversationId,
+        role: contentMessage?.role ?? channelMessage!.role,
+        channel: channelMessage?.channel ?? null,
+        content: contentMessage?.content ?? null,
+        createdAt: contentMessage?.createdAt?.toISO() ?? null,
+      })
+    }
+    return summaries
   }
 
   /**

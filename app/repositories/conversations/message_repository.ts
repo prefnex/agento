@@ -94,6 +94,40 @@ export default class MessageRepository {
       .first()
   }
 
+  /**
+   * The newest message per conversation in ONE query (K042 list
+   * previews; R3/R5): Postgres `DISTINCT ON (conversation_id)` over a
+   * `whereIn`, newest `(created_at, id)` first — the same tiebreak as
+   * `findHistoryPage`. `filter` narrows the candidate rows before the
+   * distinct-on pick: `'content'` skips card-only messages so a list
+   * preview shows the latest text (R5), `'channel'` finds the latest
+   * message carrying a stored channel (unlinked fallback, R4).
+   */
+  async findLatestByConversations(
+    userId: string,
+    conversationIds: readonly string[],
+    filter?: 'content' | 'channel',
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const query = Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', [...conversationIds])
+    if (filter === 'content') {
+      query.whereNotNull('content').where('content', '<>', '')
+    }
+    if (filter === 'channel') {
+      query.whereNotNull('channel')
+    }
+    return query
+      .distinctOn('conversation_id')
+      .orderBy('conversationId', 'asc')
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+  }
+
   /** The newest message of one role in a conversation, if any. */
   async findLatestByRole(
     userId: string,

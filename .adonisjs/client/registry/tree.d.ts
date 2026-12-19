@@ -43,6 +43,10 @@ export interface ApiDefinition {
     update: typeof routes['password_reset.update']
   }
   dashboard: typeof routes['dashboard']
+  chats: {
+    index: typeof routes['chats.index']
+    show: typeof routes['chats.show']
+  }
   terms: {
     accept: {
       show: typeof routes['terms.accept.show']

@@ -1,0 +1,58 @@
+import { BaseTransformer } from '@adonisjs/core/transformers'
+
+/**
+ * Live-resolved card shown under a message (K042): only `type` + `id`
+ * ever come from the stored stub; every other field is read live from
+ * the approval/task row at render time (null when unresolved — the
+ * client renders the neutral placeholder for those).
+ */
+export interface ChatCardResource {
+  type: string
+  id: string | null
+  status: string | null
+  actionType: string | null
+  targetAccount: string | null
+  recipient: string | null
+  amountMinor: number | null
+  currency: string | null
+  title: string | null
+}
+
+export type ChatCardData = {
+  type: string
+  id: string | null
+  status: string | null
+  actionType: string | null
+  targetAccount: string | null
+  recipient: string | null
+  amountMinor: number | null
+  currency: string | null
+  title: string | null
+}
+
+/** Plain enriched message row produced by the chats read service (K042). */
+export interface ChatMessageResource {
+  id: string
+  role: string
+  content: string | null
+  createdAt: string | null
+  card: ChatCardResource | null
+}
+
+export type ChatMessageData = {
+  id: string
+  role: string
+  content: string | null
+  createdAt: string | null
+  card: ChatCardData | null
+}
+
+/** One bubble of the `/chats/:id` history, oldest→newest. */
+export default class ChatMessageTransformer extends BaseTransformer<ChatMessageResource> {
+  toObject(): ChatMessageData {
+    return {
+      ...this.pick(this.resource, ['id', 'role', 'content', 'createdAt']),
+      card: this.resource.card ? { ...this.resource.card } : null,
+    }
+  }
+}

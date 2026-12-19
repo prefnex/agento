@@ -1,0 +1,277 @@
+import { inject } from '@adonisjs/core'
+import ConversationService, {
+  type LatestMessageSummary,
+  type MessageCursor,
+} from '#services/conversations/conversation_service'
+import ApprovalService from '#services/approvals/approval_service'
+import ChannelLinkService from '#services/channels/channel_link_service'
+import ApprovalTransformer from '#transformers/approvals/approval_transformer'
+import type { ChatCardResource } from '#transformers/chats/chat_message_transformer'
+import type { ChatSummaryResource } from '#transformers/chats/chat_summary_transformer'
+import type { ChatConversationResource } from '#transformers/chats/chat_conversation_transformer'
+import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_exception'
+
+/** History page size (K038 default): the service fetches one extra row
+ * to know whether an older page exists without a second query. */
+export const CHAT_HISTORY_PAGE_SIZE = 50
+
+const KIND_RANK: Record<string, number> = { main: 0, channel: 1, side: 2 }
+
+/**
+ * Structural views of the K038 rows this service reads. The chats
+ * module never imports the conversations models (ARC-31); the
+ * conversation service's Lucid rows satisfy these shapes.
+ */
+interface ConversationRow {
+  id: string
+  kind: string
+  title: string | null
+  channelIdentityId: string | null
+  lastMessageAt: { toISO(): string | null } | null
+  createdAt: { toISO(): string | null }
+}
+
+interface MessageRow {
+  id: string
+  role: string
+  content: string | null
+  card: unknown
+  createdAt: { toISO(): string | null }
+}
+
+export interface ChatHistoryPage {
+  conversation: ChatConversationResource
+  messages: Array<{
+    id: string
+    role: string
+    content: string | null
+    createdAt: string | null
+    card: ChatCardResource | null
+  }>
+  nextCursor: { createdAt: string; id: string } | null
+}
+
+/**
+ * The stored card stub, reduced to what may leave the server: a string
+ * `type` and, when present, a string `id`. Every other stored field is
+ * dropped — state is always re-read live (K042).
+ */
+export function chatCardStub(card: unknown): { type: string; id: string | null } | null {
+  if (typeof card !== 'object' || card === null || Array.isArray(card)) {
+    return null
+  }
+  const record = card as Record<string, unknown>
+  if (typeof record.type !== 'string' || record.type.trim().length === 0) {
+    return null
+  }
+  return {
+    type: record.type,
+    id: typeof record.id === 'string' && record.id.trim().length > 0 ? record.id : null,
+  }
+}
+
+function unresolvedCard(stub: { type: string; id: string | null }): ChatCardResource {
+  return {
+    type: stub.type,
+    id: stub.id,
+    status: null,
+    actionType: null,
+    targetAccount: null,
+    recipient: null,
+    amountMinor: null,
+    currency: null,
+    title: null,
+  }
+}
+
+/**
+ * Read side of the web chats dashboard (K042, PRV-07/08): aggregates
+ * the K038 conversation reads, the channels identity list and the
+ * K040 approval reads into the plain shapes the chats transformers
+ * serialize. Every read is owner-scoped through those services.
+ *
+ * Visibility decision: `temporary` conversations (PRV-03) are excluded
+ * from the list and 404 on direct id — consistent with K039 keeping
+ * them out of assistant context/memory. They persist server-side
+ * until the R29 purge.
+ */
+@inject()
+export default class ChatsService {
+  constructor(
+    private conversations: ConversationService,
+    private approvals: ApprovalService,
+    private channelLinks: ChannelLinkService
+  ) {}
+
+  /** Main first, then channel chats, then side chats; `temporary` excluded. */
+  async listChats(userId: string): Promise<ChatSummaryResource[]> {
+    const conversations = await this.conversations.listConversations(userId, {
+      kinds: ['main', 'channel', 'side'],
+    })
+    if (conversations.length === 0) {
+      return []
+    }
+    const [identities, latest] = await Promise.all([
+      this.channelLinks.listLinkedIdentitiesForUser(userId),
+      this.conversations.getLatestMessages(
+        userId,
+        conversations.map((conversation) => conversation.id)
+      ),
+    ])
+    const identityById = new Map(identities.map((identity) => [identity.id, identity]))
+    const latestById = new Map(latest.map((row) => [row.conversationId, row]))
+
+    // Stable group order (main → channel → side); within a group the
+    // K038 recency order (last activity, newest first) is preserved.
+    return conversations
+      .map((conversation) => this.toSummary(conversation, identityById, latestById))
+      .sort((a, b) => (KIND_RANK[a.kind] ?? 3) - (KIND_RANK[b.kind] ?? 3))
+  }
+
+  /**
+   * One page of history (oldest→newest) plus the cursor for the next
+   * older page (`null` when exhausted). `beforeCursor` pages backwards
+   * exactly like the K038 history API. Foreign ids and `temporary`
+   * conversations are a 404 (existence hiding, IAM-12).
+   */
+  async getHistoryPage(
+    userId: string,
+    conversationId: string,
+    beforeCursor?: MessageCursor | null
+  ): Promise<ChatHistoryPage> {
+    const conversation = await this.conversations.getConversationForUser(userId, conversationId)
+    if (conversation.kind === 'temporary') {
+      throw new ConversationNotFoundException()
+    }
+    const fetched = await this.conversations.getHistory(userId, conversationId, {
+      beforeCursor: beforeCursor ?? undefined,
+      limit: CHAT_HISTORY_PAGE_SIZE + 1,
+    })
+    const hasOlder = fetched.length > CHAT_HISTORY_PAGE_SIZE
+    const page = hasOlder ? fetched.slice(fetched.length - CHAT_HISTORY_PAGE_SIZE) : fetched
+    const oldest = page[0]
+
+    const [header, messages] = await Promise.all([
+      this.toHeader(userId, conversation),
+      Promise.all(page.map((message) => this.toMessage(userId, message))),
+    ])
+
+    return {
+      conversation: header,
+      messages,
+      nextCursor:
+        hasOlder && oldest
+          ? { createdAt: oldest.createdAt.toISO() ?? oldest.createdAt.toString(), id: oldest.id }
+          : null,
+    }
+  }
+
+  private toSummary(
+    conversation: ConversationRow,
+    identityById: Map<string, { channel: string; displayName: string | null }>,
+    latestById: Map<string, LatestMessageSummary>
+  ): ChatSummaryResource {
+    const identity = conversation.channelIdentityId
+      ? identityById.get(conversation.channelIdentityId)
+      : undefined
+    const latest = latestById.get(conversation.id)
+    return {
+      id: conversation.id,
+      kind: conversation.kind,
+      title: conversation.title,
+      // Unlinked-since channel chats keep their history: the identity
+      // is gone (FK SET NULL), so the channel name falls back to the
+      // latest message's stored channel.
+      channel: identity?.channel ?? latest?.channel ?? null,
+      channelDisplayName: identity?.displayName ?? null,
+      linked: identity !== undefined,
+      lastMessagePreview: latest?.content ?? null,
+      lastActivityAt: conversation.lastMessageAt?.toISO() ?? conversation.createdAt.toISO() ?? null,
+    }
+  }
+
+  private async toHeader(
+    userId: string,
+    conversation: ConversationRow
+  ): Promise<ChatConversationResource> {
+    let identity: { channel: string; displayName: string | null } | undefined
+    if (conversation.channelIdentityId) {
+      const identities = await this.channelLinks.listLinkedIdentitiesForUser(userId)
+      identity = identities.find((row) => row.id === conversation.channelIdentityId)
+    }
+    let latest: LatestMessageSummary | undefined
+    if (conversation.kind === 'channel' && !conversation.channelIdentityId) {
+      const summaries = await this.conversations.getLatestMessages(userId, [conversation.id])
+      latest = summaries[0]
+    }
+    return {
+      id: conversation.id,
+      kind: conversation.kind,
+      title: conversation.title,
+      channel: identity?.channel ?? latest?.channel ?? null,
+      channelDisplayName: identity?.displayName ?? null,
+      linked: identity !== undefined,
+    }
+  }
+
+  private async toMessage(
+    userId: string,
+    message: MessageRow
+  ): Promise<ChatHistoryPage['messages'][number]> {
+    return {
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      createdAt: message.createdAt?.toISO() ?? null,
+      card: await this.resolveCard(userId, message.card),
+    }
+  }
+
+  /**
+   * Resolve a stored `{type, id}` stub against its live record.
+   * Approvals resolve through the K040 owner-scoped read (foreign or
+   * deleted → unresolved placeholder); tasks through
+   * `findTaskForUser`. Unknown types stay placeholders — the stored
+   * payload beyond type+id is never trusted or rendered.
+   */
+  private async resolveCard(userId: string, card: unknown): Promise<ChatCardResource | null> {
+    const stub = chatCardStub(card)
+    if (!stub) {
+      return null
+    }
+    if (stub.type === 'approval' && stub.id) {
+      try {
+        const approval = await this.approvals.getApprovalForUser(userId, stub.id)
+        const data = new ApprovalTransformer(approval).toObject()
+        return {
+          type: 'approval',
+          id: data.id,
+          status: data.status,
+          actionType: data.actionType,
+          targetAccount: data.targetAccount,
+          recipient: data.recipient,
+          amountMinor: data.amountMinor,
+          currency: data.currency,
+          title: null,
+        }
+      } catch (error) {
+        if (error instanceof ApprovalNotFoundException) {
+          return unresolvedCard(stub)
+        }
+        throw error
+      }
+    }
+    if (stub.type === 'task' && stub.id) {
+      const task = await this.conversations.findTaskForUser(userId, stub.id)
+      if (task) {
+        return {
+          ...unresolvedCard(stub),
+          status: task.status,
+          title: task.title,
+        }
+      }
+    }
+    return unresolvedCard(stub)
+  }
+}

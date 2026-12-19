@@ -23,6 +23,8 @@ export type ScannedRoutes = {
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'dashboard': { paramsTuple?: []; params?: {} }
+    'chats.index': { paramsTuple?: []; params?: {} }
+    'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
@@ -98,6 +100,8 @@ export type ScannedRoutes = {
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'dashboard': { paramsTuple?: []; params?: {} }
+    'chats.index': { paramsTuple?: []; params?: {} }
+    'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
@@ -124,6 +128,8 @@ export type ScannedRoutes = {
     'password_reset.forgot': { paramsTuple?: []; params?: {} }
     'password_reset.edit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'dashboard': { paramsTuple?: []; params?: {} }
+    'chats.index': { paramsTuple?: []; params?: {} }
+    'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
