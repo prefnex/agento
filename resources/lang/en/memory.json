@@ -37,6 +37,9 @@
     "cancel": "Keep it"
   },
   "empty": "Nothing saved here yet.",
+  "forget": {
+    "derivedTitle": "Also forgotten (built from the same source):"
+  },
   "pending": {
     "title": "Needs your confirmation",
     "description": "Things the assistant learned that it hasn't saved yet — they may be sensitive, or they may conflict with what it already remembers. Confirm to save them, or dismiss to discard them for good.",

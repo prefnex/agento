@@ -25,7 +25,14 @@
       "memoryConfirm": "Sensitive memory",
       "memoryConfirmSave": "Save it",
       "memoryConfirmDismiss": "Don't save",
-      "memoryConfirmed": "Saved"
+      "memoryConfirmed": "Saved",
+      "forgetConfirm": "Forget preview",
+      "forgetConfirmAction": "Yes, forget it",
+      "forgetConfirmCancel": "Keep it",
+      "forgetConversation": "Forget this chat",
+      "forgetApplied": "Forgotten",
+      "forgetMore": "…and {count} more",
+      "forgetViewAll": "View the full list"
     },
     "memoryConfirmAsk": "This looks sensitive, so I haven't saved it yet. Should I remember this? \"{content}\"",
     "status": {
@@ -42,7 +49,9 @@
       "paused": "Paused",
       "completed": "Completed",
       "failed": "Failed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "applied": "Forgotten",
+      "purged": "Purged"
     }
   }
 }

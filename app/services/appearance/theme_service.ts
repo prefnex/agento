@@ -88,6 +88,28 @@ export default class ThemeService {
     return this.themeSettings.getSettings(trx)
   }
 
+  /** Whether a preferences row exists at all (K046 everything preview). */
+  async hasUserPreferences(userId: string): Promise<boolean> {
+    return (await this.userPreferenceRepository.findByUserId(userId)) !== null
+  }
+
+  /** Users with a finite retention pick (K046 purge job input). */
+  async listRetentionSettings(): Promise<Array<{ userId: string; retentionDays: number }>> {
+    return this.userPreferenceRepository.listWithRetention()
+  }
+
+  /**
+   * Tx-joining preferences reset (K046 everything scope): the row is
+   * deleted so instance defaults re-apply on next read. Returns
+   * whether a row existed.
+   */
+  async resetPreferencesInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    return this.userPreferenceRepository.deleteForUser(userId, trx)
+  }
+
   /** PRV-02 auto-save preference; the column default is on (true). */
   async isAutoMemoryEnabled(userId: string): Promise<boolean> {
     const preference = await this.userPreferenceRepository.findByUserId(userId)

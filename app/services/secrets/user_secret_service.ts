@@ -117,6 +117,24 @@ export default class UserSecretService {
     private catalog: ModelCatalogService
   ) {}
 
+  /** Owner secret count, values never read (K046 everything preview). */
+  async countSecretsForUser(userId: string): Promise<number> {
+    return this.secrets.countForUser(userId)
+  }
+
+  /**
+   * Tx-joining wipe of every secret value of the owner (K046
+   * everything scope): rows are deleted outright, so the ciphertext
+   * can never be decrypted again. No per-secret activity here — the
+   * erasure writes its single content-free line itself.
+   */
+  async deleteAllSecretsInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.secrets.deleteAllForUser(userId, trx)
+  }
+
   /** Metadata-only list for the owner (never values or ciphertext). */
   async listMetadata(actor: Actor): Promise<UserSecret[]> {
     return this.secrets.listForUser(actor.userId)

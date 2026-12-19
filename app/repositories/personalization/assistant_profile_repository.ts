@@ -17,6 +17,14 @@ export default class AssistantProfileRepository {
       .first()
   }
 
+  /** Delete the owner's profile in the caller's tx (K046 everything scope). */
+  async deleteForUser(userId: string, trx: TransactionClientContract): Promise<boolean> {
+    const [deleted] = await AssistantProfile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .delete()
+    return deleted > 0
+  }
+
   async upsertForUser(
     userId: string,
     data: UpsertAssistantProfileData,

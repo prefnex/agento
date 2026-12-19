@@ -25,7 +25,14 @@
       "memoryConfirm": "معلومة حساسة",
       "memoryConfirmSave": "احفظها",
       "memoryConfirmDismiss": "متحفظهاش",
-      "memoryConfirmed": "اتحفظت"
+      "memoryConfirmed": "اتحفظت",
+      "forgetConfirm": "معاينة النسيان",
+      "forgetConfirmAction": "اه، انساها",
+      "forgetConfirmCancel": "خليها",
+      "forgetConversation": "انسى الدردشة دي",
+      "forgetApplied": "اتنسيت",
+      "forgetMore": "…و{count} كمان",
+      "forgetViewAll": "شوف القايمة كلها"
     },
     "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",
     "status": {
@@ -42,7 +49,9 @@
       "paused": "موقوفة مؤقتًا",
       "completed": "اكتملت",
       "failed": "فشلت",
-      "cancelled": "ملغاة"
+      "cancelled": "ملغاة",
+      "applied": "اتنسيت",
+      "purged": "اتمسح نهائياً"
     }
   }
 }

@@ -90,6 +90,22 @@ export default class UserSecretRepository {
     )
   }
 
+  /** Owner secret count, values never read (K046 everything preview). */
+  async countForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await UserSecret.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Wipe every secret value of the owner in the caller's tx (K046). */
+  async deleteAllForUser(userId: string, trx: TransactionClientContract): Promise<number> {
+    const [deleted] = await UserSecret.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .delete()
+    return deleted
+  }
+
   deleteSecret(secret: UserSecret, trx?: TransactionClientContract): Promise<void> {
     return trx ? secret.useTransaction(trx).delete() : secret.delete()
   }

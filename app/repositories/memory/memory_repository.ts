@@ -201,6 +201,47 @@ export default class MemoryRepository {
     return deleted > 0
   }
 
+  /**
+   * Every memory (confirmed or pending) learned from one of the given
+   * source messages (K046 derived set, FGT-05): erasing a message
+   * erases what was learned from it. Owner-scoped; empty in, empty out.
+   */
+  findBySourceMessageIdsForUser(
+    userId: string,
+    sourceMessageIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Memory[]> {
+    if (sourceMessageIds.length === 0) {
+      return Promise.resolve([])
+    }
+    return Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('source_message_id', sourceMessageIds)
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+      .exec()
+  }
+
+  /**
+   * Bulk delete inside the caller's transaction (K046 erasure): the
+   * embeddings cascade with their memories in the same transaction
+   * (VEC-06). Returns the rows deleted; foreign ids simply miss.
+   */
+  async deleteManyForUser(
+    userId: string,
+    ids: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    if (ids.length === 0) {
+      return 0
+    }
+    const [deleted] = await Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('id', ids)
+      .delete()
+    return deleted
+  }
+
   /** In-place correction (MEM-06): the old text is replaced, never kept. */
   async updateContent(
     userId: string,

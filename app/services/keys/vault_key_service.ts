@@ -4,6 +4,7 @@ import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import sodium, { type StateAddress } from 'libsodium-wrappers'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import KeyProvider from '#contracts/key_provider'
 import UserKey from '#models/user_key'
 import VaultKeyRepository from '#repositories/keys/vault_key_repository'
@@ -156,6 +157,56 @@ export default class VaultKeyService {
    * every wrapped file key. Records `vault_key.exported` with no
    * params beyond the user scope — never any key material.
    */
+  /** Whether the K049 `vault_files` table exists yet (K046 probe). */
+  async vaultFilesAvailable(): Promise<boolean> {
+    return this.vaultKeys.vaultFilesTableExists()
+  }
+
+  /** One live vault file of the owner, probe-gated (K046 file scope). */
+  async findVaultFileForUser(
+    userId: string,
+    fileId: string
+  ): Promise<{ id: string; storageKey: string; backendId: string | null } | null> {
+    if (!(await this.vaultKeys.vaultFilesTableExists())) {
+      return null
+    }
+    const row = await this.vaultKeys.findVaultFileForUser(userId, fileId)
+    return row ? { id: row.id, storageKey: row.storageKey, backendId: row.backendId } : null
+  }
+
+  /** Every live vault file of the owner (K046 everything preview). */
+  async listVaultFilesForUser(
+    userId: string
+  ): Promise<Array<{ id: string; storageKey: string; backendId: string | null }>> {
+    if (!(await this.vaultKeys.vaultFilesTableExists())) {
+      return []
+    }
+    const rows = await this.vaultKeys.listVaultFiles(userId)
+    return rows.map((row) => ({ id: row.id, storageKey: row.storageKey, backendId: row.backendId }))
+  }
+
+  /**
+   * Tx-joining row deletion (K046 file/everything erasure): returns
+   * the storage addresses so the caller deletes the BYTES after the
+   * row transaction commits (K049's reconciler is the FS-14 backstop
+   * for any object whose post-commit delete fails).
+   */
+  async deleteVaultFilesInTransaction(
+    userId: string,
+    fileIds: string[],
+    trx: TransactionClientContract
+  ): Promise<Array<{ id: string; storageKey: string; backendId: string | null }>> {
+    if (!(await this.vaultKeys.vaultFilesTableExists())) {
+      return []
+    }
+    return this.vaultKeys.deleteVaultFilesForUser(userId, fileIds, trx)
+  }
+
+  /** The production bytes store for post-commit deletion (K046). */
+  vaultFileBytesStore(): VaultFileBytesStore {
+    return this.backendFileStore
+  }
+
   async exportBundle(actor: Actor): Promise<VaultExportBundle> {
     const pending = await this.vaultKeys.findPendingUserKey(actor.userId)
     if (pending) {

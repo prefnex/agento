@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Head, usePage } from '@inertiajs/react'
-import { Link, useRouter } from '@adonisjs/inertia/react'
-import { ArrowLeft } from 'lucide-react'
+import { Form, Link, useRouter } from '@adonisjs/inertia/react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import AppLayout from '~/layouts/app'
 import PageHeader from '~/components/common/page_header'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
@@ -101,6 +101,25 @@ export default function ChatsShow({ conversation, history }: PageProps) {
           {t('conversations.chats.back')}
         </Link>
         <PageHeader title={chatLabel(conversation, t)} />
+        <Form
+          route="privacy.forgetConversation"
+          routeParams={{ id: conversation.id }}
+          method="post"
+          options={{ preserveScroll: true }}
+        >
+          {({ processing }) => (
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              disabled={processing}
+              className="self-start text-destructive"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              {t('conversations.chats.card.forgetConversation')}
+            </Button>
+          )}
+        </Form>
       </div>
 
       {conversation.kind === 'channel' ? (

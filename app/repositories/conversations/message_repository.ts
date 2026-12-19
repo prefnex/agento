@@ -82,6 +82,118 @@ export default class MessageRepository {
     return rows.reverse()
   }
 
+  /** Every message of one conversation, oldest first (K046 preview). */
+  findAllForConversation(
+    userId: string,
+    conversationId: string,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    return Message.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .where('conversationId', conversationId)
+      .orderBy('createdAt', 'asc')
+      .orderBy('id', 'asc')
+      .exec()
+  }
+
+  /** Id + conversation of every message the user owns (K046 everything scope). */
+  findIdsForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; conversationId: string }>> {
+    return Message.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .select('id', 'conversationId')
+      .orderBy('createdAt', 'asc')
+      .orderBy('id', 'asc')
+  }
+
+  /**
+   * One chunk of message ids older than the retention window
+   * (K046/PRV-07): the cutoff is computed by the DATABASE clock
+   * (`now() - retention days`), never the app clock, so a skewed app
+   * server cannot purge early or late.
+   */
+  async findOldMessageIdsForUser(
+    userId: string,
+    retentionDays: number,
+    limit: number,
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; conversationId: string }>> {
+    return Message.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .select('id', 'conversationId')
+      .whereRaw('created_at < now() - make_interval(days => ?)', [retentionDays])
+      .orderBy('createdAt', 'asc')
+      .orderBy('id', 'asc')
+      .limit(limit)
+  }
+
+  /** Bulk-delete messages inside the caller's transaction (K046). */
+  async deleteByIdsForUser(
+    userId: string,
+    ids: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    if (ids.length === 0) {
+      return 0
+    }
+    const [deleted] = await Message.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .whereIn('id', ids)
+      .delete()
+    return deleted
+  }
+
+  /** Dedupe keys pointing at the given messages (same-tx rule, database.md §3). */
+  async deleteDedupeByMessageIdsForUser(
+    userId: string,
+    messageIds: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    if (messageIds.length === 0) {
+      return 0
+    }
+    const [deleted] = await MessageDedupeKey.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .whereIn('message_id', messageIds)
+      .delete()
+    return deleted
+  }
+
+  /** Dedupe keys of the given conversations (conversation erasure/temporary purge). */
+  async deleteDedupeByConversationIdsForUser(
+    userId: string,
+    conversationIds: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    if (conversationIds.length === 0) {
+      return 0
+    }
+    const [deleted] = await MessageDedupeKey.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .delete()
+    return deleted
+  }
+
+  async countDedupeKeysForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await MessageDedupeKey.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  async deleteAllDedupeKeysForUser(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    const [deleted] = await MessageDedupeKey.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .delete()
+    return deleted
+  }
+
   /** One message by id, scoped to its owner (IAM-12). */
   findByIdForUser(
     userId: string,

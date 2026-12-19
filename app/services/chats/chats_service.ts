@@ -12,6 +12,7 @@ import type { ChatConversationResource } from '#transformers/chats/chat_conversa
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_exception'
 import MemoryService from '#services/memory/memory_service'
+import ErasureService from '#services/privacy/erasure_service'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
 
 /** History page size (K038 default): the service fetches one extra row
@@ -104,7 +105,8 @@ export default class ChatsService {
     private conversations: ConversationService,
     private approvals: ApprovalService,
     private channelLinks: ChannelLinkService,
-    private memories: MemoryService
+    private memories: MemoryService,
+    private erasures: ErasureService
   ) {}
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
@@ -293,6 +295,28 @@ export default class ChatsService {
           return unresolvedCard(stub)
         }
         throw error
+      }
+    }
+    if (stub.type === 'forget_confirm' && stub.id) {
+      // K046: the card resolves LIVE from its deletion_requests proof
+      // row — `status` carries pending/applied/purged and `title` the
+      // localized scope+counts summary, so the client renders
+      // Confirm/Cancel only while pending. Foreign/gone ids stay
+      // unresolved placeholders (existence hiding).
+      try {
+        const state = await this.erasures.getCardState(userId, stub.id)
+        if (!state) {
+          return unresolvedCard(stub)
+        }
+        return {
+          ...unresolvedCard(stub),
+          status: state.status,
+          title: state.title,
+          items: state.items,
+          overflowCount: state.overflowCount,
+        }
+      } catch {
+        return unresolvedCard(stub)
       }
     }
     return unresolvedCard(stub)

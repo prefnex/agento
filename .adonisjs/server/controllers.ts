@@ -41,6 +41,9 @@ export const controllers = {
     Memory: () => import('#controllers/memory/memory_controller'),
   },
   NewAccount: () => import('#controllers/new_account_controller'),
+  privacy: {
+    Erasure: () => import('#controllers/privacy/erasure_controller'),
+  },
   Session: () => import('#controllers/session_controller'),
   settings: {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),

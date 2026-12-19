@@ -42,6 +42,9 @@ export default class MemoryController {
       search: query.q ?? null,
     })
     const pendingMemories = await this.memories.listPending(user.id)
+    // K046-R3: derived siblings server-side (pending + every tab),
+    // so the forget dialog lists the true FGT-05 set.
+    const derivedByMemoryId = await this.memories.derivedSiblingsByMemoryId(user.id)
     const autoMemory = await this.theme.isAutoMemoryEnabled(user.id)
     return inertia.render('memory/index', {
       memories: memories.map((memory) => new MemoryTransformer(memory).toObject()),
@@ -49,7 +52,14 @@ export default class MemoryController {
       autoMemory,
       selectedType: query.type ?? null,
       search: query.q ?? null,
-      ...pageMessages(i18n, 'memory'),
+      derivedByMemoryId,
+      // K046: the topic-forget row + derived list read `privacy.*` keys.
+      ...{
+        pageMessages: {
+          ...pageMessages(i18n, 'memory').pageMessages,
+          ...pageMessages(i18n, 'privacy').pageMessages,
+        },
+      },
     })
   }
 

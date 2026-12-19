@@ -7,6 +7,7 @@ import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -42,6 +43,13 @@ export default class AiServiceProvider {
     // registry tool modules register into at composition time. K039
     // ships zero production tools — external-service tools land with
     // R38 and register here; tests swap in their own instance.
-    this.app.container.singleton(AssistantToolRegistry, () => new AssistantToolRegistry())
+    this.app.container.singleton(AssistantToolRegistry, () => {
+      const registry = new AssistantToolRegistry()
+      // K046: the production `forget` tool (FGT-02) — deps resolve
+      // lazily from the container at call time, so registering it
+      // here never pulls the erasure graph into provider boot.
+      registry.register(new ForgetTool(resolveForgetToolDepsFromContainer))
+      return registry
+    })
   }
 }

@@ -41,6 +41,7 @@ type PageProps = InertiaProps<{
   autoMemory: boolean
   selectedType: string | null
   search: string | null
+  derivedByMemoryId: Record<string, MemoryItem[]>
 }>
 
 const TYPE_TABS = ['all', 'preference', 'fact', 'commitment', 'person'] as const
@@ -64,6 +65,7 @@ export default function MemoryIndex({
   autoMemory,
   selectedType,
   search,
+  derivedByMemoryId = {},
 }: PageProps) {
   const { t, locale } = useTranslation()
   const [searchText, setSearchText] = useState(search ?? '')
@@ -117,6 +119,34 @@ export default function MemoryIndex({
               router.patch('/memory/auto-memory', { autoMemory: checked }, { preserveScroll: true })
             }}
           />
+        </GroupedListRow>
+        <GroupedListRow>
+          <Form
+            route="privacy.forgetTopic"
+            method="post"
+            className="flex min-w-0 flex-1 items-center gap-2"
+          >
+            {({ processing }) => (
+              <>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <label htmlFor="forget-topic" className="font-medium">
+                    {t('privacy.topic.label')}
+                  </label>
+                  <Input
+                    id="forget-topic"
+                    name="topicText"
+                    required
+                    maxLength={500}
+                    placeholder={t('privacy.topic.placeholder')}
+                    aria-label={t('privacy.topic.label')}
+                  />
+                </span>
+                <Button type="submit" size="sm" variant="secondary" disabled={processing}>
+                  {t('privacy.topic.action')}
+                </Button>
+              </>
+            )}
+          </Form>
         </GroupedListRow>
         <GroupedListRow>
           <span className="min-w-0 flex-1 font-medium">{t('memory.import.entry')}</span>
@@ -347,11 +377,23 @@ export default function MemoryIndex({
               {forgetting.content}
             </p>
           ) : null}
+          {forgetting && derivedByMemoryId[forgetting.id]?.length ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium">{t('memory.forget.derivedTitle')}</p>
+              <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+                {derivedByMemoryId[forgetting.id].map((memory) => (
+                  <li key={memory.id} dir="auto" className="break-words whitespace-pre-wrap">
+                    {memory.content}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {forgetting ? (
             <Form
-              route="memory.destroy"
+              route="privacy.forgetItem"
               routeParams={{ id: forgetting.id }}
-              method="delete"
+              method="post"
               options={{ preserveScroll: true }}
               onSuccess={() => setForgetting(null)}
             >

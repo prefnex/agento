@@ -221,6 +221,75 @@ export default class RunRepository {
     )
   }
 
+  /** Owner task count (K046 everything-scope external-actions note). */
+  async countTasksForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Owner tasks inside the given conversations (K046 FGT-07 note). */
+  async countTasksForConversations(
+    userId: string,
+    conversationIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    if (conversationIds.length === 0) {
+      return 0
+    }
+    const [row] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Task ids inside the given conversations (K046 approval counting). */
+  async listTaskIdsForConversations(
+    userId: string,
+    conversationIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<string[]> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .select('id')
+    return rows.map((row) => row.id)
+  }
+
+  /** Task id+title inside the given conversations (K046 preview items). */
+  async listTasksForConversations(
+    userId: string,
+    conversationIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; title: string | null }>> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .select('id', 'title')
+      .orderBy('createdAt', 'asc')
+    return rows.map((row) => ({ id: row.id, title: row.title }))
+  }
+
+  /** Every task id+title of the owner (K046 everything preview items). */
+  async listAllTasksForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; title: string | null }>> {
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .select('id', 'title')
+      .orderBy('createdAt', 'asc')
+    return rows.map((row) => ({ id: row.id, title: row.title }))
+  }
+
   /** One task of the owner by id (K040 resume reads), or null. */
   findTaskByIdForUser(
     userId: string,

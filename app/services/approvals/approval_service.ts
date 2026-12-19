@@ -825,6 +825,29 @@ export default class ApprovalService extends ApprovalDispatchGuard {
   }
 
   /** Instance-level approval read for job-internal resume paths. */
+  /** Owner approval count (K046 FGT-07 note, everything scope). */
+  async countApprovalsForUser(userId: string): Promise<number> {
+    return this.approvals.countForUser(userId)
+  }
+
+  /** Approvals attached to the given tasks (K046 FGT-07 note). */
+  async countApprovalsForTasks(userId: string, taskIds: string[]): Promise<number> {
+    return this.approvals.countForTasks(userId, taskIds)
+  }
+
+  /** Approval id+actionType attached to the given tasks (K046 preview items). */
+  async listApprovalsForTasks(
+    userId: string,
+    taskIds: string[]
+  ): Promise<Array<{ id: string; actionType: string }>> {
+    return this.approvals.listForTasks(userId, taskIds)
+  }
+
+  /** Every approval id+actionType of the owner (K046 everything preview). */
+  async listApprovalsForUser(userId: string): Promise<Array<{ id: string; actionType: string }>> {
+    return this.approvals.listForUser(userId)
+  }
+
   async findApprovalById(approvalId: string): Promise<Approval | null> {
     return this.approvals.findApprovalById(approvalId)
   }

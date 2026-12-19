@@ -270,6 +270,27 @@ export class ConversationSchema extends BaseModel {
   declare userId: string
 }
 
+export class DeletionRequestSchema extends BaseModel {
+  static $columns = ['appliedAt', 'createdAt', 'id', 'purgeBefore', 'scope', 'status', 'target', 'userId'] as const
+  $columns = DeletionRequestSchema.$columns
+  @column.dateTime()
+  declare appliedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare purgeBefore: DateTime | null
+  @column()
+  declare scope: string
+  @column()
+  declare status: string
+  @column()
+  declare target: any
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns
