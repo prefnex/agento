@@ -5,6 +5,12 @@ import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import BullmqQueue from '#integrations/queue/bullmq_queue'
 import RedisOutboundStateStore from '#integrations/queue/redis_outbound_state_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
+import execConfig from '#config/exec'
+import { ExecTransport } from '#contracts/exec_transport'
+import RedisExecTransport from '#integrations/queue/redis_exec_transport'
+import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
+import ExecSettingsService from '#services/settings/exec_settings_service'
+import ActivityService from '#services/activity/activity_service'
 
 declare module '@adonisjs/core/types' {
   export interface ContainerBindings {
@@ -22,6 +28,7 @@ export default class QueueProvider {
   private queue: BullmqQueue | undefined
   private outboundStateStore: RedisOutboundStateStore | undefined
   private conversationLockStore: RedisConversationLockStore | undefined
+  private execTransport: RedisExecTransport | undefined
 
   constructor(protected app: ApplicationService) {}
 
@@ -44,11 +51,31 @@ export default class QueueProvider {
       this.conversationLockStore = new RedisConversationLockStore(queueConfig)
       return this.conversationLockStore
     })
+    // Isolated exec transport (EX-12): BullMQ on the DEDICATED exec
+    // Redis (`EXEC_REDIS_URL`), never the main one. The singleton is
+    // lazy and opens no connection until first dispatch; unconfigured
+    // it fails closed with the typed unavailable outcome.
+    this.app.container.singleton(ExecTransport, () => {
+      this.execTransport = new RedisExecTransport(execConfig.connection)
+      return this.execTransport
+    })
+    // K068-R6: the dispatcher is a process singleton so its
+    // `exec_max_concurrent` permit pool and in-process dedupe set
+    // actually bind across every runner/turn in this process.
+    // Deps resolve async (ApprovalDispatchGuard precedent) so a
+    // swapped ExecTransport binding is honored at first resolve.
+    this.app.container.singleton(ExecDispatcherService, async () => {
+      const transport = await this.app.container.make(ExecTransport)
+      const settings = await this.app.container.make(ExecSettingsService)
+      const activity = await this.app.container.make(ActivityService)
+      return new ExecDispatcherService(transport, settings, activity)
+    })
   }
 
   async shutdown(): Promise<void> {
     this.conversationLockStore?.close()
     this.outboundStateStore?.close()
+    await this.execTransport?.close()
     await this.queue?.close()
   }
 }
