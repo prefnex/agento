@@ -62,6 +62,7 @@ export interface ApiDefinition {
     }
     pause: typeof routes['tasks.pause']
     resume: typeof routes['tasks.resume']
+    requestApproval: typeof routes['tasks.requestApproval']
     cancel: typeof routes['tasks.cancel']
   }
   memory: {

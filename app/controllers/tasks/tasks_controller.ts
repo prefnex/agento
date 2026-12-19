@@ -4,11 +4,16 @@ import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
 import GoalService from '#services/tasks/goal_service'
 import TaskPlanningService from '#services/tasks/task_planning_service'
+import TaskRunnerService from '#services/tasks/task_runner_service'
 import TasksDashboardService from '#services/tasks/tasks_dashboard_service'
 import TaskTransformer from '#transformers/tasks/task_transformer'
 import GoalTransformer from '#transformers/tasks/goal_transformer'
 import GoalCategoryTransformer from '#transformers/tasks/goal_category_transformer'
-import { createGoalValidator, updateGoalValidator } from '#validators/tasks/task_validators'
+import {
+  createGoalValidator,
+  reRequestApprovalValidator,
+  updateGoalValidator,
+} from '#validators/tasks/task_validators'
 
 /**
  * Tasks & goals dashboard (K052, screens §3.6): running/waiting/done
@@ -23,7 +28,8 @@ export default class TasksController {
   constructor(
     private dashboard: TasksDashboardService,
     private goals: GoalService,
-    private planning: TaskPlanningService
+    private planning: TaskPlanningService,
+    private runner: TaskRunnerService
   ) {}
 
   async index(ctx: HttpContext) {
@@ -91,6 +97,23 @@ export default class TasksController {
       confirmPlan: true,
     })
     ctx.session.flash('success', ctx.i18n.t('tasks.actions.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  /**
+   * TSK-11 "request it again": an expired approval's step gets a
+   * fresh approval request from the dashboard inspector.
+   */
+  async requestApproval(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = ctx.auth.getUserOrFail()
+    const payload = await ctx.request.validateUsing(reRequestApprovalValidator)
+    await this.runner.reRequestApproval(
+      { userId: user.id, via: 'dashboard' },
+      ctx.params.id,
+      payload.stepId
+    )
+    ctx.session.flash('success', ctx.i18n.t('tasks.actions.requestApprovalSaved'))
     return ctx.response.redirect().back()
   }
 

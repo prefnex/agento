@@ -485,6 +485,14 @@
       "label": "Max attempts per step",
       "hint": "How many times a failed step is retried before the task stops and reports (TSK-09). Default 3."
     },
+    "maxCostUsd": {
+      "label": "Max cost per task (USD)",
+      "hint": "Recorded provider cost at which a running task pauses (TSK-15). Empty = no cost cap."
+    },
+    "concurrencyDefault": {
+      "label": "Default concurrent tasks per user",
+      "hint": "How many planned tasks may run at once for one user (BG-04). 1–50; empty = no instance default."
+    },
     "save": "Save task limits"
   },
   "goalCategories": {

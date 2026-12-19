@@ -194,6 +194,12 @@ const routes = {
     tokens: [[0,"tasks"],[1,"id"],[0,"resume"]],
     types: placeholder as Registry['tasks.resume']['types'],
   },
+  'tasks.requestApproval': {
+    methods: ["POST"],
+    pattern: '/tasks/:id/request-approval',
+    tokens: [[0,"tasks"],[1,"id"],[0,"request-approval"]],
+    types: placeholder as Registry['tasks.requestApproval']['types'],
+  },
   'tasks.cancel': {
     methods: ["POST"],
     pattern: '/tasks/:id/cancel',

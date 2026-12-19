@@ -53,10 +53,52 @@ export const lifecycleSettingsValidator = vine.create({
  * fallbacks in TaskPlanningService.resolveTaskCaps — values outside
  * these ranges are refused here rather than silently defaulted.
  */
+const emptyOrCostRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return
+    }
+    const cost = Number(value.trim())
+    if (!Number.isFinite(cost) || cost < 0) {
+      field.report('The cost cap must be zero or more', 'emptyOrCost', field)
+    }
+  },
+  { name: 'emptyOrCost' }
+)
+
+const emptyOrConcurrencyRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return
+    }
+    const limit = Number(value.trim())
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      field.report('The concurrency default must be between 1 and 50', 'emptyOrConcurrency', field)
+    }
+  },
+  { name: 'emptyOrConcurrency' }
+)
+
 export const taskCapsValidator = vine.create({
   taskMaxSteps: vine.number().withoutDecimals().min(1).max(1000),
   taskMaxSeconds: vine.number().withoutDecimals().min(60).max(604800),
   taskStepMaxAttempts: vine.number().withoutDecimals().min(1).max(20),
+  // K053-R12: optional caps arrive as form strings (empty = unset),
+  // transformed to a number or null for `saveCaps`.
+  taskMaxCostUsd: vine
+    .string()
+    .trim()
+    .maxLength(32)
+    .use(emptyOrCostRule())
+    .optional()
+    .transform((value) => (value ? Number(value) : null)),
+  taskConcurrencyDefault: vine
+    .string()
+    .trim()
+    .maxLength(8)
+    .use(emptyOrConcurrencyRule())
+    .optional()
+    .transform((value) => (value ? Number(value) : null)),
 })
 
 export const testMailValidator = vine.create({

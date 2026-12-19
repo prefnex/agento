@@ -177,6 +177,12 @@
       "reduceMotion": "Reduce motion",
       "reduceMotionHint": "Animations are turned off."
     },
+    "quiet": {
+      "title": "Quiet hours for notifications",
+      "hint": "Non-urgent task notifications wait until quiet hours end (your timezone). Empty uses the default 23:00–07:00.",
+      "start": "Quiet hours start",
+      "end": "Quiet hours end"
+    },
     "errors": {
       "choiceNotAllowed": "That appearance choice is not available."
     }

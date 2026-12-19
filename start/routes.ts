@@ -148,6 +148,11 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/tasks/:id/request-approval', [controllers.tasks.Tasks, 'requestApproval'])
+      .as('tasks.requestApproval')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .post('/tasks/:id/cancel', [controllers.tasks.Tasks, 'cancel'])
       .as('tasks.cancel')
       .where('id', router.matchers.uuid())

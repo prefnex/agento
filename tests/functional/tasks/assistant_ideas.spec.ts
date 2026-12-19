@@ -24,6 +24,7 @@ import AssistantIdeasService, {
 } from '#services/tasks/assistant_ideas_service'
 import AssistantIdeaRepository from '#repositories/tasks/assistant_idea_repository'
 import MemoryService from '#services/memory/memory_service'
+import OutboxService from '#services/queue/outbox_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -92,7 +93,8 @@ async function makeIdeasService(gateway: FakeGateway): Promise<AssistantIdeasSer
     registry,
     await app.container.make(InstanceSettingStoreService),
     await app.container.make(ActivityService),
-    await app.container.make(UserRecipientService)
+    await app.container.make(UserRecipientService),
+    await app.container.make(OutboxService)
   )
   return new AssistantIdeasService(
     gateway,

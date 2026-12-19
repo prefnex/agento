@@ -13,6 +13,7 @@ import TaskPlanningService from '#services/tasks/task_planning_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
+import OutboxService from '#services/queue/outbox_service'
 import ChatsService from '#services/chats/chats_service'
 import TaskNotFoundException from '#exceptions/tasks/task_not_found_exception'
 import InvalidTaskPlanException from '#exceptions/tasks/invalid_task_plan_exception'
@@ -45,7 +46,8 @@ async function makePlanning(): Promise<TaskPlanningService> {
     registry,
     await app.container.make(InstanceSettingStoreService),
     await app.container.make(ActivityService),
-    await app.container.make(UserRecipientService)
+    await app.container.make(UserRecipientService),
+    await app.container.make(OutboxService)
   )
 }
 

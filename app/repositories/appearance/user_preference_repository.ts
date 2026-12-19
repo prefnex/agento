@@ -11,6 +11,9 @@ export interface UpsertAppearancePreferencesData {
   autoMemory?: boolean
   /** PRV-07 message retention pick; null = keep forever. */
   messageRetentionDays?: number | null
+  /** BG-03 quiet-hours window ("HH:MM" local); null = product default. */
+  quietStart?: string | null
+  quietEnd?: string | null
 }
 
 /**

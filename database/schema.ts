@@ -492,6 +492,29 @@ export class MessageSchema extends BaseModel {
   declare userId: string
 }
 
+export class NotificationSchema extends BaseModel {
+  static $columns = ['createdAt', 'deliverAfter', 'deliveredAt', 'groupKey', 'id', 'kind', 'payload', 'urgent', 'userId'] as const
+  $columns = NotificationSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deliverAfter: DateTime
+  @column.dateTime()
+  declare deliveredAt: DateTime | null
+  @column()
+  declare groupKey: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare payload: any
+  @column()
+  declare urgent: boolean
+  @column()
+  declare userId: string
+}
+
 export class OutboxSchema extends BaseModel {
   static $columns = ['createdAt', 'id', 'jobName', 'payload', 'payloadVersion', 'queue', 'userId'] as const
   $columns = OutboxSchema.$columns
@@ -640,7 +663,7 @@ export class TaskStepKeySchema extends BaseModel {
 }
 
 export class TaskStepSchema extends BaseModel {
-  static $columns = ['attempt', 'connectionId', 'createdAt', 'error', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
+  static $columns = ['attempt', 'connectionId', 'createdAt', 'dependsOn', 'error', 'executingAt', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
   $columns = TaskStepSchema.$columns
   @column()
   declare attempt: number
@@ -649,7 +672,11 @@ export class TaskStepSchema extends BaseModel {
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
+  declare dependsOn: any | null
+  @column()
   declare error: string | null
+  @column.dateTime()
+  declare executingAt: DateTime | null
   @column({ isPrimary: true })
   declare id: string
   @column()

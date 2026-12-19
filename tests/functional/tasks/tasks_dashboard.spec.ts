@@ -303,13 +303,25 @@ test.group('Tasks dashboard (K052)', (group) => {
     const updated = await client
       .patch('/admin/instance/task-caps')
       .withSession(await authSessionFor(admin))
-      .form({ taskMaxSteps: 2, taskMaxSeconds: 14400, taskStepMaxAttempts: 3 })
+      .form({
+        taskMaxSteps: 2,
+        taskMaxSeconds: 14400,
+        taskStepMaxAttempts: 3,
+        taskMaxCostUsd: '0.5',
+        taskConcurrencyDefault: '1',
+      })
       .withCsrfToken()
       .redirects(0)
     updated.assertStatus(302)
 
     const caps = await planning.getCaps()
-    assert.deepEqual(caps, { maxSteps: 2, maxSeconds: 14400, maxStepAttempts: 3 })
+    assert.deepEqual(caps, {
+      maxSteps: 2,
+      maxSeconds: 14400,
+      maxStepAttempts: 3,
+      maxCostUsd: 0.5,
+      concurrencyDefault: 1,
+    })
 
     const error = await planning
       .planTask(actorFor(admin), {
@@ -333,5 +345,7 @@ test.group('Tasks dashboard (K052)', (group) => {
     page.assertStatus(200)
     const taskCaps = page.inertiaProps.taskCaps as Record<string, unknown>
     assert.equal(taskCaps.maxSteps, 2)
+    assert.equal(taskCaps.maxCostUsd, 0.5)
+    assert.equal(taskCaps.concurrencyDefault, 1)
   })
 })

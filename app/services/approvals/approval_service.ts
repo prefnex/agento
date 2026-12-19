@@ -28,6 +28,23 @@ import { ApprovalDispatchGuard } from '#contracts/approval_dispatch_guard'
  */
 export const ASSISTANT_RESUME_JOB_NAME = 'assistant.turn.resume'
 export const APPROVAL_EXPIRY_JOB_NAME = 'approval.expire_pending'
+/**
+ * K053 background-task dispatch job name (enqueued by name through
+ * the outbox for planner tasks; the definition lives in
+ * `app/jobs/tasks/`). Kept as a string for the same cycle reason as
+ * the resume job above.
+ */
+export const TASK_DISPATCH_JOB_NAME = 'task.dispatch'
+
+/**
+ * Deterministic BullMQ job id for one task's dispatch wake-up
+ * (K053-R1): the 3-part colon form BullMQ's job-id rules accept
+ * (`task:dispatch:<uuid>`), so the sweeper can ask the queue for
+ * live state by id.
+ */
+export function taskDispatchJobId(taskId: string): string {
+  return `task:dispatch:${taskId}`
+}
 
 /** Unanswered approvals expire after 24h (TSK-11, database.md §6). */
 export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000
@@ -698,13 +715,30 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       }
 
       // Approve/reject hand the parked task to the resume job (AG-04);
-      // the outbox row commits with the decision (DAC-22).
-      await this.outbox.add(
+      // the outbox row commits with the decision (DAC-22). Planner
+      // tasks (K053) resume through the background dispatch job —
+      // the turn resume owns interactive runs only.
+      const decidedTask = await this.conversations.findTaskForUser(
         actor.userId,
-        ASSISTANT_RESUME_JOB_NAME,
-        { taskId: approval.taskId, approvalId },
+        approval.taskId,
         trx
       )
+      if (decidedTask && isPlainRecord(decidedTask.plan) && decidedTask.plan.source === 'planner') {
+        await this.outbox.add(
+          actor.userId,
+          TASK_DISPATCH_JOB_NAME,
+          { taskId: approval.taskId },
+          trx,
+          { jobId: taskDispatchJobId(approval.taskId) }
+        )
+      } else {
+        await this.outbox.add(
+          actor.userId,
+          ASSISTANT_RESUME_JOB_NAME,
+          { taskId: approval.taskId, approvalId },
+          trx
+        )
+      }
       return { outcome: 'decided' as const, status: toStatus, approvalId }
     })
   }
@@ -761,12 +795,31 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         trx
       )
       await this.closeSiblingDeliveries(actor.userId, approval, 'withdrawn', via, locale, trx)
-      await this.outbox.add(
+      const withdrawnTask = await this.conversations.findTaskForUser(
         actor.userId,
-        ASSISTANT_RESUME_JOB_NAME,
-        { taskId: approval.taskId, approvalId },
+        approval.taskId,
         trx
       )
+      if (
+        withdrawnTask &&
+        isPlainRecord(withdrawnTask.plan) &&
+        withdrawnTask.plan.source === 'planner'
+      ) {
+        await this.outbox.add(
+          actor.userId,
+          TASK_DISPATCH_JOB_NAME,
+          { taskId: approval.taskId },
+          trx,
+          { jobId: taskDispatchJobId(approval.taskId) }
+        )
+      } else {
+        await this.outbox.add(
+          actor.userId,
+          ASSISTANT_RESUME_JOB_NAME,
+          { taskId: approval.taskId, approvalId },
+          trx
+        )
+      }
       return { outcome: 'decided' as const, status: 'withdrawn', approvalId }
     })
   }
@@ -809,12 +862,31 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           trx
         )
         await this.closeSiblingDeliveries(pending.userId, pending, 'expired', null, locale, trx)
-        await this.outbox.add(
+        const expiredTask = await this.conversations.findTaskForUser(
           pending.userId,
-          ASSISTANT_RESUME_JOB_NAME,
-          { taskId: pending.taskId, approvalId: pending.id },
+          pending.taskId,
           trx
         )
+        if (
+          expiredTask &&
+          isPlainRecord(expiredTask.plan) &&
+          expiredTask.plan.source === 'planner'
+        ) {
+          await this.outbox.add(
+            pending.userId,
+            TASK_DISPATCH_JOB_NAME,
+            { taskId: pending.taskId },
+            trx,
+            { jobId: taskDispatchJobId(pending.taskId) }
+          )
+        } else {
+          await this.outbox.add(
+            pending.userId,
+            ASSISTANT_RESUME_JOB_NAME,
+            { taskId: pending.taskId, approvalId: pending.id },
+            trx
+          )
+        }
         return true
       })
       if (won) {
@@ -822,6 +894,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       }
     }
     return flipped
+  }
+
+  /** Every approval attached to one step (K053 runner reads). */
+  async listApprovalsForStep(userId: string, taskId: string, stepId: string): Promise<Approval[]> {
+    return this.approvals.listForTaskStep(userId, taskId, stepId)
   }
 
   /** Instance-level approval read for job-internal resume paths. */

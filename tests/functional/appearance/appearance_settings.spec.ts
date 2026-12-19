@@ -383,4 +383,34 @@ test.group('Appearance settings & admin theme (K026)', (group) => {
     page.assertStatus(302)
     page.assertHeader('location', '/login')
   })
+
+  test('K053-R7: quiet hours persist via the appearance endpoint and surface in page props', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('quiet-hours@test.local')
+    const session = await authSessionFor(user)
+
+    const before = await client.get('/settings/appearance').withSession(session).withInertia()
+    before.assertStatus(200)
+    assert.isNull(before.inertiaProps.settingsData.appearance.appearance.quietStart)
+    assert.isNull(before.inertiaProps.settingsData.appearance.appearance.quietEnd)
+
+    const response = await client
+      .patch('/settings/appearance')
+      .withSession(session)
+      .json({ quietStart: '22:30', quietEnd: '06:45' })
+      .withCsrfToken()
+      .redirects(0)
+    response.assertStatus(302)
+
+    const row = await UserPreference.findByOrFail('userId', user.id)
+    assert.equal(row.quietStart?.slice(0, 5), '22:30')
+    assert.equal(row.quietEnd?.slice(0, 5), '06:45')
+
+    const after = await client.get('/settings/appearance').withSession(session).withInertia()
+    after.assertStatus(200)
+    assert.equal(after.inertiaProps.settingsData.appearance.appearance.quietStart, '22:30')
+    assert.equal(after.inertiaProps.settingsData.appearance.appearance.quietEnd, '06:45')
+  })
 })

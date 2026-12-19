@@ -127,6 +127,20 @@ export default class ApprovalRepository {
     return rows.map((row) => ({ id: row.id, actionType: row.actionType }))
   }
 
+  /** Every approval attached to one step, newest last (K053 runner reads). */
+  listForTaskStep(
+    userId: string,
+    taskId: string,
+    taskStepId: string,
+    trx?: TransactionClientContract
+  ): Promise<Approval[]> {
+    return Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .where('taskStepId', taskStepId)
+      .orderBy('createdAt', 'asc')
+  }
+
   /** Every approval row of the owner (K047 export; payloads included). */
   listExportForUser(userId: string): Promise<Approval[]> {
     return Approval.query()

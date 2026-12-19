@@ -59,7 +59,9 @@
     "cancel": "Cancel",
     "cancelNote": "Cancelling never un-executes steps that already ran.",
     "details": "Details",
-    "close": "Close"
+    "close": "Close",
+    "requestApproval": "Request approval again",
+    "requestApprovalSaved": "Approval requested again."
   },
   "goals": {
     "saved": "Goal saved.",
@@ -106,5 +108,29 @@
     "refreshQueued": "Looking for new ideas…",
     "refreshRateLimited": "Ideas can be refreshed at most once an hour.",
     "unavailable": "This idea can no longer be started."
+  },
+  "runner": {
+    "completed": "Task completed: {title}",
+    "failed": "Task failed: {title}\nReason: {reason}",
+    "budgetPaused": "Task paused at its limit: {title}\nReason: {reason}",
+    "waitingInput": "Task needs details: {title}",
+    "unknownPaused": "Task paused — outcome unknown: {title}\nA step may already have happened; verify it before continuing.",
+    "resourcePaused": "Task paused — a resource is unavailable: {title}\nReason: {reason}",
+    "options": "Options: resume or cancel from the Tasks page{extra}",
+    "optionsApproval": "; request the approval again from the Tasks page",
+    "goalReport": "Goal update: {title} — {percent}%",
+    "reason": {
+      "step_failed": "A step failed after all its attempts",
+      "approval_expired": "Approval expired before it was answered",
+      "approval_rejected": "The approval was rejected",
+      "step_skipped": "A step was skipped",
+      "max_steps": "Step limit reached",
+      "max_seconds": "Time limit reached",
+      "max_cost": "Cost limit reached",
+      "file": "A needed file is unavailable",
+      "connection": "A needed connection is unavailable",
+      "unknown": "Outcome unknown",
+      "unknown_outcome": "Outcome unknown"
+    }
   }
 }

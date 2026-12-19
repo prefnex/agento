@@ -349,6 +349,19 @@ export default function Tasks({ tasks, goals, categories }: PageProps) {
                             <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />
                           ) : null}
                           <Badge variant="neutral">{stepStatusLabel(step.status)}</Badge>
+                          {step.status === 'skipped' && step.sensitive ? (
+                            <Form
+                              route="tasks.requestApproval"
+                              routeParams={{ id: selected.id }}
+                              method="post"
+                              options={{ preserveScroll: true }}
+                            >
+                              <input type="hidden" name="stepId" value={step.id} />
+                              <Button type="submit" variant="secondary" size="sm">
+                                {t('tasks.actions.requestApproval')}
+                              </Button>
+                            </Form>
+                          ) : null}
                         </li>
                       ))}
                     </ul>

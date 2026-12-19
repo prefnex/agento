@@ -24,6 +24,7 @@ import Task from '#models/task'
 import MemoryImport from '#models/memory_import'
 import Goal from '#models/goal'
 import AssistantIdea from '#models/assistant_idea'
+import Notification from '#models/notification'
 import GoalService from '#services/tasks/goal_service'
 import { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
 import AssistantProfile from '#models/assistant_profile'
@@ -713,7 +714,16 @@ test.group('Erasure service + dashboard (K046)', (group) => {
         dedupeHash: ideaDedupeHash('Train for the 10k', 'task'),
         expiresAt: DateTime.now().plus({ days: 14 }),
       })
-      return { goal, task, idea }
+      const notification = await Notification.create({
+        userId: owner.id,
+        kind: 'task.completed',
+        payload: { taskId: task.id },
+        urgent: false,
+        groupKey: null,
+        deliverAfter: DateTime.now(),
+        deliveredAt: null,
+      })
+      return { goal, task, idea, notification }
     }
 
     const mine = await seedPlannerData(user)
@@ -738,9 +748,14 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       'ideas wiped by everything erasure (K054-R5)'
     )
     assert.isNull(await Task.find(mine.task.id), 'linked task erased with its conversation')
+    assert.isNull(
+      await Notification.find(mine.notification.id),
+      'notifications wiped by everything erasure (K053)'
+    )
     assert.isNotNull(await Goal.find(theirs.goal.id), 'other user goal untouched')
     assert.isNotNull(await AssistantIdea.find(theirs.idea.id), 'other user idea untouched')
     assert.isNotNull(await Task.find(theirs.task.id), 'other user task untouched')
+    assert.isNotNull(await Notification.find(theirs.notification.id), 'other user notification untouched')
   })
 
   test('foreign ids 404 everywhere (item, preview page, confirm)', async ({

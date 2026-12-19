@@ -1,5 +1,6 @@
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import { type DateTime } from 'luxon'
 import Goal, { type GoalStatus } from '#models/goal'
 
 export interface NewGoalRecord {
@@ -76,6 +77,16 @@ export default class GoalRepository {
       .withScopes((scope) => scope.forUser(userId))
       .delete()
     return deleted
+  }
+
+  /** Active goals whose TSK-10 report is due (K053 roll-up sweep). */
+  async listDueReports(now: DateTime, limit = 20): Promise<Goal[]> {
+    return Goal.query()
+      .where('status', 'active')
+      .whereNotNull('nextReportAt')
+      .where('nextReportAt', '<=', now.toJSDate())
+      .orderBy('nextReportAt', 'asc')
+      .limit(limit)
   }
 
   /** Merge-patch one goal; resolves the row or null (foreign/missing). */

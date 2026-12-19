@@ -17,6 +17,7 @@ import ApprovalService from '#services/approvals/approval_service'
 import ThemeService from '#services/appearance/theme_service'
 import GoalService from '#services/tasks/goal_service'
 import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
+import NotificationService from '#services/tasks/notification_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -193,7 +194,8 @@ export default class ErasureService {
     private recipients: UserRecipientService,
     private instanceSettings: InstanceSettingStoreService,
     private goalService: GoalService,
-    private assistantIdeas: AssistantIdeasService
+    private assistantIdeas: AssistantIdeasService,
+    private notifications: NotificationService
   ) {}
 
   /**
@@ -791,6 +793,7 @@ export default class ErasureService {
     await db.transaction(async (trx) => {
       await this.assistantIdeas.deleteAllForUserInTransaction(userId, trx)
       await this.goalService.deleteAllForUserInTransaction(userId, trx)
+      await this.notifications.deleteAllForUserInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)
