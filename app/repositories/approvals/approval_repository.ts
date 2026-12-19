@@ -150,6 +150,20 @@ export default class ApprovalRepository {
       .orderBy('createdAt', 'asc')
   }
 
+  /** K066: approved approvals of one action type for the owner, newest first (fire-time re-verification). */
+  listApprovedByActionForUser(
+    userId: string,
+    actionType: string,
+    trx?: TransactionClientContract
+  ): Promise<Approval[]> {
+    return Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('actionType', actionType)
+      .where('status', 'approved')
+      .orderBy('createdAt', 'desc')
+      .exec()
+  }
+
   /** Every approval row of the owner (K047 export; payloads included). */
   listExportForUser(userId: string): Promise<Approval[]> {
     return Approval.query()

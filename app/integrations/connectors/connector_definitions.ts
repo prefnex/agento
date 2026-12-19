@@ -135,17 +135,31 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     readScopes: ['email', 'public_profile', 'pages_show_list', 'pages_read_engagement'],
     writeScopes: ['pages_manage_posts', 'pages_manage_engagement'],
     readPermissions: ['read'],
-    writePermissions: ['write', 'delete'],
+    // K066 CN-03 permission names (INT-32): draft/publish ride
+    // pages_manage_posts; engage (replies) rides
+    // pages_manage_engagement; delete rides pages_manage_posts.
+    writePermissions: ['draft', 'publish', 'engage', 'delete'],
     permissionScopes: {
       read: ['pages_read_engagement'],
-      write: ['pages_manage_posts'],
+      draft: ['pages_manage_posts'],
+      publish: ['pages_manage_posts'],
+      engage: ['pages_manage_engagement'],
       delete: ['pages_manage_posts'],
     },
     allowedHost: 'graph.facebook.com',
+    // Facebook user tokens do not refresh through K062 (K066):
+    // expiry resolves to the typed stopped flow (INT-23).
     supportsRefresh: false,
     envClientIdKeys: ['FACEBOOK_CLIENT_ID'],
     envClientSecretKeys: ['FACEBOOK_CLIENT_SECRET'],
-    tools: [],
+    tools: [
+      'facebook_page_insights',
+      'facebook_prepare_post',
+      'facebook_publish_post',
+      'facebook_reply_comment',
+      'facebook_delete_post',
+      'facebook_schedule_post',
+    ],
   },
   {
     id: 'notion',

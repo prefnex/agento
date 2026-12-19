@@ -994,6 +994,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     return approval
   }
 
+  /** K066: approved approvals of one action type for the owner, newest first (scheduled-fire re-verification). */
+  listApprovedByActionForUser(userId: string, actionType: string): Promise<Approval[]> {
+    return this.approvals.listApprovedByActionForUser(userId, actionType)
+  }
+
   /** True when `payload` still hashes to the approved version (APR-15). */
   payloadMatchesApproval(approval: Approval, payload: unknown): boolean {
     return payloadMatchesHash(payload, approval.payloadHash)

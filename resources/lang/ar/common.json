@@ -144,7 +144,11 @@
         "payment": "دفع مبلغ",
         "drive_update_file": "تعديل ملف في درايف",
         "drive_share_file": "مشاركة ملف في درايف",
-        "drive_delete_file": "نقل ملف في درايف للمهملات"
+        "drive_delete_file": "نقل ملف في درايف للمهملات",
+        "facebook_publish_post": "نشر منشور فيسبوك",
+        "facebook_reply_comment": "الرد على تعليق فيسبوك",
+        "facebook_delete_post": "مسح منشور فيسبوك",
+        "facebook_schedule_post": "جدولة منشور فيسبوك"
       }
     }
   },
