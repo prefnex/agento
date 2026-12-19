@@ -101,6 +101,7 @@ interface FakePage {
 
 class FakeNotionClient extends NotionClient {
   calls: RecordedCall[] = []
+  fail401Once = false
   pages = new Map<string, FakePage>()
   rows: NotionDatabaseRow[] = []
   private counter = 0
@@ -182,6 +183,10 @@ class FakeNotionClient extends NotionClient {
       query: input.query,
       objectType: input.objectType ?? null,
     })
+    if (this.fail401Once) {
+      this.fail401Once = false
+      throw new NotionClientError(401, 'unauthorized')
+    }
     if (input.objectType === 'data_source') {
       return [
         {
@@ -212,10 +217,10 @@ class FakeNotionClient extends NotionClient {
     auth: NotionClientAuth
     databaseId: string
     pageSize: number
-  }): Promise<NotionDatabaseRow[]> {
+  }): Promise<{ rows: NotionDatabaseRow[]; sourcesQueried: number; truncated: boolean }> {
     await this.record('queryDatabase', input.auth.accessToken, { databaseId: input.databaseId })
     if (input.databaseId === 'unshared-db') throw new NotionClientError(404, 'object_not_found')
-    return this.rows.slice(0, input.pageSize)
+    return { rows: this.rows.slice(0, input.pageSize), sourcesQueried: 1, truncated: false }
   }
 
   async createPage(input: {
@@ -241,7 +246,13 @@ class FakeNotionClient extends NotionClient {
       blocks: [],
     }
     this.seed(page)
-    return { id: page.id, url: `https://notion.so/${page.id}`, title: page.title }
+    return {
+      id: page.id,
+      url: `https://notion.so/${page.id}`,
+      title: page.title,
+      truncated: false,
+      droppedBlocks: 0,
+    }
   }
 
   async appendBlocks(input: { auth: NotionClientAuth; pageId: string; content: string }) {
@@ -249,7 +260,7 @@ class FakeNotionClient extends NotionClient {
     const page = this.assertShared(input.pageId)
     page.blocks.push(input.content)
     page.text = `${page.text}\n${input.content}`
-    return { id: input.pageId }
+    return { id: input.pageId, truncated: false, droppedBlocks: 0 }
   }
 
   async archivePage(input: { auth: NotionClientAuth; pageId: string }) {
@@ -453,8 +464,16 @@ test.group('Notion connector (K067)', (group) => {
       databaseId: 'db-1',
       maxResults: 2,
       connectionId: connection.id,
-    })) as { outcome: string; framing: string; rows: NotionDatabaseRow[] }
+    })) as {
+      outcome: string
+      framing: string
+      rows: NotionDatabaseRow[]
+      sourcesQueried: number
+      truncated: boolean
+    }
     assert.equal(queried.outcome, 'queried')
+    assert.equal(queried.sourcesQueried, 1)
+    assert.isFalse(queried.truncated)
     assert.equal(queried.framing, NOTION_EXTERNAL_DATA_FRAMING)
     assert.lengthOf(queried.rows, 2, 'rows capped at maxResults (CN-07)')
     assert.equal(queried.rows[0].properties[1].text, 'Open')
@@ -728,5 +747,108 @@ test.group('Notion connector (K067)', (group) => {
       parentId: 'page-1',
     })
     assert.equal(ok.title, 'Réunion — ordre du jour')
+  })
+
+  test('R2 functional: create under database/data_source parents executes at write permission', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k067-db-parent@test.local')
+    await configureNotion(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const create = new NotionCreatePageTool(harness.resolveDeps)
+    const inDb = (await create.execute(ctxFor(user), {
+      title: 'DB Row',
+      parentId: 'db-1',
+      parentType: 'database',
+      connectionId: connection.id,
+    })) as { outcome: string; pageId: string; truncated: boolean }
+    assert.equal(inDb.outcome, 'created')
+    assert.isFalse(inDb.truncated)
+
+    const inSource = (await create.execute(ctxFor(user), {
+      title: 'DS Row',
+      parentId: 'ds-1',
+      parentType: 'data_source',
+      connectionId: connection.id,
+    })) as { outcome: string; pageId: string }
+    assert.equal(inSource.outcome, 'created')
+    const parents = harness.notion.calls
+      .filter((call) => call.method === 'createPage')
+      .map((call) => call.args.parentType)
+    assert.deepEqual(parents, ['database', 'data_source'])
+  })
+
+  test('R9: legacy notion `write` grant satisfies create/edit at the gate without re-upgrade; delete does not', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k067-legacy@test.local')
+    await configureNotion(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    // Simulate a pre-K067 link: only the coarse legacy `write` row
+    // (inserted directly — the current definition no longer offers it).
+    await new ConnectionPermissionRepository().grant({
+      userId: user.id,
+      connectionId: connection.id,
+      permission: 'write',
+      resource: null,
+    })
+
+    const created = (await new NotionCreatePageTool(harness.resolveDeps).execute(ctxFor(user), {
+      title: 'Legacy Row',
+      parentId: 'page-1',
+      connectionId: connection.id,
+    })) as { outcome: string }
+    assert.equal(created.outcome, 'created', 'legacy write satisfies create (R9)')
+
+    const updated = (await new NotionUpdatePageTool(harness.resolveDeps).execute(ctxFor(user), {
+      pageId: 'page-1',
+      content: 'legacy edit',
+      connectionId: connection.id,
+    })) as { outcome: string }
+    assert.equal(updated.outcome, 'updated', 'legacy write satisfies edit (R9)')
+
+    await expectGate(
+      () =>
+        new NotionArchivePageTool(harness.resolveDeps).execute(ctxFor(user), {
+          pageId: 'page-1',
+          connectionId: connection.id,
+        }),
+      'upgrade_required',
+      'delete'
+    )
+  })
+
+  test('R10: 401 mid-call force-refreshes once through K062; notion (no refresh) stops the link typed', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k067-401@test.local')
+    await configureNotion(harness, user)
+    const connection = await connectReadOnly(harness, user)
+
+    harness.notion.fail401Once = true
+    await expectGate(
+      () =>
+        new NotionSearchTool(harness.resolveDeps).execute(ctxFor(user), {
+          query: 'x',
+          connectionId: connection.id,
+        }),
+      'connection_stopped'
+    )
+    assert.lengthOf(
+      harness.transport.refreshCalls,
+      0,
+      'notion tokens never refresh (supportsRefresh false)'
+    )
+    const stored = await new ConnectionRepository().findForUser(user.id, connection.id)
+    assert.equal(
+      stored?.status,
+      'stopped',
+      '401 stops the notion link (INT-23) instead of retrying blindly'
+    )
   })
 })

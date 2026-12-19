@@ -308,7 +308,7 @@ export class NotionReadPageTool extends NotionTool {
 export class NotionQueryDatabaseTool extends NotionTool {
   name = 'notion_query_database'
   description =
-    'Query one Notion database by id (from notion_search): up to maxResults rows (max 25), each with trimmed flattened properties — framing included.'
+    'Query one Notion database by id (from notion_search): up to maxResults rows per data source (max 25), querying ALL of the database data sources up to a bounded total (result discloses sourcesQueried and truncated) — framing included.'
   sensitive = false
   connectionPermission = 'read'
   parametersSchema = {
@@ -329,12 +329,18 @@ export class NotionQueryDatabaseTool extends NotionTool {
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (notion, auth) => {
-      const rows = await notion.queryDatabase({
+      const { rows, sourcesQueried, truncated } = await notion.queryDatabase({
         auth,
         databaseId: String(args.databaseId),
         pageSize: (args.maxResults as number | undefined) ?? 10,
       })
-      return { outcome: 'queried', framing: NOTION_EXTERNAL_DATA_FRAMING, rows }
+      return {
+        outcome: 'queried',
+        framing: NOTION_EXTERNAL_DATA_FRAMING,
+        rows,
+        sourcesQueried,
+        truncated,
+      }
     })
   }
 }
@@ -343,7 +349,7 @@ export class NotionQueryDatabaseTool extends NotionTool {
 export class NotionCreatePageTool extends NotionTool {
   name = 'notion_create_page'
   description =
-    'Create a new Notion page under a parent page (parentId, default) or in a database, with a title and optional text content. Needs the create permission; no approval. The parent must be shared with the integration.'
+    'Create a new Notion page under a parent page (parentId, default), in a database/data source, or at workspace level, with a title and optional text content. For a database parent the title property is resolved from the database schema automatically (titleProperty only overrides it). Needs the create permission; no approval. The parent must be shared with the integration. Result discloses truncated/droppedBlocks when content exceeded the block cap.'
   sensitive = false
   connectionPermission = 'create'
   parametersSchema = {
@@ -352,7 +358,7 @@ export class NotionCreatePageTool extends NotionTool {
       title: { type: 'string' },
       content: { type: 'string' },
       parentId: { type: 'string' },
-      parentType: { type: 'string', enum: ['page', 'database', 'workspace'] },
+      parentType: { type: 'string', enum: ['page', 'database', 'data_source', 'workspace'] },
       titleProperty: { type: 'string' },
       ...accountSchema,
     },
@@ -363,7 +369,7 @@ export class NotionCreatePageTool extends NotionTool {
     title: titleValue,
     content: vine.string().trim().maxLength(10000).optional(),
     parentId: idValue.optional(),
-    parentType: vine.enum(['page', 'database', 'workspace']).optional(),
+    parentType: vine.enum(['page', 'database', 'data_source', 'workspace']).optional(),
     titleProperty: vine.string().trim().minLength(1).maxLength(200).optional(),
     ...accountArgs,
   })
@@ -377,12 +383,19 @@ export class NotionCreatePageTool extends NotionTool {
       const created = await notion.createPage({
         auth,
         parentId: (args.parentId as string | undefined) ?? null,
-        parentType: parentType as 'page' | 'database' | 'workspace',
+        parentType: parentType as 'page' | 'database' | 'data_source' | 'workspace',
         titleProperty: (args.titleProperty as string | undefined) ?? null,
         title: String(args.title),
         content: (args.content as string | undefined) ?? null,
       })
-      return { outcome: 'created', pageId: created.id, url: created.url, title: created.title }
+      return {
+        outcome: 'created',
+        pageId: created.id,
+        url: created.url,
+        title: created.title,
+        truncated: created.truncated,
+        droppedBlocks: created.droppedBlocks,
+      }
     })
   }
 }
@@ -417,7 +430,12 @@ export class NotionUpdatePageTool extends NotionTool {
         pageId: String(args.pageId),
         content: String(args.content),
       })
-      return { outcome: 'updated', pageId: updated.id }
+      return {
+        outcome: 'updated',
+        pageId: updated.id,
+        truncated: updated.truncated,
+        droppedBlocks: updated.droppedBlocks,
+      }
     })
   }
 }

@@ -30,6 +30,10 @@ export class NotionClientError extends Error {
     const unshared = notionCode === 'object_not_found'
     const denied = notionCode === 'restricted_resource'
     const rateLimited = status === 429 || notionCode === 'rate_limited'
+    // K067-R7: the SDK's own request-timeout carries no HTTP status;
+    // it is a transient, retryable failure, never a usage error.
+    const timedOut = notionCode === 'notionhq_client_request_timeout'
+    const noTitleProperty = notionCode === 'no_title_property'
     super(
       unshared
         ? 'This page or database is not shared with the connected Notion integration (or does not exist). Share it with the integration in Notion, then try again.'
@@ -37,7 +41,11 @@ export class NotionClientError extends Error {
           ? 'The connected Notion integration does not have permission to do this.'
           : rateLimited
             ? 'Notion rate limit reached; try again later.'
-            : `Notion API error (status ${status}${notionCode ? `, ${notionCode}` : ''}).`
+            : timedOut
+              ? 'The request to Notion timed out; try again.'
+              : noTitleProperty
+                ? 'Could not determine the title property of this database from its schema. Pass the title property name explicitly (titleProperty) or check the database has a title property.'
+                : `Notion API error (status ${status}${notionCode ? `, ${notionCode}` : ''}).`
     )
     this.name = 'NotionClientError'
     this.code = unshared
@@ -49,7 +57,7 @@ export class NotionClientError extends Error {
           : 'NOTION_API_ERROR'
     this.status = status
     this.notionCode = notionCode
-    this.retryable = rateLimited || status >= 500
+    this.retryable = rateLimited || timedOut || status >= 500
   }
 }
 
@@ -96,29 +104,53 @@ export abstract class NotionClient {
     id: string
   }): Promise<{ page: NotionPageDetail; text: string; truncated: boolean }>
 
-  /** Bounded rows of a database (resolved to its data source, K067). */
+  /**
+   * Bounded rows of a database across ALL its data sources
+   * (K067-R2/R4), with disclosure: `sourcesQueried` counts the
+   * data sources actually queried and `truncated` is true when
+   * rows/sources were dropped by the bounds.
+   */
   abstract queryDatabase(input: {
     auth: NotionClientAuth
     databaseId: string
     pageSize: number
-  }): Promise<NotionDatabaseRow[]>
+  }): Promise<{ rows: NotionDatabaseRow[]; sourcesQueried: number; truncated: boolean }>
 
   abstract createPage(input: {
     auth: NotionClientAuth
     parentId?: string | null
     parentType?: NotionParentType
-    /** Title-property name when the parent is a database; Notion default is `Name`. */
+    /**
+     * Title-property override for a database/data-source parent
+     * (K067-R1). When absent the implementation resolves the
+     * title-typed property from the data-source schema.
+     */
     titleProperty?: string | null
     title: string
     content?: string | null
-  }): Promise<{ id: string; url: string | null; title: string | null }>
+  }): Promise<{
+    id: string
+    url: string | null
+    title: string | null
+    /** True when content blocks were dropped by the write cap (K067-R3). */
+    truncated: boolean
+    /** Number of blocks dropped by the write cap (K067-R3). */
+    droppedBlocks: number
+  }>
 
   /** Appends text content as paragraph blocks to an existing page (K067 `edit`). */
   abstract appendBlocks(input: {
     auth: NotionClientAuth
     pageId: string
     content: string
-  }): Promise<{ id: string }>
+  }): Promise<{
+    /** Page id the blocks were appended to. */
+    id: string
+    /** True when content blocks were dropped by the write cap (K067-R3). */
+    truncated: boolean
+    /** Number of blocks dropped by the write cap (K067-R3). */
+    droppedBlocks: number
+  }>
 
   /** Archives a page (K067 `delete`, sensitive at the tool layer). */
   abstract archivePage(input: {
