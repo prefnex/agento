@@ -29,6 +29,11 @@ export interface ActivityEntry {
 export default class ActivityService {
   constructor(private activityLogRepository: ActivityLogRepository) {}
 
+  /** Whether an entry for `action` was already recorded for this user since `since`. */
+  async hasRecentEntry(userId: string, action: ActivityAction, since: DateTime): Promise<boolean> {
+    return this.activityLogRepository.hasRecentAction(userId, action, since)
+  }
+
   async append(
     actor: Actor,
     entry: ActivityEntry,

@@ -24,6 +24,11 @@ import CustomDescriptionNotAllowedException from '#exceptions/personalization/cu
 import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
 import ThemeChoiceNotAllowedException from '#exceptions/appearance/theme_choice_not_allowed_exception'
 import CustomAccentContrastException from '#exceptions/appearance/custom_accent_contrast_exception'
+import AiProviderNotFoundException from '#exceptions/ai/ai_provider_not_found_exception'
+import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exception'
+import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
+import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
+import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -67,6 +72,11 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'CUSTOM_DESCRIPTION_TOO_LONG',
     'THEME_CHOICE_NOT_ALLOWED',
     'CUSTOM_ACCENT_CONTRAST',
+    'AI_PROVIDER_NOT_FOUND',
+    'AI_MODEL_NOT_FOUND',
+    'AI_MODEL_FETCH_FAILED',
+    'AI_UNAVAILABLE',
+    'AI_REQUEST_REJECTED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -409,6 +419,52 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         'settings.appearance.errors.choiceNotAllowed',
         'That appearance choice is not available.'
       )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (
+      error instanceof AiProviderNotFoundException ||
+      error instanceof AiModelNotFoundException ||
+      error instanceof AiModelFetchFailedException ||
+      error instanceof AiUnavailableException ||
+      error instanceof AiRequestRejectedException
+    ) {
+      const message =
+        error instanceof AiProviderNotFoundException
+          ? this.translated(
+              ctx,
+              'admin.aiProviders.errors.providerNotFound',
+              'The AI provider was not found.'
+            )
+          : error instanceof AiModelNotFoundException
+            ? this.translated(
+                ctx,
+                'admin.aiProviders.errors.modelNotFound',
+                'The AI model was not found.'
+              )
+            : error instanceof AiModelFetchFailedException
+              ? this.translated(
+                  ctx,
+                  'admin.aiProviders.errors.fetchFailed',
+                  'The provider model list could not be fetched. Check the provider key and try again.'
+                )
+              : error instanceof AiRequestRejectedException
+                ? this.translated(
+                    ctx,
+                    'admin.aiProviders.errors.requestRejected',
+                    'The provider rejected the request.'
+                  )
+                : this.translated(
+                    ctx,
+                    'admin.aiProviders.errors.unavailable',
+                    'No AI model is currently available.'
+                  )
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
         return ctx.response.status(error.status).send({ errors: [{ message }] })

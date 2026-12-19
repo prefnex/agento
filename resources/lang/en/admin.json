@@ -6,13 +6,15 @@
     "title": "Administration",
     "instanceSettings": "Instance settings",
     "assistantPresets": "Assistant presets",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "aiProviders": "AI providers"
   },
   "breadcrumb": {
     "admin": "Admin",
     "instance": "Instance settings",
     "assistantPresets": "Assistant presets",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "aiProviders": "AI providers"
   },
   "assistantPresets": {
     "title": "Assistant presets",
@@ -256,6 +258,96 @@
       },
       "submit": "Send test email",
       "sent": "Test email sent."
+    }
+  },
+  "aiProviders": {
+    "title": "AI providers",
+    "subtitle": "Providers and models every assistant request runs through, with prices, priorities and same-tier fallback.",
+    "addProvider": "Add provider",
+    "edit": "Edit",
+    "fetchModels": "Fetch models",
+    "fetching": "Fetching…",
+    "hasKey": "Key saved",
+    "noKey": "No key saved",
+    "disabled": "Disabled",
+    "missing": "Missing from provider",
+    "noProviders": "No providers yet. Add one to configure the models this instance can use.",
+    "noModels": "No models fetched yet. Use Fetch models to load the provider's list.",
+    "fetched": "Model list updated: {addedCount} added, {missingCount} marked missing, {restoredCount} restored, {totalCount} listed.",
+    "modelsFor": "Models",
+    "providerEditor": {
+      "createTitle": "New AI provider",
+      "editTitle": "Edit AI provider",
+      "name": {
+        "label": "Name"
+      },
+      "sdkProvider": {
+        "label": "Provider type",
+        "openai": "OpenAI",
+        "anthropic": "Anthropic"
+      },
+      "apiKey": {
+        "label": "API key",
+        "placeholder": "Enter the provider API key",
+        "keptPlaceholder": "Leave blank to keep the current key",
+        "hint": "Stored encrypted and never shown again."
+      },
+      "enabled": {
+        "label": "Enabled",
+        "hint": "Disabled providers are skipped when picking a model."
+      },
+      "save": "Save provider",
+      "cancel": "Cancel"
+    },
+    "modelEditor": {
+      "editTitle": "Edit model",
+      "capabilities": {
+        "label": "Capabilities"
+      },
+      "capability": {
+        "chat": "Chat",
+        "vision": "Vision",
+        "embedding": "Embedding",
+        "transcribe": "Transcribe",
+        "speech": "Speech"
+      },
+      "priceTier": {
+        "label": "Price tier",
+        "hint": "Fallback only happens inside the same tier."
+      },
+      "priority": {
+        "label": "Priority",
+        "hint": "Higher runs first within the tier."
+      },
+      "costInput": {
+        "label": "Input cost per 1M tokens (USD)"
+      },
+      "costOutput": {
+        "label": "Output cost per 1M tokens (USD)"
+      },
+      "costCache": {
+        "label": "Cache read cost per 1M tokens (USD)",
+        "hint": "Blank means the input cost applies."
+      },
+      "costPerMinute": {
+        "label": "Cost per minute (USD, voice)"
+      },
+      "embeddingDims": {
+        "label": "Embedding dimensions"
+      },
+      "enabled": {
+        "label": "Enabled",
+        "hint": "Disabled models are never picked."
+      },
+      "save": "Save model",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "providerNotFound": "The AI provider was not found.",
+      "modelNotFound": "The AI model was not found.",
+      "fetchFailed": "The provider model list could not be fetched. Check the provider key and try again.",
+      "requestRejected": "The provider rejected the request.",
+      "unavailable": "No AI model is currently available."
     }
   }
 }

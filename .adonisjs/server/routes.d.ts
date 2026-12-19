@@ -71,6 +71,11 @@ export type ScannedRoutes = {
     'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
+    'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
@@ -93,6 +98,7 @@ export type ScannedRoutes = {
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
+    'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
@@ -115,6 +121,7 @@ export type ScannedRoutes = {
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
+    'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'telegram.webhook': { paramsTuple?: []; params?: {} }
@@ -147,6 +154,8 @@ export type ScannedRoutes = {
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
+    'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
+    'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
     'settings.account.update': { paramsTuple?: []; params?: {} }
@@ -161,6 +170,8 @@ export type ScannedRoutes = {
     'admin.appearance.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
   DELETE: {
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

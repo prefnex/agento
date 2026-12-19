@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { Bot, Palette, Puzzle, Settings } from 'lucide-react'
+import { Bot, Cpu, Palette, Puzzle, Settings } from 'lucide-react'
 import BottomBar from '~/components/common/bottom_bar'
 import Breadcrumb from '~/components/common/breadcrumb'
 import FlashToasts from '~/components/common/flash_toasts'
@@ -28,6 +28,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const instanceActive = url.split('?')[0] === '/admin/instance'
   const assistantPresetsActive = url.split('?')[0] === '/admin/assistant-presets'
   const appearanceActive = url.split('?')[0] === '/admin/appearance'
+  const aiProvidersActive = url.split('?')[0] === '/admin/ai-providers'
 
   return (
     <SettingsOverlayProvider>
@@ -72,6 +73,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             </Link>
 
             <Link
+              route="admin.aiProviders.show"
+              aria-current={aiProvidersActive ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
+                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                aiProvidersActive
+                  ? 'bg-brand-soft text-brand shadow-elevation-1'
+                  : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+              )}
+            >
+              <Cpu aria-hidden="true" className="size-4 shrink-0" />
+              {t('admin.nav.aiProviders')}
+            </Link>
+
+            <Link
               route="admin.appearance.show"
               aria-current={appearanceActive ? 'page' : undefined}
               className={cn(
@@ -109,11 +125,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               ariaLabel={t('common.breadcrumb')}
               items={[
                 { label: t('admin.breadcrumb.admin'), route: 'admin.instance.show' },
-                appearanceActive
-                  ? { label: t('admin.breadcrumb.appearance') }
-                  : assistantPresetsActive
-                    ? { label: t('admin.breadcrumb.assistantPresets') }
-                    : { label: t('admin.breadcrumb.instance') },
+                aiProvidersActive
+                  ? { label: t('admin.breadcrumb.aiProviders') }
+                  : appearanceActive
+                    ? { label: t('admin.breadcrumb.appearance') }
+                    : assistantPresetsActive
+                      ? { label: t('admin.breadcrumb.assistantPresets') }
+                      : { label: t('admin.breadcrumb.instance') },
               ]}
             />
 

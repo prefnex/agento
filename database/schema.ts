@@ -36,6 +36,60 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AiModelSchema extends BaseModel {
+  static $columns = ['capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt'] as const
+  $columns = AiModelSchema.$columns
+  @column()
+  declare capabilities: any
+  @column()
+  declare costCachePerMtok: string | null
+  @column()
+  declare costInputPerMtok: string
+  @column()
+  declare costOutputPerMtok: string
+  @column()
+  declare costPerMinute: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare embeddingDims: number
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare missingSince: DateTime | null
+  @column()
+  declare modelKey: string
+  @column()
+  declare priceTier: string
+  @column()
+  declare priority: number
+  @column()
+  declare providerId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class AiProviderSchema extends BaseModel {
+  static $columns = ['apiKeyEncrypted', 'createdAt', 'enabled', 'id', 'name', 'sdkProvider', 'updatedAt'] as const
+  $columns = AiProviderSchema.$columns
+  @column()
+  declare apiKeyEncrypted: Buffer | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare sdkProvider: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
 export class AssistantPresetSchema extends BaseModel {
   static $columns = ['createdAt', 'enabled', 'id', 'instructions', 'kind', 'label', 'sortOrder', 'updatedAt'] as const
   $columns = AssistantPresetSchema.$columns
@@ -279,6 +333,37 @@ export class TermsAcceptanceSchema extends BaseModel {
   declare termsVersion: string
   @column()
   declare userId: string
+}
+
+export class UsageRecordSchema extends BaseModel {
+  static $columns = ['audioSeconds', 'cachedTokens', 'createdAt', 'fallbackUsed', 'id', 'inputTokens', 'kind', 'modelId', 'outputTokens', 'providerCostUsd', 'taskId', 'userId', 'viaByok'] as const
+  $columns = UsageRecordSchema.$columns
+  @column()
+  declare audioSeconds: string | null
+  @column()
+  declare cachedTokens: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare fallbackUsed: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare inputTokens: number
+  @column()
+  declare kind: string
+  @column()
+  declare modelId: string
+  @column()
+  declare outputTokens: number
+  @column()
+  declare providerCostUsd: string
+  @column()
+  declare taskId: string | null
+  @column()
+  declare userId: string
+  @column()
+  declare viaByok: boolean
 }
 
 export class UserDeviceSchema extends BaseModel {

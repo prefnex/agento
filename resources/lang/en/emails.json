@@ -68,6 +68,12 @@
     "body": "Your {productName} account was just reopened and is fully active again with all your data intact. If this was not you, contact support immediately.",
     "action": "Open dashboard"
   },
+  "ai_unavailable_alert": {
+    "subject": "AI model unavailable — {productName}",
+    "heading": "No AI model could serve a request",
+    "body": "A request asking for a {capability} model failed because every enabled model in its price tier was unavailable, and the gateway does not fall back to a pricier tier. Open the AI providers page to check provider keys and model settings.",
+    "action": "Open AI providers"
+  },
   "duplicate_signup_notice": {
     "subject": "Sign-up attempt with your email — {productName}",
     "heading": "Someone tried to sign up with your email",

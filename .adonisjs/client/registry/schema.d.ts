@@ -879,6 +879,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/assistant_presets_controller').default['destroy']>>>
     }
   }
+  'admin.aiProviders.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/ai-providers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['show']>>>
+    }
+  }
+  'admin.aiProviders.store': {
+    methods: ["POST"]
+    pattern: '/admin/ai-providers'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').createAiProviderValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').createAiProviderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.aiProviders.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/ai-providers/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiProviderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiProviderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.aiProviders.fetchModels': {
+    methods: ["POST"]
+    pattern: '/admin/ai-providers/:id/fetch-models'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
+    }
+  }
+  'admin.aiProviders.updateModel': {
+    methods: ["PATCH"]
+    pattern: '/admin/ai-providers/:id/models/:modelId'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiModelValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; modelId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').updateAiModelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
 }
 
 export namespace Route {

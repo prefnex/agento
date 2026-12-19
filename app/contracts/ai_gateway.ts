@@ -1,0 +1,121 @@
+import encryption from '@adonisjs/core/services/encryption'
+import type { AiCapability } from '#models/ai_model'
+
+/**
+ * The single seam every model call goes through (AI-01, ARC-22): model
+ * resolution, same-price-tier fallback and usage recording live behind
+ * this contract in `app/integrations/ai`, the only place allowed to import
+ * the AI SDK. Callers never learn a provider or model name (AIM-08) —
+ * results carry ids only so the run loop can correlate usage rows.
+ */
+
+/** Purpose string for APP_KEY encryption of provider API keys (EML-10 precedent). */
+export const AI_PROVIDER_KEY_PURPOSE = 'ai_providers.api_key'
+
+/** Encrypts a provider API key for `ai_providers.api_key_encrypted`. */
+export function encryptAiProviderKey(plaintextKey: string): Buffer {
+  return Buffer.from(encryption.encrypt(plaintextKey, undefined, AI_PROVIDER_KEY_PURPOSE), 'utf8')
+}
+
+/** Decrypts a stored provider API key. The plaintext exists in memory only. */
+export function decryptAiProviderKey(encrypted: Buffer): string {
+  const plaintext = encryption.decrypt<string>(encrypted.toString('utf8'), AI_PROVIDER_KEY_PURPOSE)
+  if (plaintext === null) {
+    throw new Error('AI provider key could not be decrypted')
+  }
+  return plaintext
+}
+
+export interface AiGatewayMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface AiTokenUsage {
+  inputTokens: number
+  outputTokens: number
+  cachedTokens: number
+}
+
+export interface AiCallOutcome extends AiTokenUsage {
+  /** Catalog row id of the model that served the call (never a model name). */
+  modelId: string
+  providerId: string
+  /** True provider cost in USD from the model's per-Mtok prices (AI-03). */
+  providerCostUsd: number
+  viaByok: boolean
+  fallbackUsed: boolean
+}
+
+/**
+ * BYOK override for one call (AI-05), bound to a single catalog provider:
+ * `user_secrets.ai_provider_id` is the binding (database.md §6), so the
+ * user's key only ever goes to the provider it belongs to. Wired from
+ * `user_secrets` by K041's resolver; until then callers pass it directly.
+ * The plaintext lives in memory for the call only — never persisted or
+ * logged — and other providers' candidates keep using their stored keys.
+ */
+export interface AiByokOverride {
+  providerId: string
+  apiKey: string
+}
+
+export interface AiGenerateTextInput {
+  userId: string
+  /** Catalog capability to resolve; defaults to `chat`. */
+  capability?: Extract<AiCapability, 'chat' | 'vision'>
+  messages: AiGatewayMessage[]
+  byok?: AiByokOverride
+  /** Task correlation written to the usage row; null until K039 lands tasks. */
+  taskId?: string | null
+}
+
+export interface AiGenerateTextResult extends AiCallOutcome {
+  text: string
+}
+
+export interface AiStreamTextInput extends AiGenerateTextInput {}
+
+export interface AiStreamTextResult {
+  /** Text chunks; fallback still applies until the first chunk is yielded. */
+  textStream: AsyncIterable<string>
+  /**
+   * Resolves with the final usage/outcome once the stream completes (and
+   * the usage row is written); rejects with the same typed error the
+   * stream raises on exhaustion or rejection.
+   */
+  usage: Promise<AiCallOutcome>
+}
+
+export interface AiEmbedInput {
+  userId: string
+  texts: string[]
+  byok?: AiByokOverride
+  taskId?: string | null
+}
+
+export interface AiEmbedResult extends AiCallOutcome {
+  embeddings: number[][]
+  /** Embedding width from the served model's catalog row. */
+  embeddingDims: number
+}
+
+export interface AiListProviderModelsInput {
+  sdkProvider: string
+  /** Decrypted provider key, in memory for this call only. */
+  apiKey: string
+}
+
+/** Information handed to the admin-alert hook on fallback exhaustion. */
+export interface AiExhaustionAlert {
+  userId: string
+  capability: string
+}
+
+export default abstract class AiGateway {
+  abstract generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult>
+  abstract streamText(input: AiStreamTextInput): Promise<AiStreamTextResult>
+  abstract embed(input: AiEmbedInput): Promise<AiEmbedResult>
+  /** Lists a provider's live model ids for the admin fetch-models sync (AIM-02). */
+  abstract listProviderModelIds(input: AiListProviderModelsInput): Promise<string[]>
+}

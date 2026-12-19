@@ -410,6 +410,36 @@ const routes = {
     tokens: [[0,"admin"],[0,"assistant-presets"],[1,"id"]],
     types: placeholder as Registry['admin.assistantPresets.destroy']['types'],
   },
+  'admin.aiProviders.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/ai-providers',
+    tokens: [[0,"admin"],[0,"ai-providers"]],
+    types: placeholder as Registry['admin.aiProviders.show']['types'],
+  },
+  'admin.aiProviders.store': {
+    methods: ["POST"],
+    pattern: '/admin/ai-providers',
+    tokens: [[0,"admin"],[0,"ai-providers"]],
+    types: placeholder as Registry['admin.aiProviders.store']['types'],
+  },
+  'admin.aiProviders.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/ai-providers/:id',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"]],
+    types: placeholder as Registry['admin.aiProviders.update']['types'],
+  },
+  'admin.aiProviders.fetchModels': {
+    methods: ["POST"],
+    pattern: '/admin/ai-providers/:id/fetch-models',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"fetch-models"]],
+    types: placeholder as Registry['admin.aiProviders.fetchModels']['types'],
+  },
+  'admin.aiProviders.updateModel': {
+    methods: ["PATCH"],
+    pattern: '/admin/ai-providers/:id/models/:modelId',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
+    types: placeholder as Registry['admin.aiProviders.updateModel']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

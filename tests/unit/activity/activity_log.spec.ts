@@ -452,8 +452,10 @@ test.group('ActivityLog write side', (group) => {
       (name) => name !== 'constructor'
     )
 
-    assert.deepEqual(repoMethods, ['appendForUser'])
-    assert.deepEqual(serviceMethods, ['append'])
+    // K037 Q1 added read-only recency checks (hasRecentAction/hasRecentEntry)
+    // for AI exhaustion mail suppression; the append-only guarantee stands.
+    assert.deepEqual(repoMethods, ['hasRecentAction', 'appendForUser'])
+    assert.deepEqual(serviceMethods, ['hasRecentEntry', 'append'])
 
     const forbidden = /(update|delete|remove|destroy|truncate)/i
     for (const name of [...repoMethods, ...serviceMethods]) {

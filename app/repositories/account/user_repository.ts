@@ -188,6 +188,16 @@ export default class UserRepository {
     return user
   }
 
+  /** Active instance admins (role `instance_admin`), oldest first. */
+  async listInstanceAdmins(trx?: TransactionClientContract): Promise<User[]> {
+    const { default: UserModel } = await import('#models/user')
+    return UserModel.query({ client: trx })
+      .where('role', 'instance_admin')
+      .where('status', 'active')
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
   /** Users whose timed pause has expired (`paused_until <= now`), for the resume sweep. */
   async listUsersWithExpiredPause(now: DateTime, trx?: TransactionClientContract): Promise<User[]> {
     const { default: UserModel } = await import('#models/user')

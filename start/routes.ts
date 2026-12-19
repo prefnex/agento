@@ -320,6 +320,38 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
+    router
+      .get('/admin/ai-providers', [controllers.admin.AiProviders, 'show'])
+      .as('admin.aiProviders.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/ai-providers', [controllers.admin.AiProviders, 'store'])
+      .as('admin.aiProviders.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/ai-providers/:id', [controllers.admin.AiProviders, 'update'])
+      .as('admin.aiProviders.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/ai-providers/:id/fetch-models', [controllers.admin.AiProviders, 'fetchModels'])
+      .as('admin.aiProviders.fetchModels')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/ai-providers/:id/models/:modelId', [
+        controllers.admin.AiProviders,
+        'updateModel',
+      ])
+      .as('admin.aiProviders.updateModel')
+      .where('id', router.matchers.uuid())
+      .where('modelId', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())
   .use(middleware.requireActiveAccount())

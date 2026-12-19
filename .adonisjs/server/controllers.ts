@@ -16,6 +16,7 @@ export const controllers = {
   },
   Admin: () => import('#controllers/admin_controller'),
   admin: {
+    AiProviders: () => import('#controllers/admin/ai_providers_controller'),
     Appearance: () => import('#controllers/admin/appearance_controller'),
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),

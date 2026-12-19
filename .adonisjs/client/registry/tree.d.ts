@@ -145,5 +145,12 @@ export interface ApiDefinition {
       update: typeof routes['admin.assistantPresets.update']
       destroy: typeof routes['admin.assistantPresets.destroy']
     }
+    aiProviders: {
+      show: typeof routes['admin.aiProviders.show']
+      store: typeof routes['admin.aiProviders.store']
+      update: typeof routes['admin.aiProviders.update']
+      fetchModels: typeof routes['admin.aiProviders.fetchModels']
+      updateModel: typeof routes['admin.aiProviders.updateModel']
+    }
   }
 }

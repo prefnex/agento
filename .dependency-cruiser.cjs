@@ -232,6 +232,42 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-ai-provider',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/ai_provider.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/ai_provider\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-ai-model',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/ai_model.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/ai_model\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-usage-record',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/usage_record.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/usage_record\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

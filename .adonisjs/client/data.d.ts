@@ -9,6 +9,7 @@ import type { InferSharedProps, InferFlashData } from '@adonisjs/inertia/types'
 import type AccountClosedAccountTransformer from '#transformers/account/closed_account_transformer'
 import type AccountPasskeyTransformer from '#transformers/account/passkey_transformer'
 import type AccountUserDeviceTransformer from '#transformers/account/user_device_transformer'
+import type AdminAiProvidersTransformer from '#transformers/admin/ai_providers_transformer'
 import type AdminAssistantPresetsTransformer from '#transformers/admin/assistant_presets_transformer'
 import type AppearanceAdminAppearanceTransformer from '#transformers/appearance/admin_appearance_transformer'
 import type AppearanceUserAppearanceTransformer from '#transformers/appearance/user_appearance_transformer'
@@ -36,6 +37,10 @@ export namespace Data {
     }
   }
   export namespace Admin {
+    export type AiProviders = InferData<AdminAiProvidersTransformer>
+    export namespace AiProviders {
+      export type Variants = InferVariants<AdminAiProvidersTransformer>
+    }
     export type AssistantPresets = InferData<AdminAssistantPresetsTransformer>
     export namespace AssistantPresets {
       export type Variants = InferVariants<AdminAssistantPresetsTransformer>
