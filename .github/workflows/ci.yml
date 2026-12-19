@@ -103,6 +103,9 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # ace build runs tsc internally; same heap limit as above.
+          NODE_OPTIONS: --max-old-space-size=8192
 
   executor:
     runs-on: ubuntu-latest
