@@ -517,4 +517,137 @@ test.group('Reminders engine (K055)', (group) => {
       restore()
     }
   })
+
+  test('R2: snoozing a DELIVERED recurring occurrence re-fires +1h from now, cadence untouched (AC3)', async ({
+    assert,
+  }) => {
+    const user = await createUser('reminders-r2@test.local')
+    const { reminders, setNow, restore } = await serviceWithClock(T0)
+    try {
+      const reminder = await reminders.createReminder(actorFor(user), {
+        body: 'Daily 9am delivered snooze',
+        recurrence: 'RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
+      })
+      assert.equal(
+        reminder.nextFireAt?.toMillis(),
+        DateTime.fromISO('2026-12-20T07:00:00Z').toMillis()
+      )
+
+      // 09:00 Cairo fires and delivers; the fire card stub carries the
+      // delivered instant as its snooze-routing hint.
+      setNow(DateTime.fromISO('2026-12-20T07:00:00Z'))
+      assert.equal(await reminders.fireReminder(reminder.id, '2026-12-20T07:00:00.000Z'), 'fired')
+      const afterFire = await reminders.getForUser(user.id, reminder.id)
+      assert.equal(
+        afterFire.nextFireAt?.toMillis(),
+        DateTime.fromISO('2026-12-21T07:00:00.000Z').toMillis()
+      )
+      // Dashboard-created reminder: the fire lands in the main
+      // conversation as the latest message, its card carrying the
+      // delivered instant as the snooze-routing hint.
+      const fireMessage = await Message.query()
+        .where('user_id', user.id)
+        .orderBy('created_at', 'desc')
+        .first()
+      const cardStub = (fireMessage?.card ?? {}) as Record<string, unknown>
+      assert.equal(cardStub.type, 'reminder')
+      assert.equal(
+        DateTime.fromISO(String(cardStub.occurrenceAt)).toMillis(),
+        DateTime.fromISO('2026-12-20T07:00:00Z').toMillis()
+      )
+
+      // 09:10 Cairo: snooze FROM the delivered card names its occurrence.
+      setNow(DateTime.fromISO('2026-12-20T07:10:00Z'))
+      const snoozed = await reminders.snoozeReminder(
+        actorFor(user),
+        reminder.id,
+        60,
+        '2026-12-20T07:00:00.000Z'
+      )
+      // Re-fire one hour from NOW (08:10Z = 10:10 Cairo); the 09:00
+      // cadence anchor for tomorrow is untouched.
+      assert.equal(
+        snoozed.snoozedUntil?.toMillis(),
+        DateTime.fromISO('2026-12-20T08:10:00Z').toMillis()
+      )
+      assert.equal(
+        snoozed.nextFireAt?.toMillis(),
+        DateTime.fromISO('2026-12-21T07:00:00.000Z').toMillis()
+      )
+
+      // The re-fire delivers at 08:10Z and consumes only the snooze.
+      setNow(DateTime.fromISO('2026-12-20T08:10:00Z'))
+      assert.equal(await reminders.fireReminder(reminder.id, '2026-12-20T08:10:00.000Z'), 'fired')
+      const afterRefire = await reminders.getForUser(user.id, reminder.id)
+      assert.isNull(afterRefire.snoozedUntil)
+      assert.equal(
+        afterRefire.nextFireAt?.toMillis(),
+        DateTime.fromISO('2026-12-21T07:00:00.000Z').toMillis()
+      )
+      assert.equal(afterRefire.status, 'active')
+
+      // Replay of the delivered snooze job is idempotent (skipped).
+      assert.equal(await reminders.fireReminder(reminder.id, '2026-12-20T08:10:00.000Z'), 'skipped')
+
+      // Tomorrow's cadence occurrence still fires normally and advances.
+      setNow(DateTime.fromISO('2026-12-21T07:00:00Z'))
+      assert.equal(await reminders.fireReminder(reminder.id, '2026-12-21T07:00:00.000Z'), 'fired')
+      const afterCadence = await reminders.getForUser(user.id, reminder.id)
+      assert.equal(
+        afterCadence.nextFireAt?.toMillis(),
+        DateTime.fromISO('2026-12-22T07:00:00.000Z').toMillis()
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  test('R2 guard: a future/forged occurrence hint keeps pending-defer semantics; Telegram seconds form routes delivered snooze', async ({
+    assert,
+  }) => {
+    const user = await createUser('reminders-r2guard@test.local')
+    const { reminders, setNow, restore } = await serviceWithClock(T0)
+    try {
+      const reminder = await reminders.createReminder(actorFor(user), {
+        body: 'Daily guard check',
+        recurrence: 'RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
+      })
+      // Hint naming a FUTURE instant (>= next_fire_at) is not a
+      // delivered occurrence: pending defer of the upcoming fire.
+      const forged = await reminders.snoozeReminder(
+        actorFor(user),
+        reminder.id,
+        60,
+        '2026-12-21T07:00:00.000Z'
+      )
+      assert.equal(
+        forged.snoozedUntil?.toMillis(),
+        DateTime.fromISO('2026-12-20T08:00:00.000Z').toMillis()
+      )
+
+      // Reset via the deferred fire, then use the Telegram seconds form.
+      setNow(DateTime.fromISO('2026-12-20T08:00:00Z'))
+      assert.equal(await reminders.fireReminder(reminder.id, '2026-12-20T08:00:00.000Z'), 'fired')
+      const afterFire = await reminders.getForUser(user.id, reminder.id)
+      const deliveredMs = DateTime.fromISO('2026-12-20T07:00:00Z').toMillis()
+      setNow(DateTime.fromISO('2026-12-20T08:05:00Z'))
+      const press = await reminders.handleChannelCallback({
+        userId: user.id,
+        callbackData: `reminder_snooze:${reminder.id}:${Math.floor(deliveredMs / 1000)}`,
+      })
+      assert.equal(press.outcome, 'snoozed')
+      const row = await reminders.getForUser(user.id, reminder.id)
+      // Delivered path: now+1h (09:05Z), anchor still 2026-12-21 09:00 Cairo cadence.
+      assert.equal(
+        row.snoozedUntil?.toMillis(),
+        DateTime.fromISO('2026-12-20T09:05:00Z').toMillis()
+      )
+      assert.equal(row.nextFireAt?.toMillis(), afterFire.nextFireAt?.toMillis())
+      // The produced callback payload fits Telegram's 64-byte cap.
+      const produced = `reminder_snooze:${reminder.id}:${Math.floor(deliveredMs / 1000)}`
+      assert.isAtMost(Buffer.byteLength(produced, 'utf8'), 64)
+    } finally {
+      restore()
+    }
+  })
 })

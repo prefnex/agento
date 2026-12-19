@@ -64,9 +64,14 @@ export interface ChatHistoryPage {
 /**
  * The stored card stub, reduced to what may leave the server: a string
  * `type` and, when present, a string `id`. Every other stored field is
- * dropped — state is always re-read live (K042).
+ * dropped — state is always re-read live (K042). One exception
+ * (K055-R2): a reminder fire stub's `occurrenceAt` rides along as a
+ * snooze-routing HINT only — it never resolves card state and the
+ * snooze endpoint re-validates it against the live row.
  */
-export function chatCardStub(card: unknown): { type: string; id: string | null } | null {
+export function chatCardStub(
+  card: unknown
+): { type: string; id: string | null; occurrenceAt: string | null } | null {
   if (typeof card !== 'object' || card === null || Array.isArray(card)) {
     return null
   }
@@ -77,10 +82,18 @@ export function chatCardStub(card: unknown): { type: string; id: string | null }
   return {
     type: record.type,
     id: typeof record.id === 'string' && record.id.trim().length > 0 ? record.id : null,
+    occurrenceAt:
+      typeof record.occurrenceAt === 'string' && record.occurrenceAt.length <= 40
+        ? record.occurrenceAt
+        : null,
   }
 }
 
-function unresolvedCard(stub: { type: string; id: string | null }): ChatCardResource {
+function unresolvedCard(stub: {
+  type: string
+  id: string | null
+  occurrenceAt?: string | null
+}): ChatCardResource {
   return {
     type: stub.type,
     id: stub.id,
@@ -346,6 +359,7 @@ export default class ChatsService {
           recurrence: reminder.recurrence,
           recurrenceLabel: recurrenceLabel(recipient?.locale ?? 'en', reminder.recurrence),
           snoozedUntil: reminder.snoozedUntil?.toISO() ?? null,
+          occurrenceAt: stub.occurrenceAt ?? null,
         }
       } catch (error) {
         if (error instanceof ReminderNotFoundException) {

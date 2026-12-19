@@ -90,8 +90,11 @@ export default function MessageCard({ card }: { card: ChatCard }) {
 
   if (card.type === 'reminder' && card.id && (card.status || card.title)) {
     // K055/SCH-07: live-resolved reminder — body, effective fire
-    // time and recurrence; snooze/cancel act on the current
-    // schedule while active, and the open link lands on /schedule.
+    // time and recurrence; snooze (R3: also on a done one-shot,
+    // re-arming it) and cancel (active only) act on the current
+    // schedule, the open link lands on /schedule. A fire card's
+    // occurrenceAt hint routes its snooze to the delivered
+    // occurrence (R2); the server re-validates it against the row.
     return (
       <div
         data-slot="chat-card"
@@ -135,7 +138,7 @@ export default function MessageCard({ card }: { card: ChatCard }) {
           <Link route="schedule.index" className="text-brand underline-offset-4 hover:underline">
             {t('conversations.chats.card.reminderOpen')}
           </Link>
-          {card.status === 'active' ? (
+          {card.status !== 'cancelled' ? (
             <>
               <Form
                 route="schedule.reminders.snooze"
@@ -144,20 +147,25 @@ export default function MessageCard({ card }: { card: ChatCard }) {
                 options={{ preserveScroll: true }}
               >
                 <input type="hidden" name="minutes" value={60} />
+                {card.occurrenceAt ? (
+                  <input type="hidden" name="occurrenceAt" value={card.occurrenceAt} />
+                ) : null}
                 <Button type="submit" size="sm" variant="ghost">
                   {t('conversations.chats.card.reminderSnooze')}
                 </Button>
               </Form>
-              <Form
-                route="schedule.reminders.cancel"
-                routeParams={{ id: card.id }}
-                method="post"
-                options={{ preserveScroll: true }}
-              >
-                <Button type="submit" size="sm" variant="ghost">
-                  {t('conversations.chats.card.reminderCancel')}
-                </Button>
-              </Form>
+              {card.status === 'active' ? (
+                <Form
+                  route="schedule.reminders.cancel"
+                  routeParams={{ id: card.id }}
+                  method="post"
+                  options={{ preserveScroll: true }}
+                >
+                  <Button type="submit" size="sm" variant="ghost">
+                    {t('conversations.chats.card.reminderCancel')}
+                  </Button>
+                </Form>
+              ) : null}
             </>
           ) : null}
         </div>

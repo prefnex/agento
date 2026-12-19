@@ -70,7 +70,8 @@
     "-2": "second last"
   },
   "channel": {
-    "web": "Dashboard"
+    "web": "Dashboard",
+    "telegram": "Telegram"
   },
   "saved": "Reminder saved.",
   "snoozedUntil": "Snoozed until {time}",
