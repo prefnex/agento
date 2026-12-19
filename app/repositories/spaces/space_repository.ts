@@ -199,6 +199,32 @@ export default class SpaceRepository {
       .orderBy('added_at', 'asc')
   }
 
+  /** The owner's spaces containing one item, in membership order. */
+  async findSpacesForItemForUser(
+    userId: string,
+    itemType: SpaceItemType,
+    itemId: string,
+    trx?: TransactionClientContract
+  ): Promise<Space[]> {
+    const memberships = await SpaceItem.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ item_type: itemType, item_id: itemId })
+      .orderBy('added_at', 'asc')
+    if (memberships.length === 0) {
+      return []
+    }
+    const spaces = await Space.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn(
+        'id',
+        memberships.map((membership) => membership.spaceId)
+      )
+    const byId = new Map(spaces.map((space) => [space.id, space]))
+    return memberships
+      .map((membership) => byId.get(membership.spaceId))
+      .filter((space): space is Space => space !== undefined)
+  }
+
   /** Membership counts keyed by space id (the dashboard rows). */
   async countItemsBySpaceForUser(
     userId: string,

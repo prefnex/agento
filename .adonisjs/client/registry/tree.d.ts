@@ -143,6 +143,20 @@ export interface ApiDefinition {
       store: typeof routes['vault.supportOpen.store']
     }
   }
+  spaces: {
+    index: typeof routes['spaces.index']
+    store: typeof routes['spaces.store']
+    show: typeof routes['spaces.show']
+    update: typeof routes['spaces.update']
+    destroy: typeof routes['spaces.destroy']
+    items: {
+      store: typeof routes['spaces.items.store']
+      remove: typeof routes['spaces.items.remove']
+    }
+    chats: {
+      store: typeof routes['spaces.chats.store']
+    }
+  }
   connections: {
     index: typeof routes['connections.index']
     oauth: {

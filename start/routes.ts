@@ -414,6 +414,11 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/spaces/:id/chats', [controllers.spaces.Spaces, 'startSideChat'])
+      .as('spaces.chats.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/connections', [controllers.connections.Connections, 'index'])
       .as('connections.index')
       .use(middleware.requireTerms())

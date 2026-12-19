@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Head, usePage } from '@inertiajs/react'
 import { Form, Link, useRouter } from '@adonisjs/inertia/react'
-import { ArrowLeft, Trash2 } from 'lucide-react'
+import { ArrowLeft, FolderOpen, Trash2 } from 'lucide-react'
 import AppLayout from '~/layouts/app'
 import PageHeader from '~/components/common/page_header'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
+import { badgeVariants } from '~/components/ui/badge'
 import { Card } from '~/components/ui/card'
 import MessageCard from '~/components/chats/message_card'
 import { chatLabel } from '~/components/chats/chat_label'
@@ -101,6 +102,21 @@ export default function ChatsShow({ conversation, history }: PageProps) {
           {t('conversations.chats.back')}
         </Link>
         <PageHeader title={chatLabel(conversation, t)} />
+        {conversation.spaces.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {conversation.spaces.map((space) => (
+              <Link
+                key={space.id}
+                route="spaces.show"
+                routeParams={{ id: space.id }}
+                className={badgeVariants({ variant: 'brand' })}
+              >
+                <FolderOpen aria-hidden="true" />
+                <span dir="auto">{space.name}</span>
+              </Link>
+            ))}
+          </div>
+        ) : null}
         <Form
           route="privacy.forgetConversation"
           routeParams={{ id: conversation.id }}

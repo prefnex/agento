@@ -60,12 +60,14 @@ export default class SpacesController {
     const actor = { userId: user.id, via: 'dashboard' as const }
     const space = await this.spaces.getForUser(user.id, params.id)
     const descriptors = await this.spaces.descriptorsForSpace(actor, params.id)
+    const candidates = await this.spaces.pickableItemsForSpace(actor, params.id)
     const views = await this.spaces.listSpaceViews(user.id)
     const itemCount = views.find((view) => view.space.id === space.id)?.itemCount ?? 0
     return inertia.render('spaces/show', {
       space: new SpaceTransformer({
         ...toResource(space, itemCount),
         items: descriptors,
+        candidates,
       }).toObject(),
       ...pageMessages(i18n, 'spaces'),
     })
@@ -104,6 +106,21 @@ export default class SpacesController {
     await this.spaces.addItem({ userId: user.id, via: 'dashboard' }, params.id, payload)
     session.flash('success', i18n.t('spaces.itemAdded'))
     return response.redirect().back()
+  }
+
+  /**
+   * A new side chat in this space (K071): no conversations HTTP
+   * surface creates side chats, so this minimal POST creates one
+   * through the service and groups it, then lands on the chat.
+   */
+  async startSideChat({ auth, bouncer, params, response }: HttpContext) {
+    await bouncer.with(SpacePolicy).authorize('manageOwnSpaces')
+    const user = auth.getUserOrFail()
+    const conversation = await this.spaces.startSideChat(
+      { userId: user.id, via: 'dashboard' },
+      params.id
+    )
+    return response.redirect().toRoute('chats.show', { id: conversation.id })
   }
 
   async removeItem({ auth, bouncer, i18n, params, request, response, session }: HttpContext) {
