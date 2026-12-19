@@ -90,5 +90,20 @@
     "assumption": "Assumption: {text}",
     "inputNeeded": "I need one more detail before starting — reply here and I'll continue.",
     "confirm": "Reply to confirm and I'll start; the full plan is on the Tasks page."
+  },
+  "ideas": {
+    "title": "Ideas",
+    "subtitle": "Suggestions from your assistant, based on what it knows about you. Nothing runs until you tap Start.",
+    "empty": "No ideas right now. The assistant will suggest things here when it sees something worth doing.",
+    "start": "Start",
+    "dismiss": "Dismiss",
+    "snoozeTomorrow": "Snooze until tomorrow",
+    "snoozeWeek": "Snooze 7 days",
+    "refresh": "Refresh ideas",
+    "started": "Started. Find it on the Tasks page.",
+    "dismissed": "Dismissed.",
+    "snoozed": "Snoozed.",
+    "refreshQueued": "Looking for new ideas…",
+    "refreshRateLimited": "Ideas can be refreshed at most once an hour."
   }
 }

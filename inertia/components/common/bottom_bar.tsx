@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react'
 import {
   Brain,
   LayoutDashboard,
+  Lightbulb,
   ListChecks,
   MessagesSquare,
   ShieldCheck,
@@ -25,6 +26,7 @@ export default function BottomBar() {
   const page = usePage()
   const manageInstance = page.props.can?.manageInstance === true
   const assistantSummary = page.props.assistantSummary
+  const ideasCount = page.props.ideasCount ?? 0
   const url = page.url ?? ''
 
   const linkClassName = (active: boolean) =>
@@ -77,6 +79,19 @@ export default function BottomBar() {
         className={linkClassName(isActive(url, '/tasks'))}
       >
         <ListChecks aria-hidden="true" />
+      </Link>
+      <Link
+        route="tasks.ideas.index"
+        aria-label={t('common.nav.ideas')}
+        aria-current={isActive(url, '/tasks/ideas') ? 'page' : undefined}
+        className={cn(linkClassName(isActive(url, '/tasks/ideas')), 'relative')}
+      >
+        <Lightbulb aria-hidden="true" />
+        {ideasCount > 0 ? (
+          <span className="bg-brand text-brand-foreground absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium">
+            {ideasCount}
+          </span>
+        ) : null}
       </Link>
       <Link
         route="memory.index"

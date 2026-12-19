@@ -49,6 +49,13 @@ export interface ApiDefinition {
   }
   tasks: {
     index: typeof routes['tasks.index']
+    ideas: {
+      index: typeof routes['tasks.ideas.index']
+      refresh: typeof routes['tasks.ideas.refresh']
+      start: typeof routes['tasks.ideas.start']
+      dismiss: typeof routes['tasks.ideas.dismiss']
+      snooze: typeof routes['tasks.ideas.snooze']
+    }
     goals: {
       store: typeof routes['tasks.goals.store']
       update: typeof routes['tasks.goals.update']

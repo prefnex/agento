@@ -46,6 +46,7 @@ declare module '@adonisjs/inertia/types' {
     'settings/secrets': ExtractProps<(typeof import('../../inertia/pages/settings/secrets.tsx'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.tsx'))['default']>
     'settings/system': ExtractProps<(typeof import('../../inertia/pages/settings/system.tsx'))['default']>
+    'tasks/ideas': ExtractProps<(typeof import('../../inertia/pages/tasks/ideas.tsx'))['default']>
     'tasks/index': ExtractProps<(typeof import('../../inertia/pages/tasks/index.tsx'))['default']>
     'vault/index': ExtractProps<(typeof import('../../inertia/pages/vault/index.tsx'))['default']>
   }

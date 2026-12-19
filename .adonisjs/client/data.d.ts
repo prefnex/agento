@@ -33,6 +33,7 @@ import type SettingsSecuritySettingsTransformer from '#transformers/settings/sec
 import type SystemSystemSettingsTransformer from '#transformers/system/system_settings_transformer'
 import type TasksGoalCategoryTransformer from '#transformers/tasks/goal_category_transformer'
 import type TasksGoalTransformer from '#transformers/tasks/goal_transformer'
+import type TasksIdeaTransformer from '#transformers/tasks/idea_transformer'
 import type TasksTaskTransformer from '#transformers/tasks/task_transformer'
 import type UserTransformer from '#transformers/user_transformer'
 import type VaultStorageBackendTransformer from '#transformers/vault/storage_backend_transformer'
@@ -173,6 +174,10 @@ export namespace Data {
     export type Goal = InferData<TasksGoalTransformer>
     export namespace Goal {
       export type Variants = InferVariants<TasksGoalTransformer>
+    }
+    export type Idea = InferData<TasksIdeaTransformer>
+    export namespace Idea {
+      export type Variants = InferVariants<TasksIdeaTransformer>
     }
     export type Task = InferData<TasksTaskTransformer>
     export namespace Task {

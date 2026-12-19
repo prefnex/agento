@@ -140,6 +140,36 @@ const routes = {
     tokens: [[0,"tasks"]],
     types: placeholder as Registry['tasks.index']['types'],
   },
+  'tasks.ideas.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/tasks/ideas',
+    tokens: [[0,"tasks"],[0,"ideas"]],
+    types: placeholder as Registry['tasks.ideas.index']['types'],
+  },
+  'tasks.ideas.refresh': {
+    methods: ["POST"],
+    pattern: '/tasks/ideas/refresh',
+    tokens: [[0,"tasks"],[0,"ideas"],[0,"refresh"]],
+    types: placeholder as Registry['tasks.ideas.refresh']['types'],
+  },
+  'tasks.ideas.start': {
+    methods: ["POST"],
+    pattern: '/tasks/ideas/:id/start',
+    tokens: [[0,"tasks"],[0,"ideas"],[1,"id"],[0,"start"]],
+    types: placeholder as Registry['tasks.ideas.start']['types'],
+  },
+  'tasks.ideas.dismiss': {
+    methods: ["POST"],
+    pattern: '/tasks/ideas/:id/dismiss',
+    tokens: [[0,"tasks"],[0,"ideas"],[1,"id"],[0,"dismiss"]],
+    types: placeholder as Registry['tasks.ideas.dismiss']['types'],
+  },
+  'tasks.ideas.snooze': {
+    methods: ["POST"],
+    pattern: '/tasks/ideas/:id/snooze',
+    tokens: [[0,"tasks"],[0,"ideas"],[1,"id"],[0,"snooze"]],
+    types: placeholder as Registry['tasks.ideas.snooze']['types'],
+  },
   'tasks.goals.store': {
     methods: ["POST"],
     pattern: '/tasks/goals',

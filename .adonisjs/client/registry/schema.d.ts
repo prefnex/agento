@@ -294,6 +294,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['index']>>>
     }
   }
+  'tasks.ideas.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/tasks/ideas'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['index']>>>
+    }
+  }
+  'tasks.ideas.refresh': {
+    methods: ["POST"]
+    pattern: '/tasks/ideas/refresh'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['refresh']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['refresh']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['refresh']>>>
+    }
+  }
+  'tasks.ideas.start': {
+    methods: ["POST"]
+    pattern: '/tasks/ideas/:id/start'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['start']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['start']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['start']>>>
+    }
+  }
+  'tasks.ideas.dismiss': {
+    methods: ["POST"]
+    pattern: '/tasks/ideas/:id/dismiss'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['dismiss']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['dismiss']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['dismiss']>>>
+    }
+  }
+  'tasks.ideas.snooze': {
+    methods: ["POST"]
+    pattern: '/tasks/ideas/:id/snooze'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tasks/idea_validators').snoozeIdeaValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/tasks/idea_validators').snoozeIdeaValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['snooze']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['snooze']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/ideas_controller').default['snooze']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'tasks.goals.store': {
     methods: ["POST"]
     pattern: '/tasks/goals'

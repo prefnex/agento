@@ -106,6 +106,29 @@ router
       .as('tasks.index')
       .use(middleware.requireTerms())
     router
+      .get('/tasks/ideas', [controllers.tasks.Ideas, 'index'])
+      .as('tasks.ideas.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/refresh', [controllers.tasks.Ideas, 'refresh'])
+      .as('tasks.ideas.refresh')
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/:id/start', [controllers.tasks.Ideas, 'start'])
+      .as('tasks.ideas.start')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/:id/dismiss', [controllers.tasks.Ideas, 'dismiss'])
+      .as('tasks.ideas.dismiss')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/:id/snooze', [controllers.tasks.Ideas, 'snooze'])
+      .as('tasks.ideas.snooze')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .post('/tasks/goals', [controllers.tasks.Tasks, 'storeGoal'])
       .as('tasks.goals.store')
       .use(middleware.requireTerms())

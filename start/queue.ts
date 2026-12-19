@@ -33,6 +33,7 @@ import {
   vaultFileExtractJob,
 } from '#jobs/vault/file_understanding_job'
 import { sweepChatTempJob } from '#jobs/vault/sweep_chat_temp_job'
+import { dailyIdeasSweepJob, generateIdeasForUserJob } from '#jobs/tasks/ideas_generation_job'
 
 /**
  * Registry of the application's background jobs.
@@ -79,6 +80,8 @@ export const jobDefinitions: JobDefinition[] = [
   chatAttachmentUnderstandingJob,
   deepSearchBackfillJob,
   sweepChatTempJob,
+  generateIdeasForUserJob,
+  dailyIdeasSweepJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -100,6 +103,7 @@ try {
   await queue.schedule(sweepExternalDeletionsJob.name, DAY_MS)
   await queue.schedule(sweepExportsJob.name, 60 * 60 * 1000)
   await queue.schedule(sweepChatTempJob.name, 60 * 60 * 1000)
+  await queue.schedule(dailyIdeasSweepJob.name, DAY_MS)
 } catch (error) {
   logger.warn(
     { err: error },

@@ -280,6 +280,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-assistant-idea',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/assistant_idea.ts is owned by the tasks module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!tasks/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/assistant_idea\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-goal-category',
       severity: 'error',
       comment:
