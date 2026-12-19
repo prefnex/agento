@@ -66,6 +66,13 @@ export interface SendOptions {
   respectApprovalsPref?: boolean
   /** Writes the outbox rows inside the caller's transaction (DAC-22). */
   trx?: TransactionClientContract
+  /**
+   * Approval copy linkage (K040-R9): carried into the outbound
+   * payload so dispatch can close late-landing copies and record the
+   * landed external id on the delivery row.
+   */
+  approvalId?: string
+  deliveryId?: string
 }
 
 export type SendResult =
@@ -194,6 +201,88 @@ export default class OutboundDeliveryService {
     }
   }
 
+  private toOutboundIdentity(identity: {
+    id: string
+    userId: string
+    channel: string
+    externalId: string
+    notificationsEnabled: boolean
+    approvalsEnabled: boolean
+  }): OutboundIdentity {
+    return {
+      id: identity.id,
+      userId: identity.userId,
+      channel: identity.channel,
+      externalId: identity.externalId,
+      notificationsEnabled: identity.notificationsEnabled,
+      approvalsEnabled: identity.approvalsEnabled,
+    }
+  }
+
+  /** All of the user's outbound identities (K040 approval routing, OVR-14). */
+  async listOutboundIdentitiesForUser(userId: string): Promise<OutboundIdentity[]> {
+    const identities = await this.identities.findAllForUser(userId)
+    return identities.map((identity) => this.toOutboundIdentity(identity))
+  }
+
+  /** Resolves a sender by channel + external id (K040 callback routing). */
+  async findOutboundIdentityByChannelExternalId(
+    channel: string,
+    externalId: string
+  ): Promise<OutboundIdentity | null> {
+    const identity = await this.identities.findByChannelAndExternalId(channel, externalId)
+    return identity ? this.toOutboundIdentity(identity) : null
+  }
+
+  /**
+   * Queues an edit of an already-sent message (K040 closing sibling
+   * approval copies, APR-24): same pacing reservation as `send`, one
+   * outbox row of kind `edit` targeting the external message. Buttons
+   * ride along only when provided — omitting them removes the buttons.
+   */
+  async edit(
+    identity: OutboundIdentity,
+    externalMessageId: string,
+    text: string,
+    options: {
+      buttons?: readonly OutboundButton[]
+      deliveryKey?: string
+      trx?: TransactionClientContract
+    } = {}
+  ): Promise<{ deliveryKey: string; delayMs: number }> {
+    assertValidButtons(options.buttons)
+    const deliveryKey = options.deliveryKey ?? randomUUID()
+    const chatKey = outboundChatKey(identity.channel, identity.externalId)
+    const enqueue = async (trx: TransactionClientContract): Promise<number> => {
+      const now = this.nowFn()
+      const slotMs = await this.store.reserveChatSlot(chatKey, now, PER_CHAT_SPACING_MS)
+      const delayMs = Math.max(0, slotMs - now)
+      await this.outbox.add(
+        identity.userId,
+        sendOutboundJob.name,
+        {
+          channel: identity.channel,
+          externalChatId: identity.externalId,
+          text,
+          kind: 'edit',
+          editMessageId: externalMessageId,
+          buttons: options.buttons,
+          deliveryKey,
+          reservedAt: slotMs,
+          userId: identity.userId,
+          identityId: identity.id,
+        },
+        trx,
+        { delay: delayMs, attempts: OUTBOUND_ATTEMPTS }
+      )
+      return delayMs
+    }
+    const delayMs = options.trx
+      ? await enqueue(options.trx)
+      : await db.transaction(async (trx) => enqueue(trx))
+    return { deliveryKey, delayMs }
+  }
+
   /** Test seam (MailService precedent): fake clock + sleeper, returns a restore fn. */
   setClockForTesting(nowFn: () => number, sleepFn: (ms: number) => Promise<void>): () => void {
     const previousNow = this.nowFn
@@ -281,6 +370,8 @@ export default class OutboundDeliveryService {
           reservedAt: slotMs,
           userId: identity.userId,
           identityId: identity.id,
+          approvalId: isLast ? options.approvalId : undefined,
+          deliveryId: isLast ? options.deliveryId : undefined,
         },
         trx,
         { delay: delayMs, attempts: OUTBOUND_ATTEMPTS }

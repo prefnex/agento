@@ -43,6 +43,7 @@ export interface NewStepRecord {
 
 export interface StepPatch {
   status?: TaskStepStatus
+  input?: Record<string, unknown> | null
   output?: Record<string, unknown> | null
   error?: string | null
   attempt?: number
@@ -218,6 +219,51 @@ export default class RunRepository {
       },
       { client: trx }
     )
+  }
+
+  /** One task of the owner by id (K040 resume reads), or null. */
+  findTaskByIdForUser(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task | null> {
+    return Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .first()
+  }
+
+  /** One step row of the owner by id (K040 resume reads), or null. */
+  findStepByIdForUser(
+    userId: string,
+    stepId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep | null> {
+    return TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', stepId)
+      .first()
+  }
+
+  /**
+   * Conditional step transition (DAC-33, K040): updates only while
+   * the step is still in one of `from` — the resume path's
+   * `pending→executing` gate so a step can never execute twice.
+   * Resolves whether the row changed.
+   */
+  async transitionStep(
+    userId: string,
+    stepId: string,
+    from: readonly TaskStepStatus[],
+    patch: StepPatch,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [updated] = await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', stepId)
+      .whereIn('status', [...from])
+      .update(patch)
+    return updated > 0
   }
 
   /** Updates one step row's outcome (terminal status, attempt, error). */

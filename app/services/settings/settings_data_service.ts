@@ -27,6 +27,10 @@ import AccountSettingsTransformer, {
 import SecuritySettingsTransformer, {
   type SecuritySettingsData,
 } from '#transformers/settings/security_settings_transformer'
+import ApprovalService from '#services/approvals/approval_service'
+import StandingApprovalsTransformer, {
+  type StandingApprovalsData,
+} from '#transformers/approvals/standing_approvals_transformer'
 
 /**
  * The slice of the authenticated user the settings panels read. Typed
@@ -53,6 +57,7 @@ export type SettingsData = {
   security: SecuritySettingsData
   assistant: AssistantProfileData
   appearance: UserAppearanceData
+  approvals: StandingApprovalsData
 }
 
 /**
@@ -95,7 +100,8 @@ export default class SettingsDataService {
     private devices: DeviceService,
     private personalization: PersonalizationService,
     private themeService: ThemeService,
-    private channelLinks: ChannelLinkService
+    private channelLinks: ChannelLinkService,
+    private approvals: ApprovalService
   ) {}
 
   async accountData(
@@ -231,5 +237,11 @@ export default class SettingsDataService {
   async appearanceData(user: SettingsDataUser) {
     const state = await this.themeService.getUserAppearanceState(user.id)
     return new UserAppearanceTransformer({ state }).toObject()
+  }
+
+  /** K040: the owner's standing pre-approvals for the fifth shell section. */
+  async approvalsData(user: SettingsDataUser) {
+    const standingApprovals = await this.approvals.listStandingApprovals(user.id)
+    return new StandingApprovalsTransformer({ standingApprovals }).toObject()
   }
 }

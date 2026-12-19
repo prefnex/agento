@@ -5,6 +5,9 @@ import db from '@adonisjs/lucid/services/db'
 import { defineJob } from '#jobs/define_job'
 import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import OutboxService from '#services/queue/outbox_service'
+import ApprovalService from '#services/approvals/approval_service'
+import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
+import { ChannelSender } from '#contracts/channel_sender'
 
 /**
  * The outbox job written in the same transaction as an ingested Telegram
@@ -13,8 +16,12 @@ import OutboxService from '#services/queue/outbox_service'
  * fields are flattened in so the consumer never needs the raw Telegram update.
  *
  * K039: text/voice/file updates dispatch the assistant turn job
- * (burst-debounced); callbacks are logged and left for K040's button
- * handling.
+ * (burst-debounced). K040: callback updates route approval buttons
+ * (`approval:approve:<id>` / `approval:reject:<id>`) to the approval
+ * layer — the sender is resolved to its linked identity, the first
+ * answer wins (APR-24), and the callback is answered while sibling
+ * copies close. Unknown/unlinked senders and foreign approvals are
+ * ignored (APR-17/31); edit is web-only (no Edit button on channels).
  */
 export const telegramInboundJob = defineJob({
   name: 'channel.telegram.inbound',
@@ -48,16 +55,65 @@ export const telegramInboundJob = defineJob({
   }),
   async handle(data) {
     // Callbacks are actions on an existing message (approval buttons,
-    // K040), not chat turns: nothing to answer here yet. Warn (not
-    // debug) so an unhandled callback stays visible in logs; only
-    // ids/kind are logged, never message content.
+    // K040), not chat turns. Approval button payloads decide through
+    // the approval layer; anything else is logged keyed (ids only,
+    // never message content) and answered with nothing.
     if (data.kind === 'callback') {
-      logger
-        .use('app')
-        .warn(
-          { userId: data.userId, conversationId: data.conversationId, kind: data.kind },
-          'Telegram callback received; button handling lands in K040'
+      // K040-R10: EVERY exit answers the callback query best-effort
+      // (foreign id, unknown identity, unparseable data included) so
+      // the client's spinner always stops; answer failures log only.
+      const approvals = await app.container.make(ApprovalService)
+      let answerText: string | null = null
+      try {
+        const outbound = await app.container.make(OutboundDeliveryService)
+        const identity = await outbound.findOutboundIdentityByChannelExternalId(
+          data.channel,
+          data.externalUserId
         )
+        if (!identity || identity.userId !== data.userId) {
+          logger
+            .use('app')
+            .warn(
+              { userId: data.userId, conversationId: data.conversationId, kind: data.kind },
+              'Telegram callback from an unlinked sender ignored'
+            )
+          answerText = await approvals.callbackAnswerText(data.userId)
+        } else {
+          const result = await approvals.handleChannelCallback({
+            userId: identity.userId,
+            channelIdentityId: identity.id,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
+        }
+      } catch (error) {
+        // A foreign approval id 404s in the service (existence
+        // hiding); on a channel the press is simply ignored.
+        logger.use('app').warn(
+          {
+            userId: data.userId,
+            conversationId: data.conversationId,
+            kind: data.kind,
+            errName: error instanceof Error ? error.name : 'UnknownError',
+          },
+          'Telegram approval callback could not be decided; ignored'
+        )
+        answerText = await approvals.callbackAnswerText(data.userId).catch(() => null)
+      }
+      if (data.callbackId && answerText) {
+        const sender = await app.container.make(ChannelSender)
+        await sender.answerCallbackQuery(data.callbackId, answerText).catch((error: unknown) => {
+          logger.use('app').warn(
+            {
+              userId: data.userId,
+              conversationId: data.conversationId,
+              kind: data.kind,
+              errName: error instanceof Error ? error.name : 'UnknownError',
+            },
+            'Telegram callback answer failed; the decision already landed'
+          )
+        })
+      }
       return
     }
 

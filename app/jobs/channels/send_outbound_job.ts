@@ -12,6 +12,7 @@ import {
 } from '#contracts/channel_sender'
 import { OutboundStateStore, outboundChatKey } from '#contracts/outbound_state_store'
 import ActivityService from '#services/activity/activity_service'
+import { ApprovalDispatchGuard } from '#contracts/approval_dispatch_guard'
 
 /**
  * How long a completed `deliveryKey` suppresses replays (24h): a retry
@@ -53,6 +54,9 @@ interface OutboundPayload {
   /** Owner for the dead-letter activity entry, when known. */
   userId?: string
   identityId?: string
+  /** Approval copy linkage (K040-R9): decided copies close at birth. */
+  approvalId?: string
+  deliveryId?: string
 }
 
 /**
@@ -196,6 +200,8 @@ export const sendOutboundJob = defineJob({
     reservedAt: vine.number().optional(),
     userId: vine.string().uuid().optional(),
     identityId: vine.string().uuid().optional(),
+    approvalId: vine.string().uuid().optional(),
+    deliveryId: vine.string().uuid().optional(),
   }),
   async handle(data, context) {
     const payload = data as OutboundPayload
@@ -250,6 +256,34 @@ export const sendOutboundJob = defineJob({
         if (!reservation.reserved) {
           throw new DeferredJobError(now + reservation.retryAfterMs)
         }
+      }
+    }
+
+    // K040-R9 late-landing copies: an approval copy dispatched after
+    // the decision loses its buttons and carries the decided-outcome
+    // text instead of arriving stale. Best-effort: a guard failure
+    // sends the copy as queued.
+    if (
+      payload.approvalId &&
+      (kind === 'reply' || kind === 'notification' || kind === 'link_result')
+    ) {
+      try {
+        const guard = await app.container.make(ApprovalDispatchGuard)
+        const lateText = await guard.resolveLateLandingCopy(payload.approvalId)
+        if (lateText !== null) {
+          payload.text = lateText
+          payload.buttons = undefined
+        }
+      } catch (error) {
+        logger.use('app').warn(
+          {
+            channel: payload.channel,
+            kind,
+            errName: error instanceof Error ? error.name : 'UnknownError',
+            reason: 'late_landing_guard_failed',
+          },
+          'Approval late-landing check failed; sending the copy as queued'
+        )
       }
     }
 
@@ -321,6 +355,25 @@ export const sendOutboundJob = defineJob({
         Date.now(),
         SENT_MARKER_TTL_MS
       )
+    }
+
+    // K040-R9: record the landed external id on the delivery row so
+    // sibling closes can edit this copy later. Best-effort.
+    if (payload.deliveryId && externalMessageId) {
+      try {
+        const guard = await app.container.make(ApprovalDispatchGuard)
+        await guard.recordDeliveryExternalMessageId(payload.deliveryId, externalMessageId)
+      } catch (error) {
+        logger.use('app').warn(
+          {
+            channel: payload.channel,
+            kind,
+            errName: error instanceof Error ? error.name : 'UnknownError',
+            reason: 'delivery_external_id_record_failed',
+          },
+          'Approval delivery external id could not be recorded; the send already landed'
+        )
+      }
     }
   },
 })

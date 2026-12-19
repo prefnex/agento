@@ -71,6 +71,7 @@ export default defineConfig({
     () => import('#providers/theme_provider'),
     () => import('#providers/extensions_provider'),
     () => import('#providers/telegram_provider'),
+    () => import('#providers/approval_dispatch_provider'),
     () => import('#providers/ai_provider'),
     () => import('@adonisjs/redis/redis_provider'),
     () => import('@adonisjs/limiter/limiter_provider'),

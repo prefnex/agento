@@ -142,6 +142,15 @@ export default class TelegramSender extends ChannelSender {
     }
   }
 
+  async answerCallbackQuery(callbackId: string, text?: string): Promise<void> {
+    const api = this.requireApi()
+    try {
+      await api.answerCallbackQuery(callbackId, text ? { text } : undefined)
+    } catch (error) {
+      throw asChannelError(error)
+    }
+  }
+
   private requireApi() {
     if (!this.bot) {
       throw new PermanentChannelError({ reason: 'not_configured' })

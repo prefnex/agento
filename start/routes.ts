@@ -280,6 +280,30 @@ router
       .as('settings.appearance.update')
       .use(middleware.requireTerms())
     router
+      .get('/settings/approvals', [controllers.settings.ApprovalsSettings, 'show'])
+      .as('settings.approvals.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/approvals', [controllers.settings.ApprovalsSettings, 'store'])
+      .as('settings.approvals.store')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/approvals/:id', [controllers.settings.ApprovalsSettings, 'destroy'])
+      .as('settings.approvals.destroy')
+      .use(middleware.requireTerms())
+    router
+      .get('/approvals/:id', [controllers.approvals.Approvals, 'show'])
+      .as('approvals.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/approvals/:id/decide', [controllers.approvals.Approvals, 'decide'])
+      .as('approvals.decide')
+      .use(middleware.requireTerms())
+    router
+      .post('/approvals/:id/withdraw', [controllers.approvals.Approvals, 'withdraw'])
+      .as('approvals.withdraw')
+      .use(middleware.requireTerms())
+    router
       .get('/admin/appearance', [controllers.admin.Appearance, 'show'])
       .as('admin.appearance.show')
       .use(middleware.requireTerms())

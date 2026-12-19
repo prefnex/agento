@@ -86,6 +86,42 @@
       "unavailable": "I'm having trouble reaching the AI service right now. Please try again in a moment.",
       "limitReached": "I stopped this reply because it hit its limit (steps, tokens, or time). Please ask again in smaller pieces.",
       "approvalPending": "I need your approval before I can run {tool}. A confirmation will follow."
+    },
+    "approvals": {
+      "requestTitle": "Approval needed: {what}",
+      "whatAction": "{action}",
+      "whereLabel": "Where",
+      "toLabel": "To",
+      "amountLabel": "Amount",
+      "reversibleLabel": "Reversible",
+      "reversibleYes": "Yes",
+      "reversibleNo": "No",
+      "approve": "Approve",
+      "reject": "Reject",
+      "outcomeApproved": "Approved",
+      "outcomeRejected": "Rejected",
+      "outcomeExpired": "Expired without an answer",
+      "outcomeWithdrawn": "Withdrawn",
+      "outcomeEdited": "Edited — a new approval was requested",
+      "decidedViaDashboard": "approved on the website",
+      "decidedViaChannel": "answered on this chat",
+      "decidedViaSystem": "handled by Agento",
+      "decidedExpired": "expired unanswered",
+      "standingNotice": "Done under your standing approval for {what}.",
+      "rejectedNotice": "Got it — I didn't do that. The action was not executed.",
+      "withdrawnNotice": "Withdrawn — I didn't do that. The action was not executed.",
+      "expiredNotice": "That approval expired without an answer, so I didn't do it.",
+      "hashMismatchNotice": "This changed after it was shown to you, so I didn't run it. Please approve the current version.",
+      "refusedNotice": "I can't share a password or secret with anyone — that stays private, even with your approval.",
+      "callbackApproved": "Approved",
+      "callbackRejected": "Rejected",
+      "callbackAlreadyDecided": "Already decided",
+      "callbackIgnored": "That approval isn't available here.",
+      "unknownNotice": "I ran {tool} but couldn't confirm whether it went through. Please check before asking me to retry it — running it twice could repeat the action.",
+      "actions": {
+        "send_email": "send an email",
+        "payment": "make a payment"
+      }
     }
   },
   "theme": {

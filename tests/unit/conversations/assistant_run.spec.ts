@@ -840,11 +840,15 @@ test.group('AssistantRunService (K039)', (group) => {
       .map((step) => (step.output as Record<string, unknown>).transition)
     assert.deepEqual(transitions, ['queued→running', 'running→waiting_approval'])
 
+    // K040: the approval channel copy (buttons) is enqueued first; the
+    // park notice follows, naming the parked tool.
     const notice = enqueues.find(
-      (call) => call.jobName === 'channel.telegram.outbound' && call.payload.kind === 'reply'
+      (call) =>
+        call.jobName === 'channel.telegram.outbound' &&
+        call.payload.kind === 'reply' &&
+        String(call.payload.text).includes('send_email')
     )
     assert.isDefined(notice)
-    assert.include(String(notice?.payload.text), 'send_email')
     assert.include(String(notice?.payload.text), 'approval')
   })
 

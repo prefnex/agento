@@ -5,7 +5,35 @@
     "account": "Account",
     "security": "Security",
     "assistant": "Assistant",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "approvals": "Approvals"
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Standing pre-approvals let the assistant act on recurring things without asking each time — always for one action type, one named counterparty, and within your limits.",
+    "empty": "No standing approvals yet.",
+    "created": "Standing approval created.",
+    "cancelled": "Standing approval cancelled.",
+    "cancel": "Cancel",
+    "counterparty": "Counterparty",
+    "actionType": "Action type",
+    "amountCapMinor": "Amount cap (minor units)",
+    "currency": "Currency",
+    "expiresInDays": "Expires in days (max 30)",
+    "create": "Create standing approval",
+    "expiresAt": "Expires",
+    "errors": {
+      "paymentCapRequired": "Payments need an amount cap.",
+      "counterpartyRequired": "Amount-bearing approvals need a named counterparty.",
+      "currencyRequired": "Amount-bearing approvals need a currency.",
+      "expiryTooFar": "Standing approvals expire within 30 days.",
+      "expiryInPast": "The expiry must be in the future.",
+      "notPreapprovable": "This action type cannot be pre-approved.",
+      "passwordSharingRefused": "Passwords and secrets can never be pre-approved.",
+      "invalidAmount": "The amount cap must be a non-negative whole number.",
+      "invalidConstraints": "Those window constraints are invalid.",
+      "notFound": "Standing approval not found."
+    }
   },
   "assistant": {
     "title": "Assistant",

@@ -58,6 +58,13 @@ export default class ChannelIdentityRepository {
       .first()
   }
 
+  /** All of the owner's linked identities (approval routing, OVR-14). */
+  findAllForUser(userId: string, trx?: TransactionClientContract): Promise<ChannelIdentity[]> {
+    return ChannelIdentity.query(trx ? { client: trx } : undefined)
+      .withScopes((scopes) => scopes.forUser(userId))
+      .orderBy('linkedAt', 'asc')
+  }
+
   async deleteById(id: string, trx: TransactionClientContract): Promise<void> {
     await ChannelIdentity.query({ client: trx }).where('id', id).delete()
   }

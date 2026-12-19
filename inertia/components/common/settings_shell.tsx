@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Head, usePage } from '@inertiajs/react'
-import { Bot, LogOut, Palette, Shield, User, X } from 'lucide-react'
+import { BadgeCheck, Bot, LogOut, Palette, Shield, User, X } from 'lucide-react'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import { Avatar } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
@@ -10,13 +10,20 @@ import AccountSettings from '~/pages/settings/account'
 import SecuritySettings from '~/pages/settings/security'
 import AssistantSettings from '~/pages/settings/assistant'
 import AppearanceSettings from '~/pages/settings/appearance'
+import ApprovalsSettings from '~/pages/settings/approvals'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
 import type { Data } from '@generated/data'
 
-export type SettingsSection = 'account' | 'security' | 'assistant' | 'appearance'
+export type SettingsSection = 'account' | 'security' | 'assistant' | 'appearance' | 'approvals'
 
-const SETTINGS_SECTIONS: SettingsSection[] = ['account', 'security', 'assistant', 'appearance']
+const SETTINGS_SECTIONS: SettingsSection[] = [
+  'account',
+  'security',
+  'assistant',
+  'appearance',
+  'approvals',
+]
 
 export function settingsSectionFromProps(
   props: Record<string, unknown>
@@ -49,6 +56,7 @@ const TITLE_KEYS: Record<SettingsSection, string> = {
   security: 'settings.security.title',
   assistant: 'settings.assistant.title',
   appearance: 'settings.appearance.title',
+  approvals: 'settings.approvals.title',
 }
 
 const NAV_ITEMS: Array<{
@@ -60,6 +68,7 @@ const NAV_ITEMS: Array<{
   { section: 'security', labelKey: 'settings.nav.security', icon: Shield },
   { section: 'assistant', labelKey: 'settings.nav.assistant', icon: Bot },
   { section: 'appearance', labelKey: 'settings.nav.appearance', icon: Palette },
+  { section: 'approvals', labelKey: 'settings.nav.approvals', icon: BadgeCheck },
 ]
 
 interface SettingsShellProps {
@@ -93,6 +102,8 @@ export default function SettingsShell({
     <SecuritySettings {...(sectionData as unknown as Data.Settings.SecuritySettings)} />
   ) : section === 'assistant' ? (
     <AssistantSettings {...(sectionData as unknown as Data.Personalization.AssistantProfile)} />
+  ) : section === 'approvals' ? (
+    <ApprovalsSettings {...(sectionData as unknown as Data.Approvals.StandingApprovals)} />
   ) : (
     <AppearanceSettings {...(sectionData as unknown as Data.Appearance.UserAppearance)} />
   )

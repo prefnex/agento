@@ -268,6 +268,42 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-approval',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/approval.ts is owned by the approvals module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!approvals/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/approval\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-approval-delivery',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/approval_delivery.ts is owned by the approvals module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!approvals/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/approval_delivery\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-standing-approval',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/standing_approval.ts is owned by the approvals module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!approvals/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/standing_approval\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-ai-provider',
       severity: 'error',
       comment:

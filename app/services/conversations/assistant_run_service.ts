@@ -15,6 +15,7 @@ import AiGateway from '#contracts/ai_gateway'
 import { isSensitiveTool, toolExecutionKind, type AssistantTool } from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type Message from '#models/message'
+import type Task from '#models/task'
 import type TaskStep from '#models/task_step'
 import MessageRepository, {
   type MessageCursor,
@@ -34,11 +35,18 @@ import PersonalizationService, {
 } from '#services/personalization/personalization_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import RunLimitSettingsService from '#services/settings/run_limit_settings_service'
+import ThemeService from '#services/appearance/theme_service'
+import ApprovalService, {
+  isRefusedApprovalActionType,
+  type ApprovalDisplay,
+} from '#services/approvals/approval_service'
+import PasswordSharingRefusedException from '#exceptions/approvals/password_sharing_refused_exception'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type { Actor } from '#services/actor'
 
-export type RunTurnOutcome = 'completed' | 'parked' | 'failed' | 'noop' | 'lock_busy' | 'stale'
+export type RunTurnOutcome =
+  'completed' | 'parked' | 'failed' | 'noop' | 'lock_busy' | 'stale' | 'waiting_input'
 
 export interface RunTurnInput {
   userId: string
@@ -57,6 +65,9 @@ const SECRET_KEY_PATTERN = /secret|token|password|passwd|api[_-]?key|authorizati
 type LimitReason = 'steps' | 'tokens' | 'time'
 
 class StaleTurnSignal extends Error {}
+
+/** Internal: rolls back the execution-claim transaction (K040-R4). */
+class ApprovalClaimSignal extends Error {}
 
 /** Internal: rolls back a fencing transaction whose step key lost (R6). */
 class DuplicateKeySignal extends Error {}
@@ -186,6 +197,10 @@ interface LegResult {
 
 interface ToolExecutionResult {
   output: unknown
+  /** K040-R1: the external outcome is unknowable — the turn must stop. */
+  unknownOutcome?: boolean
+  /** K040-R4: the approval was no longer `approved` at claim time. */
+  notApprovedStatus?: string
 }
 
 /**
@@ -194,8 +209,11 @@ interface ToolExecutionResult {
  * assemble the prompt, then run manual gateway-per-step legs —
  * streaming text through K036, recording every model/tool step under
  * the turn's task, executing non-sensitive tools inline and parking
- * sensitive or unclassified ones in `waiting_approval` for K040
- * (AG-03: the stop is code, never the model's choice). Postgres
+ * sensitive or unclassified ones in `waiting_approval` for the K040
+ * approval layer (AG-03: the stop is code, never the model's choice;
+ * standing pre-approvals may auto-approve and execute in-turn).
+ * `resumeParkedTurn` (K040) continues a parked task after the
+ * owner's decision. Postgres
  * fencing (latest task per conversation) is checked inside every
  * write transaction: a zombie turn that lost its lock writes
  * nothing (DAC-44).
@@ -213,7 +231,9 @@ export default class AssistantRunService {
     private promptAssembler: PromptAssembler,
     private runLimits: RunLimitSettingsService,
     private gateway: AiGateway,
-    private toolRegistry: AssistantToolRegistry
+    private toolRegistry: AssistantToolRegistry,
+    private approvals: ApprovalService,
+    private theme: ThemeService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -274,6 +294,9 @@ export default class AssistantRunService {
 
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
+    // APR-25: "ask always" parks every tool call for approval, even
+    // reads; the default (`sensitive`) asks only for sensitive ones.
+    const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
 
     const through = pending[pending.length - 1]
     const task = await db.transaction(async (trx) => {
@@ -354,23 +377,7 @@ export default class AssistantRunService {
       })
     }
 
-    const profile = await this.personalization.getOrProvisionProfile(userId)
-    const presets = await this.personalization.listEnabledPresets()
-    const persona = presets.find((preset) => preset.id === profile.personalityPresetId)
-    const style = presets.find((preset) => preset.id === profile.stylePresetId)
-    const personaText = this.presetText(persona, locale)
-    const styleText = this.presetText(style, locale)
-
-    const systemText = await this.promptAssembler.assemble({
-      assistantName: profile.assistantName,
-      personaLabel: personaText.label,
-      personaInstructions: personaText.instructions,
-      styleLabel: styleText.label,
-      styleInstructions: styleText.instructions,
-      customDescription: profile.customDescription,
-      locale,
-      timezone: recipient?.timezone ?? 'UTC',
-    })
+    const systemText = await this.assembleSystemText(userId, locale, recipient)
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
 
@@ -412,6 +419,9 @@ export default class AssistantRunService {
     let finalText: string | null = null
     let failure: unknown = null
     let parkedToolName: string | null = null
+    let refusedToolName: string | null = null
+    let unknownToolName: string | null = null
+    let notApprovedTool = false
     let limitReason: LimitReason | null = null
 
     const limitHit = (): LimitReason | null => {
@@ -530,7 +540,12 @@ export default class AssistantRunService {
           const isolated =
             !sensitive && tool !== undefined && toolExecutionKind(tool) === 'isolated'
 
-          if (parkedToolName !== null) {
+          if (
+            parkedToolName !== null ||
+            refusedToolName !== null ||
+            unknownToolName !== null ||
+            notApprovedTool
+          ) {
             // K039-R3: calls after the parking call in this leg still
             // get their rows — skipped with redacted args, never run.
             stepsUsed++
@@ -558,67 +573,57 @@ export default class AssistantRunService {
             continue
           }
 
-          if (sensitive || isolated) {
+          if (sensitive || isolated || askAlways) {
             stepsUsed++
-            const idempotencyKey = this.stepKey(task.id, call)
-            try {
-              await db.transaction(async (trx) => {
-                await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
-                const step = await this.runRepository.appendStep(
-                  {
-                    userId,
-                    taskId: task.id,
-                    kind: 'tool',
-                    toolName: call.name,
-                    sensitive,
-                    input: redactSecrets(call.args),
-                    output: isolated ? { execution: 'isolated' } : null,
-                    status: 'pending',
-                    idempotencyKey,
-                  },
-                  trx
-                )
-                const keyInserted = await this.runRepository.insertStepKey(
-                  { userId, taskId: task.id, taskStepId: step.id, idempotencyKey },
-                  trx
-                )
-                // R6: a lost key race rolls this attempt's step back —
-                // the winner already parked the turn; never re-park.
-                if (!keyInserted) {
-                  throw new DuplicateKeySignal()
-                }
+            const handled = await this.handleSensitiveCall({
+              tool,
+              call,
+              userId,
+              conversationId,
+              taskId: task.id,
+              handle,
+              sensitive,
+              isolated,
+              toolTimeoutMs: limits.toolTimeoutMs,
+              actor,
+              identity,
+              locale,
+            })
+            if (handled.kind === 'parked') {
+              parkedToolName = call.name
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'approval_required' },
               })
-            } catch (error) {
-              if (!(error instanceof DuplicateKeySignal)) {
-                throw error
-              }
+            } else if (handled.kind === 'unknown') {
+              unknownToolName = call.name
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'tool_unknown_outcome' },
+              })
+            } else if (handled.kind === 'not_approved') {
+              notApprovedTool = true
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'approval_not_approved' },
+              })
+            } else if (handled.kind === 'refused') {
+              refusedToolName = call.name
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'password_sharing_refused' },
+              })
+            } else {
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: handled.output,
+              })
             }
-            // Park transition, fence-guarded (R1/R2). K040 resume
-            // contract (K039-Q2): the approval decision re-checks
-            // fence currency; fenced out → the pending step is marked
-            // `skipped` and a fresh turn answers instead. When the
-            // fence still holds, K040 transitions this pending step
-            // `pending→executing` at resume before executing.
-            await db.transaction(async (trx) => {
-              await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
-              const moved = await this.runRepository.transitionTask(
-                userId,
-                task.id,
-                ['running'],
-                'waiting_approval',
-                {},
-                trx
-              )
-              if (moved) {
-                await this.appendTransitionRow(trx, userId, task.id, 'running', 'waiting_approval')
-              }
-            })
-            parkedToolName = call.name
-            toolResults.push({
-              toolCallId: call.id,
-              toolName: call.name,
-              output: { error: 'approval_required' },
-            })
             continue
           }
 
@@ -670,7 +675,12 @@ export default class AssistantRunService {
         throw error
       }
 
-      if (parkedToolName !== null) {
+      if (
+        parkedToolName !== null ||
+        refusedToolName !== null ||
+        unknownToolName !== null ||
+        notApprovedTool
+      ) {
         break
       }
       if (limitReason !== null || limitHit()) {
@@ -688,6 +698,42 @@ export default class AssistantRunService {
         })),
       })
       legIndex++
+    }
+
+    if (unknownToolName !== null) {
+      // K040-R1: the executor already parked the task in
+      // `waiting_input` and sent the user the unknown-outcome notice.
+      return 'waiting_input'
+    }
+
+    if (notApprovedTool) {
+      return this.finishWithPlainReply({
+        userId,
+        conversationId,
+        taskId: task.id,
+        handle,
+        actor,
+        identity,
+        text: this.approvalText(locale, 'withdrawnNotice'),
+        toStatus: 'failed',
+        outcome: 'failed',
+      })
+    }
+
+    if (refusedToolName !== null) {
+      // APR-06: a password/secret share is refused outright — no
+      // approval is asked and nothing executes.
+      return this.finishWithPlainReply({
+        userId,
+        conversationId,
+        taskId: task.id,
+        handle,
+        actor,
+        identity,
+        text: this.approvalText(locale, 'refusedNotice'),
+        toStatus: 'failed',
+        outcome: 'failed',
+      })
     }
 
     if (parkedToolName !== null) {
@@ -766,40 +812,66 @@ export default class AssistantRunService {
       })
     }
 
-    // Completed reply: the fencing transaction locks the conversation
-    // row first (R2), then re-checks currency, appends the reply,
-    // transitions the task, and records the transition step — a
-    // takeover committing mid-transaction serializes behind the row
-    // lock and is caught by the check that follows it.
+    return this.finishWithModelReply({
+      userId,
+      conversationId,
+      taskId: task.id,
+      handle,
+      actor,
+      identity,
+      finalText,
+    })
+  }
+
+  /**
+   * Completed reply (shared by the main loop and the K040 resume
+   * continuation): the fencing transaction locks the conversation
+   * row first (R2), then re-checks currency, appends the reply,
+   * transitions the task, and records the transition step — a
+   * takeover committing mid-transaction serializes behind the row
+   * lock and is caught by the check that follows it. Telegram text
+   * already streamed during the leg; other channels get the queued
+   * final send here.
+   */
+  private async finishWithModelReply(args: {
+    userId: string
+    conversationId: string
+    taskId: string
+    handle: ConversationLockHandle
+    actor: Actor
+    identity: OutboundIdentity | null
+    finalText: string
+  }): Promise<RunTurnOutcome> {
+    const { userId, conversationId, taskId, handle, actor, identity, finalText } = args
     try {
       await db.transaction(async (trx) => {
-        await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
         await this.conversations.appendMessage(
           actor,
           {
             conversationId,
             role: 'assistant',
             inputType: 'text',
-            content: finalText as string,
+            content: finalText,
             channel: identity?.channel ?? null,
           },
           trx
         )
         const moved = await this.runRepository.transitionTask(
           userId,
-          task.id,
+          taskId,
           ['running'],
           'completed',
           { finishedAt: DateTime.now() },
           trx
         )
         if (moved) {
-          await this.appendTransitionRow(trx, userId, task.id, 'running', 'completed')
+          await this.appendTransitionRow(trx, userId, taskId, 'running', 'completed')
         }
       })
     } catch (error) {
       if (error instanceof StaleTurnSignal) {
-        this.logStale(conversationId, task.id, 'before_append')
+        this.logStale(conversationId, taskId, 'before_append')
         return 'stale'
       }
       throw error
@@ -808,9 +880,1308 @@ export default class AssistantRunService {
     if (identity && identity.channel !== 'telegram') {
       await this.outbound
         .send(identity, finalText, { kind: 'reply' })
-        .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
+        .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
     return 'completed'
+  }
+
+  /** System prompt assembly shared by the main loop and K040 resume. */
+  private async assembleSystemText(
+    userId: string,
+    locale: string,
+    recipient: { timezone: string } | null
+  ): Promise<string> {
+    const profile = await this.personalization.getOrProvisionProfile(userId)
+    const presets = await this.personalization.listEnabledPresets()
+    const persona = presets.find((preset) => preset.id === profile.personalityPresetId)
+    const style = presets.find((preset) => preset.id === profile.stylePresetId)
+    const personaText = this.presetText(persona, locale)
+    const styleText = this.presetText(style, locale)
+    return this.promptAssembler.assemble({
+      assistantName: profile.assistantName,
+      personaLabel: personaText.label,
+      personaInstructions: personaText.instructions,
+      styleLabel: styleText.label,
+      styleInstructions: styleText.instructions,
+      customDescription: profile.customDescription,
+      locale,
+      timezone: recipient?.timezone ?? 'UTC',
+    })
+  }
+
+  private approvalText(locale: string, key: string, params?: Record<string, string>): string {
+    return i18nManager.locale(locale).t(`common.assistant.approvals.${key}`, params)
+  }
+
+  /**
+   * Records a step outcome under the fence (R1/R2); if the fence was
+   * lost mid-recording, logs keyed and falls back to an unguarded
+   * status-only transition of THIS task's own step row
+   * (`executing→…`) so it is never wedged in `executing` without a
+   * record. The fence winner owns everything else.
+   */
+  private async recordStepOutcome(args: {
+    handle: ConversationLockHandle
+    userId: string
+    conversationId: string
+    taskId: string
+    stepId: string
+    patch: StepPatch
+  }): Promise<void> {
+    try {
+      await this.updateStepGuarded(args)
+    } catch (error) {
+      if (!(error instanceof StaleTurnSignal)) {
+        throw error
+      }
+      logger.use('app').warn(
+        {
+          conversationId: args.conversationId,
+          taskId: args.taskId,
+          stepId: args.stepId,
+          reason: 'step_outcome_record_stale_fence',
+        },
+        'Step outcome could not be recorded under the fence; recording status only'
+      )
+      await db.transaction(async (trx) => {
+        await this.runRepository.transitionStep(
+          args.userId,
+          args.stepId,
+          ['executing'],
+          args.patch,
+          trx
+        )
+      })
+    }
+  }
+
+  /**
+   * Unknown-outcome stop (K040-R1/R2): the task parks in
+   * `waiting_input` and the user is told — localized — that the
+   * action may already have happened and must be verified before
+   * any retry. The turn makes no further model legs or executions.
+   */
+  private async finishUnknownOutcome(args: {
+    handle: ConversationLockHandle
+    userId: string
+    conversationId: string
+    taskId: string
+    actor: Actor
+    identity: OutboundIdentity | null
+    locale: string
+    toolName: string
+  }): Promise<void> {
+    const { handle, userId, conversationId, taskId, actor, identity, locale, toolName } = args
+    const text = this.approvalText(locale, 'unknownNotice', { tool: toolName })
+    try {
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+        const current = await this.runRepository.findTaskByIdForUser(userId, taskId, trx)
+        await this.conversations.appendMessage(
+          actor,
+          {
+            conversationId,
+            role: 'assistant',
+            inputType: 'text',
+            content: text,
+            channel: identity?.channel ?? null,
+          },
+          trx
+        )
+        const moved = await this.runRepository.transitionTask(
+          userId,
+          taskId,
+          ['running', 'waiting_approval'],
+          'waiting_input',
+          {},
+          trx
+        )
+        if (moved) {
+          await this.appendTransitionRow(
+            trx,
+            userId,
+            taskId,
+            current?.status ?? 'running',
+            'waiting_input'
+          )
+        }
+      })
+    } catch (error) {
+      if (error instanceof StaleTurnSignal) {
+        this.logStale(conversationId, taskId, 'unknown_outcome_notice')
+        return
+      }
+      throw error
+    }
+    if (identity) {
+      await this.outbound
+        .send(identity, text, { kind: 'reply' })
+        .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
+    }
+  }
+
+  /**
+   * Display fields extracted from a tool call's arguments for the
+   * approval card (APR-13): account, counterparty, amount/currency,
+   * reversibility — generic keys, no per-tool code (K040).
+   */
+  private displayFromArgs(args: Record<string, unknown>): ApprovalDisplay {
+    const text = (...keys: string[]): string | null => {
+      for (const key of keys) {
+        const value = args[key]
+        if (typeof value === 'string' && value.trim() !== '') {
+          return value
+        }
+      }
+      return null
+    }
+    const amount = args.amountMinor ?? args.amount
+    return {
+      where: text('account', 'targetAccount', 'target_account'),
+      to: text('to', 'recipient', 'counterparty'),
+      amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+      currency: text('currency'),
+      reversible: args.reversible === true,
+    }
+  }
+
+  /**
+   * The sensitive-call gate (K040, AG-03): record the pending step +
+   * idempotency key (AG-14), then ask the approval layer. A pending
+   * approval parks the task; a standing auto-approval executes the
+   * step in-turn on the same row/key; a refused password/secret
+   * share (APR-06) never reaches the approval layer's rows.
+   */
+  private async handleSensitiveCall(args: {
+    tool: AssistantTool | undefined
+    call: AiToolCall
+    userId: string
+    conversationId: string
+    taskId: string
+    handle: ConversationLockHandle
+    sensitive: boolean
+    isolated: boolean
+    toolTimeoutMs: number
+    actor: Actor
+    identity: OutboundIdentity | null
+    locale: string
+  }): Promise<
+    | { kind: 'parked' }
+    | { kind: 'refused' }
+    | { kind: 'unknown' }
+    | { kind: 'not_approved'; status: string }
+    | { kind: 'executed'; output: unknown }
+  > {
+    const { tool, call, userId, conversationId, taskId, handle } = args
+    const redacted = redactSecrets(call.args) ?? {}
+
+    if (isRefusedApprovalActionType(call.name)) {
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+        await this.runRepository.appendStep(
+          {
+            userId,
+            taskId,
+            kind: 'tool',
+            toolName: call.name,
+            sensitive: true,
+            input: redacted,
+            status: 'skipped',
+            output: { reason: 'password_sharing_refused', approval: 'refused' },
+          },
+          trx
+        )
+      })
+      return { kind: 'refused' }
+    }
+
+    const idempotencyKey = this.stepKey(taskId, call)
+    let stepId: string | null = null
+    let inserted = false
+    try {
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+        const step = await this.runRepository.appendStep(
+          {
+            userId,
+            taskId,
+            kind: 'tool',
+            toolName: call.name,
+            sensitive: args.sensitive,
+            input: redacted,
+            output: args.isolated ? { execution: 'isolated' } : null,
+            status: 'pending',
+            idempotencyKey,
+          },
+          trx
+        )
+        stepId = step.id
+        inserted = await this.runRepository.insertStepKey(
+          { userId, taskId, taskStepId: step.id, idempotencyKey },
+          trx
+        )
+        // R6: a lost key race rolls this attempt's step back — the
+        // winner already parked the turn; never re-park.
+        if (!inserted) {
+          throw new DuplicateKeySignal()
+        }
+      })
+    } catch (error) {
+      if (!(error instanceof DuplicateKeySignal)) {
+        throw error
+      }
+    }
+    if (!inserted || stepId === null) {
+      await this.parkTaskTransition(userId, conversationId, taskId, handle)
+      return { kind: 'parked' }
+    }
+
+    let requested
+    try {
+      requested = await this.approvals.requestApproval(
+        { userId, via: 'job' },
+        {
+          taskId,
+          stepId,
+          actionType: call.name,
+          display: this.displayFromArgs(redacted),
+          payload: redacted,
+        }
+      )
+    } catch (error) {
+      if (error instanceof PasswordSharingRefusedException) {
+        await this.updateStepGuarded({
+          handle,
+          userId,
+          conversationId,
+          taskId,
+          stepId,
+          patch: { status: 'skipped', output: { approval: 'refused' } },
+        })
+        return { kind: 'refused' }
+      }
+      throw error
+    }
+
+    if (requested.outcome === 'pending') {
+      await this.parkTaskTransition(userId, conversationId, taskId, handle)
+      return { kind: 'parked' }
+    }
+
+    const executed = await this.executeApprovedStep({
+      tool,
+      stepId,
+      payload: redacted,
+      userId,
+      conversationId,
+      taskId,
+      handle,
+      toolTimeoutMs: args.toolTimeoutMs,
+      approvalId: requested.approvalId,
+      actor: args.actor,
+      identity: args.identity,
+      locale: args.locale,
+      toolName: call.name,
+    })
+    if (executed.unknownOutcome) {
+      // K040-R1: the executor already parked the task in
+      // `waiting_input` with the user notice — the turn stops here.
+      return { kind: 'unknown' }
+    }
+    if (executed.notApprovedStatus !== undefined) {
+      await this.updateStepGuarded({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        stepId,
+        patch: {
+          status: 'skipped',
+          output: {
+            approval: executed.notApprovedStatus === 'withdrawn' ? 'withdrawn' : 'not_approved',
+          },
+        },
+      })
+      return { kind: 'not_approved', status: executed.notApprovedStatus }
+    }
+    // K040-R5: the standing post-action notice queues only now,
+    // after a successful execution — never on failure paths.
+    if (requested.approval.standingApprovalId) {
+      await this.approvals.notifyStandingExecuted(args.actor, requested.approvalId)
+    }
+    return { kind: 'executed', output: executed.output }
+  }
+
+  /** Park transition, fence-guarded (R1/R2): running → waiting_approval. */
+  private async parkTaskTransition(
+    userId: string,
+    conversationId: string,
+    taskId: string,
+    handle: ConversationLockHandle
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+      const moved = await this.runRepository.transitionTask(
+        userId,
+        taskId,
+        ['running'],
+        'waiting_approval',
+        {},
+        trx
+      )
+      if (moved) {
+        await this.appendTransitionRow(trx, userId, taskId, 'running', 'waiting_approval')
+      }
+    })
+  }
+
+  /**
+   * Executes an approved sensitive step exactly once (AG-14/15): the
+   * SAME step row transitions `pending→executing` (conditional,
+   * DAC-33) before any external call, arguments validate, and the
+   * tool runs once under timeout — never retried. A throw/timeout
+   * lands `unknown` (the outcome may already have happened effects;
+   * blind retry is forbidden). Isolated tools fail closed (T305
+   * executor does not exist yet, K039-R7).
+   */
+  private async executeApprovedStep(args: {
+    tool: AssistantTool | undefined
+    stepId: string
+    payload: Record<string, unknown>
+    userId: string
+    conversationId: string
+    taskId: string
+    handle: ConversationLockHandle
+    toolTimeoutMs: number
+    allowSkipped?: boolean
+    approvalId?: string
+    actor: Actor
+    identity: OutboundIdentity | null
+    locale: string
+    toolName: string
+  }): Promise<ToolExecutionResult> {
+    const { tool, stepId, payload, userId, conversationId, taskId, handle } = args
+
+    const fromStatuses = args.allowSkipped
+      ? (['pending', 'skipped'] as const)
+      : (['pending'] as const)
+    // K040-R4: the approval row locks FOR UPDATE inside this very
+    // transaction; only `approved` proceeds to `pending→executing`.
+    // A withdrawal committed before serialization aborts the claim.
+    let claimStatus = 'approved'
+    let moved: boolean
+    try {
+      moved = await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+        if (args.approvalId) {
+          claimStatus =
+            (await this.approvals.claimApprovalForExecution(args.approvalId, trx)) ?? 'missing'
+          if (claimStatus !== 'approved') {
+            throw new ApprovalClaimSignal()
+          }
+        }
+        return this.runRepository.transitionStep(
+          userId,
+          stepId,
+          fromStatuses,
+          { status: 'executing', attempt: 1 },
+          trx
+        )
+      })
+    } catch (error) {
+      if (error instanceof ApprovalClaimSignal) {
+        return {
+          output: { error: 'approval_not_approved' },
+          notApprovedStatus: claimStatus,
+        }
+      }
+      throw error
+    }
+    if (!moved) {
+      return { output: { error: 'step_not_pending' } }
+    }
+    if (!tool) {
+      await this.recordStepOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        stepId,
+        patch: { status: 'failed', output: { error: 'tool_unavailable' } },
+      })
+      return { output: { error: 'tool_unavailable' } }
+    }
+    if (toolExecutionKind(tool) === 'isolated') {
+      await this.recordStepOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        stepId,
+        patch: { status: 'failed', output: { error: 'isolated_execution_unavailable' } },
+      })
+      return { output: { error: 'isolated_execution_unavailable' } }
+    }
+
+    let validated: Record<string, unknown>
+    try {
+      const raw = await tool.parametersValidator.validate(payload)
+      validated = isPlainRecord(raw) ? raw : { value: raw }
+    } catch {
+      await this.recordStepOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        stepId,
+        patch: { status: 'failed', error: 'invalid_tool_arguments' },
+      })
+      return { output: { error: 'invalid_tool_arguments' } }
+    }
+
+    const controller = new AbortController()
+    let timedOut = false
+    const { promise: timeoutPromise, reject: rejectTimeout } = Promise.withResolvers<never>()
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+      rejectTimeout(new Error('tool_timeout'))
+    }, args.toolTimeoutMs)
+    try {
+      const raw = await Promise.race([
+        tool.execute({ userId, conversationId, taskId, signal: controller.signal }, validated),
+        timeoutPromise,
+      ])
+      clearTimeout(timer)
+      const output = toJsonValue(raw)
+      await this.recordStepOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        stepId,
+        patch: {
+          status: 'succeeded',
+          output: redactSecrets(isPlainRecord(output) ? output : { value: output }),
+          attempt: 1,
+        },
+      })
+      return { output }
+    } catch (error) {
+      clearTimeout(timer)
+      await this.recordStepOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        stepId,
+        patch: {
+          status: 'unknown',
+          error: timedOut ? 'tool_timeout' : sanitizeError(error),
+          output: { approval: 'unknown_outcome' },
+          attempt: 1,
+        },
+      })
+      // K040-R1: STOP — park in waiting_input with the user notice;
+      // the outcome never reaches the model as a tool result.
+      await this.finishUnknownOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId,
+        actor: args.actor,
+        identity: args.identity,
+        locale: args.locale,
+        toolName: args.toolName,
+      })
+      return { output: { error: 'tool_unknown_outcome' }, unknownOutcome: true }
+    }
+  }
+
+  /**
+   * K040 resume (AG-04): continues a task parked in
+   * `waiting_approval` after the owner's decision. Fence currency is
+   * re-checked first (K039-Q2): a fenced-out parked step is marked
+   * `skipped` and the newer turn owns the conversation. Rejected /
+   * withdrawn / expired approvals resume the task as a failed-step
+   * outcome with an honest localized message and never execute.
+   * Approved executions re-verify the payload hash against the
+   * step's current input (APR-15): a mismatch refuses execution,
+   * marks the step `skipped`, and queues a FRESH approval for the
+   * current payload (standing bypassed — it must be asked).
+   */
+  async resumeParkedTurn(input: { taskId: string; approvalId: string }): Promise<RunTurnOutcome> {
+    const approval = await this.approvals.findApprovalById(input.approvalId)
+    if (!approval || approval.taskId !== input.taskId) {
+      return 'noop'
+    }
+    const userId = approval.userId
+    const task = await this.runRepository.findTaskByIdForUser(userId, input.taskId)
+    if (!task) {
+      return 'noop'
+    }
+    const conversationId = task.conversationId
+
+    const handle = await this.lockService.acquire(conversationId)
+    if (!handle) {
+      return 'lock_busy'
+    }
+    const stopRenewal = this.lockService.startAutoRenewal(handle)
+    try {
+      return await this.resumeParkedTurnLocked({
+        approvalId: input.approvalId,
+        userId,
+        task,
+        handle,
+      })
+    } finally {
+      stopRenewal()
+      try {
+        await this.lockService.release(handle)
+      } catch (error) {
+        logger.use('app').warn(
+          {
+            conversationId,
+            taskId: input.taskId,
+            reason: 'conversation_lock_release_failed',
+            errName: error instanceof Error ? error.name : 'UnknownError',
+          },
+          'Conversation lock release failed after the resume finished'
+        )
+      }
+    }
+  }
+
+  private async resumeParkedTurnLocked(args: {
+    approvalId: string
+    userId: string
+    task: Task
+    handle: ConversationLockHandle
+  }): Promise<RunTurnOutcome> {
+    const { userId, task, handle } = args
+    const conversationId = task.conversationId
+    const approval = await this.approvals.findApprovalById(args.approvalId)
+    if (!approval) {
+      return 'noop'
+    }
+    const step = await this.runRepository.findStepByIdForUser(userId, approval.taskStepId)
+    if (!step) {
+      return 'noop'
+    }
+    const actor: Actor = { userId, via: 'job' }
+    const conversation = await this.conversations.getConversationForUser(userId, conversationId)
+    const identity = conversation.channelIdentityId
+      ? await this.outbound.findOutboundIdentityById(userId, conversation.channelIdentityId)
+      : null
+    const recipient = await this.recipients.findRecipientById(userId)
+    const locale = recipient?.locale ?? 'en'
+
+    // K039-Q2 fence contract: a newer task owns this conversation —
+    // the parked step is skipped and the fresh turn answers instead.
+    if (!(await this.isFenceCurrent(handle, userId, conversationId, task.id))) {
+      this.logStale(conversationId, task.id, 'resume_fence')
+      await db.transaction(async (trx) => {
+        await this.runRepository.transitionStep(
+          userId,
+          step.id,
+          ['pending'],
+          { status: 'skipped', output: { approval: 'stale_fenced' } },
+          trx
+        )
+        const moved = await this.runRepository.transitionTask(
+          userId,
+          task.id,
+          ['waiting_approval'],
+          'failed',
+          { finishedAt: DateTime.now() },
+          trx
+        )
+        if (moved) {
+          await this.appendTransitionRow(trx, userId, task.id, 'waiting_approval', 'failed')
+        }
+      })
+      return 'stale'
+    }
+
+    // K040-R2 re-entry recovery: a crash after the step transitioned
+    // to `executing` leaves the outcome unknowable — mark it
+    // `unknown`, park in waiting_input with the user notice, and
+    // never re-execute. A crash after success recording continues
+    // the loop from the stored output instead of no-oping.
+    if (step.status === 'executing') {
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+        await this.runRepository.transitionStep(
+          userId,
+          step.id,
+          ['executing'],
+          { status: 'unknown', output: { approval: 'unknown_outcome' } },
+          trx
+        )
+      })
+      await this.finishUnknownOutcome({
+        handle,
+        userId,
+        conversationId,
+        taskId: task.id,
+        actor,
+        identity,
+        locale,
+        toolName: step.toolName ?? approval.actionType,
+      })
+      return 'waiting_input'
+    }
+
+    if (step.status === 'succeeded' && approval.status === 'approved') {
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+        const moved = await this.runRepository.transitionTask(
+          userId,
+          task.id,
+          ['waiting_approval', 'running'],
+          'running',
+          {},
+          trx
+        )
+        if (moved) {
+          await this.appendTransitionRow(trx, userId, task.id, 'waiting_approval', 'running')
+        }
+      })
+      return this.continueAfterApprovedTool({
+        userId,
+        conversationId,
+        taskId: task.id,
+        handle,
+        actor,
+        identity,
+        locale,
+        recipient,
+        conversationKind: conversation.kind,
+        toolName: step.toolName ?? approval.actionType,
+        toolCallId: this.callIdFromStepKey(task.id, step.idempotencyKey),
+        toolInput: isPlainRecord(step.input) ? step.input : {},
+        toolOutput: step.output ?? null,
+      })
+    }
+
+    if (approval.status === 'pending' || approval.status === 'edited') {
+      // No live decision yet (edited: the successor approval owns the
+      // park; its own resume job will run when it is decided).
+      return 'noop'
+    }
+
+    if (
+      approval.status === 'rejected' ||
+      approval.status === 'withdrawn' ||
+      approval.status === 'expired'
+    ) {
+      if (step.status !== 'pending') {
+        return 'noop'
+      }
+      const key =
+        approval.status === 'rejected'
+          ? 'rejectedNotice'
+          : approval.status === 'withdrawn'
+            ? 'withdrawnNotice'
+            : 'expiredNotice'
+      const text = this.approvalText(locale, key)
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+        await this.runRepository.transitionStep(
+          userId,
+          step.id,
+          ['pending'],
+          { status: 'skipped', output: { approval: approval.status } },
+          trx
+        )
+        await this.conversations.appendMessage(
+          actor,
+          {
+            conversationId,
+            role: 'assistant',
+            inputType: 'text',
+            content: text,
+            channel: identity?.channel ?? null,
+          },
+          trx
+        )
+        const moved = await this.runRepository.transitionTask(
+          userId,
+          task.id,
+          ['waiting_approval'],
+          'failed',
+          { finishedAt: DateTime.now() },
+          trx
+        )
+        if (moved) {
+          await this.appendTransitionRow(trx, userId, task.id, 'waiting_approval', 'failed')
+        }
+      })
+      if (identity) {
+        await this.outbound
+          .send(identity, text, { kind: 'reply' })
+          .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
+      }
+      return 'failed'
+    }
+
+    // Approved: re-verify the hash against the step's CURRENT input.
+    const stepInput = isPlainRecord(step.input) ? step.input : {}
+    if (!this.approvals.payloadMatchesApproval(approval, stepInput)) {
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+        await this.runRepository.transitionStep(
+          userId,
+          step.id,
+          ['pending'],
+          { status: 'skipped', output: { approval: 'hash_mismatch' } },
+          trx
+        )
+      })
+      await this.approvals.requestApproval(actor, {
+        taskId: task.id,
+        stepId: step.id,
+        actionType: approval.actionType,
+        display: {
+          where: approval.targetAccount,
+          to: approval.recipient,
+          amountMinor: approval.amountMinor !== null ? Number(approval.amountMinor) : null,
+          currency: approval.currency,
+          reversible: approval.reversible,
+        },
+        payload: stepInput,
+        bypassStanding: true,
+      })
+      const text = this.approvalText(locale, 'hashMismatchNotice')
+      try {
+        await db.transaction(async (trx) => {
+          await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+          await this.conversations.appendMessage(
+            actor,
+            {
+              conversationId,
+              role: 'assistant',
+              inputType: 'text',
+              content: text,
+              channel: identity?.channel ?? null,
+            },
+            trx
+          )
+        })
+      } catch (error) {
+        if (error instanceof StaleTurnSignal) {
+          this.logStale(conversationId, task.id, 'resume_hash_mismatch')
+          return 'stale'
+        }
+        throw error
+      }
+      if (identity) {
+        await this.outbound
+          .send(identity, text, { kind: 'reply' })
+          .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
+      }
+      return 'parked'
+    }
+
+    if (
+      step.status !== 'pending' &&
+      !(
+        step.status === 'skipped' &&
+        isPlainRecord(step.output) &&
+        step.output.approval === 'hash_mismatch'
+      )
+    ) {
+      return 'noop'
+    }
+
+    // Back to running, then execute the approved step on its own row.
+    await db.transaction(async (trx) => {
+      await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+      const moved = await this.runRepository.transitionTask(
+        userId,
+        task.id,
+        ['waiting_approval'],
+        'running',
+        {},
+        trx
+      )
+      if (moved) {
+        await this.appendTransitionRow(trx, userId, task.id, 'waiting_approval', 'running')
+      }
+    })
+
+    const limits = await this.runLimits.getSettings()
+    const tool = step.toolName ? this.toolRegistry.get(step.toolName) : undefined
+    let executed: ToolExecutionResult
+    try {
+      executed = await this.executeApprovedStep({
+        tool,
+        stepId: step.id,
+        payload: isPlainRecord(approval.payload) ? approval.payload : stepInput,
+        userId,
+        conversationId,
+        taskId: task.id,
+        handle,
+        toolTimeoutMs: limits.toolTimeoutMs,
+        allowSkipped: step.status === 'skipped',
+        approvalId: approval.id,
+        actor,
+        identity,
+        locale,
+        toolName: step.toolName ?? approval.actionType,
+      })
+    } catch (error) {
+      if (error instanceof StaleTurnSignal) {
+        this.logStale(conversationId, task.id, 'resume_execute')
+        return 'stale'
+      }
+      throw error
+    }
+
+    if (executed.unknownOutcome) {
+      // K040-R1: the executor already stopped the turn — no leg runs.
+      return 'waiting_input'
+    }
+
+    if (executed.notApprovedStatus !== undefined) {
+      // K040-R4: withdrawn/not-approved between the resume read and
+      // the execution claim — never executed; land the honest stop.
+      const text = this.approvalText(locale, 'withdrawnNotice')
+      await db.transaction(async (trx) => {
+        await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
+        await this.runRepository.transitionStep(
+          userId,
+          step.id,
+          ['pending', 'skipped'],
+          {
+            status: 'skipped',
+            output: {
+              approval: executed.notApprovedStatus === 'withdrawn' ? 'withdrawn' : 'not_approved',
+            },
+          },
+          trx
+        )
+        await this.conversations.appendMessage(
+          actor,
+          {
+            conversationId,
+            role: 'assistant',
+            inputType: 'text',
+            content: text,
+            channel: identity?.channel ?? null,
+          },
+          trx
+        )
+        const moved = await this.runRepository.transitionTask(
+          userId,
+          task.id,
+          ['running'],
+          'failed',
+          { finishedAt: DateTime.now() },
+          trx
+        )
+        if (moved) {
+          await this.appendTransitionRow(trx, userId, task.id, 'running', 'failed')
+        }
+      })
+      if (identity) {
+        await this.outbound
+          .send(identity, text, { kind: 'reply' })
+          .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
+      }
+      return 'failed'
+    }
+
+    return this.continueAfterApprovedTool({
+      userId,
+      conversationId,
+      taskId: task.id,
+      handle,
+      actor,
+      identity,
+      locale,
+      recipient,
+      conversationKind: conversation.kind,
+      toolName: step.toolName ?? approval.actionType,
+      toolCallId: this.callIdFromStepKey(task.id, step.idempotencyKey),
+      toolInput: stepInput,
+      toolOutput: executed.output,
+    })
+  }
+
+  /**
+   * Model-leg continuation after an approved execution (K040): the
+   * history is rebuilt, the approved call + its tool result are
+   * appended synthetically, and the loop runs legs with the same
+   * helpers as the main loop — including parking a further
+   * sensitive call back into `waiting_approval`.
+   */
+  private async continueAfterApprovedTool(args: {
+    userId: string
+    conversationId: string
+    taskId: string
+    handle: ConversationLockHandle
+    actor: Actor
+    identity: OutboundIdentity | null
+    locale: string
+    recipient: { timezone: string } | null
+    conversationKind: string
+    toolName: string
+    toolCallId: string
+    toolInput: Record<string, unknown>
+    toolOutput: unknown
+  }): Promise<RunTurnOutcome> {
+    const { userId, conversationId, taskId, handle, actor, identity, locale } = args
+    const limits = await this.runLimits.getSettings()
+    const deadlineMs = this.nowFn() + limits.turnTimeoutMs
+    const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
+    const systemText = await this.assembleSystemText(userId, locale, args.recipient)
+    const messages = await this.buildMessages(
+      userId,
+      conversationId,
+      args.conversationKind,
+      systemText
+    )
+    messages.push({
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call' as const,
+          toolCallId: args.toolCallId,
+          toolName: args.toolName,
+          input: args.toolInput,
+        },
+      ],
+    })
+    messages.push({
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result' as const,
+          toolCallId: args.toolCallId,
+          toolName: args.toolName,
+          output: args.toolOutput,
+        },
+      ],
+    })
+
+    const tools = this.toolRegistry.definitions()
+    let stepsUsed = 0
+    let tokensUsed = 0
+    let legIndex = 0
+    const limitHit = (): LimitReason | null => {
+      if (stepsUsed >= limits.maxStepsPerTurn) {
+        return 'steps'
+      }
+      if (tokensUsed >= limits.maxTokensPerTurn) {
+        return 'tokens'
+      }
+      if (this.nowFn() > deadlineMs) {
+        return 'time'
+      }
+      return null
+    }
+
+    while (true) {
+      if (limitHit()) {
+        return this.finishWithPlainReply({
+          userId,
+          conversationId,
+          taskId,
+          handle,
+          actor,
+          identity,
+          text: this.turnText(locale, 'limitReached'),
+          toStatus: 'completed',
+          outcome: 'completed',
+        })
+      }
+      if (!(await this.isFenceCurrent(handle, userId, conversationId, taskId))) {
+        this.logStale(conversationId, taskId, 'resume_before_leg')
+        return 'stale'
+      }
+
+      let leg: LegResult
+      try {
+        leg = await this.streamLeg({
+          userId,
+          conversationId,
+          identity,
+          messages,
+          taskId,
+          tools,
+          handle,
+        })
+      } catch (error) {
+        stepsUsed++
+        try {
+          await db.transaction(async (trx) => {
+            await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+            await this.appendModelStep(
+              userId,
+              taskId,
+              legIndex,
+              { textLength: 0, toolCalls: [] },
+              'failed',
+              sanitizeError(error),
+              trx
+            )
+          })
+        } catch (appendError) {
+          if (appendError instanceof StaleTurnSignal) {
+            this.logStale(conversationId, taskId, 'resume_after_failed_leg')
+            return 'stale'
+          }
+          throw appendError
+        }
+        return this.finishWithPlainReply({
+          userId,
+          conversationId,
+          taskId,
+          handle,
+          actor,
+          identity,
+          text: this.turnText(locale, 'unavailable'),
+          toStatus: 'failed',
+          outcome: 'failed',
+        })
+      }
+      stepsUsed++
+      if (leg.usage) {
+        tokensUsed += leg.usage.inputTokens + leg.usage.outputTokens
+      }
+      try {
+        await db.transaction(async (trx) => {
+          await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+          await this.appendModelStep(
+            userId,
+            taskId,
+            legIndex,
+            { textLength: leg.text.length, toolCalls: leg.toolCalls.map((call) => call.name) },
+            'succeeded',
+            null,
+            trx
+          )
+        })
+      } catch (appendError) {
+        if (appendError instanceof StaleTurnSignal) {
+          this.logStale(conversationId, taskId, 'resume_after_leg')
+          return 'stale'
+        }
+        throw appendError
+      }
+
+      if (leg.toolCalls.length === 0) {
+        if (leg.text.trim() === '') {
+          return this.finishWithPlainReply({
+            userId,
+            conversationId,
+            taskId,
+            handle,
+            actor,
+            identity,
+            text: this.turnText(locale, 'unavailable'),
+            toStatus: 'failed',
+            outcome: 'failed',
+          })
+        }
+        return this.finishWithModelReply({
+          userId,
+          conversationId,
+          taskId,
+          handle,
+          actor,
+          identity,
+          finalText: leg.text,
+        })
+      }
+
+      messages.push({
+        role: 'assistant',
+        content: [
+          ...(leg.text.trim() !== '' ? [{ type: 'text' as const, text: leg.text }] : []),
+          ...leg.toolCalls.map((call) => ({
+            type: 'tool-call' as const,
+            toolCallId: call.id,
+            toolName: call.name,
+            input: call.args,
+          })),
+        ],
+      })
+
+      const toolResults: Array<{ toolCallId: string; toolName: string; output: unknown }> = []
+      let parkedName: string | null = null
+      let refusedName: string | null = null
+      let unknownName: string | null = null
+      let notApprovedCall = false
+      try {
+        for (const call of leg.toolCalls) {
+          const tool = this.toolRegistry.get(call.name)
+          const sensitive = isSensitiveTool(tool)
+          const isolated =
+            !sensitive && tool !== undefined && toolExecutionKind(tool) === 'isolated'
+          if (
+            parkedName !== null ||
+            refusedName !== null ||
+            unknownName !== null ||
+            notApprovedCall
+          ) {
+            stepsUsed++
+            await db.transaction(async (trx) => {
+              await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
+              await this.runRepository.appendStep(
+                {
+                  userId,
+                  taskId,
+                  kind: 'tool',
+                  toolName: call.name,
+                  sensitive,
+                  input: redactSecrets(call.args),
+                  status: 'skipped',
+                  output: { reason: 'turn_parked' },
+                },
+                trx
+              )
+            })
+            toolResults.push({
+              toolCallId: call.id,
+              toolName: call.name,
+              output: { error: 'turn_parked' },
+            })
+            continue
+          }
+          if (sensitive || isolated || askAlways) {
+            stepsUsed++
+            const handled = await this.handleSensitiveCall({
+              tool,
+              call,
+              userId,
+              conversationId,
+              taskId,
+              handle,
+              sensitive,
+              isolated,
+              toolTimeoutMs: limits.toolTimeoutMs,
+              actor,
+              identity,
+              locale,
+            })
+            if (handled.kind === 'parked') {
+              parkedName = call.name
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'approval_required' },
+              })
+            } else if (handled.kind === 'unknown') {
+              unknownName = call.name
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'tool_unknown_outcome' },
+              })
+            } else if (handled.kind === 'not_approved') {
+              notApprovedCall = true
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'approval_not_approved' },
+              })
+            } else if (handled.kind === 'refused') {
+              refusedName = call.name
+              toolResults.push({
+                toolCallId: call.id,
+                toolName: call.name,
+                output: { error: 'password_sharing_refused' },
+              })
+            } else {
+              toolResults.push({ toolCallId: call.id, toolName: call.name, output: handled.output })
+            }
+            continue
+          }
+          stepsUsed++
+          const result = await this.executeNonSensitiveTool({
+            tool: tool as AssistantTool,
+            call,
+            userId,
+            conversationId,
+            taskId,
+            toolTimeoutMs: limits.toolTimeoutMs,
+            handle,
+          })
+          toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
+        }
+      } catch (error) {
+        if (error instanceof StaleTurnSignal) {
+          this.logStale(conversationId, taskId, 'resume_during_tools')
+          return 'stale'
+        }
+        throw error
+      }
+
+      if (unknownName !== null) {
+        // K040-R1: executor already parked in waiting_input + noticed.
+        return 'waiting_input'
+      }
+      if (notApprovedCall) {
+        return this.finishWithPlainReply({
+          userId,
+          conversationId,
+          taskId,
+          handle,
+          actor,
+          identity,
+          text: this.approvalText(locale, 'withdrawnNotice'),
+          toStatus: 'failed',
+          outcome: 'failed',
+        })
+      }
+      if (parkedName !== null) {
+        return this.finishWithPlainReply({
+          userId,
+          conversationId,
+          taskId,
+          handle,
+          actor,
+          identity,
+          text: this.turnText(locale, 'approvalPending', { tool: parkedName }),
+          toStatus: null,
+          outcome: 'parked',
+        })
+      }
+      if (refusedName !== null) {
+        return this.finishWithPlainReply({
+          userId,
+          conversationId,
+          taskId,
+          handle,
+          actor,
+          identity,
+          text: this.approvalText(locale, 'refusedNotice'),
+          toStatus: 'failed',
+          outcome: 'failed',
+        })
+      }
+
+      messages.push({
+        role: 'tool',
+        content: toolResults.map((result) => ({
+          type: 'tool-result' as const,
+          toolCallId: result.toolCallId,
+          toolName: result.toolName,
+          output: result.output,
+        })),
+      })
+      legIndex++
+    }
+  }
+
+  private callIdFromStepKey(taskId: string, idempotencyKey: string | null): string {
+    const prefix = `turn:${taskId}:`
+    if (idempotencyKey && idempotencyKey.startsWith(prefix)) {
+      return idempotencyKey.slice(prefix.length)
+    }
+    return idempotencyKey ?? 'approved-call'
   }
 
   /**

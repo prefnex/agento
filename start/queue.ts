@@ -9,6 +9,8 @@ import { resumeExpiredPausesJob } from '#jobs/maintenance/resume_expired_pauses_
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
 import { sendOutboundJob } from '#jobs/channels/send_outbound_job'
 import { assistantTurnJob } from '#jobs/conversations/assistant_turn_job'
+import { assistantResumeJob } from '#jobs/conversations/assistant_resume_job'
+import { expireApprovalsJob } from '#jobs/approvals/expire_approvals_job'
 
 /**
  * Registry of the application's background jobs.
@@ -32,6 +34,8 @@ export const jobDefinitions: JobDefinition[] = [
   telegramInboundJob,
   sendOutboundJob,
   assistantTurnJob,
+  assistantResumeJob,
+  expireApprovalsJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -42,6 +46,7 @@ try {
   await queue.schedule(cleanupStaleDevicesJob.name, DAY_MS)
   await queue.schedule(refreshDbipJob.name, 30 * DAY_MS)
   await queue.schedule(resumeExpiredPausesJob.name, 5 * 60 * 1000)
+  await queue.schedule(expireApprovalsJob.name, 5 * 60 * 1000)
 } catch (error) {
   logger.warn(
     { err: error },

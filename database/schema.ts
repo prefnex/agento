@@ -90,6 +90,68 @@ export class AiProviderSchema extends BaseModel {
   declare updatedAt: DateTime
 }
 
+export class ApprovalSchema extends BaseModel {
+  static $columns = ['actionType', 'amountMinor', 'createdAt', 'currency', 'decidedAt', 'decidedChannelIdentityId', 'decidedVia', 'expiresAt', 'id', 'payload', 'payloadHash', 'recipient', 'reversible', 'standingApprovalId', 'status', 'targetAccount', 'taskId', 'taskStepId', 'updatedAt', 'userId'] as const
+  $columns = ApprovalSchema.$columns
+  @column()
+  declare actionType: string
+  @column()
+  declare amountMinor: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string | null
+  @column.dateTime()
+  declare decidedAt: DateTime | null
+  @column()
+  declare decidedChannelIdentityId: string | null
+  @column()
+  declare decidedVia: string | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare payload: any
+  @column()
+  declare payloadHash: Buffer
+  @column()
+  declare recipient: string | null
+  @column()
+  declare reversible: boolean
+  @column()
+  declare standingApprovalId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare targetAccount: string | null
+  @column()
+  declare taskId: string
+  @column()
+  declare taskStepId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class ApprovalDeliverySchema extends BaseModel {
+  static $columns = ['approvalId', 'channelIdentityId', 'createdAt', 'externalMessageId', 'id', 'userId'] as const
+  $columns = ApprovalDeliverySchema.$columns
+  @column()
+  declare approvalId: string
+  @column()
+  declare channelIdentityId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalMessageId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare userId: string
+}
+
 export class AssistantPresetSchema extends BaseModel {
   static $columns = ['createdAt', 'enabled', 'id', 'instructions', 'kind', 'label', 'sortOrder', 'updatedAt'] as const
   $columns = AssistantPresetSchema.$columns
@@ -318,6 +380,33 @@ export class RecoveryCodeSchema extends BaseModel {
   declare id: string
   @column.dateTime()
   declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
+export class StandingApprovalSchema extends BaseModel {
+  static $columns = ['actionType', 'amountCapMinor', 'constraints', 'counterparty', 'createdAt', 'currency', 'expiresAt', 'id', 'revokedAt', 'updatedAt', 'userId'] as const
+  $columns = StandingApprovalSchema.$columns
+  @column()
+  declare actionType: string
+  @column()
+  declare amountCapMinor: string | null
+  @column()
+  declare constraints: any | null
+  @column()
+  declare counterparty: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
   @column()
   declare userId: string
 }

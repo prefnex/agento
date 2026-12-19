@@ -11,6 +11,8 @@ import ConversationRepository, {
 import MessageRepository, {
   type MessageCursor,
 } from '#repositories/conversations/message_repository'
+import RunRepository from '#repositories/conversations/run_repository'
+import type Task from '#models/task'
 import type { Actor } from '#services/actor'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
@@ -129,8 +131,41 @@ function validateCard(
 export default class ConversationService {
   constructor(
     private conversations: ConversationRepository,
-    private messages: MessageRepository
+    private messages: MessageRepository,
+    private runRepository: RunRepository
   ) {}
+
+  /**
+   * One of the owner's tasks by id (K040 approval reads reach tasks
+   * through here per ARC-31): null for foreign/unknown ids.
+   */
+  async findTaskForUser(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task | null> {
+    return this.runRepository.findTaskByIdForUser(userId, taskId, trx)
+  }
+
+  /**
+   * Replaces one step's input (K040 edit decisions): the approved
+   * version's payload lands on the parked step only after its hash
+   * is recorded on the new approval row (APR-14/15). Owner-scoped.
+   */
+  async updateStepInput(
+    userId: string,
+    stepId: string,
+    input: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    if (trx) {
+      await this.runRepository.updateStep(userId, stepId, { input }, trx)
+      return
+    }
+    await db.transaction(async (client) => {
+      await this.runRepository.updateStep(userId, stepId, { input }, client)
+    })
+  }
 
   /**
    * The user's main conversation, created on first use. Race-safe against

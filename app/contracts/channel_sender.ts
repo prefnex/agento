@@ -161,4 +161,11 @@ export abstract class ChannelSender {
   abstract sendTyping(externalChatId: string): Promise<void>
   /** Deletes a previously sent message, where the channel allows it. */
   abstract deleteMessage(externalChatId: string, externalMessageId: string): Promise<void>
+  /**
+   * Acknowledges a callback query (K040 approval buttons): stops the
+   * client's loading state. Concrete no-op by default so channels
+   * without callback queries (and existing fakes) keep compiling;
+   * Telegram overrides it with `answerCallbackQuery`.
+   */
+  async answerCallbackQuery(_callbackId: string, _text?: string): Promise<void> {}
 }
