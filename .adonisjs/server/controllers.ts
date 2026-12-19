@@ -47,5 +47,6 @@ export const controllers = {
     SecretsSettings: () => import('#controllers/settings/secrets_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
     SystemSettings: () => import('#controllers/settings/system_settings_controller'),
+    VaultKeySettings: () => import('#controllers/settings/vault_key_settings_controller'),
   },
 }

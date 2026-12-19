@@ -234,6 +234,47 @@ export default class BullmqQueue {
   }
 
   /**
+   * The BullMQ state of one job by its enqueue-time job id (`waiting`,
+   * `active`, `completed`, `failed`, …), or `undefined` when no job with
+   * that id exists for the definition. Used by the vault key rotation
+   * resume path (K048-R1) to tell a queued drain from a finished one.
+   */
+  async getJobState(jobName: string, jobId: string): Promise<string | undefined> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+    const job = await queue.getJob(jobId)
+    if (!job || job.name !== jobName) {
+      return undefined
+    }
+    return job.getState()
+  }
+
+  /**
+   * Removes one job by its enqueue-time job id. Returns false when no
+   * matching job exists. Callers remove only finished (completed/failed)
+   * jobs before re-adding under the same stable id (K048-R1): BullMQ
+   * dedupes on job id, so a kept finished job would swallow the retry.
+   */
+  async removeJob(jobName: string, jobId: string): Promise<boolean> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+    const job = await queue.getJob(jobId)
+    if (!job || job.name !== jobName) {
+      return false
+    }
+    await job.remove()
+    return true
+  }
+
+  /**
    * Create or update a repeating schedule for a registered job. The
    * scheduler id is the job name, so calling this again with the same job
    * updates the existing scheduler instead of creating a duplicate

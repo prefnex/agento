@@ -42,6 +42,7 @@ import StandingApprovalsTransformer, {
 } from '#transformers/approvals/standing_approvals_transformer'
 import ModelCatalogService from '#services/ai/model_catalog_service'
 import UserSecretService from '#services/secrets/user_secret_service'
+import VaultKeyService from '#services/keys/vault_key_service'
 import UserSecretsTransformer, {
   type UserSecretsData,
 } from '#transformers/secrets/user_secrets_transformer'
@@ -123,7 +124,8 @@ export default class SettingsDataService {
     private secrets: UserSecretService,
     private modelCatalog: ModelCatalogService,
     private telegramConfig: TelegramConfigService,
-    private systemHealth: SystemHealthService
+    private systemHealth: SystemHealthService,
+    private vaultKeys: VaultKeyService
   ) {}
 
   async accountData(
@@ -176,6 +178,7 @@ export default class SettingsDataService {
 
     const sessionDeviceId = session?.get('deviceId')
     const deviceRows = await this.devices.listActiveForUser(user.id)
+    const vaultStatus = await this.vaultKeys.rotationStatus(user.id)
 
     return new SecuritySettingsTransformer({
       reauthFresh: this.reauth.isFresh(session?.get('reauthenticatedAt')),
@@ -191,6 +194,12 @@ export default class SettingsDataService {
           typeof sessionDeviceId === 'string' ? sessionDeviceId : null
         ).toObject()
       ),
+      vaultKey: {
+        rotationState: vaultStatus.state,
+        rotationDone: vaultStatus.done,
+        rotationTotal: vaultStatus.total,
+        hasVaultFiles: vaultStatus.hasVaultFiles,
+      },
     }).toObject()
   }
 

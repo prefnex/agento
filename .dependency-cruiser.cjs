@@ -345,7 +345,7 @@ module.exports = {
       comment:
         'ARC-31: app/models/user_secret.ts is owned by the secrets module; add a rule per new model as modules are added.',
       from: {
-        path: '^app/[^/]+/(?!secrets/)[^/]+/',
+        path: '^app/[^/]+/(?!(secrets|keys)/)[^/]+/',
       },
       to: {
         path: '^app/models/user_secret\\.ts$',
@@ -357,7 +357,7 @@ module.exports = {
       comment:
         'ARC-31: app/models/user_key.ts is owned by the secrets module; add a rule per new model as modules are added.',
       from: {
-        path: '^app/[^/]+/(?!secrets/)[^/]+/',
+        path: '^app/[^/]+/(?!(secrets|keys)/)[^/]+/',
       },
       to: {
         path: '^app/models/user_key\\.ts$',

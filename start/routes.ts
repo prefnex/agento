@@ -16,6 +16,7 @@ import {
   reauthLimiter,
   telegramTestLimiter,
   twoFactorLimiter,
+  vaultKeyLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
@@ -223,6 +224,22 @@ router
       ])
       .as('settings.security.devices.revokeOthers')
       .use(middleware.requireTerms())
+    router
+      .get('/settings/security/vault-key/export', [
+        controllers.settings.VaultKeySettings,
+        'exportBundle',
+      ])
+      .as('settings.security.vaultKey.export')
+      .use(middleware.requireTerms())
+      .use(vaultKeyLimiter)
+    router
+      .post('/settings/security/vault-key/rotate', [
+        controllers.settings.VaultKeySettings,
+        'rotate',
+      ])
+      .as('settings.security.vaultKey.rotate')
+      .use(middleware.requireTerms())
+      .use(vaultKeyLimiter)
     router
       .post('/settings/reauth/passkey/options', [controllers.account.Passkey, 'reauthOptions'])
       .as('settings.reauth.passkey.options')

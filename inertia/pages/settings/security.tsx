@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Copy, Download, Loader2 } from 'lucide-react'
@@ -23,7 +23,10 @@ import {
 } from '~/components/ui/dialog'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
+import { urlFor } from '~/client'
+import { cn } from '~/lib/utils'
 import OtpInput from '~/components/auth/otp_input'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
@@ -71,6 +74,7 @@ export default function SecuritySettings({
   passkeys = [],
   hasPasskeys = false,
   devices = [],
+  vaultKey = { rotationState: 'idle', rotationDone: 0, rotationTotal: 0, hasVaultFiles: false },
 }: Data.Settings.SecuritySettings) {
   const { t, locale } = useTranslation()
   const [reauthOpen, setReauthOpen] = useState(false)
@@ -81,6 +85,25 @@ export default function SecuritySettings({
   const [passkeyToDelete, setPasskeyToDelete] = useState<PasskeyRow | null>(null)
   const [deviceToSignOut, setDeviceToSignOut] = useState<DeviceRow | null>(null)
   const [revokeOthersOpen, setRevokeOthersOpen] = useState(false)
+  const [rotateVaultKeyOpen, setRotateVaultKeyOpen] = useState(false)
+
+  // While a key rotation drains in the background, refresh the shared
+  // settings props so the progress line follows the row counts.
+  useEffect(() => {
+    if (vaultKey.rotationState !== 'rotating') {
+      return
+    }
+    const timer = setInterval(() => router.reload({ only: ['settingsData'] }), 5000)
+    return () => clearInterval(timer)
+  }, [vaultKey.rotationState])
+
+  const requestRotateVaultKey = () => {
+    if (!reauthFresh) {
+      setReauthOpen(true)
+      return
+    }
+    setRotateVaultKeyOpen(true)
+  }
 
   const requestSignOutDevice = (device: DeviceRow) => {
     if (!reauthFresh) {
@@ -279,6 +302,57 @@ export default function SecuritySettings({
           </div>
         </div>
       )}
+
+      <div className="flex flex-col gap-6">
+        <GroupedList title={t('settings.security.vaultKey.title')}>
+          <GroupedListRow>
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="font-medium">{t('settings.security.vaultKey.title')}</span>
+              <p className="text-sm text-muted-foreground">
+                {t('settings.security.vaultKey.description')}
+              </p>
+              {vaultKey.rotationState === 'rotating' ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  {t('settings.security.vaultKey.rotating', {
+                    done: vaultKey.rotationDone,
+                    total: vaultKey.rotationTotal,
+                  })}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {reauthFresh ? (
+                <a
+                  href={urlFor('settings.security.vaultKey.export')}
+                  className={cn(buttonVariants({ variant: 'secondary' }))}
+                  aria-disabled={vaultKey.rotationState === 'rotating'}
+                  onClick={(event) => {
+                    if (vaultKey.rotationState === 'rotating') {
+                      event.preventDefault()
+                    }
+                  }}
+                >
+                  {t('settings.security.vaultKey.export')}
+                </a>
+              ) : (
+                <Button type="button" variant="secondary" onClick={() => setReauthOpen(true)}>
+                  {t('settings.security.vaultKey.export')}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={vaultKey.rotationState === 'rotating'}
+                onClick={requestRotateVaultKey}
+              >
+                {t('settings.security.vaultKey.rotate')}
+              </Button>
+            </div>
+          </GroupedListRow>
+        </GroupedList>
+      </div>
 
       <div className="flex flex-col gap-6">
         <GroupedList title={t('settings.security.twoFactor.title')}>
@@ -809,6 +883,68 @@ export default function SecuritySettings({
                   )}
                 </Button>
               </AlertDialogFooter>
+            )}
+          </Form>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={rotateVaultKeyOpen} onOpenChange={setRotateVaultKeyOpen}>
+        <AlertDialogContent>
+          <Form route="settings.security.vaultKey.rotate">
+            {({ processing }) => (
+              <>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('settings.security.vaultKey.rotateTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t('settings.security.vaultKey.rotateBody')}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+
+                {vaultKey.hasVaultFiles ? (
+                  <Field>
+                    <div className="flex items-start gap-2">
+                      <Checkbox
+                        id="reencryptFiles"
+                        name="reencryptFiles"
+                        value="true"
+                        className="mt-0.5"
+                      />
+                      <div className="flex flex-col gap-0.5">
+                        <FieldLabel htmlFor="reencryptFiles" className="font-normal">
+                          {t('settings.security.vaultKey.reencryptFiles')}
+                        </FieldLabel>
+                        <p className="text-sm text-muted-foreground">
+                          {t('settings.security.vaultKey.reencryptFilesHint')}
+                        </p>
+                      </div>
+                    </div>
+                  </Field>
+                ) : null}
+
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={processing}>
+                    {t('settings.security.vaultKey.cancel')}
+                  </AlertDialogCancel>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={processing}
+                    aria-busy={processing}
+                  >
+                    {processing ? (
+                      <>
+                        <Loader2 className="animate-spin" />
+                        {t('settings.security.vaultKey.rotating', {
+                          done: vaultKey.rotationDone,
+                          total: vaultKey.rotationTotal,
+                        })}
+                      </>
+                    ) : (
+                      t('settings.security.vaultKey.rotateConfirm')
+                    )}
+                  </Button>
+                </AlertDialogFooter>
+              </>
             )}
           </Form>
         </AlertDialogContent>
