@@ -1,5 +1,6 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type { ConnectorDefinition } from '#contracts/connector'
+import type { AdminExtensionPage } from '#contracts/extensions/admin_extensions'
 import type { PublicConnectorCredentials } from '#services/connections/connector_credentials_service'
 
 /** One connector row of the admin connectors page (secret-free). */
@@ -17,6 +18,7 @@ export interface AdminConnectorResource {
 export interface AdminConnectorSettingsData {
   connectors: AdminConnectorResource[]
   maxActive: number | null
+  extensionPages: AdminExtensionPage[]
 }
 
 export function toAdminConnectorSettings(
@@ -25,7 +27,8 @@ export function toAdminConnectorSettings(
     enabled: boolean
     credentials: PublicConnectorCredentials
   }>,
-  maxActive: number | null
+  maxActive: number | null,
+  extensionPages: AdminExtensionPage[] = []
 ): AdminConnectorSettingsData {
   return {
     connectors: rows.map((row) => ({
@@ -39,6 +42,7 @@ export function toAdminConnectorSettings(
       hasClientSecret: row.credentials.hasClientSecret,
     })),
     maxActive,
+    extensionPages: extensionPages.map((page) => ({ ...page })),
   }
 }
 

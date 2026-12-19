@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import AdminLayout from '~/layouts/admin'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
+import { ConnectorBrandIcon } from '~/components/common/brand_icons'
 import PageHeader from '~/components/common/page_header'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -51,7 +52,15 @@ export default function AdminConnectors({ connectors, maxActive }: PageProps) {
 
       <div className="flex flex-col gap-8">
         {connectors.map((connector) => (
-          <GroupedList key={connector.id} title={t(connector.displayNameKey)}>
+          <GroupedList
+            key={connector.id}
+            title={
+              <span className="flex items-center gap-2">
+                <ConnectorBrandIcon connectorId={connector.id} className="size-5 shrink-0" />
+                {t(connector.displayNameKey)}
+              </span>
+            }
+          >
             <GroupedListRow>
               <div className="flex flex-wrap items-center gap-2">
                 {connector.configured ? (

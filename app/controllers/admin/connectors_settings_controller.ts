@@ -45,20 +45,24 @@ export default class ConnectorsSettingsController {
         credentials: await this.credentials.getPublicStatus(definition.id),
       })
     }
-    const data = new AdminConnectorSettingsTransformer(
-      toAdminConnectorSettings(rows, await this.credentials.getMaxActive())
-    ).toObject()
     const pages = await this.adminExtensions.pages(this.actor(ctx))
-    return ctx.inertia.render('admin/connectors', {
-      // displayNameKey values live in the `connections` namespace, so
-      // this admin page loads both `admin` and `connections` messages.
+    const data = new AdminConnectorSettingsTransformer(
+      toAdminConnectorSettings(
+        rows,
+        await this.credentials.getMaxActive(),
+        pages.map((page) => ({ ...page }))
+      )
+    ).toObject()
+    // displayNameKey values live in the `connections` namespace, so
+    // this admin page loads both `admin` and `connections` messages.
+    const props = {
       pageMessages: {
         ...pageMessages(ctx.i18n, 'admin').pageMessages,
         ...pageMessages(ctx.i18n, 'connections').pageMessages,
       },
       ...data,
-      extensionPages: pages.map((page) => ({ ...page })),
-    })
+    }
+    return ctx.inertia.render('admin/connectors', props)
   }
 
   async update(ctx: HttpContext) {

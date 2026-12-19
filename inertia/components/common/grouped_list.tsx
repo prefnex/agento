@@ -8,7 +8,7 @@ function GroupedList({
   className,
   children,
 }: {
-  title?: string
+  title?: React.ReactNode
   description?: string
   className?: string
   children: React.ReactNode

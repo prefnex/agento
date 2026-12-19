@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Head, router } from '@inertiajs/react'
 import { Link } from '@adonisjs/inertia/react'
-import { Cable } from 'lucide-react'
+import { ConnectorBrandIcon } from '~/components/common/brand_icons'
 import AppLayout from '~/layouts/app'
 import PageHeader from '~/components/common/page_header'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
@@ -141,9 +141,9 @@ export default function Connections({ available, connections }: PageProps) {
                     {tiles.map((connector) => (
                       <Card key={connector.id} className="flex flex-col gap-2 p-4">
                         <span className="flex items-center gap-2">
-                          <Cable
-                            aria-hidden="true"
-                            className="size-4 shrink-0 text-muted-foreground"
+                          <ConnectorBrandIcon
+                            connectorId={connector.id}
+                            className="size-6 shrink-0"
                           />
                           <span className="text-sm font-medium">{t(connector.displayNameKey)}</span>
                         </span>
@@ -191,6 +191,10 @@ export default function Connections({ available, connections }: PageProps) {
                   className="flex min-w-0 flex-1 items-center gap-3 text-start"
                   onClick={() => setSelectedId(connection.id)}
                 >
+                  <ConnectorBrandIcon
+                    connectorId={connection.connector}
+                    className="size-5 shrink-0"
+                  />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium">
                       {t(connection.displayNameKey)}
@@ -226,9 +230,15 @@ export default function Connections({ available, connections }: PageProps) {
           {selected ? (
             <div className="flex flex-col gap-4">
               <DialogHeader>
-                <DialogTitle>
-                  {t(selected.displayNameKey)}
-                  {selected.label ? ` · ${selected.label}` : ''}
+                <DialogTitle className="flex items-center gap-2">
+                  <ConnectorBrandIcon
+                    connectorId={selected.connector}
+                    className="size-6 shrink-0"
+                  />
+                  <span>
+                    {t(selected.displayNameKey)}
+                    {selected.label ? ` · ${selected.label}` : ''}
+                  </span>
                 </DialogTitle>
                 <DialogDescription>
                   {t(`connections.status.${selected.status}`)}
