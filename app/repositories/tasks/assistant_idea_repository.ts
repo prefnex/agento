@@ -181,6 +181,14 @@ export default class AssistantIdeaRepository {
     return this.findByIdForUser(userId, ideaId, trx)
   }
 
+  /** Owner-scoped wipe for the K046 everything erasure (K054-R5). */
+  async deleteAllForUser(userId: string, trx: TransactionClientContract): Promise<number> {
+    const [deleted] = await AssistantIdea.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .delete()
+    return deleted
+  }
+
   /** Expire overdue open ideas for one user (K054 sweep). */
   async expireDueForUser(
     userId: string,

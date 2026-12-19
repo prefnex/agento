@@ -4,6 +4,7 @@ import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import AiGateway from '#contracts/ai_gateway'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type AssistantIdea from '#models/assistant_idea'
@@ -445,6 +446,18 @@ export default class AssistantIdeasService {
   /** Rail badge count: open and unexpired suggestions right now. */
   async countOpenForUser(userId: string): Promise<number> {
     return this.ideas.countOpenForUser(userId, DateTime.now())
+  }
+
+  /**
+   * Tx-joining wipe of every idea of the owner (K046 everything
+   * erasure, K054-R5): no activity here — the erasure writes its
+   * single content-free line itself.
+   */
+  async deleteAllForUserInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.ideas.deleteAllForUser(userId, trx)
   }
 
   /** Global expiry/snooze sweep behind the daily job (K054). */

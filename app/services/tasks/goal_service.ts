@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type Goal from '#models/goal'
 import type GoalCategory from '#models/goal_category'
 import GoalRepository from '#repositories/tasks/goal_repository'
@@ -107,6 +108,18 @@ export default class GoalService {
       )
       return goal
     })
+  }
+
+  /**
+   * Tx-joining wipe of every goal of the owner (K046 everything
+   * erasure, K054-R5): no activity here — the erasure writes its
+   * single content-free line itself.
+   */
+  async deleteAllForUserInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.goals.deleteAllForUser(userId, trx)
   }
 
   /** The owner's goals in creation order (progress shown by the UI). */

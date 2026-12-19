@@ -22,6 +22,10 @@ import UserSecret from '#models/user_secret'
 import ChannelIdentity from '#models/channel_identity'
 import Task from '#models/task'
 import MemoryImport from '#models/memory_import'
+import Goal from '#models/goal'
+import AssistantIdea from '#models/assistant_idea'
+import GoalService from '#services/tasks/goal_service'
+import { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
 import AssistantProfile from '#models/assistant_profile'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import MemoryService from '#services/memory/memory_service'
@@ -655,6 +659,88 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       .where('user_id', user.id)
       .where('action', 'privacy.erased')
     assert.lengthOf(logs, 1, 'exactly one content-free activity line')
+  })
+
+  test('everything: goals and assistant ideas wiped with their linked task; other user untouched (K054-R5)', async ({
+    assert,
+    cleanup,
+    client,
+  }) => {
+    await setupEmbeddingModel(cleanup)
+    const user = await createUser('k054-r5@test.local')
+    const other = await createUser('k054-r5-other@test.local')
+    const goals = await app.container.make(GoalService)
+    const conversations = await app.container.make(ConversationService)
+    const allCategories = await goals.listAllCategories()
+    const health = allCategories.find((c) => c.key === 'health')!
+
+    async function seedPlannerData(owner: User) {
+      const goal = await Goal.create({
+        userId: owner.id,
+        categoryId: health.id,
+        title: 'Run a 10k',
+        status: 'active',
+        progressPercent: 0,
+        reportEvery: '7 days',
+        nextReportAt: null,
+      })
+      const conversation = await conversations.getOrProvisionMain(owner.id)
+      const task = await Task.create({
+        userId: owner.id,
+        conversationId: conversation.id,
+        goalId: goal.id,
+        title: 'Started from an idea',
+        status: 'queued',
+        plan: null,
+        pausedReason: null,
+        startedAt: null,
+        finishedAt: null,
+        unitsSpent: '0',
+      })
+      const idea = await AssistantIdea.create({
+        userId: owner.id,
+        category: 'health',
+        title: 'Train for the 10k',
+        body: 'A plan fits your goal.',
+        proposedAction: {
+          kind: 'task',
+          draft: { steps: [{ kind: 'model', title: 'Plan the week' }] },
+        },
+        status: 'started',
+        snoozedUntil: null,
+        startedTaskId: task.id,
+        startedGoalId: goal.id,
+        dedupeHash: ideaDedupeHash('Train for the 10k', 'task'),
+        expiresAt: DateTime.now().plus({ days: 14 }),
+      })
+      return { goal, task, idea }
+    }
+
+    const mine = await seedPlannerData(user)
+    const theirs = await seedPlannerData(other)
+
+    const fresh = await client
+      .post('/privacy/forget/everything')
+      .withSession(await authSessionFor(user, { reauthenticatedAt: Date.now() }))
+      .withCsrfToken()
+      .redirects(0)
+    fresh.assertStatus(302)
+    const requestId = (fresh.response.headers.location as string).split('/').pop() as string
+    await client
+      .post(`/privacy/forget/${requestId}/confirm`)
+      .withSession(await authSessionFor(user, { reauthenticatedAt: Date.now() }))
+      .withCsrfToken()
+      .redirects(0)
+
+    assert.isNull(await Goal.find(mine.goal.id), 'goals wiped by everything erasure (K054-R5)')
+    assert.isNull(
+      await AssistantIdea.find(mine.idea.id),
+      'ideas wiped by everything erasure (K054-R5)'
+    )
+    assert.isNull(await Task.find(mine.task.id), 'linked task erased with its conversation')
+    assert.isNotNull(await Goal.find(theirs.goal.id), 'other user goal untouched')
+    assert.isNotNull(await AssistantIdea.find(theirs.idea.id), 'other user idea untouched')
+    assert.isNotNull(await Task.find(theirs.task.id), 'other user task untouched')
   })
 
   test('foreign ids 404 everywhere (item, preview page, confirm)', async ({
