@@ -12,7 +12,15 @@ import {
   type SendTextOptions,
 } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
-import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
+import {
+  ExecTransport,
+  ExecTransportUnavailableError,
+  type ExecRecord,
+  type ExecRequest,
+} from '#contracts/exec_transport'
+import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
+import ExecSettingsService from '#services/settings/exec_settings_service'
+import ActivityService from '#services/activity/activity_service'
 import type { AssistantTool } from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
@@ -50,11 +58,17 @@ class RecordingSender extends ChannelSender {
   async deleteMessage() {}
 }
 
+type FakeMode =
+  'succeed' | 'timeout' | 'deadline-failed' | 'rejected' | 'indeterminate' | 'unavailable'
+
 class FakeExecTransport extends ExecTransport {
   enqueued: ExecRequest[] = []
-  mode: 'succeed' | 'timeout' = 'succeed'
+  mode: FakeMode = 'succeed'
 
   async enqueue(request: ExecRequest): Promise<void> {
+    if (this.mode === 'unavailable') {
+      throw new ExecTransportUnavailableError('EXEC_REDIS_URL is not configured')
+    }
     this.enqueued.push(request)
   }
 
@@ -63,11 +77,20 @@ class FakeExecTransport extends ExecTransport {
   }
 
   async awaitResult(requestId: string): Promise<ExecRecord | null> {
-    if (this.mode === 'timeout') {
-      return null
+    switch (this.mode) {
+      case 'timeout':
+        return null
+      case 'deadline-failed':
+        return { requestId, status: 'failed', error: 'exec_deadline_exceeded' }
+      case 'rejected':
+        return { requestId, status: 'rejected', error: 'network_not_allowed' }
+      case 'indeterminate':
+        return { requestId, status: 'indeterminate', error: 'exec_container_failed' }
+      default: {
+        const request = this.enqueued.find((entry) => entry.requestId === requestId)
+        return { requestId, status: 'succeeded', result: { echoed: request?.args ?? {} } }
+      }
     }
-    const request = this.enqueued.find((entry) => entry.requestId === requestId)
-    return { requestId, status: 'succeeded', result: { echoed: request?.args ?? {} } }
   }
 
   async close(): Promise<void> {}
@@ -82,7 +105,7 @@ interface Setup {
 
 async function setup(
   cleanup: (callback: () => void | Promise<void>) => void,
-  opts: { unclassified?: boolean; mode?: 'succeed' | 'timeout' }
+  opts: { unclassified?: boolean; mode?: FakeMode }
 ): Promise<Setup> {
   const executions = { count: 0 }
   const echoTool: AssistantTool = {
@@ -107,11 +130,20 @@ async function setup(
   app.container.swap(OutboundStateStore, () => new InMemoryOutboundStateStore())
   app.container.swap(AssistantToolRegistry, () => registry)
   app.container.swap(ExecTransport, () => transport)
+  // K068-R6: the dispatcher is a process singleton; install the fake
+  // by swapping in a manual instance bound to the fake transport.
+  const dispatcher = new ExecDispatcherService(
+    transport,
+    await app.container.make(ExecSettingsService),
+    await app.container.make(ActivityService)
+  )
+  app.container.swap(ExecDispatcherService, () => dispatcher)
   cleanup(() => {
     app.container.restore(ChannelSender)
     app.container.restore(OutboundStateStore)
     app.container.restore(AssistantToolRegistry)
     app.container.restore(ExecTransport)
+    app.container.restore(ExecDispatcherService)
   })
   const outbound = await app.container.make(OutboundDeliveryService)
   outbound.setClockForTesting(
@@ -239,5 +271,119 @@ test.group('TaskRunner isolated dispatch (K068)', (group) => {
     const again = await runner.dispatchTask(planned.taskId)
     assert.equal(again, 'noop')
     assert.lengthOf(transport.enqueued, 1)
+  })
+
+  test('R2: a post-start exec_deadline_exceeded lands unknown with NO retry', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, transport, executions } = await setup(cleanup, {
+      mode: 'deadline-failed',
+    })
+    const user = await makeUser('exec-deadline@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Echo deadline',
+      conversationId: conversation.id,
+      steps: [{ kind: 'tool', toolName: 'executor_echo', title: 'Echo it', input: { text: 'hi' } }],
+    })
+
+    const outcome = await runner.dispatchTask(planned.taskId)
+    assert.equal(outcome, 'paused_unknown')
+    assert.equal(executions.count, 0)
+    assert.lengthOf(transport.enqueued, 1)
+
+    const steps = await TaskStep.query().where('taskId', planned.taskId)
+    assert.equal(steps[0].status, 'unknown')
+    assert.equal(steps[0].attempt, 1)
+
+    const again = await runner.dispatchTask(planned.taskId)
+    assert.equal(again, 'noop')
+    assert.lengthOf(transport.enqueued, 1)
+  })
+
+  test('R1: an indeterminate executor record lands unknown with NO retry', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, transport, executions } = await setup(cleanup, {
+      mode: 'indeterminate',
+    })
+    const user = await makeUser('exec-indeterminate@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Echo indeterminate',
+      conversationId: conversation.id,
+      steps: [{ kind: 'tool', toolName: 'executor_echo', title: 'Echo it', input: { text: 'hi' } }],
+    })
+
+    const outcome = await runner.dispatchTask(planned.taskId)
+    assert.equal(outcome, 'paused_unknown')
+    assert.equal(executions.count, 0)
+    assert.lengthOf(transport.enqueued, 1)
+
+    const steps = await TaskStep.query().where('taskId', planned.taskId)
+    assert.equal(steps[0].status, 'unknown')
+    assert.equal(steps[0].error, 'exec_container_failed')
+  })
+
+  test('R2: a rejected (network_not_allowed) record fails the step WITHOUT retry burn', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, transport, executions } = await setup(cleanup, {
+      mode: 'rejected',
+    })
+    const user = await makeUser('exec-rejected@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Echo rejected',
+      conversationId: conversation.id,
+      steps: [{ kind: 'tool', toolName: 'executor_echo', title: 'Echo it', input: { text: 'hi' } }],
+    })
+
+    const outcome = await runner.dispatchTask(planned.taskId)
+    assert.equal(outcome, 'failed')
+    assert.equal(executions.count, 0)
+    assert.lengthOf(transport.enqueued, 1)
+
+    const steps = await TaskStep.query().where('taskId', planned.taskId)
+    assert.equal(steps[0].status, 'failed')
+    // Attempt stays 1: no retry was burned on a definite refusal.
+    assert.equal(steps[0].attempt, 1)
+    assert.equal(steps[0].error, 'network_not_allowed')
+
+    const again = await runner.dispatchTask(planned.taskId)
+    assert.equal(again, 'noop')
+    assert.lengthOf(transport.enqueued, 1)
+  })
+
+  test('R2: transport unavailable (nothing ran) keeps retry semantics', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, transport, executions } = await setup(cleanup, {
+      mode: 'unavailable',
+    })
+    const user = await makeUser('exec-unavailable@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const conversation = await conversations.getOrProvisionMain(user.id)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Echo unavailable',
+      conversationId: conversation.id,
+      steps: [{ kind: 'tool', toolName: 'executor_echo', title: 'Echo it', input: { text: 'hi' } }],
+    })
+
+    const outcome = await runner.dispatchTask(planned.taskId)
+    assert.equal(outcome, 'retry_scheduled')
+    assert.equal(executions.count, 0)
+    assert.lengthOf(transport.enqueued, 0)
+
+    const steps = await TaskStep.query().where('taskId', planned.taskId)
+    assert.equal(steps[0].status, 'pending')
+    assert.equal(steps[0].attempt, 2)
   })
 })

@@ -41,7 +41,9 @@ export function execQueueConfig(connection: ExecRedisConnection): QueueConfig {
     connection: {
       host: connection.host,
       port: connection.port,
+      username: connection.username,
       password: connection.password,
+      tls: connection.tls,
       db: connection.db,
     },
     defaultJobOptions: { attempts: 1, backoff: { type: 'exponential', delay: 1000 } },
@@ -61,15 +63,29 @@ function isExecRecord(value: unknown, requestId: string): value is ExecRecord {
       record.status === 'failed' ||
       record.status === 'rejected' ||
       record.status === 'unavailable' ||
-      record.status === 'duplicate')
+      record.status === 'duplicate' ||
+      record.status === 'indeterminate')
   )
 }
 
 export default class RedisExecTransport extends ExecTransport {
   private queue: BullmqQueue | undefined
+  private queueOverride: BullmqQueue | undefined
 
   constructor(private connection: ExecRedisConnection | undefined) {
     super()
+  }
+
+  /**
+   * Test seam: substitute the BullMQ queue instance, returns a
+   * restore fn. Production construction never calls this.
+   */
+  setQueueForTesting(queue: BullmqQueue): () => void {
+    const previous = this.queueOverride
+    this.queueOverride = queue
+    return () => {
+      this.queueOverride = previous
+    }
   }
 
   /** True when a dedicated exec Redis is configured. */
@@ -78,6 +94,9 @@ export default class RedisExecTransport extends ExecTransport {
   }
 
   private execQueue(): BullmqQueue {
+    if (this.queueOverride) {
+      return this.queueOverride
+    }
     if (!this.connection) {
       throw new ExecTransportUnavailableError('EXEC_REDIS_URL is not configured')
     }
@@ -92,9 +111,14 @@ export default class RedisExecTransport extends ExecTransport {
       await queue.enqueue(EXEC_JOB_NAME, request, {
         jobId: execJobId(request.requestId),
         attempts: 1,
-        // Keep the finished job (and its return value) so the
-        // dispatcher can poll the result record after completion.
-        removeOnComplete: false,
+        // Bounded retention (K068-R4): finished jobs (and their
+        // return values) stay long enough for the dispatcher to poll
+        // the result and for duplicate detection, then age out so the
+        // dedicated Redis does not grow without bound. Dedupe after
+        // eviction is still guarded by the dispatcher's in-process
+        // set and the executor's seen-store TTL.
+        removeOnComplete: { age: 900, count: 1000 },
+        removeOnFail: { age: 900, count: 1000 },
       })
     } catch (error) {
       if (error instanceof ExecTransportUnavailableError) {

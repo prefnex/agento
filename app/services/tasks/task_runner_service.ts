@@ -1085,6 +1085,19 @@ export default class TaskRunnerService {
       return 'unknown'
     }
 
+    if (outcome.status === 'rejected') {
+      // K068-R2: refused before execution (e.g. network allowlist) —
+      // definite, nothing ran, and retrying cannot help: fail the
+      // step WITHOUT burning retry attempts.
+      await this.conversations.updateStep(userId, step.id, {
+        status: 'failed',
+        error: sanitizeError(new Error(outcome.error)),
+        output: { error: outcome.error },
+        attempt,
+      })
+      return 'failed'
+    }
+
     if (outcome.status === 'failed' && opts.sensitiveExecution) {
       // Mirror inline sensitive semantics: a failure that may have
       // happened after an external effect is unknown, never retried.

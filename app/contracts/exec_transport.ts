@@ -36,9 +36,17 @@ export interface ExecRequest {
  * execution (e.g. network allowlist) so nothing ran; `unavailable`
  * means the executor could not run anything (no Docker) and nothing
  * ran; `duplicate` means this request id was already executed or is
- * in flight, so it was refused without running again (EX-19).
+ * in flight, so it was refused without running again (EX-19);
+ * `indeterminate` means execution STARTED but the outcome could not
+ * be determined (post-start container/transport failure, K068-R1) —
+ * the action may have happened, so callers map it to the honest
+ * `unknown` outcome and never retry it. The dispatcher also treats
+ * legacy `failed` records carrying post-start error codes
+ * (`exec_deadline_exceeded`, `exec_container_failed`,
+ * `invalid_tool_output`) as indeterminate (K068-R2).
  */
-export type ExecRecordStatus = 'succeeded' | 'failed' | 'rejected' | 'unavailable' | 'duplicate'
+export type ExecRecordStatus =
+  'succeeded' | 'failed' | 'rejected' | 'unavailable' | 'duplicate' | 'indeterminate'
 
 export interface ExecRecord {
   requestId: string

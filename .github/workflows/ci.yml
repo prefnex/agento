@@ -97,3 +97,36 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  executor:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: executor/package.json
+
+      # K068 AC7: the standalone executor app has its own gates.
+      - name: Install executor dependencies
+        working-directory: executor
+        run: npm ci --no-audit --no-fund
+
+      - name: Executor typecheck
+        working-directory: executor
+        run: npm run typecheck
+
+      - name: Executor lint
+        working-directory: executor
+        run: npm run lint
+
+      - name: Executor test
+        working-directory: executor
+        run: npm test

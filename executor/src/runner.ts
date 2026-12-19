@@ -15,13 +15,19 @@ import type { ExecRequest } from './protocol.js'
  * credential rides only as its reference id) and the container's
  * tool script prints one JSON line: `{ result }` or `{ error }`.
  *
- * When Docker is unavailable the runner returns the typed
- * `unavailable` outcome and the executor refuses the work — it NEVER
- * degrades to in-process execution (EX-11/EX-13).
+ * When Docker is unavailable BEFORE a container starts the runner
+ * returns the typed `unavailable` outcome and the executor refuses
+ * the work — it NEVER degrades to in-process execution
+ * (EX-11/EX-13). Once a container has STARTED, any failure whose
+ * outcome cannot be determined (wait/logs transport errors, an
+ * oversized-stdout abort, container errors, deadline kills) returns
+ * `indeterminate` instead (K068-R1): the tool may have run, so the
+ * dispatcher maps it to the honest `unknown` and never retries.
+ * Only a tool script's own `{ error }` line is a definite `failed`.
  */
 
 export interface ContainerRunOutcome {
-  status: 'succeeded' | 'failed' | 'unavailable'
+  status: 'succeeded' | 'failed' | 'unavailable' | 'indeterminate'
   result?: unknown
   error?: string
 }
@@ -32,12 +38,22 @@ export interface ContainerRunner {
 
 const UNAVAILABLE: ContainerRunOutcome = { status: 'unavailable', error: 'executor_unavailable' }
 
-interface DockerRequestOptions {
+export interface DockerRequestOptions {
   method: 'GET' | 'POST' | 'DELETE'
   path: string
   body?: unknown
   timeoutMs: number
 }
+
+export interface DockerResponse {
+  status: number
+  body: string
+  raw: Buffer
+  timedOut: boolean
+}
+
+/** One Docker API call over the socket. Injectable for tests. */
+export type DockerTransport = (options: DockerRequestOptions) => Promise<DockerResponse>
 
 const MAX_RESPONSE_BYTES = 1_000_000
 
@@ -50,11 +66,13 @@ export class DockerContainerRunner implements ContainerRunner {
       | 'dockerNetwork'
       | 'containerCpuNanos'
       | 'containerMemoryBytes'
-    >
+    >,
+    private transport?: DockerTransport
   ) {}
 
   async run(request: ExecRequest): Promise<ContainerRunOutcome> {
     let containerId: string | undefined
+    let containerStarted = false
     try {
       const version = await this.docker({ method: 'GET', path: '/version', timeoutMs: 2_000 })
       if (version.status !== 200) {
@@ -112,6 +130,7 @@ export class DockerContainerRunner implements ContainerRunner {
       if (started.status < 200 || started.status >= 300) {
         return UNAVAILABLE
       }
+      containerStarted = true
 
       const waited = await this.docker({
         method: 'POST',
@@ -119,10 +138,10 @@ export class DockerContainerRunner implements ContainerRunner {
         timeoutMs: request.deadlineMs,
       })
       if (waited.timedOut) {
-        return { status: 'failed', error: 'exec_deadline_exceeded' }
+        return { status: 'indeterminate', error: 'exec_deadline_exceeded' }
       }
       if (waited.status < 200 || waited.status >= 300) {
-        return { status: 'failed', error: 'exec_container_failed' }
+        return { status: 'indeterminate', error: 'exec_container_failed' }
       }
 
       const logs = await this.docker({
@@ -131,12 +150,24 @@ export class DockerContainerRunner implements ContainerRunner {
         timeoutMs: 10_000,
       })
       if (logs.status !== 200) {
-        return { status: 'failed', error: 'exec_container_failed' }
+        return { status: 'indeterminate', error: 'exec_container_failed' }
       }
       return parseToolOutput(this.decodeDockerFrames(logs.raw))
-    } catch {
-      // Socket/transport failure: Docker is unreachable — typed
-      // unavailable, never an in-process fallback.
+    } catch (error) {
+      if (containerStarted) {
+        // K068-R1: post-start transport failure (including the
+        // oversized-response abort) — the tool may have run, so the
+        // outcome is indeterminate, NEVER unavailable.
+        return {
+          status: 'indeterminate',
+          error:
+            error instanceof Error && error.message.includes('docker response too large')
+              ? 'invalid_tool_output'
+              : 'exec_container_failed',
+        }
+      }
+      // Pre-start socket/transport failure: Docker is unreachable —
+      // typed unavailable, never an in-process fallback.
       return UNAVAILABLE
     } finally {
       if (containerId) {
@@ -155,12 +186,11 @@ export class DockerContainerRunner implements ContainerRunner {
     }
   }
 
-  private docker(options: DockerRequestOptions): Promise<{
-    status: number
-    body: string
-    raw: Buffer
-    timedOut: boolean
-  }> {
+  private docker(options: DockerRequestOptions): Promise<DockerResponse> {
+    return this.transport ? this.transport(options) : this.dockerHttp(options)
+  }
+
+  private dockerHttp(options: DockerRequestOptions): Promise<DockerResponse> {
     const { promise, resolve, reject } = Promise.withResolvers<{
       status: number
       body: string
@@ -233,18 +263,20 @@ export function parseToolOutput(stdout: string): ContainerRunOutcome {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
+  // The container ran: unparseable/absent output is post-start and
+  // therefore indeterminate (K068-R1), never a definite failure.
   const last = lines[lines.length - 1]
   if (!last) {
-    return { status: 'failed', error: 'invalid_tool_output' }
+    return { status: 'indeterminate', error: 'invalid_tool_output' }
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(last)
   } catch {
-    return { status: 'failed', error: 'invalid_tool_output' }
+    return { status: 'indeterminate', error: 'invalid_tool_output' }
   }
   if (parsed === null || typeof parsed !== 'object') {
-    return { status: 'failed', error: 'invalid_tool_output' }
+    return { status: 'indeterminate', error: 'invalid_tool_output' }
   }
   if ('error' in parsed && typeof parsed.error === 'string') {
     return { status: 'failed', error: parsed.error }
@@ -252,5 +284,5 @@ export function parseToolOutput(stdout: string): ContainerRunOutcome {
   if ('result' in parsed) {
     return { status: 'succeeded', result: parsed.result }
   }
-  return { status: 'failed', error: 'invalid_tool_output' }
+  return { status: 'indeterminate', error: 'invalid_tool_output' }
 }

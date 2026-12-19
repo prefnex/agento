@@ -1,4 +1,5 @@
 import { Redis } from 'ioredis'
+import type { ParsedRedisConnection } from './config.js'
 
 /**
  * Request-id dedupe (EX-19): a request id is claimed at most once.
@@ -28,10 +29,18 @@ export class RedisSeenStore implements SeenStore {
   private client: Redis
 
   constructor(
-    redisUrl: string,
+    connection: ParsedRedisConnection,
     private ttlSeconds: number
   ) {
-    this.client = new Redis(redisUrl, { maxRetriesPerRequest: 1 })
+    this.client = new Redis({
+      host: connection.host,
+      port: connection.port,
+      username: connection.username,
+      password: connection.password,
+      tls: connection.tls ? {} : undefined,
+      db: connection.db,
+      maxRetriesPerRequest: 1,
+    })
     this.client.on('error', () => {})
   }
 

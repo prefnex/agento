@@ -41,6 +41,9 @@ import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
 import type { AssistantTool } from '#contracts/assistant_tool'
+import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
+import ExecSettingsService from '#services/settings/exec_settings_service'
+import ActivityService from '#services/activity/activity_service'
 import AssistantToolRegistry from '#agent/tools/registry'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
@@ -1339,6 +1342,15 @@ test.group('AssistantRunService (K039)', (group) => {
     const transport = new FakeExecTransport()
     app.container.swap(ExecTransport, () => transport)
     cleanup(() => app.container.restore(ExecTransport))
+    // K068-R6: dispatcher is a process singleton — swap in a manual
+    // instance bound to the fake transport.
+    const dispatcher = new ExecDispatcherService(
+      transport,
+      await app.container.make(ExecSettingsService),
+      await app.container.make(ActivityService)
+    )
+    app.container.swap(ExecDispatcherService, () => dispatcher)
+    cleanup(() => app.container.restore(ExecDispatcherService))
     gateway.legs.push(
       {
         chunks: [],

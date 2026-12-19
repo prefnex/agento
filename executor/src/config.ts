@@ -59,8 +59,53 @@ export function findForbiddenEnvNames(env: Record<string, string | undefined>): 
     .sort()
 }
 
+export interface ParsedRedisConnection {
+  host: string
+  port: number
+  username?: string
+  password?: string
+  db: number
+  /** True for `rediss://` URLs: the connection must use TLS. */
+  tls: boolean
+}
+
+/**
+ * Parses `EXEC_REDIS_URL` (`redis://[user[:password]@]host[:port][/db]`)
+ * with the same semantics as the core worker's `parseExecRedisUrl`
+ * (K068-R3 parity): username/password are percent-decoded and
+ * `rediss:` sets the TLS flag. Throws {@link ExecutorConfigError} on
+ * anything unparseable — fail closed at startup.
+ */
+export function parseRedisUrl(raw: string): ParsedRedisConnection {
+  let url: URL
+  try {
+    url = new URL(raw.trim())
+  } catch {
+    throw new ExecutorConfigError('EXEC_REDIS_URL is not a valid URL')
+  }
+  if (url.protocol !== 'redis:' && url.protocol !== 'rediss:') {
+    throw new ExecutorConfigError('EXEC_REDIS_URL must use the redis:// scheme')
+  }
+  if (!url.hostname) {
+    throw new ExecutorConfigError('EXEC_REDIS_URL must include a host')
+  }
+  const db = url.pathname.length > 1 ? Number(url.pathname.slice(1)) : 0
+  if (!Number.isInteger(db) || db < 0) {
+    throw new ExecutorConfigError('EXEC_REDIS_URL db index must be a non-negative integer')
+  }
+  return {
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 6379,
+    username: url.username ? decodeURIComponent(url.username) : undefined,
+    password: url.password ? decodeURIComponent(url.password) : undefined,
+    db,
+    tls: url.protocol === 'rediss:',
+  }
+}
+
 export interface ExecutorConfig {
   redisUrl: string
+  redisConnection: ParsedRedisConnection
   queueName: string
   concurrency: number
   toolImage: string
@@ -105,6 +150,7 @@ export function loadExecutorConfig(
   }
   return {
     redisUrl,
+    redisConnection: parseRedisUrl(redisUrl),
     queueName: env.EXEC_QUEUE_NAME?.trim() || 'exec',
     concurrency: boundedInt(env.EXEC_CONCURRENCY, 2, 1, 64),
     toolImage: env.EXEC_TOOL_IMAGE?.trim() || 'agento-executor:latest',

@@ -1571,6 +1571,22 @@ export default class AssistantRunService {
         })
         return { output: { error: 'isolated_execution_unavailable' } }
       }
+      if (outcome.status === 'rejected') {
+        // K068-R2: definite pre-execution refusal — nothing ran.
+        await this.recordStepOutcome({
+          handle,
+          userId,
+          conversationId,
+          taskId,
+          stepId,
+          patch: {
+            status: 'failed',
+            error: outcome.error,
+            output: { error: outcome.error },
+          },
+        })
+        return { output: { error: outcome.error } }
+      }
       await this.recordStepOutcome({
         handle,
         userId,
@@ -2704,6 +2720,18 @@ export default class AssistantRunService {
           patch: { status: 'failed', error: outcome.error, attempt: 1 },
         })
         return { output: { error: 'isolated_execution_unavailable' } }
+      }
+      if (outcome.status === 'rejected') {
+        // K068-R2: definite pre-execution refusal — nothing ran.
+        await this.updateStepGuarded({
+          handle,
+          userId,
+          conversationId,
+          taskId,
+          stepId: step.id,
+          patch: { status: 'failed', error: outcome.error, attempt: 1 },
+        })
+        return { output: { error: outcome.error } }
       }
       await this.updateStepGuarded({
         handle,

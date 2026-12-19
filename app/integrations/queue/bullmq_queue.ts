@@ -72,9 +72,15 @@ export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ: drop the job from Redis once it completes, so
    * a custom `jobId` does not stay burned forever (K061-R1). Without
-   * it, a repeat enqueue under the same id silently no-ops.
+   * it, a repeat enqueue under the same id silently no-ops. Accepts
+   * BullMQ's bounded-retention form `{ age, count }` (K068-R4).
    */
-  removeOnComplete?: boolean
+  removeOnComplete?: boolean | { age: number; count?: number }
+  /**
+   * Forwarded to BullMQ: bounded retention for failed jobs, same
+   * forms as `removeOnComplete` (K068-R4).
+   */
+  removeOnFail?: boolean | { age: number; count?: number }
 }
 
 /**
@@ -94,7 +100,9 @@ export function createQueueRedisConnection(
   const connection = new Redis({
     host: config.connection.host,
     port: config.connection.port,
+    username: config.connection.username,
     password: config.connection.password,
+    tls: config.connection.tls ? {} : undefined,
     db: config.connection.db,
     // Worker clients keep `maxRetriesPerRequest: null`, which BullMQ
     // requires; the shared queue/store client fails fast instead.
@@ -280,6 +288,7 @@ export default class BullmqQueue {
         backoff: withChannelRetryStrategy(options.backoff ?? this.config.defaultJobOptions.backoff),
         delay: options.delay,
         removeOnComplete: options.removeOnComplete,
+        removeOnFail: options.removeOnFail,
       }
     )
   }

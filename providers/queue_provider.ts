@@ -8,6 +8,9 @@ import RedisConversationLockStore from '#integrations/queue/redis_conversation_l
 import execConfig from '#config/exec'
 import { ExecTransport } from '#contracts/exec_transport'
 import RedisExecTransport from '#integrations/queue/redis_exec_transport'
+import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
+import ExecSettingsService from '#services/settings/exec_settings_service'
+import ActivityService from '#services/activity/activity_service'
 
 declare module '@adonisjs/core/types' {
   export interface ContainerBindings {
@@ -55,6 +58,17 @@ export default class QueueProvider {
     this.app.container.singleton(ExecTransport, () => {
       this.execTransport = new RedisExecTransport(execConfig.connection)
       return this.execTransport
+    })
+    // K068-R6: the dispatcher is a process singleton so its
+    // `exec_max_concurrent` permit pool and in-process dedupe set
+    // actually bind across every runner/turn in this process.
+    // Deps resolve async (ApprovalDispatchGuard precedent) so a
+    // swapped ExecTransport binding is honored at first resolve.
+    this.app.container.singleton(ExecDispatcherService, async () => {
+      const transport = await this.app.container.make(ExecTransport)
+      const settings = await this.app.container.make(ExecSettingsService)
+      const activity = await this.app.container.make(ActivityService)
+      return new ExecDispatcherService(transport, settings, activity)
     })
   }
 

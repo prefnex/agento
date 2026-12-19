@@ -24,7 +24,8 @@ export interface ExecRequest {
   credentialRef?: string
 }
 
-export type ExecResultStatus = 'succeeded' | 'failed' | 'rejected' | 'unavailable' | 'duplicate'
+export type ExecResultStatus =
+  'succeeded' | 'failed' | 'rejected' | 'unavailable' | 'duplicate' | 'indeterminate'
 
 export interface ExecResultRecord {
   requestId: string

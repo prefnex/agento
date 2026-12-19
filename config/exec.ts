@@ -18,8 +18,11 @@ import env from '#start/env'
 export interface ExecRedisConnection {
   host: string
   port: number
+  username?: string
   password?: string
   db: number
+  /** True for `rediss://` URLs: the connection must use TLS. */
+  tls: boolean
 }
 
 /**
@@ -52,8 +55,10 @@ export function parseExecRedisUrl(raw: string | undefined): ExecRedisConnection 
   return {
     host: url.hostname,
     port,
+    username: url.username ? decodeURIComponent(url.username) : undefined,
     password: url.password ? decodeURIComponent(url.password) : undefined,
     db,
+    tls: url.protocol === 'rediss:',
   }
 }
 

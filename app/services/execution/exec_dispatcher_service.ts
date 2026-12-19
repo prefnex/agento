@@ -53,6 +53,7 @@ export interface ExecDispatchInput {
 export type ExecDispatchOutcome =
   | { status: 'succeeded'; requestId: string; result: unknown }
   | { status: 'failed'; requestId: string; error: string }
+  | { status: 'rejected'; requestId: string; error: string }
   | { status: 'unavailable'; requestId: string; error: string }
   | { status: 'unknown'; requestId: string; error: string }
   | { status: 'duplicate'; requestId: string; error: string }
@@ -60,6 +61,18 @@ export type ExecDispatchOutcome =
 const UNKNOWN_TIMEOUT_ERROR = 'exec_result_timeout'
 const UNKNOWN_LOST_ERROR = 'exec_result_lost'
 const DUPLICATE_ERROR = 'duplicate_exec_request'
+
+/**
+ * Post-start failure codes (K068-R2): a `failed` record carrying one
+ * of these actually started executing, so its outcome is
+ * indeterminate — callers map it to `unknown` and never retry.
+ * Definite tool failures carry their own codes and stay `failed`.
+ */
+export const INDETERMINATE_EXEC_ERRORS: Record<string, true> = {
+  exec_deadline_exceeded: true,
+  exec_container_failed: true,
+  invalid_tool_output: true,
+}
 
 /** Maps one executor result record to a dispatch outcome. */
 export function outcomeFromRecord(record: ExecRecord): ExecDispatchOutcome {
@@ -74,19 +87,29 @@ export function outcomeFromRecord(record: ExecRecord): ExecDispatchOutcome {
       }
     case 'duplicate':
       return { status: 'duplicate', requestId: record.requestId, error: DUPLICATE_ERROR }
-    case 'rejected':
-      // Refused before execution (e.g. network allowlist): definite.
+    case 'indeterminate':
+      // K068-R1: execution started but the outcome is unknowable.
       return {
-        status: 'failed',
+        status: 'unknown',
+        requestId: record.requestId,
+        error: record.error ?? 'exec_indeterminate',
+      }
+    case 'rejected':
+      // Refused before execution (e.g. network allowlist): definite,
+      // nothing ran — callers fail the step WITHOUT burning retries
+      // (K068-R2), unlike a retryable definite tool failure.
+      return {
+        status: 'rejected',
         requestId: record.requestId,
         error: record.error ?? 'exec_request_rejected',
       }
-    case 'failed':
-      return {
-        status: 'failed',
-        requestId: record.requestId,
-        error: record.error ?? 'exec_tool_failed',
+    case 'failed': {
+      const error = record.error ?? 'exec_tool_failed'
+      if (INDETERMINATE_EXEC_ERRORS[error] === true) {
+        return { status: 'unknown', requestId: record.requestId, error }
       }
+      return { status: 'failed', requestId: record.requestId, error }
+    }
   }
 }
 
@@ -185,10 +208,25 @@ export default class ExecDispatcherService {
           credentialRef: input.credentialRef,
         })
       } catch (error) {
-        if (error instanceof ExecTransportUnavailableError) {
-          return { status: 'unavailable', requestId, error: error.message }
+        // K068-R5: an enqueue can fail AFTER the job landed (e.g. the
+        // reply was lost). Only claim `unavailable` when nothing
+        // landed; if the job is on the queue — or the check itself
+        // fails, so landing cannot be ruled out — fall through to
+        // awaitResult: the deadline then yields the honest `unknown`
+        // instead of a false refusal. Never dispatch a second time.
+        let landed = false
+        let checkFailed = false
+        try {
+          landed = await this.transport.hasRequest(requestId)
+        } catch {
+          checkFailed = true
         }
-        throw error
+        if (!landed && !checkFailed) {
+          if (error instanceof ExecTransportUnavailableError) {
+            return { status: 'unavailable', requestId, error: error.message }
+          }
+          throw error
+        }
       }
 
       const remainingMs = Math.max(0, deadlineMs - (Date.now() - startedAt))

@@ -24,9 +24,18 @@ import { DockerContainerRunner } from './runner.js'
 
 async function main(): Promise<void> {
   const config = loadExecutorConfig()
-  const connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null })
+  const redisConnection = config.redisConnection
+  const connection = new Redis({
+    host: redisConnection.host,
+    port: redisConnection.port,
+    username: redisConnection.username,
+    password: redisConnection.password,
+    tls: redisConnection.tls ? {} : undefined,
+    db: redisConnection.db,
+    maxRetriesPerRequest: null,
+  })
   connection.on('error', () => {})
-  const seen = new RedisSeenStore(config.redisUrl, config.dedupeTtlSeconds)
+  const seen = new RedisSeenStore(redisConnection, config.dedupeTtlSeconds)
   const runner = new DockerContainerRunner(config)
   const handler = createExecHandler({
     runner,
