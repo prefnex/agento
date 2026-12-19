@@ -3,6 +3,8 @@ import { ConnectorRegistry } from '#contracts/connector'
 import { ConnectorOAuthTransport } from '#contracts/connector_oauth_transport'
 import StaticConnectorRegistry from '#integrations/connectors/connector_registry'
 import AllyConnectorTransport from '#integrations/connectors/ally_connector_transport'
+import { GmailClient } from '#contracts/gmail_client'
+import GoogleGmailClient from '#integrations/connectors/gmail/google_gmail_client'
 
 /**
  * Binds the connector framework contracts (K062, ARC-21): the static
@@ -18,5 +20,8 @@ export default class ConnectionsProvider {
   register(): void {
     this.app.container.singleton(ConnectorRegistry, () => new StaticConnectorRegistry())
     this.app.container.singleton(ConnectorOAuthTransport, () => new AllyConnectorTransport())
+    // K063: the Gmail SDK client behind the GmailClient contract;
+    // per-connection auth arrives with each call (K062 tokens).
+    this.app.container.singleton(GmailClient, () => new GoogleGmailClient())
   }
 }

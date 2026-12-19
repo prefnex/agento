@@ -790,6 +790,36 @@ export default class ConnectionService {
       return access.value
     }
 
+    return this.refreshConnectionTokens(actor, connection, definition)
+  }
+
+  /**
+   * K063: forced rotation used by connector clients when the
+   * provider answers 401 mid-call (token revoked/expired race).
+   * Same classification as refresh-on-use (R7): transient failures
+   * stay retryable, terminal auth failures stop the link.
+   */
+  async forceRefreshAccessToken(actor: Actor, connectionId: string): Promise<string> {
+    const connection = await this.gate.assertUsable({
+      userId: actor.userId,
+      connectionId,
+    })
+    const definition = this.registry.get(connection.connector)
+    if (!definition) {
+      throw new ConnectorGateException({
+        code: 'connection_stopped',
+        connectionId: connection.id,
+        message: 'The connection is stopped or missing.',
+      })
+    }
+    return this.refreshConnectionTokens(actor, connection, definition)
+  }
+
+  private async refreshConnectionTokens(
+    actor: Actor,
+    connection: Connection,
+    definition: ConnectorDefinition
+  ): Promise<string> {
     const refresh = await this.secrets.resolveConnectionToken(
       actor.userId,
       connection.id,
