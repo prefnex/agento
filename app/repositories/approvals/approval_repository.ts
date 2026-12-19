@@ -62,6 +62,15 @@ export default class ApprovalRepository {
     return Number(row?.$extras?.total ?? 0)
   }
 
+  /** Pending owner approvals (K057 digest section): decided rows never count. */
+  async countPendingForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('status', 'pending')
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
   /** Approvals attached to the given tasks (K046 FGT-07 note). */
   async countForTasks(
     userId: string,

@@ -84,5 +84,63 @@
     "snoozed": "Snoozed for one hour.",
     "cancelled": "Reminder cancelled.",
     "notAvailable": "That reminder is no longer available."
+  },
+  "tabs": {
+    "reminders": "Reminders",
+    "monitors": "Monitors",
+    "summaries": "Summaries"
+  },
+  "monitor": {
+    "empty": "No monitors yet. Ask in chat, like “watch the price and tell me if it drops”.",
+    "extend": "Extend",
+    "stop": "Stop",
+    "lastValue": "Last value",
+    "endsAt": "Ends {date}",
+    "nextCheck": "Next check {time}",
+    "everyMinutes": "Every {minutes} min",
+    "actionLabel": "On trigger",
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "stopped": "Stopped"
+    },
+    "kind": {
+      "change": "Change",
+      "price": "Price",
+      "date": "Date",
+      "digest": "Digest"
+    },
+    "summary": {
+      "date": "On {date}, alerting {days} days before",
+      "price": "When it reaches {threshold}",
+      "change": "When it changes",
+      "digest": "Morning digest"
+    },
+    "alert": "Monitor triggered: {label} — {value}",
+    "expiryAsk": "Your monitor “{label}” ends on {date}. Keep watching? Extend it or stop it from the schedule page or by asking me in chat.",
+    "digestSaved": "Summary saved.",
+    "digest": {
+      "title": "Your morning digest",
+      "none": "Nothing here today.",
+      "pendingApprovals": "{count} approval(s) waiting for you.",
+      "sections": {
+        "reminders": "Today’s reminders",
+        "tasks": "Open tasks",
+        "commitments": "Commitments",
+        "approvals": "Approvals"
+      }
+    },
+    "callback": {
+      "extended": "Monitor extended.",
+      "stopped": "Monitor stopped.",
+      "notAvailable": "That monitor is no longer available."
+    },
+    "summaries": {
+      "title": "Morning digest",
+      "hint": "Off by default. Pick a time and the sections you want.",
+      "time": "Digest time",
+      "sections": "Sections",
+      "save": "Save summary"
+    }
   }
 }

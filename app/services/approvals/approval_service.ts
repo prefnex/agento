@@ -907,6 +907,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     return this.approvals.countForUser(userId)
   }
 
+  /** Pending owner approvals (K057 morning-digest approvals section). */
+  async countPendingApprovalsForUser(userId: string): Promise<number> {
+    return this.approvals.countPendingForUser(userId)
+  }
+
   /** Approvals attached to the given tasks (K046 FGT-07 note). */
   async countApprovalsForTasks(userId: string, taskIds: string[]): Promise<number> {
     return this.approvals.countForTasks(userId, taskIds)

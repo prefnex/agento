@@ -4,6 +4,7 @@ import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import { defineJob } from '#jobs/define_job'
 import ReminderService from '#services/schedule/reminder_service'
+import MonitorService from '#services/monitoring/monitor_service'
 import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import OutboxService from '#services/queue/outbox_service'
 import ApprovalService from '#services/approvals/approval_service'
@@ -102,6 +103,19 @@ export const telegramInboundJob = defineJob({
           // inside the reminder service (existence hiding, K040).
           const reminders = await app.container.make(ReminderService)
           const result = await reminders.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
+        } else if (
+          data.callbackData?.startsWith('monitor_extend:') ||
+          data.callbackData?.startsWith('monitor_stop:')
+        ) {
+          // K057: extend/stop buttons on a monitor expiry ask decide
+          // as the linked owner; foreign ids answer "not available"
+          // inside the monitor service (existence hiding, K055).
+          const monitors = await app.container.make(MonitorService)
+          const result = await monitors.handleChannelCallback({
             userId: identity.userId,
             callbackData: data.callbackData,
           })

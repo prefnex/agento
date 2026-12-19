@@ -236,6 +236,24 @@ const routes = {
     tokens: [[0,"schedule"],[0,"reminders"],[1,"id"],[0,"snooze"]],
     types: placeholder as Registry['schedule.reminders.snooze']['types'],
   },
+  'schedule.monitors.stop': {
+    methods: ["POST"],
+    pattern: '/schedule/monitors/:id/stop',
+    tokens: [[0,"schedule"],[0,"monitors"],[1,"id"],[0,"stop"]],
+    types: placeholder as Registry['schedule.monitors.stop']['types'],
+  },
+  'schedule.monitors.extend': {
+    methods: ["POST"],
+    pattern: '/schedule/monitors/:id/extend',
+    tokens: [[0,"schedule"],[0,"monitors"],[1,"id"],[0,"extend"]],
+    types: placeholder as Registry['schedule.monitors.extend']['types'],
+  },
+  'schedule.digest.save': {
+    methods: ["POST"],
+    pattern: '/schedule/digest',
+    tokens: [[0,"schedule"],[0,"digest"]],
+    types: placeholder as Registry['schedule.digest.save']['types'],
+  },
   'memory.index': {
     methods: ["GET","HEAD"],
     pattern: '/memory',

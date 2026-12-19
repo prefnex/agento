@@ -26,6 +26,7 @@ import type PersonalizationAssistantProfileTransformer from '#transformers/perso
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
 import type PrivacyErasurePreviewTransformer from '#transformers/privacy/erasure_preview_transformer'
 import type PrivacyPrivacySettingsTransformer from '#transformers/privacy/privacy_settings_transformer'
+import type ScheduleMonitorTransformer from '#transformers/schedule/monitor_transformer'
 import type ScheduleReminderTransformer from '#transformers/schedule/reminder_transformer'
 import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secrets_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
@@ -142,6 +143,10 @@ export namespace Data {
     }
   }
   export namespace Schedule {
+    export type Monitor = InferData<ScheduleMonitorTransformer>
+    export namespace Monitor {
+      export type Variants = InferVariants<ScheduleMonitorTransformer>
+    }
     export type Reminder = InferData<ScheduleReminderTransformer>
     export namespace Reminder {
       export type Variants = InferVariants<ScheduleReminderTransformer>

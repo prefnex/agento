@@ -14,6 +14,18 @@ export const updateReminderValidator = vine.create({
   recurrence: vine.string().trim().minLength(1).maxLength(500).optional(),
 })
 
+/** Dashboard monitor extend (MON-03): optional extra days (instance default otherwise). */
+export const extendMonitorValidator = vine.create({
+  days: vine.number().withoutDecimals().min(1).max(3650).optional(),
+})
+
+/** Summaries tab digest save (MON-05): switch, chosen time, chosen sections. */
+export const saveDigestValidator = vine.create({
+  enabled: vine.boolean(),
+  time: vine.string().trim().maxLength(5).optional(),
+  sections: vine.array(vine.string().trim().minLength(1).maxLength(40)).maxLength(20).optional(),
+})
+
 /** Dashboard/card snooze (SCH-02): minutes, defaulting to one hour.
  * `occurrenceAt` (ISO) is the delivered-occurrence hint a fire
  * card carries (K055-R2); absent on pending-row snoozes. */

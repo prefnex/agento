@@ -492,6 +492,43 @@ export class MessageSchema extends BaseModel {
   declare userId: string
 }
 
+export class MonitorSchema extends BaseModel {
+  static $columns = ['checkEvery', 'condition', 'connectionId', 'createdAt', 'endsAt', 'expiryAskedAt', 'id', 'kind', 'lastStateHash', 'lastStateText', 'nextCheckAt', 'standingApprovalId', 'status', 'targetUrl', 'updatedAt', 'userId'] as const
+  $columns = MonitorSchema.$columns
+  @column()
+  declare checkEvery: string
+  @column()
+  declare condition: any
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare endsAt: DateTime | null
+  @column.dateTime()
+  declare expiryAskedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastStateHash: Buffer | null
+  @column()
+  declare lastStateText: string | null
+  @column.dateTime()
+  declare nextCheckAt: DateTime | null
+  @column()
+  declare standingApprovalId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare targetUrl: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class NotificationSchema extends BaseModel {
   static $columns = ['createdAt', 'deliverAfter', 'deliveredAt', 'groupKey', 'id', 'kind', 'payload', 'urgent', 'userId'] as const
   $columns = NotificationSchema.$columns

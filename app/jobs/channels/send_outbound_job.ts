@@ -30,6 +30,7 @@ export const OUTBOUND_KINDS = [
   'reply',
   'notification',
   'reminder',
+  'monitor_expiry',
   'typing',
   'edit',
   'delete',

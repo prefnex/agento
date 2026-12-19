@@ -3,30 +3,65 @@ import ReminderService, {
   effectiveFireAt,
   recurrenceLabel,
 } from '#services/schedule/reminder_service'
+import MonitorService, { type DigestResource } from '#services/monitoring/monitor_service'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
+import UserRecipientService from '#services/account/user_recipient_service'
 import type { ReminderResource } from '#transformers/schedule/reminder_transformer'
+import type { MonitorResource } from '#transformers/schedule/monitor_transformer'
 
 /**
- * Read side of `/schedule` (K055, screens §3.7): the owner's
+ * Read side of `/schedule` (K055/K057, screens §3.7): the owner's
  * reminders with the channel each fires on (origin conversation's
  * linked identity; dashboard-created reminders read `web`), the
  * localized recurrence label, and the effective next fire
- * (snooze-aware). The monitors/summaries tabs land with K057.
+ * (snooze-aware) — plus K057's monitors tab (plain-words condition,
+ * last value, end date, action summary) and summaries tab (the
+ * digest switch state, time and chosen sections).
  */
 @inject()
 export default class ScheduleDashboardService {
   constructor(
     private reminders: ReminderService,
     private conversations: ConversationService,
-    private outbound: OutboundDeliveryService
+    private outbound: OutboundDeliveryService,
+    private monitors: MonitorService,
+    private recipients: UserRecipientService
   ) {}
 
-  async getDashboard(userId: string, locale: string): Promise<{ reminders: ReminderResource[] }> {
-    const [reminders, identities] = await Promise.all([
+  async getDashboard(
+    userId: string,
+    locale: string
+  ): Promise<{
+    reminders: ReminderResource[]
+    monitors: MonitorResource[]
+    digest: DigestResource
+  }> {
+    const [reminders, identities, monitorRows, digest, recipient] = await Promise.all([
       this.reminders.listRemindersForUser(userId),
       this.outbound.listOutboundIdentitiesForUser(userId),
+      this.monitors.listMonitorsForUser(userId),
+      this.monitors.getDigest(userId),
+      this.recipients.findRecipientById(userId),
     ])
+    const timezone = recipient?.timezone ?? 'UTC'
+    const monitorResources: MonitorResource[] = await Promise.all(
+      monitorRows.map(async (monitor) => ({
+        id: monitor.id,
+        kind: monitor.kind,
+        label: this.monitors.labelOf(monitor),
+        conditionSummary: this.monitors.conditionSummary(monitor, locale, timezone),
+        status: monitor.status,
+        checkEveryMinutes: await this.monitors.checkEveryMinutesOf(monitor),
+        nextCheckAt: monitor.nextCheckAt?.toISO() ?? null,
+        endsAt: monitor.endsAt?.toISO() ?? null,
+        lastStateText: monitor.lastStateText,
+        hasAction: this.monitors.actionOf(monitor) !== null,
+        actionSummary: this.monitors.actionOf(monitor)?.title ?? null,
+        createdAt: monitor.createdAt?.toISO() ?? null,
+        updatedAt: monitor.updatedAt?.toISO() ?? null,
+      }))
+    )
     const channelByIdentityId = new Map(
       identities.map((identity) => [identity.id, identity.channel])
     )
@@ -65,6 +100,6 @@ export default class ScheduleDashboardService {
         updatedAt: reminder.updatedAt?.toISO() ?? null,
       })
     }
-    return { reminders: resources }
+    return { reminders: resources, monitors: monitorResources, digest }
   }
 }

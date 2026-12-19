@@ -42,6 +42,9 @@ export type ScannedRoutes = {
     'schedule.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.digest.save': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
@@ -286,6 +289,9 @@ export type ScannedRoutes = {
     'schedule.reminders.store': { paramsTuple?: []; params?: {} }
     'schedule.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.digest.save': { paramsTuple?: []; params?: {} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
     'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.store': { paramsTuple?: []; params?: {} }

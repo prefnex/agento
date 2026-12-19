@@ -181,6 +181,20 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/schedule/monitors/:id/stop', [controllers.schedule.Schedule, 'stopMonitor'])
+      .as('schedule.monitors.stop')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/monitors/:id/extend', [controllers.schedule.Schedule, 'extendMonitor'])
+      .as('schedule.monitors.extend')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/digest', [controllers.schedule.Schedule, 'saveDigest'])
+      .as('schedule.digest.save')
+      .use(middleware.requireTerms())
+    router
       .get('/memory', [controllers.memory.Memory, 'index'])
       .as('memory.index')
       .use(middleware.requireTerms())

@@ -20,6 +20,7 @@ import {
   createReminderTools,
   resolveReminderToolDepsFromContainer,
 } from '#agent/tools/reminder_tools'
+import { createMonitorTools, resolveMonitorToolDepsFromContainer } from '#agent/tools/monitor_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -76,6 +77,11 @@ export default class AiServiceProvider {
       // K055: reminder tools (SCH-01/02/03) — deps resolve lazily
       // from the container at call time.
       for (const tool of createReminderTools(resolveReminderToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K057: monitor tools (MON-01/03) — deps resolve lazily from
+      // the container at call time.
+      for (const tool of createMonitorTools(resolveMonitorToolDepsFromContainer)) {
         registry.register(tool)
       }
       return registry
