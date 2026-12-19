@@ -1,0 +1,54 @@
+/**
+ * The unified inbound shape every channel adapter normalizes to (CH-01,
+ * T500): the assistant side never knows which channel a message came from.
+ * A new channel is a new adapter producing this shape (CH-04).
+ */
+export type InboundMessageKind = 'text' | 'voice' | 'file' | 'callback'
+
+/**
+ * A file reference carried by a `file` (or `voice`) message. Only the
+ * identifiers Telegram needs to fetch the file later are kept; the file
+ * itself is not downloaded at ingest time.
+ */
+export interface UnifiedFileRef {
+  fileId: string
+  fileUniqueId?: string
+  fileName?: string
+  mimeType?: string
+  fileSize?: number
+}
+
+export interface UnifiedInboundMessage {
+  channel: string
+  externalUserId: string
+  externalChatId: string
+  /**
+   * The channel's id for the originating message. For `callback` messages
+   * this is the id of the message the button was attached to, when present;
+   * the callback query's own id is carried in `callbackId` instead.
+   */
+  externalMessageId: string | null
+  kind: InboundMessageKind
+  text?: string
+  caption?: string
+  fileRef?: UnifiedFileRef
+  callbackData?: string
+  /** The callback query id (callbacks only); the dedupe key for callbacks. */
+  callbackId?: string
+  senderDisplayName?: string
+}
+
+/**
+ * One channel adapter (CH-04): turns raw channel updates into
+ * {@link UnifiedInboundMessage}s and hands them to the ingest service.
+ * This abstract class is the container token: providers bind it to the
+ * channel's implementation (ARC-21).
+ */
+export abstract class ChannelAdapter {
+  /** Normalizes and forwards one raw channel update. Resolves when handling is done. */
+  abstract handleUpdate(update: unknown): Promise<void>
+  /** Long-polling receive loop (CH-22); resolves when polling stops. */
+  abstract startPolling(): Promise<void>
+  /** Stops the long-polling loop, if running. */
+  abstract stopPolling(): Promise<void>
+}

@@ -18,8 +18,17 @@ import {
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
+import { webhookLimiter } from '#start/limiter'
 
 router.get('/', [controllers.Home, 'index']).as('home')
+
+// Telegram webhook (CH-13): machine endpoint outside the session/auth
+// groups below; CSRF-exempt via shield exceptRoutes, authenticated by
+// the Telegram secret token header inside the ingest service.
+router
+  .post('/telegram/webhook', [controllers.channels.TelegramWebhook])
+  .as('telegram.webhook')
+  .use(webhookLimiter)
 
 router.post('locale', [controllers.locale.Locale, 'store']).as('locale.store')
 

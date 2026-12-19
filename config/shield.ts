@@ -36,7 +36,9 @@ const shieldConfig = defineConfig({
      * Route patterns to exclude from CSRF checks.
      * Useful for external webhooks or API endpoints.
      */
-    exceptRoutes: [],
+    // The Telegram webhook is a machine endpoint authenticated by its
+    // secret token header (CH-12), not by a session CSRF token (FW-03).
+    exceptRoutes: ['/telegram/webhook'],
 
     /**
      * Expose an encrypted XSRF-TOKEN cookie for frontend HTTP clients.

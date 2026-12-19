@@ -97,6 +97,46 @@ export class AuthTokenSchema extends BaseModel {
   declare userId: string
 }
 
+export class ChannelIdentitySchema extends BaseModel {
+  static $columns = ['approvalsEnabled', 'channel', 'displayName', 'externalId', 'id', 'linkedAt', 'notificationsEnabled', 'userId'] as const
+  $columns = ChannelIdentitySchema.$columns
+  @column()
+  declare approvalsEnabled: boolean
+  @column()
+  declare channel: string
+  @column()
+  declare displayName: string | null
+  @column()
+  declare externalId: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare linkedAt: DateTime
+  @column()
+  declare notificationsEnabled: boolean
+  @column()
+  declare userId: string
+}
+
+export class ConversationSchema extends BaseModel {
+  static $columns = ['channelIdentityId', 'createdAt', 'id', 'kind', 'lastMessageAt', 'title', 'userId'] as const
+  $columns = ConversationSchema.$columns
+  @column()
+  declare channelIdentityId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column.dateTime()
+  declare lastMessageAt: DateTime | null
+  @column()
+  declare title: string | null
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns
@@ -108,6 +148,52 @@ export class InstanceSettingSchema extends BaseModel {
   declare updatedAt: DateTime
   @column()
   declare value: any
+}
+
+export class MessageDedupeKeySchema extends BaseModel {
+  static $columns = ['channel', 'conversationId', 'createdAt', 'externalChatId', 'externalMessageId', 'messageId', 'userId'] as const
+  $columns = MessageDedupeKeySchema.$columns
+  @column({ isPrimary: true })
+  declare channel: string
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalChatId: string
+  @column()
+  declare externalMessageId: string
+  @column()
+  declare messageId: string | null
+  @column()
+  declare userId: string
+}
+
+export class MessageSchema extends BaseModel {
+  static $columns = ['attachmentSummary', 'card', 'channel', 'content', 'conversationId', 'createdAt', 'externalMessageId', 'id', 'inputType', 'role', 'userId'] as const
+  $columns = MessageSchema.$columns
+  @column()
+  declare attachmentSummary: any | null
+  @column()
+  declare card: any | null
+  @column()
+  declare channel: string | null
+  @column()
+  declare content: string | null
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalMessageId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare inputType: string
+  @column()
+  declare role: string
+  @column()
+  declare userId: string
 }
 
 export class OutboxSchema extends BaseModel {
@@ -202,7 +288,7 @@ export class UserDeviceSchema extends BaseModel {
 }
 
 export class UserPreferenceSchema extends BaseModel {
-  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2faOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
+  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
   $columns = UserPreferenceSchema.$columns
   @column()
   declare aiSignature: boolean
@@ -222,8 +308,8 @@ export class UserPreferenceSchema extends BaseModel {
   declare reduceTransparency: boolean
   @column()
   declare reminderSuggestions: boolean
-  @column()
-  declare require2faOverride: boolean
+  @column({ columnName: 'require_2fa_override' })
+  declare require2FaOverride: boolean
   @column()
   declare themeAccent: string | null
   @column()

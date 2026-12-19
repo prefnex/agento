@@ -184,6 +184,54 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-channel-identity',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/channel_identity.ts is owned by the channels module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!channels/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/channel_identity\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-conversation',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/conversation.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/conversation\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-message',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/message.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/message\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-message-dedupe-key',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/message_dedupe_key.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/message_dedupe_key\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

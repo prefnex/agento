@@ -70,6 +70,7 @@ export default defineConfig({
     () => import('#providers/mail_settings_provider'),
     () => import('#providers/theme_provider'),
     () => import('#providers/extensions_provider'),
+    () => import('#providers/telegram_provider'),
     () => import('@adonisjs/redis/redis_provider'),
     () => import('@adonisjs/limiter/limiter_provider'),
     () => import('@adonisjs/bouncer/bouncer_provider'),

@@ -1,0 +1,154 @@
+import { inject } from '@adonisjs/core'
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import type { UnifiedInboundMessage } from '#contracts/channel_adapter'
+import ConversationRepository from '#repositories/conversations/conversation_repository'
+import MessageRepository from '#repositories/conversations/message_repository'
+import OutboxService from '#services/queue/outbox_service'
+import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
+
+export type RecordChannelMessageOutcome = 'recorded' | 'duplicate'
+
+/**
+ * Internal rollback signal: thrown inside the ingest transaction when the
+ * dedupe insert loses the race (DAC-41), so the managed transaction rolls
+ * back every row written for this update and the caller reports a duplicate
+ * instead of an error.
+ */
+class DuplicateUpdateSignal extends Error {}
+
+/**
+ * Records one normalized channel update (CH-10, CH-11, CH-13): conversation
+ * resolve-or-create, message row, dedupe key, `last_message_at` touch and
+ * the outbox descriptor are written in ONE transaction (DAC-41, QL-20).
+ * A replayed update writes zero rows and reports `'duplicate'`; the webhook
+ * still answers 200 so Telegram stops retrying.
+ *
+ * Lives in the conversations module (not channels) because ARC-31 forbids
+ * the channels service from importing this module's repositories; the
+ * channels ingest service reaches it through this service instead.
+ */
+@inject()
+export default class ChannelMessageService {
+  constructor(
+    private conversations: ConversationRepository,
+    private messages: MessageRepository,
+    private outbox: OutboxService
+  ) {}
+
+  async recordChannelMessage(input: {
+    userId: string
+    channelIdentityId: string
+    message: UnifiedInboundMessage
+  }): Promise<RecordChannelMessageOutcome> {
+    const { userId, channelIdentityId, message } = input
+
+    try {
+      await db.transaction(async (trx) => {
+        const conversation = await this.conversations.resolveOrCreateChannelConversation(
+          userId,
+          channelIdentityId,
+          trx
+        )
+
+        // Callbacks are actions on an existing message, not chat turns, and
+        // `messages.input_type` has no callback value (database.md section
+        // 3): they record only the dedupe key + outbox descriptor below.
+        const stored =
+          message.kind === 'callback'
+            ? null
+            : await this.messages.createMessage(
+                {
+                  userId,
+                  conversationId: conversation.id,
+                  role: 'user',
+                  channel: message.channel,
+                  externalMessageId: message.externalMessageId,
+                  inputType: message.kind,
+                  content:
+                    message.kind === 'text'
+                      ? (message.text ?? null)
+                      : message.kind === 'file'
+                        ? (message.caption ?? null)
+                        : null,
+                  attachmentSummary:
+                    message.kind === 'file'
+                      ? {
+                          file_name: message.fileRef?.fileName ?? null,
+                          mime_type: message.fileRef?.mimeType ?? null,
+                          // File identity (FIL-20): enough to fetch the file
+                          // later without downloading it at ingest time.
+                          file_id: message.fileRef?.fileId ?? null,
+                          file_unique_id: message.fileRef?.fileUniqueId ?? null,
+                        }
+                      : null,
+                },
+                trx
+              )
+
+        const inserted = await this.messages.insertDedupeKey(
+          {
+            channel: message.channel,
+            // Telegram message ids are unique per chat only (CH-11), so the
+            // chat id is part of the dedupe PK. Callback rows key on the
+            // globally-unique callback id in `externalMessageId` and carry
+            // the originating chat id here (empty for inline callbacks).
+            externalChatId: message.externalChatId,
+            externalMessageId:
+              message.kind === 'callback'
+                ? (message.callbackId ?? message.externalMessageId ?? '')
+                : (message.externalMessageId ?? ''),
+            userId,
+            conversationId: conversation.id,
+            messageId: stored?.id ?? null,
+          },
+          trx
+        )
+        if (!inserted) {
+          throw new DuplicateUpdateSignal()
+        }
+
+        if (stored) {
+          await this.conversations.touchLastMessageAt(conversation.id, DateTime.now(), trx)
+        }
+
+        // The outbox payload is the job's input snapshot, kept in full on
+        // purpose: callbacks have no `messages` row and files are not
+        // downloaded here, so for those kinds this payload (plus the
+        // attachment summary) is the only durable record until the
+        // consumer (K039) acts. For text/voice the duplication with the
+        // `messages` row is intentional — the row is the record, the
+        // payload is the snapshot the job was enqueued with.
+        await this.outbox.add(
+          userId,
+          telegramInboundJob.name,
+          {
+            userId,
+            conversationId: conversation.id,
+            ...(stored ? { messageId: stored.id } : {}),
+            channel: message.channel,
+            externalUserId: message.externalUserId,
+            externalChatId: message.externalChatId,
+            externalMessageId: message.externalMessageId,
+            kind: message.kind,
+            ...(message.text !== undefined ? { text: message.text } : {}),
+            ...(message.caption !== undefined ? { caption: message.caption } : {}),
+            ...(message.fileRef !== undefined ? { fileRef: message.fileRef } : {}),
+            ...(message.callbackData !== undefined ? { callbackData: message.callbackData } : {}),
+            ...(message.callbackId !== undefined ? { callbackId: message.callbackId } : {}),
+            ...(message.senderDisplayName !== undefined
+              ? { senderDisplayName: message.senderDisplayName }
+              : {}),
+          },
+          trx
+        )
+      })
+      return 'recorded'
+    } catch (error) {
+      if (error instanceof DuplicateUpdateSignal) {
+        return 'duplicate'
+      }
+      throw error
+    }
+  }
+}
