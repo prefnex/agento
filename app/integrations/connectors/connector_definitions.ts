@@ -53,20 +53,28 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     displayNameKey: 'connections.connectors.google_calendar.name',
     allyDriver: 'google',
     readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/calendar.readonly`],
-    writeScopes: [`${GOOGLE_AUTH}/calendar`],
+    // K064: write level adds calendar.events only — never the
+    // full-access `calendar` scope (CN-02 least privilege).
+    writeScopes: [`${GOOGLE_AUTH}/calendar.events`],
     readPermissions: ['read'],
     writePermissions: ['write', 'delete'],
     permissionScopes: {
       read: [`${GOOGLE_AUTH}/calendar.readonly`],
-      write: [`${GOOGLE_AUTH}/calendar`],
-      delete: [`${GOOGLE_AUTH}/calendar`],
+      write: [`${GOOGLE_AUTH}/calendar.events`],
+      delete: [`${GOOGLE_AUTH}/calendar.events`],
     },
     allowedHost: 'www.googleapis.com',
     supportsRefresh: true,
     authorizeParams: { access_type: 'offline', prompt: 'consent' },
     envClientIdKeys: ['GOOGLE_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_ID'],
     envClientSecretKeys: ['GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_CLIENT_SECRET'],
-    tools: [],
+    tools: [
+      'calendar_list_calendars',
+      'calendar_list_events',
+      'calendar_create_event',
+      'calendar_update_event',
+      'calendar_delete_event',
+    ],
   },
   {
     id: 'google_drive',

@@ -13,7 +13,11 @@ import type {
   AiTokenUsage,
 } from '#contracts/ai_gateway'
 import AiGateway from '#contracts/ai_gateway'
-import { isSensitiveTool, toolExecutionKind, type AssistantTool } from '#contracts/assistant_tool'
+import {
+  resolveToolSensitive,
+  toolExecutionKind,
+  type AssistantTool,
+} from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type Message from '#models/message'
 import Task from '#models/task'
@@ -635,7 +639,16 @@ export default class AssistantRunService {
       try {
         for (const call of leg.toolCalls) {
           const tool = this.toolRegistry.get(call.name)
-          const sensitive = isSensitiveTool(tool)
+          const sensitive = await resolveToolSensitive(
+            tool,
+            {
+              userId,
+              conversationId,
+              taskId: task.id,
+              signal: new AbortController().signal,
+            },
+            call.args as Record<string, unknown>
+          )
           // K068: a non-sensitive isolated tool dispatches through
           // the executor (EX-02) instead of parking; a sensitive one
           // still parks for approval exactly like an inline call.
@@ -2315,7 +2328,16 @@ export default class AssistantRunService {
       try {
         for (const call of leg.toolCalls) {
           const tool = this.toolRegistry.get(call.name)
-          const sensitive = isSensitiveTool(tool)
+          const sensitive = await resolveToolSensitive(
+            tool,
+            {
+              userId,
+              conversationId,
+              taskId,
+              signal: new AbortController().signal,
+            },
+            call.args as Record<string, unknown>
+          )
           const isolated =
             !sensitive && tool !== undefined && toolExecutionKind(tool) === 'isolated'
           if (

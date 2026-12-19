@@ -8,7 +8,12 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import AiGateway from '#contracts/ai_gateway'
 import ResourceLimits from '#contracts/extensions/resource_limits'
-import { isSensitiveTool, toolExecutionKind, type AssistantTool } from '#contracts/assistant_tool'
+import {
+  isSensitiveTool,
+  resolveToolSensitive,
+  toolExecutionKind,
+  type AssistantTool,
+} from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import ConversationService, {
   type PausedReason,
@@ -731,11 +736,29 @@ export default class TaskRunnerService {
       return 'waiting_input'
     }
 
+    // K064: a tool-declared classifier is authoritative at execution
+    // (deterministic from validated args + current resource state);
+    // the stored step flag is a planner hint and never downgrades it.
+    const stepTool =
+      step.kind === 'tool' && step.toolName ? this.registry.get(step.toolName) : undefined
+    const classifierSensitive = stepTool?.classifySensitivity
+      ? await resolveToolSensitive(
+          stepTool,
+          {
+            userId: task.userId,
+            conversationId: task.conversationId,
+            taskId: task.id,
+            signal: new AbortController().signal,
+            gatedConnectionId: step.connectionId ?? undefined,
+          },
+          isPlainRecord(step.input) ? step.input : {}
+        )
+      : undefined
     const sensitive =
-      step.sensitive ||
       step.kind === 'approval' ||
-      (step.kind === 'tool' &&
-        isSensitiveTool(step.toolName ? this.registry.get(step.toolName) : undefined))
+      (classifierSensitive !== undefined
+        ? classifierSensitive
+        : step.sensitive || (step.kind === 'tool' && isSensitiveTool(stepTool)))
 
     if (sensitive) {
       return this.executeSensitiveStep(actor, task, step)

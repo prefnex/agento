@@ -79,6 +79,19 @@ export interface AssistantTool {
    */
   connectionPermission?: string
   /**
+   * K064 (INT-31): deterministic per-call sensitivity classifier
+   * owned by the tool module — computed from VALIDATED args (and,
+   * for updates, the existing resource), never from the model's
+   * claim. When present it overrides the static `sensitive` field
+   * at every classification site (planner step creation, runner,
+   * chat turn loop) via `resolveToolSensitive`; any classifier
+   * failure fails safe to sensitive=true.
+   */
+  classifySensitivity?: (
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ) => Promise<boolean>
+  /**
    * Runs the tool with already-validated arguments. The return value is
    * fed back to the model as a JSON tool result, so it must be
    * JSON-serializable. Secrets never arrive through here (K041).
@@ -89,6 +102,29 @@ export interface AssistantTool {
 /** AG-02/APR-11: anything not explicitly classified non-sensitive is sensitive. */
 export function isSensitiveTool(tool: AssistantTool | undefined): boolean {
   return tool === undefined || tool.sensitive !== false
+}
+
+/**
+ * K064: effective sensitivity for one call — the tool's dynamic
+ * classifier when declared (fail-safe sensitive on any throw),
+ * else the static AG-02 classification.
+ */
+export async function resolveToolSensitive(
+  tool: AssistantTool | undefined,
+  ctx: AssistantToolContext,
+  args: Record<string, unknown>
+): Promise<boolean> {
+  if (!tool) {
+    return true
+  }
+  if (tool.classifySensitivity) {
+    try {
+      return await tool.classifySensitivity(ctx, args)
+    } catch {
+      return true
+    }
+  }
+  return tool.sensitive !== false
 }
 
 /** AG-02/EX-03: the execution class; unclassified tools are isolated. */

@@ -14,6 +14,8 @@ export type InvalidConnectionReason =
   | 'account_mismatch'
   | 'token_refresh_failed'
   | 'no_labels'
+  | 'ambiguous_calendar'
+  | 'calendar_not_found'
 
 const MESSAGES: Record<InvalidConnectionReason, string> = {
   unknown_connector: 'Unknown connector.',
@@ -29,6 +31,8 @@ const MESSAGES: Record<InvalidConnectionReason, string> = {
   account_mismatch: 'The provider account does not match this connection.',
   token_refresh_failed: 'Refreshing the connection token temporarily failed. Please retry.',
   no_labels: 'At least one label to add or remove is required.',
+  ambiguous_calendar: 'More than one calendar matches that name; use its id.',
+  calendar_not_found: 'No calendar matches that name.',
 }
 
 /**
