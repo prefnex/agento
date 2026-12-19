@@ -83,7 +83,8 @@ export default class ConnectionsController {
         new ConnectionTransformer(
           toConnectionResource(
             summary,
-            this.registry.get(summary.connection.connector)?.tools ?? []
+            this.registry.get(summary.connection.connector)?.tools ?? [],
+            this.registry.get(summary.connection.connector)?.scopeNoteKey ?? null
           )
         ).toObject()
       ),

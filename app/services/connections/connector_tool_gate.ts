@@ -77,7 +77,17 @@ export default class ConnectorToolGate {
         permission,
         input.resource ?? null
       )
-      if (!granted) {
+      // K065: with no specific resource named, a resource-scoped
+      // grant (INT-14 folder grants) passes this COARSE gate —
+      // connection usable + some grant for the permission. The
+      // connector tool enforces the exact subtree at execution
+      // (it needs provider ancestry lookups the gate cannot do),
+      // and refuses typed when the target is outside the scope.
+      const scopedGranted =
+        !granted &&
+        !input.resource &&
+        (await this.permissions.hasAnyResourcePermission(input.userId, connection.id, permission))
+      if (!granted && !scopedGranted) {
         const definition = this.registry.get(connection.connector)
         const upgradeable = definition?.writePermissions.includes(permission) ?? false
         throw new ConnectorGateException({

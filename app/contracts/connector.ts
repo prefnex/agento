@@ -60,6 +60,12 @@ export interface ConnectorDefinition {
   envClientSecretKeys?: string[]
   /** Tool names this connector exposes; filled by K063+ modules. */
   tools: string[]
+  /**
+   * K065: optional i18n key for a plain-language note stating what
+   * the granted scopes can reach (shown in the connection detail
+   * sheet). Absent means no note is rendered.
+   */
+  scopeNoteKey?: string
 }
 
 /**

@@ -63,6 +63,21 @@ export default class ConnectionPermissionRepository {
     return query.first()
   }
 
+  /** True when the permission is granted on at least one specific resource (INT-14). */
+  async hasAnyResourcePermission(
+    userId: string,
+    connectionId: string,
+    permission: string
+  ): Promise<boolean> {
+    const grant = await ConnectionPermission.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('connection_id', connectionId)
+      .where('permission', permission)
+      .whereNotNull('resource')
+      .first()
+    return grant !== null
+  }
+
   /** True when the permission is granted connection-wide or on `resource`. */
   async hasPermission(
     userId: string,

@@ -73,22 +73,39 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     category: 'files',
     displayNameKey: 'connections.connectors.google_drive.name',
     allyDriver: 'google',
-    readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/drive.metadata.readonly`],
-    writeScopes: [`${GOOGLE_AUTH}/drive.file`],
+    // K065 scope decision (CN-02 least privilege, INT-34): a fresh
+    // link requests `drive.readonly` (search/read any file's
+    // metadata + text content). Raising to write requests the full
+    // `drive` scope — `drive.file` alone cannot edit, share, or
+    // delete the user's pre-existing files, which INT-34 covers —
+    // and only at write level, when the user opts in. The detail
+    // sheet states this reach via `scopeNoteKey`.
+    readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/drive.readonly`],
+    writeScopes: [`${GOOGLE_AUTH}/drive`],
     readPermissions: ['read'],
-    writePermissions: ['write', 'share', 'delete'],
+    writePermissions: ['create', 'edit', 'share', 'delete'],
     permissionScopes: {
-      read: [`${GOOGLE_AUTH}/drive.metadata.readonly`],
-      write: [`${GOOGLE_AUTH}/drive.file`],
-      share: [`${GOOGLE_AUTH}/drive.file`],
-      delete: [`${GOOGLE_AUTH}/drive.file`],
+      read: [`${GOOGLE_AUTH}/drive.readonly`],
+      create: [`${GOOGLE_AUTH}/drive`],
+      edit: [`${GOOGLE_AUTH}/drive`],
+      share: [`${GOOGLE_AUTH}/drive`],
+      delete: [`${GOOGLE_AUTH}/drive`],
     },
     allowedHost: 'www.googleapis.com',
     supportsRefresh: true,
     authorizeParams: { access_type: 'offline', prompt: 'consent' },
     envClientIdKeys: ['GOOGLE_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_ID'],
     envClientSecretKeys: ['GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_CLIENT_SECRET'],
-    tools: [],
+    tools: [
+      'drive_search',
+      'drive_read',
+      'drive_create_file',
+      'drive_update_file',
+      'drive_share_file',
+      'drive_delete_file',
+      'drive_list_permissions',
+    ],
+    scopeNoteKey: 'connections.connectors.google_drive.scopeNote',
   },
   {
     id: 'facebook',

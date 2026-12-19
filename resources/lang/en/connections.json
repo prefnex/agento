@@ -70,7 +70,8 @@
       "name": "Google Calendar"
     },
     "google_drive": {
-      "name": "Google Drive"
+      "name": "Google Drive",
+      "scopeNote": "A read link can search and read your files. Raising access grants full Drive access — including files you already had — so the assistant can create, edit, share, and delete files. Editing, sharing, and deleting always ask you first."
     },
     "facebook": {
       "name": "Facebook"

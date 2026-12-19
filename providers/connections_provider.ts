@@ -5,6 +5,8 @@ import StaticConnectorRegistry from '#integrations/connectors/connector_registry
 import AllyConnectorTransport from '#integrations/connectors/ally_connector_transport'
 import { GmailClient } from '#contracts/gmail_client'
 import GoogleGmailClient from '#integrations/connectors/gmail/google_gmail_client'
+import { DriveClient } from '#contracts/drive_client'
+import GoogleDriveClient from '#integrations/connectors/google_drive/google_drive_client'
 
 /**
  * Binds the connector framework contracts (K062, ARC-21): the static
@@ -23,5 +25,8 @@ export default class ConnectionsProvider {
     // K063: the Gmail SDK client behind the GmailClient contract;
     // per-connection auth arrives with each call (K062 tokens).
     this.app.container.singleton(GmailClient, () => new GoogleGmailClient())
+    // K065: the Drive v3 client behind the DriveClient contract;
+    // per-connection auth arrives with each call (K062 tokens).
+    this.app.container.singleton(DriveClient, () => new GoogleDriveClient())
   }
 }
