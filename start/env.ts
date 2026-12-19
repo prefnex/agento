@@ -91,4 +91,15 @@ export default await Env.create(new URL('../', import.meta.url), {
   // oauth user secrets (K041), never env values.
   GOOGLE_OAUTH_CLIENT_ID: Env.schema.string.optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: Env.schema.secret.optional(),
+
+  // Connector OAuth apps (K062, K062-Q1 A): env is the fallback
+  // override when set; the instance-admin dashboard values win
+  // otherwise. Optional so the app boots with no connector
+  // configured — tiles then refuse to connect.
+  GOOGLE_CLIENT_ID: Env.schema.string.optional(),
+  GOOGLE_CLIENT_SECRET: Env.schema.secret.optional(),
+  FACEBOOK_CLIENT_ID: Env.schema.string.optional(),
+  FACEBOOK_CLIENT_SECRET: Env.schema.secret.optional(),
+  NOTION_CLIENT_ID: Env.schema.string.optional(),
+  NOTION_CLIENT_SECRET: Env.schema.secret.optional(),
 })

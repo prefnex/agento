@@ -284,6 +284,56 @@ export class ChannelLinkCodeSchema extends BaseModel {
   declare userId: string
 }
 
+export class ConnectionPermissionSchema extends BaseModel {
+  static $columns = ['connectionId', 'createdAt', 'id', 'permission', 'resource', 'updatedAt', 'userId'] as const
+  $columns = ConnectionPermissionSchema.$columns
+  @column()
+  declare connectionId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare permission: string
+  @column()
+  declare resource: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class ConnectionSchema extends BaseModel {
+  static $columns = ['accessLevel', 'askLevel', 'connectedAt', 'connector', 'createdAt', 'externalAccountId', 'grantedScopes', 'id', 'label', 'lastUsedAt', 'status', 'updatedAt', 'userId'] as const
+  $columns = ConnectionSchema.$columns
+  @column()
+  declare accessLevel: string
+  @column()
+  declare askLevel: string | null
+  @column.dateTime()
+  declare connectedAt: DateTime
+  @column()
+  declare connector: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalAccountId: string
+  @column()
+  declare grantedScopes: any
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare label: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class ConversationSchema extends BaseModel {
   static $columns = ['channelIdentityId', 'createdAt', 'id', 'kind', 'lastMessageAt', 'title', 'userId'] as const
   $columns = ConversationSchema.$columns

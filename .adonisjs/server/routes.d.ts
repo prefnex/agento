@@ -84,6 +84,18 @@ export type ScannedRoutes = {
     'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
     'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'connections.index': { paramsTuple?: []; params?: {} }
+    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'connections.accessLevel.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'connections.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'connections.permissions.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'connections.permissions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.connectors.show': { paramsTuple?: []; params?: {} }
+    'admin.connectors.credentials.update': { paramsTuple?: []; params?: {} }
+    'admin.connectors.credentials.clear': { paramsTuple?: []; params?: {} }
+    'admin.connectors.enabled.update': { paramsTuple?: []; params?: {} }
+    'admin.connectors.limits.update': { paramsTuple?: []; params?: {} }
     'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
@@ -204,6 +216,10 @@ export type ScannedRoutes = {
     'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'connections.index': { paramsTuple?: []; params?: {} }
+    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'admin.connectors.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
     'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
     'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -252,6 +268,10 @@ export type ScannedRoutes = {
     'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'connections.index': { paramsTuple?: []; params?: {} }
+    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'admin.connectors.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
     'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
     'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -319,6 +339,9 @@ export type ScannedRoutes = {
     'vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.understandRetry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
+    'connections.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'connections.permissions.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.connectors.credentials.clear': { paramsTuple?: []; params?: {} }
     'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
     'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -372,6 +395,10 @@ export type ScannedRoutes = {
     'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
+    'connections.accessLevel.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.connectors.credentials.update': { paramsTuple?: []; params?: {} }
+    'admin.connectors.enabled.update': { paramsTuple?: []; params?: {} }
+    'admin.connectors.limits.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.goalCategories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -403,6 +430,7 @@ export type ScannedRoutes = {
     'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.trash': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'connections.permissions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

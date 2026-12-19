@@ -176,6 +176,19 @@ export default class MonitorRepository {
     return deleted > 0
   }
 
+  /** The owner's monitors bound to one connection (K062 cascade). */
+  findByConnectionForUser(
+    userId: string,
+    connectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<Monitor[]> {
+    return Monitor.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('connection_id', connectionId)
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
   /** Owner-scoped wipe for the everything erasure (K046 chunk). */
   async deleteAllForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
     const [deleted] = await Monitor.query({ client: trx })

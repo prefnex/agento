@@ -1048,6 +1048,162 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['consumeDownloadAll']>>>
     }
   }
+  'connections.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/connections'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['index']>>>
+    }
+  }
+  'connections.oauth.start': {
+    methods: ["GET","HEAD"]
+    pattern: '/connections/:connector/start'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { connector: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
+    }
+  }
+  'connections.oauth.callback': {
+    methods: ["GET","HEAD"]
+    pattern: '/connections/:connector/callback'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { connector: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['callback']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['callback']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['callback']>>>
+    }
+  }
+  'connections.accessLevel.update': {
+    methods: ["PATCH"]
+    pattern: '/connections/:id/access-level'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/connection_validators').setAccessLevelValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/connection_validators').setAccessLevelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['setAccessLevel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['setAccessLevel']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['setAccessLevel']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'connections.disconnect': {
+    methods: ["POST"]
+    pattern: '/connections/:id/disconnect'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/connection_validators').disconnectConnectionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/connection_validators').disconnectConnectionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['disconnect']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['disconnect']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['disconnect']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'connections.permissions.store': {
+    methods: ["POST"]
+    pattern: '/connections/:id/permissions'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/connection_validators').grantPermissionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/connection_validators').grantPermissionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['grantPermission']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['grantPermission']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['grantPermission']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'connections.permissions.destroy': {
+    methods: ["DELETE"]
+    pattern: '/connections/:id/permissions'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/connection_validators').revokePermissionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/connection_validators').revokePermissionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['revokePermission']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['revokePermission']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['revokePermission']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.connectors.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/connectors'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['show']>>>
+    }
+  }
+  'admin.connectors.credentials.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/connectors/credentials'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/admin_connector_validators').saveConnectorCredentialsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/admin_connector_validators').saveConnectorCredentialsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.connectors.credentials.clear': {
+    methods: ["POST"]
+    pattern: '/admin/connectors/clear'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/admin_connector_validators').clearConnectorCredentialsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/admin_connector_validators').clearConnectorCredentialsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['clear']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.connectors.enabled.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/connectors/enabled'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/admin_connector_validators').setConnectorEnabledValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/admin_connector_validators').setConnectorEnabledValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['setEnabled']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['setEnabled']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['setEnabled']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.connectors.limits.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/connectors/limits'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/connections/admin_connector_validators').setConnectionsMaxActiveValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/connections/admin_connector_validators').setConnectionsMaxActiveValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['setMaxActive']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['setMaxActive']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/connectors_settings_controller').default['setMaxActive']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'vault.supportOpen.store': {
     methods: ["POST"]
     pattern: '/admin/vault/support-open'

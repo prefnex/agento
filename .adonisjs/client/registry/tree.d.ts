@@ -143,7 +143,35 @@ export interface ApiDefinition {
       store: typeof routes['vault.supportOpen.store']
     }
   }
+  connections: {
+    index: typeof routes['connections.index']
+    oauth: {
+      start: typeof routes['connections.oauth.start']
+      callback: typeof routes['connections.oauth.callback']
+    }
+    accessLevel: {
+      update: typeof routes['connections.accessLevel.update']
+    }
+    disconnect: typeof routes['connections.disconnect']
+    permissions: {
+      store: typeof routes['connections.permissions.store']
+      destroy: typeof routes['connections.permissions.destroy']
+    }
+  }
   admin: typeof routes['admin'] & {
+    connectors: {
+      show: typeof routes['admin.connectors.show']
+      credentials: {
+        update: typeof routes['admin.connectors.credentials.update']
+        clear: typeof routes['admin.connectors.credentials.clear']
+      }
+      enabled: {
+        update: typeof routes['admin.connectors.enabled.update']
+      }
+      limits: {
+        update: typeof routes['admin.connectors.limits.update']
+      }
+    }
     storageBackends: {
       show: typeof routes['admin.storageBackends.show']
       limits: {

@@ -20,6 +20,8 @@ import type ChannelsChannelSettingsTransformer from '#transformers/channels/chan
 import type ChatsChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import type ChatsChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import type ChatsChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
+import type ConnectionsAdminConnectorSettingsTransformer from '#transformers/connections/admin_connector_settings_transformer'
+import type ConnectionsConnectionTransformer from '#transformers/connections/connection_transformer'
 import type FeedFeedItemTransformer from '#transformers/feed/feed_item_transformer'
 import type FeedFeedTransformer from '#transformers/feed/feed_transformer'
 import type MemoryMemoryImportTransformer from '#transformers/memory/memory_import_transformer'
@@ -112,6 +114,16 @@ export namespace Data {
     export type ChatSummary = InferData<ChatsChatSummaryTransformer>
     export namespace ChatSummary {
       export type Variants = InferVariants<ChatsChatSummaryTransformer>
+    }
+  }
+  export namespace Connections {
+    export type AdminConnectorSettings = InferData<ConnectionsAdminConnectorSettingsTransformer>
+    export namespace AdminConnectorSettings {
+      export type Variants = InferVariants<ConnectionsAdminConnectorSettingsTransformer>
+    }
+    export type Connection = InferData<ConnectionsConnectionTransformer>
+    export namespace Connection {
+      export type Variants = InferVariants<ConnectionsConnectionTransformer>
     }
   }
   export namespace Feed {

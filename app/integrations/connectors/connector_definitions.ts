@@ -1,0 +1,92 @@
+import type { ConnectorDefinition } from '#contracts/connector'
+
+/**
+ * The statically registered connector definitions (K062, CN-01):
+ * the five first-launch services (INT-42 order: Google services,
+ * then Facebook, then Notion). K063+ connectors fill in their
+ * `tools` lists; the framework (OAuth scopes, permission levels,
+ * token host) is complete here. Scope strings are the short forms
+ * each Ally driver expands (the Google driver prefixes them).
+ */
+export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
+  {
+    id: 'gmail',
+    category: 'email',
+    displayNameKey: 'connections.connectors.gmail.name',
+    allyDriver: 'google',
+    readScopes: ['userinfo.email', 'gmail.readonly'],
+    writeScopes: ['gmail.send', 'gmail.modify'],
+    readPermissions: ['read'],
+    writePermissions: ['draft', 'send', 'delete'],
+    allowedHost: 'www.googleapis.com',
+    supportsRefresh: true,
+    authorizeParams: { access_type: 'offline', prompt: 'consent' },
+    envClientIdKeys: ['GOOGLE_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_ID'],
+    envClientSecretKeys: ['GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_CLIENT_SECRET'],
+    tools: [],
+  },
+  {
+    id: 'google_calendar',
+    category: 'calendar',
+    displayNameKey: 'connections.connectors.google_calendar.name',
+    allyDriver: 'google',
+    readScopes: ['userinfo.email', 'calendar.readonly'],
+    writeScopes: ['calendar'],
+    readPermissions: ['read'],
+    writePermissions: ['write', 'delete'],
+    allowedHost: 'www.googleapis.com',
+    supportsRefresh: true,
+    authorizeParams: { access_type: 'offline', prompt: 'consent' },
+    envClientIdKeys: ['GOOGLE_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_ID'],
+    envClientSecretKeys: ['GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_CLIENT_SECRET'],
+    tools: [],
+  },
+  {
+    id: 'google_drive',
+    category: 'files',
+    displayNameKey: 'connections.connectors.google_drive.name',
+    allyDriver: 'google',
+    readScopes: ['userinfo.email', 'drive.metadata.readonly'],
+    writeScopes: ['drive.file'],
+    readPermissions: ['read'],
+    writePermissions: ['write', 'share', 'delete'],
+    allowedHost: 'www.googleapis.com',
+    supportsRefresh: true,
+    authorizeParams: { access_type: 'offline', prompt: 'consent' },
+    envClientIdKeys: ['GOOGLE_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_ID'],
+    envClientSecretKeys: ['GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_CLIENT_SECRET'],
+    tools: [],
+  },
+  {
+    id: 'facebook',
+    category: 'social',
+    displayNameKey: 'connections.connectors.facebook.name',
+    allyDriver: 'facebook',
+    readScopes: ['email', 'public_profile', 'pages_show_list', 'pages_read_engagement'],
+    writeScopes: ['pages_manage_posts', 'pages_manage_engagement'],
+    readPermissions: ['read'],
+    writePermissions: ['write', 'delete'],
+    allowedHost: 'graph.facebook.com',
+    supportsRefresh: false,
+    envClientIdKeys: ['FACEBOOK_CLIENT_ID'],
+    envClientSecretKeys: ['FACEBOOK_CLIENT_SECRET'],
+    tools: [],
+  },
+  {
+    id: 'notion',
+    category: 'work',
+    displayNameKey: 'connections.connectors.notion.name',
+    allyDriver: 'notion',
+    // Notion authorization is capability-based (the user picks pages
+    // on the provider page); there are no incremental OAuth scopes.
+    readScopes: [],
+    writeScopes: [],
+    readPermissions: ['read'],
+    writePermissions: ['write', 'delete'],
+    allowedHost: 'api.notion.com',
+    supportsRefresh: false,
+    envClientIdKeys: ['NOTION_CLIENT_ID'],
+    envClientSecretKeys: ['NOTION_CLIENT_SECRET'],
+    tools: [],
+  },
+]

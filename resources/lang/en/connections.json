@@ -1,0 +1,71 @@
+{
+  "title": "Connections",
+  "subtitle": "Link your external accounts. Each link starts read-only; you can raise it when you are ready.",
+  "availableTab": "Available",
+  "connectedTab": "Connected",
+  "connect": "Connect",
+  "notConfigured": "Not set up on this server yet",
+  "disabled": "Turned off by the admin",
+  "emptyConnected": "Nothing connected yet. Pick a service from the Available tab.",
+  "category": {
+    "email": "Email",
+    "calendar": "Calendar",
+    "files": "Files",
+    "work": "Work",
+    "shopping": "Shopping",
+    "social": "Social"
+  },
+  "status": {
+    "active": "Active",
+    "stopped": "Stopped — needs reconnect",
+    "revoked": "Disconnected"
+  },
+  "accessLevel": {
+    "read": "Read-only",
+    "write": "Execute"
+  },
+  "lastUsed": "Last used",
+  "neverUsed": "Never used yet",
+  "dependentTasks": "Tasks depending on it",
+  "dependentMonitors": "Monitors",
+  "details": "Details",
+  "permissionsTitle": "Permissions",
+  "toolsTitle": "Tools in this connection",
+  "toolsEmpty": "Tools arrive with this service's connector.",
+  "reconnect": "Reconnect",
+  "disconnect": "Disconnect",
+  "disconnectTitle": "Disconnect this account?",
+  "disconnectDescription": "The assistant will stop using it right away. These tasks will pause: {tasks}. Monitors watching it will stop too.",
+  "disconnectNoTasks": "No tasks depend on it right now, but monitors watching it will stop.",
+  "eraseMemories": "Also erase what the assistant learned from this connection",
+  "eraseMemoriesHint": "Off by default — what was learned stays in memory. You can erase it later from the Memory page.",
+  "cancel": "Cancel",
+  "connectedToast": "Connected. It starts read-only.",
+  "upgradedToast": "Access raised. The new permissions are live.",
+  "reconnectedToast": "Reconnected — dependent work resumes.",
+  "disconnected": "Disconnected.{tasks}",
+  "accessLevelSaved": "Access level saved.",
+  "permissionSaved": "Permission saved.",
+  "taskPaused": "The task “{title}” paused because its connection ({connector}) is unavailable. It will resume when the connection is back.",
+  "stoppedNotice": "A connection stopped: {connector} ({label}). Reconnect it from the Connections page to resume the work depending on it.",
+  "errors": {
+    "unknownConnector": "That service is not available.",
+    "disabled": "That service is turned off on this server.",
+    "notConfigured": "That service is not set up on this server yet.",
+    "alreadyConnected": "That account is already connected.",
+    "limitReached": "You reached the number of connected accounts for this server.",
+    "invalidAccessLevel": "Raising the access level goes through the provider page.",
+    "invalidPermission": "That permission is not available for this connection.",
+    "oauthState": "The authorization link is invalid or expired. Please try again.",
+    "oauthFailed": "The provider did not complete the authorization.",
+    "revoked": "That connection was disconnected.",
+    "notFound": "Connection not found."
+  },
+  "connectors": {
+    "gmail": { "name": "Gmail" },
+    "google_calendar": { "name": "Google Calendar" },
+    "google_drive": { "name": "Google Drive" },
+    "facebook": { "name": "Facebook" },
+    "notion": { "name": "Notion" }
+  }
+}

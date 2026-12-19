@@ -10,7 +10,8 @@
     "aiProviders": "AI providers",
     "channels": "Channels",
     "storageBackends": "Storage backends",
-    "goalCategories": "Goal categories"
+    "goalCategories": "Goal categories",
+    "connectors": "Connectors"
   },
   "breadcrumb": {
     "admin": "Admin",
@@ -507,5 +508,34 @@
     "edit": "Edit",
     "save": "Save",
     "cancel": "Cancel"
+  },
+  "connectors": {
+    "title": "Connectors",
+    "subtitle": "OAuth apps for external services. A connector with no app configured simply cannot be linked. Server environment values override these when set.",
+    "credentials": {
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "keepHint": "Leave blank to keep the current value.",
+      "save": "Save credentials",
+      "clear": "Clear saved credentials"
+    },
+    "enabled": {
+      "label": "Enabled",
+      "hint": "Disabled connectors hide their tile and refuse new links."
+    },
+    "status": {
+      "notSet": "Not set",
+      "sourceDashboard": "saved in the dashboard",
+      "sourceEnv": "from the server environment"
+    },
+    "limits": {
+      "title": "Connection limit",
+      "maxActive": "Max active connections per user",
+      "maxActiveHint": "Leave blank or 0 for unlimited. Each linked account counts as one.",
+      "save": "Save limit"
+    },
+    "errors": {
+      "unknownConnector": "Unknown connector."
+    }
   }
 }

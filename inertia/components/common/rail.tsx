@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react'
 import {
   Bell,
   Brain,
+  Cable,
   LayoutDashboard,
   Lightbulb,
   ListChecks,
@@ -138,6 +139,15 @@ export default function Rail() {
           className={linkClassName(isActive(url, '/vault'))}
         >
           <Vault aria-hidden="true" />
+        </Link>
+        <Link
+          route="connections.index"
+          aria-label={t('common.nav.connections')}
+          title={t('common.nav.connections')}
+          aria-current={isActive(url, '/connections') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/connections'))}
+        >
+          <Cable aria-hidden="true" />
         </Link>
         {manageInstance ? (
           <Link

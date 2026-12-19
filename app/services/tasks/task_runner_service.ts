@@ -31,6 +31,8 @@ import type { Actor } from '#services/actor'
 import TaskNotFoundException from '#exceptions/tasks/task_not_found_exception'
 import InvalidTaskTransitionException from '#exceptions/tasks/invalid_task_transition_exception'
 import StorageLocationUnavailableException from '#exceptions/vault/storage_location_unavailable_exception'
+import ConnectorToolGate from '#services/connections/connector_tool_gate'
+import ConnectorGateException from '#exceptions/connections/connector_gate_exception'
 import {
   SECRET_KEY_PATTERN,
   scrubCredentialText as redactCredentialText,
@@ -172,7 +174,8 @@ export default class TaskRunnerService {
     private usage: UsageCostService,
     private goals: GoalRepository,
     private runLimits: RunLimitSettingsService,
-    private outbox: OutboxService
+    private outbox: OutboxService,
+    private connectorGate: ConnectorToolGate
   ) {}
 
   /** Test seam (precedent): fake wall clock, returns a restore fn. */
@@ -913,6 +916,38 @@ export default class TaskRunnerService {
       return 'failed'
     }
 
+    // K062 connector gate (CN-04/INT-13): a tool declaring the
+    // permission it needs is gated BEFORE the claim when the step
+    // names its connection — a typed refusal parks the step pending
+    // and pauses the task at `paused_reason='connection'` with the
+    // upgrade payload on the step, never a fallback service.
+    if (tool.connectionPermission) {
+      const rawInput = isPlainRecord(step.input) ? step.input : {}
+      const connectionId =
+        step.connectionId ??
+        (typeof rawInput.connectionId === 'string' ? rawInput.connectionId : null)
+      if (connectionId) {
+        try {
+          await this.connectorGate.assertUsable({
+            userId,
+            connectionId,
+            permission: tool.connectionPermission,
+          })
+        } catch (error) {
+          if (error instanceof ConnectorGateException) {
+            await this.conversations.updateStep(userId, step.id, {
+              status: 'pending',
+              executingAt: null,
+              error: error.gateCode,
+              output: error.toPayload(),
+            })
+            return 'resource_connection'
+          }
+          throw error
+        }
+      }
+    }
+
     // Claim: pending→executing (+ approval status lock for sensitive
     // steps, K040-R4) before any external call — exactly once.
     let claimStatus = 'approved'
@@ -978,6 +1013,19 @@ export default class TaskRunnerService {
       })
       return 'succeeded'
     } catch (error) {
+      if (error instanceof ConnectorGateException) {
+        // The tool gated itself before any external call (CN-04):
+        // park pending with the typed payload and pause as a
+        // connection pause — even for approved sensitive steps,
+        // because nothing was executed yet.
+        await this.conversations.updateStep(userId, step.id, {
+          status: 'pending',
+          executingAt: null,
+          error: error.gateCode,
+          output: error.toPayload(),
+        })
+        return 'resource_connection'
+      }
       if (error instanceof StorageLocationUnavailableException) {
         await this.conversations.updateStep(userId, step.id, {
           status: 'pending',
