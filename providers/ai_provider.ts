@@ -5,6 +5,7 @@ import AiModelRepository from '#repositories/ai/ai_model_repository'
 import AiProviderRepository from '#repositories/ai/ai_provider_repository'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import AiAlertService from '#services/ai/ai_alert_service'
+import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
 
 /**
@@ -26,6 +27,14 @@ export default class AiServiceProvider {
         async (alert) => {
           const alerts = await this.app.container.make(AiAlertService)
           await alerts.alertExhaustion(alert)
+        },
+        // K041 BYOK wiring (AI-05): the gateway asks the secrets store
+        // for the caller's BYOK key per candidate provider, lazily, so
+        // the gateway singleton never captures the secrets service and
+        // the integrations layer never imports it (ARC-21/31).
+        async ({ userId, providerId, providerHost }) => {
+          const secrets = await this.app.container.make(UserSecretService)
+          return secrets.resolveByokForProvider(userId, providerId, providerHost)
         }
       )
     })

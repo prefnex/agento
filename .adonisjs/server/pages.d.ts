@@ -31,7 +31,9 @@ declare module '@adonisjs/inertia/types' {
     'home': ExtractProps<(typeof import('../../inertia/pages/home.tsx'))['default']>
     'settings/account': ExtractProps<(typeof import('../../inertia/pages/settings/account.tsx'))['default']>
     'settings/appearance': ExtractProps<(typeof import('../../inertia/pages/settings/appearance.tsx'))['default']>
+    'settings/approvals': ExtractProps<(typeof import('../../inertia/pages/settings/approvals.tsx'))['default']>
     'settings/assistant': ExtractProps<(typeof import('../../inertia/pages/settings/assistant.tsx'))['default']>
+    'settings/secrets': ExtractProps<(typeof import('../../inertia/pages/settings/secrets.tsx'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.tsx'))['default']>
   }
 }

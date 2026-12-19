@@ -91,6 +91,32 @@ export interface AiByokOverride {
   apiKey: string
 }
 
+/**
+ * The REST API host each supported SDK provider serves from, keyed by
+ * `ai_providers.sdk_provider`. Single source for both the SDK caller's
+ * model-listing URLs and the BYOK host check (SCR-04): a user's BYOK
+ * secret resolves only when its `allowed_host` equals its provider's
+ * host here. Providers without an entry have no REST listing path and
+ * no host-bound BYOK resolution.
+ */
+export const AI_PROVIDER_API_HOSTS: Record<string, string> = {
+  openai: 'api.openai.com',
+  anthropic: 'api.anthropic.com',
+}
+
+/**
+ * Resolves a stored BYOK secret for one candidate provider (K041):
+ * injected into the gateway so the integrations layer never imports
+ * the secrets service. Returns the plaintext key in memory for this
+ * call only, or null when no usable secret exists (wrong host,
+ * expired, or none stored) so the instance provider key applies.
+ */
+export type AiByokResolver = (args: {
+  userId: string
+  providerId: string
+  providerHost: string
+}) => Promise<string | null>
+
 export interface AiGenerateTextInput {
   userId: string
   /** Catalog capability to resolve; defaults to `chat`. */

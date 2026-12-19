@@ -148,6 +148,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
           assistant: await settings.assistantData(sharedUser, locale, assistantProfile),
           appearance: await settings.appearanceData(sharedUser),
           approvals: await settings.approvalsData(sharedUser),
+          secrets: await settings.secretsData(sharedUser),
         }
         messages = {
           ...messages,

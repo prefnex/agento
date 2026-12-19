@@ -31,6 +31,11 @@ import ApprovalService from '#services/approvals/approval_service'
 import StandingApprovalsTransformer, {
   type StandingApprovalsData,
 } from '#transformers/approvals/standing_approvals_transformer'
+import ModelCatalogService from '#services/ai/model_catalog_service'
+import UserSecretService from '#services/secrets/user_secret_service'
+import UserSecretsTransformer, {
+  type UserSecretsData,
+} from '#transformers/secrets/user_secrets_transformer'
 
 /**
  * The slice of the authenticated user the settings panels read. Typed
@@ -58,6 +63,7 @@ export type SettingsData = {
   assistant: AssistantProfileData
   appearance: UserAppearanceData
   approvals: StandingApprovalsData
+  secrets: UserSecretsData
 }
 
 /**
@@ -101,7 +107,9 @@ export default class SettingsDataService {
     private personalization: PersonalizationService,
     private themeService: ThemeService,
     private channelLinks: ChannelLinkService,
-    private approvals: ApprovalService
+    private approvals: ApprovalService,
+    private secrets: UserSecretService,
+    private modelCatalog: ModelCatalogService
   ) {}
 
   async accountData(
@@ -243,5 +251,21 @@ export default class SettingsDataService {
   async approvalsData(user: SettingsDataUser) {
     const standingApprovals = await this.approvals.listStandingApprovals(user.id)
     return new StandingApprovalsTransformer({ standingApprovals }).toObject()
+  }
+
+  /**
+   * K041: the owner's secret metadata (never values — SCR-05) plus the
+   * AI provider options for the BYOK binding select, for the sixth
+   * shell section.
+   */
+  async secretsData(user: SettingsDataUser) {
+    const [secrets, providers] = await Promise.all([
+      this.secrets.listMetadata({ userId: user.id, via: 'dashboard' }),
+      this.modelCatalog.listProviders(),
+    ])
+    return new UserSecretsTransformer({
+      secrets,
+      aiProviders: providers.map((provider) => ({ id: provider.id, name: provider.name })),
+    }).toObject()
   }
 }

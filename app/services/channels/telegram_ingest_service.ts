@@ -1,11 +1,17 @@
 import { timingSafeEqual } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
+import logger from '@adonisjs/core/services/logger'
+import i18nManager from '@adonisjs/i18n/services/main'
 import env from '#start/env'
 import { ChannelAdapter, type UnifiedInboundMessage } from '#contracts/channel_adapter'
+import type ChannelIdentity from '#models/channel_identity'
 import ChannelIdentityRepository from '#repositories/channels/channel_identity_repository'
 import ChannelLinkService from '#services/channels/channel_link_service'
 import ChannelMessageService from '#services/conversations/channel_message_service'
+import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
+import SecretTextDetector from '#services/secrets/secret_text_detector'
+import UserRecipientService from '#services/account/user_recipient_service'
 import InvalidWebhookSecretException from '#exceptions/channels/invalid_webhook_secret_exception'
 import WebhookNotConfiguredException from '#exceptions/channels/webhook_not_configured_exception'
 
@@ -62,7 +68,10 @@ export default class TelegramIngestService {
   constructor(
     private identities: ChannelIdentityRepository,
     private channelMessages: ChannelMessageService,
-    private linkService: ChannelLinkService
+    private linkService: ChannelLinkService,
+    private detector: SecretTextDetector,
+    private outbound: OutboundDeliveryService,
+    private recipients: UserRecipientService
   ) {}
 
   /**
@@ -113,7 +122,10 @@ export default class TelegramIngestService {
         await this.channelMessages.recordChannelMessage({
           userId: result.userId,
           channelIdentityId: result.identityId,
-          message: redactStartCode(message),
+          // K041-R7: screen the remaining text after the link-code
+          // redaction (storage only — /start paths never join the
+          // guidance-reply flow).
+          message: this.screenAfterStartRedaction(message),
         })
         return
       }
@@ -140,11 +152,99 @@ export default class TelegramIngestService {
       return
     }
 
-    await this.channelMessages.recordChannelMessage({
+    // K041 (SCR-06): screen user text/caption for credential-shaped
+    // values BEFORE recording — the stored row and the outbox job
+    // snapshot both derive from this object, so a redacted copy means
+    // the value never persists anywhere. `/start` handling above is
+    // unchanged (the link-code redaction owns that path).
+    const { screened, detected } = this.screenForSecrets(message)
+    const outcome = await this.channelMessages.recordChannelMessage({
       userId: identity.userId,
       channelIdentityId: identity.id,
-      message,
+      message: screened,
     })
+    if (detected && outcome === 'recorded') {
+      await this.queueSecretGuidance(identity)
+    }
+  }
+
+  /**
+   * `/start` storage screening (K041-R7): link-code redaction first
+   * (K035-R2 owns that token), then the secret detector over whatever
+   * text remains. Storage-only — no guidance reply is queued on
+   * `/start` paths; the already-linked/invalid replies stay as they
+   * were.
+   */
+  private screenAfterStartRedaction(message: UnifiedInboundMessage): UnifiedInboundMessage {
+    return this.screenForSecrets(redactStartCode(message)).screened
+  }
+
+  /**
+   * Runs the chat secret detector over the user-supplied text fields
+   * (text body, file caption). Returns the original message untouched
+   * when nothing credential-shaped was found.
+   */
+  private screenForSecrets(message: UnifiedInboundMessage): {
+    screened: UnifiedInboundMessage
+    detected: boolean
+  } {
+    if (message.kind === 'text' && message.text) {
+      const { redactedText, detected } = this.detector.redact(message.text)
+      return {
+        screened: detected ? { ...message, text: redactedText } : message,
+        detected,
+      }
+    }
+    if (message.kind === 'file' && message.caption) {
+      const { redactedText, detected } = this.detector.redact(message.caption)
+      return {
+        screened: detected ? { ...message, caption: redactedText } : message,
+        detected,
+      }
+    }
+    return { screened: message, detected: false }
+  }
+
+  /**
+   * Queues the localized "delete that message and use the secure
+   * settings page" guidance (SCR-06) as a transactional
+   * `security_notice` send. A failed enqueue is logged keyed-only and
+   * swallowed: the message is already recorded redacted, and failing
+   * the webhook would only make Telegram redeliver into the dedupe
+   * wall. The detected text itself is never logged.
+   */
+  private async queueSecretGuidance(identity: ChannelIdentity): Promise<void> {
+    logger
+      .use('app')
+      .warn(
+        { userId: identity.userId, channel: identity.channel },
+        'Secret-shaped chat message detected and redacted before recording'
+      )
+    try {
+      const recipient = await this.recipients.findRecipientById(identity.userId)
+      const text = i18nManager
+        .locale(recipient?.locale ?? 'en')
+        .t('common.secrets.chatSecretGuidance')
+      await this.outbound.send(
+        {
+          id: identity.id,
+          userId: identity.userId,
+          channel: identity.channel,
+          externalId: identity.externalId,
+          notificationsEnabled: identity.notificationsEnabled,
+          approvalsEnabled: identity.approvalsEnabled,
+        },
+        text,
+        { kind: 'security_notice' }
+      )
+    } catch {
+      logger
+        .use('app')
+        .warn(
+          { userId: identity.userId, channel: identity.channel },
+          'Secret guidance reply could not be queued'
+        )
+    }
   }
 
   /**
@@ -160,7 +260,10 @@ export default class TelegramIngestService {
     const outcome = await this.channelMessages.recordChannelMessage({
       userId,
       channelIdentityId,
-      message: redactStartCode(message),
+      // K041-R7: same storage-only screening as the linked-now path —
+      // the code redaction runs first, then the detector screens what
+      // remains of the text before it is recorded.
+      message: this.screenAfterStartRedaction(message),
     })
 
     if (outcome === 'recorded') {

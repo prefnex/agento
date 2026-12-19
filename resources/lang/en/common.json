@@ -128,5 +128,8 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System"
+  },
+  "secrets": {
+    "chatSecretGuidance": "That looks like a secret or API key, so it was not saved. Delete that message if you can, and add the secret from Settings → Secrets instead."
   }
 }

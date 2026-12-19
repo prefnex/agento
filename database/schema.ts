@@ -559,6 +559,29 @@ export class UserDeviceSchema extends BaseModel {
   declare userId: string
 }
 
+export class UserKeySchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'keyProvider', 'masterKeyRef', 'nonce', 'status', 'userId', 'version', 'wrappedKey'] as const
+  $columns = UserKeySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare keyProvider: string
+  @column()
+  declare masterKeyRef: string | null
+  @column()
+  declare nonce: Buffer
+  @column()
+  declare status: string
+  @column()
+  declare userId: string
+  @column()
+  declare version: number
+  @column()
+  declare wrappedKey: Buffer
+}
+
 export class UserPreferenceSchema extends BaseModel {
   static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
   $columns = UserPreferenceSchema.$columns
@@ -596,6 +619,39 @@ export class UserPreferenceSchema extends BaseModel {
   declare voiceReplies: boolean
   @column()
   declare webAccess: string
+}
+
+export class UserSecretSchema extends BaseModel {
+  static $columns = ['aiProviderId', 'allowedHost', 'ciphertext', 'connectionId', 'createdAt', 'expiresAt', 'id', 'kind', 'label', 'nonce', 'rotatedAt', 'updatedAt', 'userId', 'userKeyId'] as const
+  $columns = UserSecretSchema.$columns
+  @column()
+  declare aiProviderId: string | null
+  @column()
+  declare allowedHost: string
+  @column()
+  declare ciphertext: Buffer
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare label: string
+  @column()
+  declare nonce: Buffer
+  @column.dateTime()
+  declare rotatedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+  @column()
+  declare userKeyId: string
 }
 
 export class UserTotpSchema extends BaseModel {

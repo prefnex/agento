@@ -13,8 +13,11 @@ import type AdminAiProvidersTransformer from '#transformers/admin/ai_providers_t
 import type AdminAssistantPresetsTransformer from '#transformers/admin/assistant_presets_transformer'
 import type AppearanceAdminAppearanceTransformer from '#transformers/appearance/admin_appearance_transformer'
 import type AppearanceUserAppearanceTransformer from '#transformers/appearance/user_appearance_transformer'
+import type ApprovalsApprovalTransformer from '#transformers/approvals/approval_transformer'
+import type ApprovalsStandingApprovalsTransformer from '#transformers/approvals/standing_approvals_transformer'
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
+import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secrets_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
@@ -56,6 +59,16 @@ export namespace Data {
       export type Variants = InferVariants<AppearanceUserAppearanceTransformer>
     }
   }
+  export namespace Approvals {
+    export type Approval = InferData<ApprovalsApprovalTransformer>
+    export namespace Approval {
+      export type Variants = InferVariants<ApprovalsApprovalTransformer>
+    }
+    export type StandingApprovals = InferData<ApprovalsStandingApprovalsTransformer>
+    export namespace StandingApprovals {
+      export type Variants = InferVariants<ApprovalsStandingApprovalsTransformer>
+    }
+  }
   export namespace Personalization {
     export type AssistantProfile = InferData<PersonalizationAssistantProfileTransformer>
     export namespace AssistantProfile {
@@ -64,6 +77,12 @@ export namespace Data {
     export type AssistantSummary = InferData<PersonalizationAssistantSummaryTransformer>
     export namespace AssistantSummary {
       export type Variants = InferVariants<PersonalizationAssistantSummaryTransformer>
+    }
+  }
+  export namespace Secrets {
+    export type UserSecrets = InferData<SecretsUserSecretsTransformer>
+    export namespace UserSecrets {
+      export type Variants = InferVariants<SecretsUserSecretsTransformer>
     }
   }
   export namespace Settings {

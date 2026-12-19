@@ -292,6 +292,22 @@ router
       .as('settings.approvals.destroy')
       .use(middleware.requireTerms())
     router
+      .get('/settings/secrets', [controllers.settings.SecretsSettings, 'show'])
+      .as('settings.secrets.show')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/secrets', [controllers.settings.SecretsSettings, 'store'])
+      .as('settings.secrets.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/secrets/:id', [controllers.settings.SecretsSettings, 'rotate'])
+      .as('settings.secrets.rotate')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/secrets/:id', [controllers.settings.SecretsSettings, 'destroy'])
+      .as('settings.secrets.destroy')
+      .use(middleware.requireTerms())
+    router
       .get('/approvals/:id', [controllers.approvals.Approvals, 'show'])
       .as('approvals.show')
       .use(middleware.requireTerms())

@@ -32,6 +32,7 @@ export const OUTBOUND_KINDS = [
   'typing',
   'edit',
   'delete',
+  'security_notice',
 ] as const
 export type OutboundJobKind = (typeof OUTBOUND_KINDS)[number]
 

@@ -13,7 +13,9 @@ import AiGateway, {
   type AiStreamTextResult,
   type AiTokenUsage,
   type AiToolCall,
+  type AiByokResolver,
 } from '#contracts/ai_gateway'
+import { AI_PROVIDER_API_HOSTS } from '#contracts/ai_gateway'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type AiModelRepository from '#repositories/ai/ai_model_repository'
@@ -138,7 +140,8 @@ export default class AiSdkGateway extends AiGateway {
     private modelRepository: AiModelRepository,
     private usageRepository: UsageRecordRepository,
     private callerFactory: AiSdkCallerFactory = createAiSdkCaller,
-    private onExhausted: AiExhaustionAlertHandler | null = null
+    private onExhausted: AiExhaustionAlertHandler | null = null,
+    private byokResolver: AiByokResolver | null = null
   ) {
     super()
   }
@@ -370,6 +373,9 @@ export default class AiSdkGateway extends AiGateway {
     )
 
     const usable: UsableCandidate[] = []
+    // K041: BYOK resolution is cached per call/provider — a secret is
+    // decrypted at most once per gateway call and never beyond it.
+    const byokCache = new Map<string, Promise<string | null>>()
     for (const candidate of candidates) {
       // R7b: embedding resolution skips providers with no embeddings in
       // the real caller (e.g. Anthropic) instead of failing at call time.
@@ -379,7 +385,7 @@ export default class AiSdkGateway extends AiGateway {
       ) {
         continue
       }
-      const apiKey = this.#apiKeyFor(candidate.provider, ctx.byok)
+      const apiKey = await this.#apiKeyFor(candidate.provider, ctx, byokCache)
       if (apiKey) {
         usable.push({ ...candidate, apiKey: apiKey.key, viaByok: apiKey.viaByok })
       }
@@ -394,14 +400,21 @@ export default class AiSdkGateway extends AiGateway {
     return usable.filter((candidate) => candidate.model.priceTier === primaryTier)
   }
 
-  #apiKeyFor(
+  async #apiKeyFor(
     provider: AiProvider,
-    byok: AiByokOverride | undefined
-  ): { key: string; viaByok: boolean } | null {
+    ctx: AttemptContext,
+    byokCache: Map<string, Promise<string | null>>
+  ): Promise<{ key: string; viaByok: boolean } | null> {
     // R2: the BYOK override is bound to one provider — it applies only to
     // that provider's candidates; everyone else uses their stored key.
-    if (byok && byok.providerId === provider.id) {
-      return { key: byok.apiKey, viaByok: true }
+    // An explicit override (K037 contract) always wins over stored
+    // BYOK secrets (K041).
+    if (ctx.byok && ctx.byok.providerId === provider.id) {
+      return { key: ctx.byok.apiKey, viaByok: true }
+    }
+    const resolved = await this.#resolveStoredByok(provider, ctx, byokCache)
+    if (resolved) {
+      return { key: resolved, viaByok: true }
     }
     if (!provider.apiKeyEncrypted) {
       return null
@@ -412,6 +425,46 @@ export default class AiSdkGateway extends AiGateway {
       logger.use('app').warn({ providerId: provider.id }, 'AI provider key could not be decrypted')
       return null
     }
+  }
+
+  /**
+   * K041: the user's stored BYOK secret for this provider, resolved
+   * through the injected resolver only when the provider has a known
+   * API host to bind against (SCR-04). Resolver failures read as "no
+   * usable secret" (instance key applies) and are logged keyed by
+   * provider id only — never the key or the error payload.
+   */
+  async #resolveStoredByok(
+    provider: AiProvider,
+    ctx: AttemptContext,
+    byokCache: Map<string, Promise<string | null>>
+  ): Promise<string | null> {
+    if (!this.byokResolver) {
+      return null
+    }
+    const providerHost = AI_PROVIDER_API_HOSTS[provider.sdkProvider]
+    if (!providerHost) {
+      return null
+    }
+    let pending = byokCache.get(provider.id)
+    if (!pending) {
+      const resolver = this.byokResolver
+      pending = resolver({
+        userId: ctx.userId,
+        providerId: provider.id,
+        providerHost,
+      }).catch((error: unknown) => {
+        logger
+          .use('app')
+          .warn(
+            { providerId: provider.id, errName: errorName(error) },
+            'AI BYOK secret resolution failed'
+          )
+        return null
+      })
+      byokCache.set(provider.id, pending)
+    }
+    return pending
   }
 
   #callerFor(candidate: UsableCandidate): AiSdkCaller | null {

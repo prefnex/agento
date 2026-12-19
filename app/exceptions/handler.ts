@@ -83,6 +83,10 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'CONVERSATION_NOT_FOUND',
     'INVALID_MESSAGE',
     'INVALID_CONVERSATION_REQUEST',
+    'SECRET_NOT_FOUND',
+    'SECRET_REFUSED',
+    'INVALID_SECRET',
+    'SECRET_DECRYPT_FAILED',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]

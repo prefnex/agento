@@ -49,7 +49,10 @@ export interface OutboundIdentity {
   approvalsEnabled: boolean
 }
 
-export type OutboundSendKind = Extract<OutboundJobKind, 'link_result' | 'reply' | 'notification'>
+export type OutboundSendKind = Extract<
+  OutboundJobKind,
+  'link_result' | 'reply' | 'notification' | 'security_notice'
+>
 
 export interface SendOptions {
   kind?: OutboundSendKind
@@ -299,7 +302,8 @@ export default class OutboundDeliveryService {
    * Queues a text send for an identity. `notification` sends are
    * dropped (with a keyed log line, nothing user-facing) when the
    * identity disabled notifications on this channel (OVR-14);
-   * transactional kinds (`link_result`, `reply`) bypass that pref.
+   * transactional kinds (`link_result`, `reply`, `security_notice`)
+   * bypass that pref.
    * Invalid buttons throw {@link InvalidOutboundButtonsError} before
    * anything is queued. Text over the 4096 limit splits into sequential
    * chunks — one job each, each with its own reserved pacing slot, in

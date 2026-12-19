@@ -11,11 +11,12 @@ import {
 } from 'ai'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
-import type {
-  AiGatewayMessage,
-  AiTokenUsage,
-  AiToolCall,
-  AiToolDefinition,
+import {
+  AI_PROVIDER_API_HOSTS,
+  type AiGatewayMessage,
+  type AiTokenUsage,
+  type AiToolCall,
+  type AiToolDefinition,
 } from '#contracts/ai_gateway'
 
 /**
@@ -240,7 +241,7 @@ async function listModelIdsViaRest(
   fetchFn: typeof fetch
 ): Promise<string[]> {
   if (sdkProvider === 'openai') {
-    const response = await fetchFn('https://api.openai.com/v1/models', {
+    const response = await fetchFn(`https://${AI_PROVIDER_API_HOSTS.openai}/v1/models`, {
       headers: { authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(AI_MODEL_LISTING_TIMEOUT_MS),
     })
@@ -256,8 +257,8 @@ async function listModelIdsViaRest(
     let afterId: string | undefined
     for (let page = 0; page < AI_MODEL_LISTING_MAX_PAGES; page += 1) {
       const url = afterId
-        ? `https://api.anthropic.com/v1/models?limit=100&after_id=${encodeURIComponent(afterId)}`
-        : 'https://api.anthropic.com/v1/models?limit=100'
+        ? `https://${AI_PROVIDER_API_HOSTS.anthropic}/v1/models?limit=100&after_id=${encodeURIComponent(afterId)}`
+        : `https://${AI_PROVIDER_API_HOSTS.anthropic}/v1/models?limit=100`
       const response = await fetchFn(url, {
         headers: {
           'x-api-key': apiKey,

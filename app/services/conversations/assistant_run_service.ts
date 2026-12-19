@@ -44,6 +44,10 @@ import PasswordSharingRefusedException from '#exceptions/approvals/password_shar
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type { Actor } from '#services/actor'
+import {
+  SECRET_KEY_PATTERN,
+  scrubCredentialText as redactCredentialText,
+} from '#services/secrets/secret_patterns'
 
 export type RunTurnOutcome =
   'completed' | 'parked' | 'failed' | 'noop' | 'lock_busy' | 'stale' | 'waiting_input'
@@ -60,7 +64,6 @@ const PENDING_LIMIT = 200
 const CONTEXT_LIMIT = 100
 /** Non-sensitive tool executions retry once on a thrown error (Q-03). */
 const MAX_TOOL_ATTEMPTS = 2
-const SECRET_KEY_PATTERN = /secret|token|password|passwd|api[_-]?key|authorization|credential/i
 
 type LimitReason = 'steps' | 'tokens' | 'time'
 
@@ -117,25 +120,6 @@ class SnapshotQueue implements AsyncIterable<string> {
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/**
- * Credential-shaped VALUES inside free text (K039-R5), whatever key
- * they sit under: bearer tokens, `sk-…` provider keys, and
- * `key=value`/`key: value` assignments of credential-shaped names.
- * Order matters: bearer first, so `Authorization: Bearer <token>`
- * cannot leak the token past the assignment pattern.
- */
-const BEARER_VALUE_PATTERN = /Bearer\s+[A-Za-z0-9._~+/=-]+/gi
-const SK_VALUE_PATTERN = /\bsk-[A-Za-z0-9_-]{4,}\b/g
-const KV_VALUE_PATTERN =
-  /\b(api[_-]?key|secret|token|password|passwd|authorization|credentials?)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)/gi
-
-function redactCredentialText(text: string): string {
-  return text
-    .replace(BEARER_VALUE_PATTERN, 'Bearer [redacted]')
-    .replace(SK_VALUE_PATTERN, '[redacted]')
-    .replace(KV_VALUE_PATTERN, '$1$2[redacted]')
 }
 
 /**

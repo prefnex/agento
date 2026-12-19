@@ -17,6 +17,7 @@ import type { Actor } from '#services/actor'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
+import SecretTextDetector from '#services/secrets/secret_text_detector'
 
 export type { ConversationKind, MessageCursor }
 
@@ -132,7 +133,8 @@ export default class ConversationService {
   constructor(
     private conversations: ConversationRepository,
     private messages: MessageRepository,
-    private runRepository: RunRepository
+    private runRepository: RunRepository,
+    private secretDetector: SecretTextDetector
   ) {}
 
   /**
@@ -306,7 +308,18 @@ export default class ConversationService {
           channel: input.channel ?? null,
           externalMessageId: null,
           inputType: input.inputType,
-          content: input.content ?? null,
+          // K041 (SCR-06): user-supplied content is screened for
+          // credential-shaped values before it is stored — a detected
+          // secret persists only as its redaction. (Channel-sourced
+          // messages are screened at ingest instead, on the same
+          // detector; this boundary covers the dashboard/append path.)
+          // The detector is for user secrets: assistant/system content
+          // is stored untouched (those writers never hold user
+          // secrets, SCR-02).
+          content:
+            input.role === 'user' && input.content
+              ? this.secretDetector.redact(input.content).redactedText
+              : (input.content ?? null),
           attachmentSummary: input.attachmentSummary ?? null,
           card,
         },

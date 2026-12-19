@@ -6,7 +6,8 @@
     "security": "Security",
     "assistant": "Assistant",
     "appearance": "Appearance",
-    "approvals": "Approvals"
+    "approvals": "Approvals",
+    "secrets": "Secrets"
   },
   "approvals": {
     "title": "Approvals",
@@ -265,5 +266,41 @@
       "label": "Time zone"
     },
     "save": "Save changes"
+  },
+  "secrets": {
+    "title": "Secrets",
+    "description": "Your API keys and sign-in tokens live here, encrypted. The assistant uses them without ever seeing them, and each one can only be sent to the one service you name.",
+    "empty": "No secrets yet.",
+    "label": "Label",
+    "kind": "Kind",
+    "allowedHost": "Allowed host",
+    "value": "Value",
+    "valueHint": "Entered values are encrypted and never shown again.",
+    "aiProvider": "AI provider",
+    "expiresAt": "Expires (optional, ISO date)",
+    "createdAt": "Created",
+    "rotatedAt": "Last rotated",
+    "create": "Add secret",
+    "rotate": "Replace value",
+    "delete": "Delete",
+    "kinds": {
+      "oauthAccess": "OAuth access token",
+      "oauthRefresh": "OAuth refresh token",
+      "apiKey": "API key",
+      "byok": "BYOK provider key"
+    },
+    "deleteConfirm": {
+      "title": "Delete this secret?",
+      "body": "The assistant will no longer be able to use this credential for its service.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "created": "Secret added.",
+    "rotated": "Secret value replaced.",
+    "deleted": "Secret deleted.",
+    "errors": {
+      "notFound": "Secret not found.",
+      "invalid": "Those secret details are not valid."
+    }
   }
 }

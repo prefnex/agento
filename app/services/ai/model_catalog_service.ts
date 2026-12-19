@@ -61,6 +61,16 @@ export default class ModelCatalogService {
     private activityService: ActivityService
   ) {}
 
+  /** Provider rows only (K041 BYOK binding options; no keys, no models). */
+  async listProviders(): Promise<AiProvider[]> {
+    return this.providerRepository.listAll()
+  }
+
+  /** Whether a catalog provider id exists (K041-Q2 BYOK binding check). */
+  async providerExists(providerId: string): Promise<boolean> {
+    return (await this.providerRepository.findById(providerId)) !== null
+  }
+
   async listCatalog(): Promise<ProviderWithModels[]> {
     const providers = await this.providerRepository.listAll()
     const models = await this.modelRepository.listAll()

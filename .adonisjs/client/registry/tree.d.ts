@@ -102,6 +102,17 @@ export interface ApiDefinition {
       show: typeof routes['settings.appearance.show']
       update: typeof routes['settings.appearance.update']
     }
+    approvals: {
+      show: typeof routes['settings.approvals.show']
+      store: typeof routes['settings.approvals.store']
+      destroy: typeof routes['settings.approvals.destroy']
+    }
+    secrets: {
+      show: typeof routes['settings.secrets.show']
+      store: typeof routes['settings.secrets.store']
+      rotate: typeof routes['settings.secrets.rotate']
+      destroy: typeof routes['settings.secrets.destroy']
+    }
   }
   account: {
     closed: {
@@ -152,5 +163,10 @@ export interface ApiDefinition {
       fetchModels: typeof routes['admin.aiProviders.fetchModels']
       updateModel: typeof routes['admin.aiProviders.updateModel']
     }
+  }
+  approvals: {
+    show: typeof routes['approvals.show']
+    decide: typeof routes['approvals.decide']
+    withdraw: typeof routes['approvals.withdraw']
   }
 }

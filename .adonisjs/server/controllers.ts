@@ -21,6 +21,9 @@ export const controllers = {
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
   },
+  approvals: {
+    Approvals: () => import('#controllers/approvals/approvals_controller'),
+  },
   channels: {
     TelegramWebhook: () => import('#controllers/channels/telegram_webhook_controller'),
   },
@@ -34,8 +37,10 @@ export const controllers = {
   settings: {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),
     AppearanceSettings: () => import('#controllers/settings/appearance_settings_controller'),
+    ApprovalsSettings: () => import('#controllers/settings/approvals_settings_controller'),
     AssistantSettings: () => import('#controllers/settings/assistant_settings_controller'),
     ChannelSettings: () => import('#controllers/settings/channel_settings_controller'),
+    SecretsSettings: () => import('#controllers/settings/secrets_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
   },
 }
