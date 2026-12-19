@@ -35,9 +35,25 @@ import type { Actor } from '#services/actor'
 /** Keyword gateway: matches candidates whose title+snippet mention the description keywords. */
 class FakeGateway extends AiGateway {
   inputs: AiGenerateTextInput[] = []
+  /** When set, returned verbatim instead of keyword matching (K058-R5). */
+  forceReply: string | null = null
 
   async generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult> {
     this.inputs.push(JSON.parse(JSON.stringify(input)) as AiGenerateTextInput)
+    if (this.forceReply !== null) {
+      return {
+        text: this.forceReply,
+        toolCalls: [],
+        inputTokens: 10,
+        outputTokens: 5,
+        cachedTokens: 0,
+        modelId: 'fake-model',
+        providerId: 'fake-provider',
+        providerCostUsd: 0,
+        viaByok: false,
+        fallbackUsed: false,
+      }
+    }
     const userMessage = input.messages.find((m) => m.role === 'user')
     const payload = JSON.parse(String(userMessage?.content ?? '{}')) as {
       description?: string
@@ -362,15 +378,115 @@ test.group('Personal feed (K058)', (group) => {
     }
   })
 
-  test('manual refresh is rate-limited per user (instance cooldown)', async ({ assert }) => {
-    const user = await createUser('feed-ratelimit@test.local')
+  test('K058-R5: well-formed empty matches store nothing (no unfiltered fallback)', async ({
+    assert,
+  }) => {
+    const user = await createUser('feed-empty-matches@test.local')
     const gateway = new FakeGateway()
+    gateway.forceReply = '{"matches":[]}'
     const source = new FakeSource()
+    source.candidates = [candidate({ title: 'AI story', sourceUrl: 'https://example.com/ai' })]
     const { feeds, restore } = await serviceWithClock(gateway, source, T0)
     try {
       await feeds.saveFeed(actorFor(user), {
         prompt: 'AI news',
         sources: [{ url: 'https://example.com/feed.xml' }],
+      })
+      const outcome = await feeds.refresh(user.id, { manual: true })
+      assert.equal(outcome, 'refreshed')
+      assert.lengthOf(await itemsFor(user.id), 0)
+      const after = await feeds.getFeedForUser(user.id)
+      assert.exists(after?.lastRefreshedAt)
+    } finally {
+      restore()
+    }
+  })
+
+  test('K058-R6: concurrent discusses leave exactly one side conversation (no orphan)', async ({
+    assert,
+  }) => {
+    const user = await createUser('feed-concurrent@test.local')
+    const gateway = new FakeGateway()
+    const source = new FakeSource()
+    source.candidates = [candidate({ title: 'AI story', sourceUrl: 'https://example.com/ai' })]
+    const { feeds, restore } = await serviceWithClock(gateway, source, T0)
+    try {
+      await feeds.saveFeed(actorFor(user), {
+        prompt: 'AI news',
+        sources: [{ url: 'https://example.com/feed.xml' }],
+      })
+      await feeds.refresh(user.id, { manual: true })
+      const [item] = await itemsFor(user.id)
+
+      const [first, second] = await Promise.all([
+        feeds.discussItem(actorFor(user), item.id),
+        feeds.discussItem(actorFor(user), item.id),
+      ])
+      assert.equal(first.id, second.id)
+
+      const sideChats = await Conversation.query().where('user_id', user.id).where('kind', 'side')
+      assert.lengthOf(sideChats, 1)
+      assert.equal(sideChats[0].id, first.id)
+      const messages = await Message.query().where('user_id', user.id)
+      assert.lengthOf(messages, 1)
+      const marked = await FeedItem.find(item.id)
+      assert.equal(marked?.discussedConversationId, first.id)
+    } finally {
+      restore()
+    }
+  })
+
+  test('K058-R7: repeated edited saves inside cooldown enqueue one manual job', async ({
+    assert,
+  }) => {
+    const user = await createUser('feed-edit-cooldown@test.local')
+    const gateway = new FakeGateway()
+    const source = new FakeSource()
+    // Real-now base: activity stamps persist wall-clock occurred_at,
+    // so the fake clock must sit on the real one for cooldown math.
+    const base = DateTime.now()
+    const { feeds, setNow, restore } = await serviceWithClock(gateway, source, base)
+    try {
+      await feeds.saveFeed(actorFor(user), {
+        prompt: 'AI news',
+        sources: [{ url: 'https://example.com/feed.xml' }],
+      })
+      assert.exists(
+        await refreshJobState(`feed-edit:${user.id}:${base.toMillis()}`),
+        'first save enqueues a manual refresh'
+      )
+
+      const t1 = base.plus({ minutes: 1 })
+      setNow(t1)
+      await feeds.saveFeed(actorFor(user), { prompt: 'Gold prices' })
+      assert.isUndefined(
+        await refreshJobState(`feed-edit:${user.id}:${t1.toMillis()}`),
+        'second changed save inside cooldown enqueues no manual job'
+      )
+      // The edit itself still persisted.
+      const feed = await feeds.getFeedForUser(user.id)
+      assert.equal(feed?.prompt, 'Gold prices')
+    } finally {
+      restore()
+    }
+  })
+
+  test('manual refresh is rate-limited per user (instance cooldown)', async ({ assert }) => {
+    const user = await createUser('feed-ratelimit@test.local')
+    const gateway = new FakeGateway()
+    const source = new FakeSource()
+    // Real-now base (activity stamps are wall-clock); the feed row
+    // is created directly so no save stamp precedes the button.
+    const base = DateTime.now()
+    const { feeds, restore } = await serviceWithClock(gateway, source, base)
+    try {
+      await new FeedRepository().create({
+        userId: user.id,
+        prompt: 'AI news',
+        sources: [{ url: 'https://example.com/feed.xml' }],
+        refreshEvery: '1 day',
+        nextRefreshAt: null,
+        status: 'active',
       })
       await feeds.requestManualRefresh(actorFor(user))
       await assert.rejects(
@@ -428,7 +544,10 @@ test.group('Personal feed (K058)', (group) => {
     const user = await createUser('feed-edit@test.local')
     const gateway = new FakeGateway()
     const source = new FakeSource()
-    const { feeds, setNow, restore } = await serviceWithClock(gateway, source, T0)
+    // Real-now base (activity stamps are wall-clock); each changed
+    // save spaces past the 15-minute cooldown (K058-R7).
+    const base = DateTime.now()
+    const { feeds, setNow, restore } = await serviceWithClock(gateway, source, base)
     try {
       await assert.rejects(
         () =>
@@ -444,10 +563,10 @@ test.group('Personal feed (K058)', (group) => {
         prompt: 'AI news',
         sources: [{ url: 'https://example.com/feed.xml' }],
       })
-      const firstJob = `feed-edit:${user.id}:${T0.toMillis()}`
+      const firstJob = `feed-edit:${user.id}:${base.toMillis()}`
       assert.exists(await refreshJobState(firstJob), 'first save enqueues a refresh')
 
-      const t1 = T0.plus({ minutes: 1 })
+      const t1 = base.plus({ minutes: 16 })
       setNow(t1)
       await feeds.saveFeed(actorFor(user), { prompt: 'Gold prices' })
       assert.exists(
@@ -455,7 +574,7 @@ test.group('Personal feed (K058)', (group) => {
         'description edit re-runs refresh'
       )
 
-      const t2 = T0.plus({ minutes: 2 })
+      const t2 = base.plus({ minutes: 32 })
       setNow(t2)
       await feeds.saveFeed(actorFor(user), {
         sourcesText: 'Gold Wire | https://example.com/gold.xml\nhttps://example.com/feed.xml',

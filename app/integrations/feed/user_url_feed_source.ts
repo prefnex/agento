@@ -1,4 +1,4 @@
-import { request as httpRequest } from 'node:http'
+import { request as httpRequest, type ClientRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import logger from '@adonisjs/core/services/logger'
@@ -59,12 +59,15 @@ export interface UserUrlFeedSourceOptions {
    * Production construction never sets this.
    */
   isAddressAllowedForTesting?: (ip: string) => boolean
+  /** Test seam: shorten the absolute fetch deadline. */
+  timeoutMsForTesting?: number
 }
 
 interface PinnedFetchOptions {
   lookupFn: HostnameLookupFn
   isAllowed: (ip: string) => boolean
   redirectsLeft: number
+  timeoutMs: number
 }
 
 /**
@@ -80,6 +83,23 @@ async function fetchGuardedText(url: URL, options: PinnedFetchOptions): Promise<
   const transport = url.protocol === 'https:' ? httpsRequest : httpRequest
 
   const { promise, resolve, reject } = Promise.withResolvers<string>()
+  // Absolute deadline (K058-R3): a drip-feeding source holds the
+  // socket idle-timeout at bay forever, so the whole hop is also
+  // bounded wall-clock. Cleared on settle; redirect hops start a
+  // fresh deadline for the new request.
+  let request: ClientRequest
+  const deadline = setTimeout(() => {
+    request.destroy(new Error('feed source fetch timed out'))
+  }, options.timeoutMs)
+  deadline.unref?.()
+  const settleResolve = (value: string) => {
+    clearTimeout(deadline)
+    resolve(value)
+  }
+  const settleReject = (error: Error) => {
+    clearTimeout(deadline)
+    reject(error)
+  }
   {
     const requestOptions: Record<string, unknown> = {
       host: address,
@@ -99,37 +119,38 @@ async function fetchGuardedText(url: URL, options: PinnedFetchOptions): Promise<
       // while the socket goes to the verified address.
       requestOptions.servername = hostname
     }
-    const request = transport(requestOptions, (response) => {
+    request = transport(requestOptions, (response) => {
       const status = response.statusCode ?? 0
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume()
         if (options.redirectsLeft <= 0) {
-          reject(new Error('feed source redirect limit reached'))
+          settleReject(new Error('feed source redirect limit reached'))
           return
         }
         let next: URL
         try {
           next = new URL(response.headers.location, url)
         } catch {
-          reject(new Error('feed source redirect location is invalid'))
+          settleReject(new Error('feed source redirect location is invalid'))
           return
         }
         if (!parseSourceUrl(next.toString())) {
-          reject(new Error('feed source redirect is not a public http(s) URL'))
+          settleReject(new Error('feed source redirect is not a public http(s) URL'))
           return
         }
+        clearTimeout(deadline)
         resolve(fetchGuardedText(next, { ...options, redirectsLeft: options.redirectsLeft - 1 }))
         return
       }
       if (status < 200 || status >= 300) {
         response.resume()
-        reject(new Error(`feed source answered HTTP ${status}`))
+        settleReject(new Error(`feed source answered HTTP ${status}`))
         return
       }
       const contentType = String(response.headers['content-type'] ?? '').toLowerCase()
       if (contentType && !/(xml|html|text|json|rss|atom)/.test(contentType)) {
         response.resume()
-        reject(new Error('feed source content type is not feed/html text'))
+        settleReject(new Error('feed source content type is not feed/html text'))
         return
       }
       const chunks: Buffer[] = []
@@ -142,29 +163,27 @@ async function fetchGuardedText(url: URL, options: PinnedFetchOptions): Promise<
         }
         chunks.push(chunk)
       })
-      response.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-      response.on('error', reject)
+      response.on('end', () => settleResolve(Buffer.concat(chunks).toString('utf8')))
+      response.on('error', settleReject)
     })
-    request.setTimeout(FEED_FETCH_TIMEOUT_MS, () => {
+    request.setTimeout(options.timeoutMs, () => {
       request.destroy(new Error('feed source fetch timed out'))
     })
-    request.on('error', reject)
+    request.on('error', settleReject)
     request.end()
   }
   return promise
 }
 
 function decodeEntities(text: string): string {
+  // Numeric refs outside the Unicode range (K058-R2: &#x110000;)
+  // decode to nothing instead of throwing RangeError mid-parse.
+  const fromCodePoint = (code: number): string =>
+    Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ''
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
-      const code = Number.parseInt(hex, 16)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : ''
-    })
-    .replace(/&#(\d+);/g, (_m, dec: string) => {
-      const code = Number.parseInt(dec, 10)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : ''
-    })
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec: string) => fromCodePoint(Number.parseInt(dec, 10)))
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -412,11 +431,13 @@ export class UserUrlFeedSource extends FeedSource {
 
   private readonly lookupFn: HostnameLookupFn
   private readonly isAllowed: (ip: string) => boolean
+  private readonly timeoutMs: number
 
   constructor(options: UserUrlFeedSourceOptions = {}) {
     super()
     this.lookupFn = options.lookupFn ?? defaultHostnameLookup
     this.isAllowed = options.isAddressAllowedForTesting ?? isPublicAddress
+    this.timeoutMs = options.timeoutMsForTesting ?? FEED_FETCH_TIMEOUT_MS
   }
 
   async fetch(sources: FeedSourceConfig[], since: DateTime | null): Promise<FeedCandidate[]> {
@@ -431,6 +452,7 @@ export class UserUrlFeedSource extends FeedSource {
           lookupFn: this.lookupFn,
           isAllowed: this.isAllowed,
           redirectsLeft: FEED_FETCH_MAX_REDIRECTS,
+          timeoutMs: this.timeoutMs,
         })
         const parsed = parseFeedDocument(text, url.toString(), source.label)
         for (const candidate of parsed) {

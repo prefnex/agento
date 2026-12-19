@@ -301,35 +301,63 @@ export default class FeedService {
       throw new InvalidFeedRequestException('invalid_status')
     }
 
+    // K058-R4 (DAC-22): all validation — including the DNS
+    // best-effort source check — runs BEFORE the transaction; the
+    // transaction only persists.
+    const existingPre = await this.feeds.findForUser(actor.userId)
+
+    let prompt = existingPre?.prompt ?? ''
+    if (input.prompt !== undefined) {
+      prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
+      if (prompt.length > FEED_PROMPT_MAX_CHARS) {
+        throw new InvalidFeedRequestException('invalid_prompt')
+      }
+    }
+
+    let sources = existingPre ? normalizeSources(existingPre.sources) : []
+    const rawSources =
+      input.sources !== undefined
+        ? input.sources
+        : input.sourcesText !== undefined
+          ? parseSourcesText(input.sourcesText)
+          : undefined
+    if (rawSources !== undefined) {
+      sources = await this.validateSources(rawSources)
+    }
+
+    const status = input.status ?? existingPre?.status ?? 'active'
+    const refreshEveryMinutes =
+      requestedMinutes ??
+      (existingPre
+        ? Math.max(intervalToMinutes(existingPre.refreshEvery), settings.minRefreshMinutes)
+        : 1440)
+    const refreshEvery = minutesToInterval(refreshEveryMinutes)
+
+    const changedPre =
+      !existingPre ||
+      existingPre.prompt !== prompt ||
+      JSON.stringify(normalizeSources(existingPre.sources)) !== JSON.stringify(sources) ||
+      intervalToMinutes(existingPre.refreshEvery) !== refreshEveryMinutes ||
+      existingPre.status !== status
+
+    // K058-R7: an edit-triggered manual refresh respects the same
+    // per-user cooldown as the refresh button (the
+    // `feed.refresh_requested` activity gate); scheduled refresh
+    // is unaffected.
+    const editRefreshBlocked =
+      changedPre &&
+      status === 'active' &&
+      sources.length > 0 &&
+      (await this.activity.hasRecentEntry(
+        actor.userId,
+        'feed.refresh_requested',
+        now.minus({ minutes: settings.cooldownMinutes })
+      ))
+    const enqueueEditRefresh =
+      changedPre && status === 'active' && sources.length > 0 && !editRefreshBlocked
+
     return db.transaction(async (trx) => {
       const existing = await this.feeds.findForUser(actor.userId, trx)
-
-      let prompt = existing?.prompt ?? ''
-      if (input.prompt !== undefined) {
-        prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
-        if (prompt.length > FEED_PROMPT_MAX_CHARS) {
-          throw new InvalidFeedRequestException('invalid_prompt')
-        }
-      }
-
-      let sources = existing ? normalizeSources(existing.sources) : []
-      const rawSources =
-        input.sources !== undefined
-          ? input.sources
-          : input.sourcesText !== undefined
-            ? parseSourcesText(input.sourcesText)
-            : undefined
-      if (rawSources !== undefined) {
-        sources = await this.validateSources(rawSources)
-      }
-
-      const status = input.status ?? existing?.status ?? 'active'
-      const refreshEveryMinutes =
-        requestedMinutes ??
-        (existing
-          ? Math.max(intervalToMinutes(existing.refreshEvery), settings.minRefreshMinutes)
-          : 1440)
-      const refreshEvery = minutesToInterval(refreshEveryMinutes)
 
       const changed =
         !existing ||
@@ -362,11 +390,23 @@ export default class FeedService {
         )
       }
 
-      if (changed && status === 'active' && sources.length > 0) {
+      if (enqueueEditRefresh) {
         await this.enqueueRefresh(
           actor.userId,
           { occurrenceAt: null, manual: true },
           `feed-edit:${actor.userId}:${now.toMillis()}`,
+          trx
+        )
+        // Stamp the manual-refresh gate so a burst of edited saves
+        // inside the cooldown enqueues at most one manual job.
+        await this.activity.append(
+          actor,
+          {
+            action: 'feed.refresh_requested',
+            decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+            result: 'success',
+            params: {},
+          },
           trx
         )
       }
@@ -663,6 +703,7 @@ export default class FeedService {
         { title: capText(item.title, DISCUSS_TITLE_MAX_CHARS) },
         trx
       )
+      let seedMessageId: string | null = null
       const seed = [
         FEED_EXTERNAL_DATA_FRAMING,
         '',
@@ -672,7 +713,7 @@ export default class FeedService {
       ]
         .filter((line) => line.trim().length > 0)
         .join('\n')
-      await this.conversations.appendMessage(
+      const seedMessage = await this.conversations.appendMessage(
         actor,
         {
           conversationId: conversation.id,
@@ -683,6 +724,7 @@ export default class FeedService {
         },
         trx
       )
+      seedMessageId = seedMessage.id
       const marked = await this.items.setDiscussedConversation(
         actor.userId,
         item.id,
@@ -690,7 +732,17 @@ export default class FeedService {
         trx
       )
       if (!marked) {
-        // A racing discuss won: answer with its conversation.
+        // K058-R6: a racing discuss won — delete the just-created
+        // side conversation and its seed inside this transaction
+        // (no orphan), then answer with the winner's conversation.
+        if (seedMessageId) {
+          await this.conversations.deleteMessagesInTransaction(actor.userId, [seedMessageId], trx)
+        }
+        await this.conversations.deleteConversationsInTransaction(
+          actor.userId,
+          [conversation.id],
+          trx
+        )
         const fresh = await this.items.findByIdForUser(actor.userId, item.id, trx)
         if (fresh?.discussedConversationId) {
           return this.conversations.getConversationForUser(
@@ -799,8 +851,9 @@ export default class FeedService {
 /**
  * Parses the gateway classification reply into index → score.
  * Accepts `{"matches":[{"index":n,"score":s}|n,...]}`, `keep`,
- * or `indices` arrays; anything unrecognized (or with no valid
- * index in range) returns null so the caller falls back.
+ * or `indices` arrays. A well-formed empty array returns an
+ * empty map (match nothing, K058-R5); anything unrecognized
+ * returns null so the caller falls back.
  */
 export function parseClassification(
   text: string,
@@ -847,5 +900,8 @@ export function parseClassification(
       scores.set(index, value)
     }
   }
-  return scores.size > 0 ? scores : null
+  // K058-R5: a well-formed empty list is a legitimate "match
+  // nothing" answer (empty map); null is reserved for replies we
+  // could not understand, which fall back to bounded-unfiltered.
+  return scores
 }

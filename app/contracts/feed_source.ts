@@ -162,6 +162,16 @@ export function isPrivateAddress(ip: string): boolean {
     if (lower === '::' || lower === '::1') {
       return true
     }
+    // IPv4-mapped (::ffff:H:H) and IPv4-compatible (::H:H) IPv6
+    // in hex-tail form — the WHATWG URL parser serializes
+    // [::ffff:127.0.0.1] as [::ffff:7f00:1], so judge the
+    // embedded IPv4 address with the same ranges (K058-R1).
+    const hexTail = lower.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
+    if (hexTail) {
+      const hi = Number.parseInt(hexTail[1], 16)
+      const lo = Number.parseInt(hexTail[2], 16)
+      return isPrivateAddress(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`)
+    }
     const firstGroup = Number.parseInt(lower.split(':')[0] || '0', 16)
     if (Number.isNaN(firstGroup)) {
       return true

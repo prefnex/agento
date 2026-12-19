@@ -68,6 +68,11 @@ async function startStub(): Promise<StubServer> {
       res.writeHead(302, { location: '/rss.xml' }).end()
     } else if (path === '/redirect-private') {
       res.writeHead(302, { location: 'http://169.254.169.254/latest/meta-data' }).end()
+    } else if (path === '/drip') {
+      // K058-R3: byte every 50ms, never ends on its own.
+      res.writeHead(200, { 'content-type': 'text/html' })
+      const timer = setInterval(() => res.write('x'), 50)
+      res.on('close', () => clearInterval(timer))
     } else if (path === '/big') {
       res.writeHead(200, { 'content-type': 'text/html' }).end('x'.repeat(1_500_000))
     } else {
@@ -106,6 +111,12 @@ test.group('Feed source (K058)', () => {
       'http://[::1]/feed',
       'http://[fe80::1]/feed',
       'http://[fd00::1]/feed',
+      // K058-R1: hex-tail IPv4-mapped/compatible forms.
+      'http://[::ffff:7f00:1]/feed',
+      'http://[::ffff:a9fe:a9fe]/feed',
+      'http://[::ffff:0a00:0001]/feed',
+      'http://[::ffff:c0a8:101]/feed',
+      'http://[::7f00:1]/feed',
       'http://0x7f000001/feed',
       'http://2130706433/feed',
       'http://localhost/feed',
@@ -125,6 +136,23 @@ test.group('Feed source (K058)', () => {
     assert.isTrue(validateSourceUrl('https://8.8.8.8/feed.xml'))
     assert.isFalse(isPrivateAddress('8.8.8.8'))
     assert.isTrue(isPrivateAddress('::ffff:127.0.0.1'))
+    // K058-R1: public hex-mapped form (8.8.8.8) stays allowed.
+    assert.isTrue(validateSourceUrl('http://[::ffff:808:808]/feed'))
+    assert.isFalse(isPrivateAddress('::ffff:808:808'))
+    assert.isTrue(isPrivateAddress('::ffff:7f00:1'))
+    assert.isTrue(isPrivateAddress('::ffff:a9fe:a9fe'))
+    assert.isTrue(isPrivateAddress('::7f00:1'))
+    assert.isFalse(isPrivateAddress('::808:808'))
+  })
+
+  test('K058-R2: out-of-range numeric entities decode to nothing, surrounding items survive', async ({
+    assert,
+  }) => {
+    const poisoned = RSS.replace('New silicon', 'Broken &#x110000; and &#1114113; silicon')
+    const candidates = parseFeedDocument(poisoned, 'https://example.com/feed.xml', null)
+    assert.lengthOf(candidates, 2)
+    assert.include(candidates[0].summary, 'silicon')
+    assert.notInclude(candidates[0].summary, '110000')
   })
 
   test('cleaned URL + dedupe hash ignore tracking params and fragments', async ({ assert }) => {
@@ -219,6 +247,37 @@ test.group('Feed source (K058)', () => {
       const viaStub = await stubSource().fetch([{ url: `${stub.base}/redirect-private` }], null)
       assert.equal(viaStub.length, 0)
       assert.equal(stub.hits['/redirect-private'], 1)
+
+      // K058-R1 at fetch time: DNS answering a hex-mapped loopback
+      // is refused pre-connect; literal hex-mapped loopback too.
+      const mappedDns = new UserUrlFeedSource({ lookupFn: async () => ['::ffff:7f00:1'] })
+      const mapped = await mappedDns.fetch([{ url: 'https://feed.example/rss.xml' }], null)
+      assert.equal(mapped.length, 0)
+      const literalMapped = await new UserUrlFeedSource().fetch(
+        [{ url: `${stub.base.replace('127.0.0.1', '[::ffff:7f00:1]')}/rss.xml` }],
+        null
+      )
+      assert.equal(literalMapped.length, 0)
+      assert.equal(stub.hits['/rss.xml'] ?? 0, 0)
+    } finally {
+      await stub.close()
+    }
+  })
+
+  test('K058-R3: absolute deadline frees the fetch against a drip server', async ({ assert }) => {
+    const stub = await startStub()
+    try {
+      const source = new UserUrlFeedSource({
+        lookupFn: async () => ['127.0.0.1'],
+        isAddressAllowedForTesting: (ip) => ip === '127.0.0.1',
+        timeoutMsForTesting: 300,
+      })
+      const started = Date.now()
+      const candidates = await source.fetch([{ url: `${stub.base}/drip` }], null)
+      const elapsed = Date.now() - started
+      assert.equal(candidates.length, 0)
+      assert.isBelow(elapsed, 1500, `drip fetch should die near the deadline, took ${elapsed}ms`)
+      assert.equal(stub.hits['/drip'], 1)
     } finally {
       await stub.close()
     }
