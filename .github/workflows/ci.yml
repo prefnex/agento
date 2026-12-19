@@ -91,9 +91,15 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+        env:
+          # Phase-7 batch grew the program (connectors + executor
+          # exclusion already set); default 2GB heap OOMs in CI.
+          NODE_OPTIONS: --max-old-space-size=8192
 
       - name: Test
         run: npm test
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
 
       - name: Build
         run: npm run build
