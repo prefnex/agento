@@ -108,9 +108,15 @@ test.group('Vault dashboard (K049)', (group) => {
     assert.equal(files.length, 1)
     assert.equal(files[0].name, 'hello.txt')
     assert.equal(files[0].mediaKind, 'document')
-    // K049-R10: location internals never reach the page props.
+    // K049-R10/K050: physical backend internals never reach the page
+    // props; the lost-state `status` and own-location id do.
     assert.isUndefined(files[0].backendId)
-    assert.isUndefined(files[0].status)
+    assert.equal(files[0].status, 'available')
+    assert.isString(files[0].locationId)
+    const locationProps = page.inertiaProps.locations as Array<Record<string, unknown>>
+    assert.lengthOf(locationProps, 1)
+    assert.equal(locationProps[0].kind, 'managed')
+    assert.equal(locationProps[0].isDefault, true)
     assert.equal(page.inertiaProps.usedBytes, 5)
     assert.equal(page.inertiaProps.currentBackendName, 'Local disk')
     const folders = page.inertiaProps.folders as Array<Record<string, unknown>>

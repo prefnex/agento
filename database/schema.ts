@@ -519,7 +519,7 @@ export class StorageBackendSchema extends BaseModel {
 }
 
 export class StorageLocationSchema extends BaseModel {
-  static $columns = ['connectionId', 'createdAt', 'id', 'isDefault', 'kind', 'status', 'updatedAt', 'userId'] as const
+  static $columns = ['connectionId', 'createdAt', 'id', 'isDefault', 'kind', 'label', 'secretAccessId', 'secretRefreshId', 'status', 'updatedAt', 'userId'] as const
   $columns = StorageLocationSchema.$columns
   @column()
   declare connectionId: string | null
@@ -531,6 +531,12 @@ export class StorageLocationSchema extends BaseModel {
   declare isDefault: boolean
   @column()
   declare kind: string
+  @column()
+  declare label: string | null
+  @column()
+  declare secretAccessId: string | null
+  @column()
+  declare secretRefreshId: string | null
   @column()
   declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
@@ -902,10 +908,16 @@ export class VaultFolderSchema extends BaseModel {
 }
 
 export class VaultTransferSchema extends BaseModel {
-  static $columns = ['createdAt', 'filesDone', 'filesTotal', 'fromLocationId', 'id', 'status', 'toLocationId', 'updatedAt', 'userId'] as const
+  static $columns = ['createdAt', 'disconnectLocationId', 'error', 'fileId', 'filesDone', 'filesTotal', 'fromLocationId', 'id', 'status', 'toLocationId', 'updatedAt', 'userId'] as const
   $columns = VaultTransferSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare disconnectLocationId: string | null
+  @column()
+  declare error: string | null
+  @column()
+  declare fileId: string | null
   @column()
   declare filesDone: number
   @column()

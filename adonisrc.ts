@@ -75,6 +75,7 @@ export default defineConfig({
     () => import('#providers/approval_dispatch_provider'),
     () => import('#providers/system_health_provider'),
     () => import('#providers/ai_provider'),
+    () => import('#providers/storage_drive_provider'),
     () => import('@adonisjs/redis/redis_provider'),
     () => import('@adonisjs/limiter/limiter_provider'),
     () => import('@adonisjs/bouncer/bouncer_provider'),

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
+import logger from '@adonisjs/core/services/logger'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
@@ -668,6 +669,7 @@ export default class VaultKeyService {
     for (const file of files) {
       const sourceAddress: VaultFileAddress = {
         backendId: file.backendId,
+        locationId: file.locationId,
         storageKey: file.storageKey,
       }
       const currentRaw = await rawForKeyId(userId, file.userKeyId)
@@ -675,6 +677,7 @@ export default class VaultKeyService {
       const freshFileKey = new Uint8Array(randomBytes(FILE_KEY_BYTES))
       const tempAddress: VaultFileAddress = {
         backendId: file.backendId,
+        locationId: file.locationId,
         storageKey: `${file.storageKey}.rot-${randomUUID()}`,
       }
 
@@ -718,10 +721,26 @@ export default class VaultKeyService {
             wrappedFileKey: rewrapped,
             storageKey: tempAddress.storageKey,
           },
+          {
+            storageKey: file.storageKey,
+            backendId: file.backendId,
+            locationId: file.locationId,
+          },
           trx
         )
       )
       if (!swapped) {
+        // K050-R6 CAS loser: another writer (a transfer flip) moved
+        // the row first. Abort this file's swap, drop the temp copy,
+        // and leave the row on the winner's consistent triple — the
+        // file stays on the old key version and the next drain
+        // retries it (progress derives from live row counts).
+        logger
+          .use('app')
+          .warn(
+            { userId, fileId: file.id },
+            'Vault rotation swap lost CAS race; will retry on next drain'
+          )
         await store.delete(tempAddress).catch(() => undefined)
         continue
       }

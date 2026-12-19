@@ -30,6 +30,8 @@ export interface VaultFileKeyRow {
   wrappedFileKey: Buffer
   /** FS-09 backend column when K049 has added it; null before then. */
   backendId: string | null
+  /** K050 external location column when present; null before then. */
+  locationId: string | null
   /**
    * Encrypted summary (ENC-30/40) in the canonical nonce‖ciphertext
    * layout when the column exists and is non-null; null when absent.
@@ -259,13 +261,17 @@ export default class VaultKeyRepository {
   }
 
   private async vaultFileSelectColumns(): Promise<string> {
-    const [hasBackend, hasSummary] = await Promise.all([
+    const [hasBackend, hasSummary, hasLocation] = await Promise.all([
       this.vaultFilesColumnExists('backend_id'),
       this.vaultFilesColumnExists('summary_encrypted'),
+      this.vaultFilesColumnExists('location_id'),
     ])
     const columns = ['id', 'user_id', 'user_key_id', 'storage_key', 'wrapped_file_key']
     if (hasBackend) {
       columns.push('backend_id')
+    }
+    if (hasLocation) {
+      columns.push('location_id')
     }
     if (hasSummary) {
       columns.push('summary_encrypted')
@@ -292,6 +298,7 @@ export default class VaultKeyRepository {
       storageKey: row.storage_key as string,
       wrappedFileKey: Buffer.from(row.wrapped_file_key as Buffer),
       backendId: typeof row.backend_id === 'string' ? row.backend_id : null,
+      locationId: typeof row.location_id === 'string' ? row.location_id : null,
       summaryEncrypted: row.summary_encrypted ? Buffer.from(row.summary_encrypted as Buffer) : null,
     }))
   }
@@ -462,16 +469,49 @@ export default class VaultKeyRepository {
     fileId: string,
     expectedUserKeyId: string,
     data: { userKeyId: string; wrappedFileKey: Buffer; storageKey: string },
+    expected: { storageKey: string; backendId: string | null; locationId: string | null },
     trx: TransactionClientContract
   ): Promise<boolean> {
+    // K050-R6 cross-writer CAS: the swap only lands when the row
+    // still carries the exact (storage_key, backend_id, location_id)
+    // triple this drain read — a transfer flip that landed first
+    // makes the rotation lose and retry on the next drain instead
+    // of pointing the fresh wrap at another writer's bytes.
+    const backendPredicate = expected.backendId === null ? 'backend_id IS NULL' : 'backend_id = ?'
+    // K048-era reduced schemas (unit fixtures) may lack location_id:
+    // probe like the select-columns seam and omit the predicate then.
+    const hasLocation = await this.vaultFilesColumnExists('location_id')
+    const locationPredicate = !hasLocation
+      ? null
+      : expected.locationId === null
+        ? 'location_id IS NULL'
+        : 'location_id = ?'
+    const bindings: Array<string | Buffer> = [
+      data.userKeyId,
+      data.wrappedFileKey,
+      data.storageKey,
+      fileId,
+      userId,
+      expectedUserKeyId,
+      expected.storageKey,
+    ]
+    if (expected.backendId !== null) {
+      bindings.push(expected.backendId)
+    }
+    if (hasLocation && expected.locationId !== null) {
+      bindings.push(expected.locationId)
+    }
     const rows = rawRows(
       await trx.rawQuery(
         `UPDATE vault_files
          SET user_key_id = ?, wrapped_file_key = ?, storage_key = ?
          WHERE id = ? AND user_id = ? AND user_key_id = ?
+           AND storage_key = ?
+           AND ${backendPredicate}
+           ${locationPredicate ? `AND ${locationPredicate}` : ''}
            AND ${LIVE_VAULT_FILE_FILTER}
          RETURNING id`,
-        [data.userKeyId, data.wrappedFileKey, data.storageKey, fileId, userId, expectedUserKeyId]
+        bindings
       )
     )
     return rows.length === 1

@@ -212,6 +212,30 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/vault/locations', [controllers.vault.Vault, 'storeLocation'])
+      .as('vault.locations.store')
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/locations/:id/default', [controllers.vault.Vault, 'setDefaultLocation'])
+      .as('vault.locations.default')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/locations/:id/disconnect', [controllers.vault.Vault, 'disconnectLocation'])
+      .as('vault.locations.disconnect')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files/:id/transfer', [controllers.vault.Vault, 'transferFile'])
+      .as('vault.files.transfer')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/transfers/:id/resume', [controllers.vault.Vault, 'resumeTransfer'])
+      .as('vault.transfers.resume')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .post('/vault/download-all', [controllers.vault.Vault, 'requestDownloadAll'])
       .as('vault.downloadAll.store')
       .use(middleware.requireTerms())

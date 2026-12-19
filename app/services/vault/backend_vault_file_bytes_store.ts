@@ -1,4 +1,6 @@
 import { inject } from '@adonisjs/core'
+import StorageLocationUnavailableException from '#exceptions/vault/storage_location_unavailable_exception'
+import StorageLocationRepository from '#repositories/vault/storage_location_repository'
 import type { VaultFileAddress, VaultFileBytesStore } from '#services/keys/vault_file_bytes_store'
 import StorageBackendResolver from '#services/vault/storage_backend_resolver'
 
@@ -12,9 +14,27 @@ import StorageBackendResolver from '#services/vault/storage_backend_resolver'
  */
 @inject()
 export default class BackendVaultFileBytesStore implements VaultFileBytesStore {
-  constructor(private resolver: StorageBackendResolver) {}
+  constructor(
+    private resolver: StorageBackendResolver,
+    private locations: StorageLocationRepository
+  ) {}
 
   private async backendFor(address: VaultFileAddress) {
+    // K050: an external-location file resolves by location (VLT-13);
+    // its backend_id is null by design. Managed-location files fall
+    // through to their backend_id below.
+    if (address.locationId) {
+      const location = await this.locations.findById(address.locationId)
+      if (!location) {
+        throw new StorageLocationUnavailableException()
+      }
+      if (location.kind === 'google_drive') {
+        if (location.status !== 'available') {
+          throw new StorageLocationUnavailableException()
+        }
+        return this.resolver.resolveForLocation(location)
+      }
+    }
     if (address.backendId) {
       return this.resolver.resolveById(address.backendId)
     }

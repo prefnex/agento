@@ -70,12 +70,21 @@ export interface ApiDefinition {
       move: typeof routes['vault.files.move']
       trash: typeof routes['vault.files.trash']
       restore: typeof routes['vault.files.restore']
+      transfer: typeof routes['vault.files.transfer']
     }
     folders: {
       store: typeof routes['vault.folders.store']
       rename: typeof routes['vault.folders.rename']
       move: typeof routes['vault.folders.move']
       destroy: typeof routes['vault.folders.destroy']
+    }
+    locations: {
+      store: typeof routes['vault.locations.store']
+      default: typeof routes['vault.locations.default']
+      disconnect: typeof routes['vault.locations.disconnect']
+    }
+    transfers: {
+      resume: typeof routes['vault.transfers.resume']
     }
     downloadAll: {
       store: typeof routes['vault.downloadAll.store']

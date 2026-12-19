@@ -49,6 +49,22 @@ export const moveVaultFileValidator = vine.create({
   folderId: vine.string().uuid().nullable(),
 })
 
+/** K050: create a Drive location from an existing oauth secret pair. */
+export const createStorageLocationValidator = vine.create({
+  accessSecretId: vine.string().uuid(),
+  refreshSecretId: vine.string().uuid(),
+})
+
+/** K050: disconnect choices (VLT-16). */
+export const disconnectStorageLocationValidator = vine.create({
+  mode: vine.enum(['move', 'abandon']),
+})
+
+/** K050: move one file to another location (target picker in the sheet). */
+export const transferVaultFileValidator = vine.create({
+  locationId: vine.string().uuid(),
+})
+
 /** VLT-05: a support-open always carries its reason. */
 export const supportOpenValidator = vine.create({
   userId: vine.string().uuid(),

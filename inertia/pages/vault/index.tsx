@@ -59,9 +59,42 @@ import type { InertiaProps } from '~/types'
 type VaultFile = Data.Vault.VaultFile
 type VaultFolder = Data.Vault.VaultFolder
 
+type StorageLocationData = {
+  id: string
+  kind: string
+  label: string | null
+  isDefault: boolean
+  status: string
+  fileCount: number
+  createdAt: string
+}
+
+type OauthSecretData = {
+  id: string
+  kind: string
+  label: string
+  allowedHost: string
+}
+
+type TransferData = {
+  id: string
+  fromLocationId: string | null
+  toLocationId: string | null
+  fileId: string | null
+  status: string
+  filesTotal: number
+  filesDone: number
+  error: string | null
+  createdAt: string
+}
+
 type PageProps = InertiaProps<{
   files: VaultFile[]
   folders: VaultFolder[]
+  locations: StorageLocationData[]
+  oauthSecrets: OauthSecretData[]
+  activeTransfer: TransferData | null
+  latestTransfer: TransferData | null
   usedBytes: number
   quotaBytes: number | null
   currentBackendName: string | null
@@ -88,6 +121,51 @@ function kindIcon(file: VaultFile) {
 }
 
 /**
+ * One oauth-secret picker (K050-R10): the shared Select both
+ * location-dialog pickers use, following the sheet's move-picker
+ * pattern (items + SelectValue placeholder).
+ */
+function SecretPicker(props: {
+  label: string
+  options: OauthSecretData[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  const items = [
+    { value: '__none__', label: props.label },
+    ...props.options.map((secret) => ({
+      value: secret.id,
+      label: `${secret.label} (${secret.allowedHost})`,
+    })),
+  ]
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      {props.label}
+      <Select
+        value={props.value === '' ? '__none__' : props.value}
+        onValueChange={(value) => {
+          if (value && value !== '__none__') {
+            props.onChange(value)
+          }
+        }}
+        items={items}
+      >
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder={props.label} />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
+  )
+}
+
+/**
  * The vault dashboard (K049, screens §3.9): sub-sidebar with search,
  * folder tree, "from the assistant" and the usage meter; grid/list
  * segmented; drag-drop + button upload with progress; multi-select
@@ -96,7 +174,8 @@ function kindIcon(file: VaultFile) {
  * until the queued zip is ready.
  */
 export default function VaultIndex(props: PageProps) {
-  const { files, folders, usedBytes, quotaBytes, currentBackendName } = props
+  const { files, folders, locations, oauthSecrets, usedBytes, quotaBytes, currentBackendName } =
+    props
   const { t, locale } = useTranslation()
   const [searchText, setSearchText] = useState(props.search ?? '')
   const [layout, setLayout] = useState<'grid' | 'list'>('list')
@@ -106,6 +185,12 @@ export default function VaultIndex(props: PageProps) {
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [folderName, setFolderName] = useState('')
   const [deletingFolder, setDeletingFolder] = useState<VaultFolder | null>(null)
+  const [addingLocation, setAddingLocation] = useState(false)
+  const [disconnectingLocation, setDisconnectingLocation] = useState<StorageLocationData | null>(
+    null
+  )
+  const [accessSecretId, setAccessSecretId] = useState('')
+  const [refreshSecretId, setRefreshSecretId] = useState('')
   const [uploadState, setUploadState] = useState<{ active: boolean; percent: number }>({
     active: false,
     percent: 0,
@@ -170,6 +255,31 @@ export default function VaultIndex(props: PageProps) {
     }, 3000)
     return () => clearTimeout(timer)
   }, [downloadAll])
+
+  // Poll while a transfer runs so progress and flipped files land live.
+  const activeTransfer = props.activeTransfer
+  useEffect(() => {
+    if (!activeTransfer) {
+      return
+    }
+    const timer = setTimeout(() => {
+      router.get(
+        '/vault',
+        {},
+        {
+          only: ['files', 'locations', 'activeTransfer', 'latestTransfer'],
+          preserveState: true,
+          preserveScroll: true,
+        }
+      )
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [activeTransfer])
+
+  const locationName = (location: StorageLocationData) =>
+    location.kind === 'managed'
+      ? t('vault.locations.managed')
+      : `${t('vault.locations.drive')}${location.label ? ` — ${location.label}` : ''}`
 
   const uploadFiles = async (picked: FileList | File[]) => {
     const list = Array.from(picked)
@@ -397,6 +507,68 @@ export default function VaultIndex(props: PageProps) {
               </span>
             ) : null}
           </Card>
+
+          <Card className="flex flex-col gap-2 p-4">
+            <span className="text-sm font-medium">{t('vault.locations.title')}</span>
+            {locations.map((location) => (
+              <span key={location.id} className="flex flex-col gap-1 text-sm">
+                <span className="flex items-center gap-2">
+                  <span dir="auto" className="truncate font-medium">
+                    {locationName(location)}
+                  </span>
+                  {location.isDefault ? (
+                    <span className="rounded-pill bg-brand-soft px-2 py-0.5 text-xs text-brand">
+                      {t('vault.locations.default')}
+                    </span>
+                  ) : null}
+                  {location.status === 'disconnected' ? (
+                    <span className="rounded-pill bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                      {t('vault.locations.disconnected')}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {t('vault.locations.filesHere', { count: location.fileCount })}
+                </span>
+                <span className="flex flex-wrap gap-1">
+                  {!location.isDefault && location.status === 'available' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        router.post(
+                          `/vault/locations/${location.id}/default`,
+                          {},
+                          { preserveScroll: true }
+                        )
+                      }
+                    >
+                      {t('vault.locations.makeDefault')}
+                    </Button>
+                  ) : null}
+                  {location.kind !== 'managed' && location.status === 'available' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDisconnectingLocation(location)}
+                    >
+                      {t('vault.locations.disconnect')}
+                    </Button>
+                  ) : null}
+                </span>
+              </span>
+            ))}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setAddingLocation(true)}
+            >
+              {t('vault.locations.add')}
+            </Button>
+          </Card>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -450,6 +622,57 @@ export default function VaultIndex(props: PageProps) {
               </Button>
             ))}
           </div>
+
+          {props.activeTransfer ? (
+            <Card className="flex flex-col gap-2 p-4 text-sm">
+              <span>
+                {t('vault.locations.transferProgress', {
+                  done: props.activeTransfer.filesDone,
+                  total: props.activeTransfer.filesTotal,
+                })}
+              </span>
+              <span className="h-2 overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full bg-brand"
+                  style={{
+                    width: `${
+                      props.activeTransfer.filesTotal > 0
+                        ? Math.round(
+                            (props.activeTransfer.filesDone / props.activeTransfer.filesTotal) * 100
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </span>
+            </Card>
+          ) : null}
+          {!props.activeTransfer && props.latestTransfer?.status === 'failed' ? (
+            <Card className="flex items-center gap-3 p-4 text-sm">
+              <span>
+                {t('vault.locations.transferProgress', {
+                  done: props.latestTransfer.filesDone,
+                  total: props.latestTransfer.filesTotal,
+                })}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  router.post(
+                    `/vault/transfers/${props.latestTransfer?.id}/resume`,
+                    {},
+                    {
+                      preserveScroll: true,
+                    }
+                  )
+                }
+              >
+                {t('vault.locations.resumeTransfer')}
+              </Button>
+            </Card>
+          ) : null}
 
           {downloadAll && downloadAll.status === 'pending' ? (
             <Card className="p-4 text-sm text-muted-foreground">
@@ -609,6 +832,20 @@ export default function VaultIndex(props: PageProps) {
                             <time dateTime={file.createdAt}>
                               {formatDate(file.createdAt, locale, { dateStyle: 'medium' })}
                             </time>
+                            {file.status === 'missing' ? (
+                              <>
+                                {' · '}
+                                <span className="font-medium">{t('vault.locations.lost')}</span>
+                              </>
+                            ) : null}
+                            {file.status === 'transferring' ? (
+                              <>
+                                {' · '}
+                                <span className="font-medium">
+                                  {t('vault.locations.transferring')}
+                                </span>
+                              </>
+                            ) : null}
                           </span>
                         </span>
                       </button>
@@ -644,7 +881,10 @@ export default function VaultIndex(props: PageProps) {
                   {openFile.mediaKind ? t(`vault.types.${openFile.mediaKind}`) : '—'}
                 </DialogDescription>
               </DialogHeader>
-              {openFile.mediaKind === 'image' && !trashed ? (
+              {openFile.status === 'missing' ? (
+                <p className="text-sm font-medium">{t('vault.locations.lost')}</p>
+              ) : null}
+              {openFile.mediaKind === 'image' && !trashed && openFile.status === 'available' ? (
                 <img
                   src={urlFor('vault.files.preview', { id: openFile.id })}
                   alt={openFile.name}
@@ -668,7 +908,7 @@ export default function VaultIndex(props: PageProps) {
                   </dd>
                 </div>
               </dl>
-              {!trashed ? (
+              {!trashed && openFile.status !== 'missing' ? (
                 <Form
                   key={openFile.id}
                   route="vault.files.rename"
@@ -721,6 +961,48 @@ export default function VaultIndex(props: PageProps) {
                     </SelectContent>
                   </Select>
                 </label>
+                {!trashed && openFile.status !== 'missing' ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    {t('vault.locations.moveFile')}
+                    <Select
+                      onValueChange={(value) => {
+                        if (value && value !== '__none__') {
+                          router.post(
+                            `/vault/files/${openFile.id}/transfer`,
+                            { locationId: value },
+                            { preserveScroll: true }
+                          )
+                          setOpenFile(null)
+                        }
+                      }}
+                      items={locations
+                        .filter(
+                          (location) =>
+                            location.id !== openFile.locationId && location.status === 'available'
+                        )
+                        .map((location) => ({
+                          value: location.id,
+                          label: locationName(location),
+                        }))}
+                    >
+                      <SelectTrigger className="w-44">
+                        <SelectValue placeholder={t('vault.locations.moveFile')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {locations
+                          .filter(
+                            (location) =>
+                              location.id !== openFile.locationId && location.status === 'available'
+                          )
+                          .map((location) => (
+                            <SelectItem key={location.id} value={location.id}>
+                              {locationName(location)}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                ) : null}
                 <span className="ms-auto flex items-center gap-2">
                   {trashed ? (
                     <Form
@@ -735,6 +1017,36 @@ export default function VaultIndex(props: PageProps) {
                         {t('vault.file.restore')}
                       </Button>
                     </Form>
+                  ) : openFile.status === 'missing' ? (
+                    <>
+                      <span
+                        aria-disabled="true"
+                        className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                      >
+                        <Download aria-hidden="true" className="size-4 opacity-50" />
+                        {t('vault.locations.lost')}
+                      </span>
+                      <Form
+                        route="vault.files.trash"
+                        routeParams={{ id: openFile.id }}
+                        method="delete"
+                        options={{ preserveScroll: true }}
+                        onSuccess={() => setOpenFile(null)}
+                      >
+                        <Button type="submit" variant="destructive" size="sm">
+                          <Trash2 aria-hidden="true" />
+                          {t('vault.file.trash')}
+                        </Button>
+                      </Form>
+                    </>
+                  ) : openFile.status === 'transferring' ? (
+                    <span
+                      aria-disabled="true"
+                      className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                    >
+                      <Download aria-hidden="true" className="size-4 opacity-50" />
+                      {t('vault.locations.transferring')}
+                    </span>
                   ) : (
                     <>
                       <a
@@ -818,6 +1130,115 @@ export default function VaultIndex(props: PageProps) {
           </Form>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={addingLocation}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAddingLocation(false)
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('vault.locations.add')}</DialogTitle>
+            <DialogDescription>{t('vault.locations.addDescription')}</DialogDescription>
+          </DialogHeader>
+          {oauthSecrets.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('vault.locations.noSecrets')}</p>
+          ) : (
+            <>
+              <SecretPicker
+                label={t('vault.locations.accessSecret')}
+                options={oauthSecrets.filter((secret) => secret.kind === 'oauth_access')}
+                value={accessSecretId}
+                onChange={setAccessSecretId}
+              />
+              <SecretPicker
+                label={t('vault.locations.refreshSecret')}
+                options={oauthSecrets.filter((secret) => secret.kind === 'oauth_refresh')}
+                value={refreshSecretId}
+                onChange={setRefreshSecretId}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setAddingLocation(false)}>
+                  {t('vault.locations.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={!accessSecretId || !refreshSecretId}
+                  onClick={() => {
+                    router.post(
+                      '/vault/locations',
+                      { accessSecretId, refreshSecretId },
+                      {
+                        preserveScroll: true,
+                        onSuccess: () => setAddingLocation(false),
+                      }
+                    )
+                  }}
+                >
+                  {t('vault.locations.add')}
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={disconnectingLocation !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDisconnectingLocation(null)
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('vault.locations.disconnectTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {disconnectingLocation
+                ? t('vault.locations.disconnectDescription', {
+                    count: disconnectingLocation.fileCount,
+                  })
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {disconnectingLocation ? (
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setDisconnectingLocation(null)}>
+                {t('vault.locations.cancel')}
+              </AlertDialogCancel>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  router.post(
+                    `/vault/locations/${disconnectingLocation.id}/disconnect`,
+                    { mode: 'abandon' },
+                    { preserveScroll: true, onSuccess: () => setDisconnectingLocation(null) }
+                  )
+                }}
+              >
+                {t('vault.locations.abandon')}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  router.post(
+                    `/vault/locations/${disconnectingLocation.id}/disconnect`,
+                    { mode: 'move' },
+                    { preserveScroll: true, onSuccess: () => setDisconnectingLocation(null) }
+                  )
+                }}
+              >
+                {t('vault.locations.moveAll')}
+              </Button>
+            </AlertDialogFooter>
+          ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={deletingFolder !== null}

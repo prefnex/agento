@@ -272,6 +272,36 @@ const routes = {
     tokens: [[0,"vault"],[0,"folders"],[1,"id"]],
     types: placeholder as Registry['vault.folders.destroy']['types'],
   },
+  'vault.locations.store': {
+    methods: ["POST"],
+    pattern: '/vault/locations',
+    tokens: [[0,"vault"],[0,"locations"]],
+    types: placeholder as Registry['vault.locations.store']['types'],
+  },
+  'vault.locations.default': {
+    methods: ["POST"],
+    pattern: '/vault/locations/:id/default',
+    tokens: [[0,"vault"],[0,"locations"],[1,"id"],[0,"default"]],
+    types: placeholder as Registry['vault.locations.default']['types'],
+  },
+  'vault.locations.disconnect': {
+    methods: ["POST"],
+    pattern: '/vault/locations/:id/disconnect',
+    tokens: [[0,"vault"],[0,"locations"],[1,"id"],[0,"disconnect"]],
+    types: placeholder as Registry['vault.locations.disconnect']['types'],
+  },
+  'vault.files.transfer': {
+    methods: ["POST"],
+    pattern: '/vault/files/:id/transfer',
+    tokens: [[0,"vault"],[0,"files"],[1,"id"],[0,"transfer"]],
+    types: placeholder as Registry['vault.files.transfer']['types'],
+  },
+  'vault.transfers.resume': {
+    methods: ["POST"],
+    pattern: '/vault/transfers/:id/resume',
+    tokens: [[0,"vault"],[0,"transfers"],[1,"id"],[0,"resume"]],
+    types: placeholder as Registry['vault.transfers.resume']['types'],
+  },
   'vault.downloadAll.store': {
     methods: ["POST"],
     pattern: '/vault/download-all',
