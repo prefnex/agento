@@ -11,6 +11,7 @@ import { sendOutboundJob } from '#jobs/channels/send_outbound_job'
 import { assistantTurnJob } from '#jobs/conversations/assistant_turn_job'
 import { assistantResumeJob } from '#jobs/conversations/assistant_resume_job'
 import { expireApprovalsJob } from '#jobs/approvals/expire_approvals_job'
+import { memoryExtractionJob } from '#jobs/memory/memory_extraction_job'
 
 /**
  * Registry of the application's background jobs.
@@ -36,6 +37,7 @@ export const jobDefinitions: JobDefinition[] = [
   assistantTurnJob,
   assistantResumeJob,
   expireApprovalsJob,
+  memoryExtractionJob,
 ]
 
 const queue = await app.container.make('queue')

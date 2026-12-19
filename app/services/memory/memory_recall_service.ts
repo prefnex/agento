@@ -15,6 +15,12 @@ export interface RecalledMemory {
   type: string
   content: string
   source: string
+  sensitive: boolean
+}
+
+/** A scored semantic hit (K044 conflict check): cosine score 0..1. */
+export interface ScoredRecalledMemory extends RecalledMemory {
+  score: number
 }
 
 export interface MemoryRecallOptions {
@@ -106,6 +112,56 @@ export default class MemoryRecallService {
               type: memory.type,
               content: memory.content,
               source: memory.source,
+              sensitive: memory.sensitive,
+            },
+          ]
+        : []
+    })
+  }
+
+  /**
+   * Scored semantic top hits for the K044 save policy's conflict
+   * check (MEM-07): the same semantic half as {@link recall} but the
+   * cosine scores survive. Semantic-only by design — the threshold
+   * the policy compares against is a cosine bound, and the keyword
+   * half's ts_rank is a different scale that must never be compared
+   * to it. No embedding model means no scored hits (the policy then
+   * sees no conflict and saves normally; keyword dedupe by content
+   * hash still prevents exact repeats).
+   */
+  async recallScored(
+    userId: string,
+    queryText: string,
+    options: MemoryRecallOptions = {}
+  ): Promise<ScoredRecalledMemory[]> {
+    const query = queryText.trim()
+    if (!query) {
+      return []
+    }
+    const limit = options.limit ?? 5
+    if (limit <= 0) {
+      return []
+    }
+    const semantic = await this.semanticHits(userId, query, limit)
+    if (semantic.length === 0) {
+      return []
+    }
+    const memories = await this.memoryRepository.findConfirmedForUser(
+      userId,
+      semantic.map((hit) => hit.recordId)
+    )
+    const byId = new Map(memories.map((memory) => [memory.id, memory]))
+    return semantic.flatMap((hit) => {
+      const memory = byId.get(hit.recordId)
+      return memory
+        ? [
+            {
+              id: memory.id,
+              type: memory.type,
+              content: memory.content,
+              source: memory.source,
+              sensitive: memory.sensitive,
+              score: hit.score,
             },
           ]
         : []

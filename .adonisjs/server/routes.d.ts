@@ -27,6 +27,8 @@ export type ScannedRoutes = {
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.dismissPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
@@ -205,6 +207,7 @@ export type ScannedRoutes = {
   }
   PATCH: {
     'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.account.update': { paramsTuple?: []; params?: {} }
     'admin.instance.general.update': { paramsTuple?: []; params?: {} }
@@ -224,6 +227,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
   DELETE: {
+    'memory.dismissPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }

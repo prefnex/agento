@@ -11,6 +11,8 @@ import type { ChatSummaryResource } from '#transformers/chats/chat_summary_trans
 import type { ChatConversationResource } from '#transformers/chats/chat_conversation_transformer'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_exception'
+import MemoryService from '#services/memory/memory_service'
+import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
 
 /** History page size (K038 default): the service fetches one extra row
  * to know whether an older page exists without a second query. */
@@ -101,7 +103,8 @@ export default class ChatsService {
   constructor(
     private conversations: ConversationService,
     private approvals: ApprovalService,
-    private channelLinks: ChannelLinkService
+    private channelLinks: ChannelLinkService,
+    private memories: MemoryService
   ) {}
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
@@ -270,6 +273,26 @@ export default class ChatsService {
           status: task.status,
           title: task.title,
         }
+      }
+    }
+    if (stub.type === 'memory_confirm' && stub.id) {
+      // K044: the pending memory's content rides the `title` field
+      // (the card contract's free-text slot) and `status` carries
+      // pending/confirmed so the client renders buttons only while
+      // the save still awaits a decision. Foreign/dismissed ids
+      // stay unresolved placeholders (existence hiding).
+      try {
+        const memory = await this.memories.getForUser(userId, stub.id)
+        return {
+          ...unresolvedCard(stub),
+          status: memory.confirmedAt ? 'confirmed' : 'pending',
+          title: memory.content,
+        }
+      } catch (error) {
+        if (error instanceof MemoryNotFoundException) {
+          return unresolvedCard(stub)
+        }
+        throw error
       }
     }
     return unresolvedCard(stub)

@@ -36,14 +36,32 @@ export default class MemoryController {
       type: query.type ?? null,
       search: query.q ?? null,
     })
+    const pendingMemories = await this.memories.listPending(user.id)
     const autoMemory = await this.theme.isAutoMemoryEnabled(user.id)
     return inertia.render('memory/index', {
       memories: memories.map((memory) => new MemoryTransformer(memory).toObject()),
+      pendingMemories: pendingMemories.map((memory) => new MemoryTransformer(memory).toObject()),
       autoMemory,
       selectedType: query.type ?? null,
       search: query.q ?? null,
       ...pageMessages(i18n, 'memory'),
     })
+  }
+
+  /** K044: confirm a pending sensitive save (owner-scoped; foreign 404). */
+  async confirmPending({ auth, bouncer, params, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    await this.memories.confirmPending({ userId: user.id, via: 'dashboard' }, params.id)
+    return response.redirect().back()
+  }
+
+  /** K044: dismiss (delete) a pending sensitive save (owner-scoped). */
+  async dismissPending({ auth, bouncer, params, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    await this.memories.dismissPending({ userId: user.id, via: 'dashboard' }, params.id)
+    return response.redirect().back()
   }
 
   async update({ auth, bouncer, params, request, response }: HttpContext) {

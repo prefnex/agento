@@ -307,6 +307,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'memory.confirmPending': {
+    methods: ["PATCH"]
+    pattern: '/memory/pending/:id/confirm'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['confirmPending']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['confirmPending']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['confirmPending']>>>
+    }
+  }
+  'memory.dismissPending': {
+    methods: ["DELETE"]
+    pattern: '/memory/pending/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['dismissPending']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['dismissPending']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['dismissPending']>>>
+    }
+  }
   'memory.update': {
     methods: ["PATCH"]
     pattern: '/memory/:id'

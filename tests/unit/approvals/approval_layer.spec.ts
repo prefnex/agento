@@ -1673,4 +1673,47 @@ test.group('Approval layer (K040)', (group) => {
     assert.equal(answer?.callbackId, 'cb-junk')
     assert.include(String(answer?.text), "isn't available")
   })
+
+  test('K044-R9: approval-resume completion enqueues memory extraction once', async ({
+    assert,
+    cleanup,
+  }) => {
+    const executions: Array<Record<string, unknown>> = []
+    const { gateway, enqueues } = await setupApprovals(cleanup, [
+      sensitiveTool('send_email', (args) => executions.push(args)),
+    ])
+    const { user, identity, conversationId } = await makeChannelUser()
+    const { taskId, approvalId } = await parkSensitiveCall({
+      gateway,
+      identity,
+      user,
+      conversationId,
+      toolName: 'send_email',
+      toolArgs: EMAIL_ARGS,
+    })
+    assert.lengthOf(
+      enqueues.filter((call) => call.jobName === 'memory.extract_from_turn'),
+      0,
+      'no extraction while parked'
+    )
+
+    gateway.legs.push({ chunks: ['Sent it.'] })
+    const approvals = await app.container.make(ApprovalService)
+    const decided = await approvals.decide(
+      { userId: user.id, via: 'dashboard' },
+      approvalId,
+      'approve',
+      { via: 'dashboard' }
+    )
+    assert.equal(decided.outcome, 'decided')
+    await resume(approvalId, taskId)
+    assert.lengthOf(executions, 1)
+
+    const calls = enqueues.filter((call) => call.jobName === 'memory.extract_from_turn')
+    assert.lengthOf(calls, 1)
+    assert.equal(calls[0].options.jobId, `memory-extract-${taskId}`)
+    assert.equal(calls[0].payload.runId, taskId)
+    assert.isTrue(Array.isArray(calls[0].payload.userMessageIds))
+    assert.isString(calls[0].payload.assistantMessageId)
+  })
 })

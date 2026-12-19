@@ -50,6 +50,8 @@ export interface ApiDefinition {
   memory: {
     index: typeof routes['memory.index']
     autoMemory: typeof routes['memory.autoMemory']
+    confirmPending: typeof routes['memory.confirmPending']
+    dismissPending: typeof routes['memory.dismissPending']
     update: typeof routes['memory.update']
     destroy: typeof routes['memory.destroy']
   }

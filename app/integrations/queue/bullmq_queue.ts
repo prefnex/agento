@@ -29,6 +29,28 @@ export interface QueuePayload {
 const QUEUE_READY_TIMEOUT_MS = 1000
 const QUEUE_UNAVAILABLE_WINDOW_MS = 1000
 
+/**
+ * BullMQ rejects custom job ids containing ':' (its own separator)
+ * unless the id splits into exactly 3 parts — and a caller-supplied
+ * poisoned id would otherwise throw on EVERY enqueue, wedging the
+ * outbox reconciler on the same row forever (K044-R1). Defense in
+ * depth: an id BullMQ would reject is dropped (BullMQ mints its own)
+ * with a keyed warn, never thrown. Valid ids pass through unchanged.
+ */
+export function sanitizeBullJobId(jobId: string | undefined): string | undefined {
+  if (jobId === undefined) {
+    return undefined
+  }
+  if (jobId.includes(':') && jobId.split(':').length !== 3) {
+    logger.warn(
+      { reason: 'bullmq_job_id_sanitized' },
+      'Dropped a custom BullMQ job id that BullMQ would reject'
+    )
+    return undefined
+  }
+  return jobId
+}
+
 export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ as the job id. A later task uses it to dedupe
@@ -225,7 +247,7 @@ export default class BullmqQueue {
       jobName,
       { v: options.version ?? definition.version, data: payload },
       {
-        jobId: options.jobId,
+        jobId: sanitizeBullJobId(options.jobId),
         attempts: options.attempts ?? this.config.defaultJobOptions.attempts,
         backoff: withChannelRetryStrategy(options.backoff ?? this.config.defaultJobOptions.backoff),
         delay: options.delay,

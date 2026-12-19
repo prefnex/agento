@@ -1,14 +1,19 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
+import i18nManager from '@adonisjs/i18n/services/main'
 import { DateTime } from 'luxon'
 import VectorStore from '#contracts/vector_store'
 import MemoryRepository from '#repositories/memory/memory_repository'
 import type Memory from '#models/memory'
 import type { MemorySource, MemoryType } from '#models/memory'
-import ActivityService from '#services/activity/activity_service'
+import ActivityService, {
+  type ActivityAction,
+  type ActivityDecisionSource,
+} from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
 import EmbeddingService from '#services/memory/embedding_service'
+import UserRecipientService from '#services/account/user_recipient_service'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
 
 export interface MemoryResource {
@@ -36,6 +41,37 @@ export interface CreateMemoryInput {
    * false for pending sensitive saves awaiting user confirmation.
    */
   confirmed?: boolean
+  /**
+   * Activity action for this write (K044): the extraction save policy
+   * stamps `memory.extracted_saved` (confirmed) or
+   * `memory.pending_created` (pending) instead of the dashboard's
+   * plain `memory.created`. Params stay content-free either way.
+   */
+  activityAction?: ActivityAction
+  /**
+   * Activity decision source (K044-R3): 'user' for dashboard/channel
+   * writes; the extraction save policy stamps 'automatic' for its
+   * extracted_saved / pending_created writes. Confirm/dismiss stay
+   * 'user' — they are the user's own decision.
+   */
+  decisionSource?: ActivityDecisionSource
+}
+
+/** Parse a Telegram memory-confirm callback (`memory_confirm:yes:<id>`). */
+export function parseMemoryConfirmCallbackData(
+  callbackData: string | undefined | null
+): { decision: 'yes' | 'no'; memoryId: string } | null {
+  if (!callbackData) {
+    return null
+  }
+  const match =
+    /^memory_confirm:(yes|no):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
+      callbackData.trim()
+    )
+  if (!match) {
+    return null
+  }
+  return { decision: match[1].toLowerCase() as 'yes' | 'no', memoryId: match[2] }
 }
 
 export interface ListSavedMemoriesOptions {
@@ -77,8 +113,18 @@ export default class MemoryService {
     private memoryRepository: MemoryRepository,
     private embeddingService: EmbeddingService,
     private vectorStore: VectorStore,
-    private activityService: ActivityService
+    private activityService: ActivityService,
+    private recipients: UserRecipientService
   ) {}
+
+  private t(locale: string, key: string): string {
+    return i18nManager.locale(locale).t(`memory.pending.${key}`)
+  }
+
+  private async callbackText(userId: string, key: string): Promise<string> {
+    const recipient = await this.recipients.findRecipientById(userId)
+    return this.t(recipient?.locale ?? 'en', key)
+  }
 
   async create(actor: Actor, input: CreateMemoryInput): Promise<MemoryResource> {
     const embedded = await this.embeddingService.tryEmbedText(actor.userId, input.content)
@@ -119,12 +165,12 @@ export default class MemoryService {
       await this.activityService.append(
         actor,
         {
-          action: 'memory.created',
+          action: input.activityAction ?? 'memory.created',
           service: 'memory',
-          decisionSource: 'user',
+          decisionSource: input.decisionSource ?? 'user',
           result: 'success',
           // Metadata only — memory content never enters activity params.
-          params: { type: memory.type, source: memory.source },
+          params: { type: memory.type, source: memory.source, sensitive: memory.sensitive },
         },
         trx
       )
@@ -150,13 +196,162 @@ export default class MemoryService {
     return memories.map(toResource)
   }
 
+  /** Pending sensitive saves awaiting confirmation (K044), oldest first. */
+  async listPending(userId: string): Promise<MemoryResource[]> {
+    const memories = await this.memoryRepository.listPendingForUser(userId)
+    return memories.map(toResource)
+  }
+
+  /**
+   * Confirm a pending sensitive save (MEM-04, K044): `confirmed_at`
+   * flips to now and the row becomes recallable via ONE conditional
+   * UPDATE (K044-R4). The embedding vector is COMPUTED before the
+   * transaction opens (DAC-22 — no external call inside) but only
+   * STORED, with the activity entry, when this call actually won the
+   * transition: a racing double-confirm or confirm+dismiss loser
+   * writes no vector and no second activity row. Idempotent:
+   * confirming an already-confirmed row returns it unchanged.
+   */
+  async confirmPending(actor: Actor, id: string): Promise<MemoryResource> {
+    const existing = await this.memoryRepository.findForUser(actor.userId, id)
+    if (!existing) {
+      throw new MemoryNotFoundException()
+    }
+    if (existing.confirmedAt !== null) {
+      return toResource(existing)
+    }
+    const embedded = await this.embeddingService.tryEmbedText(actor.userId, existing.content)
+    return db.transaction(async (trx) => {
+      const memory = await this.memoryRepository.confirmPendingForUser(
+        actor.userId,
+        id,
+        DateTime.now(),
+        trx
+      )
+      if (!memory) {
+        // Lost a racing confirm/dismiss pair: re-read for the report.
+        const current = await this.memoryRepository.findForUser(actor.userId, id, trx)
+        if (!current) {
+          throw new MemoryNotFoundException()
+        }
+        return toResource(current)
+      }
+      if (embedded) {
+        await this.vectorStore.store(
+          {
+            table: VECTOR_TABLE,
+            recordId: memory.id,
+            ownerId: actor.userId,
+            model: embedded.model,
+            vector: embedded.vector,
+          },
+          trx
+        )
+      }
+      await this.activityService.append(
+        actor,
+        {
+          action: 'memory.confirmed',
+          service: 'memory',
+          decisionSource: 'user',
+          result: 'success',
+          params: { type: memory.type, source: memory.source, sensitive: memory.sensitive },
+        },
+        trx
+      )
+      return toResource(memory)
+    })
+  }
+
+  /**
+   * Dismiss a pending sensitive save (MEM-04, K044): ONE conditional
+   * DELETE (still-pending predicate, K044-R4) — the row and its
+   * embedding cascade away only when this call wins the transition;
+   * the activity entry rides the same win. Idempotent against an
+   * already-confirmed row — a late "no" press must never delete a
+   * memory the user already confirmed.
+   */
+  async dismissPending(actor: Actor, id: string): Promise<MemoryResource> {
+    const existing = await this.memoryRepository.findForUser(actor.userId, id)
+    if (!existing) {
+      throw new MemoryNotFoundException()
+    }
+    if (existing.confirmedAt !== null) {
+      return toResource(existing)
+    }
+    const snapshot = toResource(existing)
+    await db.transaction(async (trx) => {
+      const deleted = await this.memoryRepository.deletePendingForUser(actor.userId, id, trx)
+      if (!deleted) {
+        return
+      }
+      await this.activityService.append(
+        actor,
+        {
+          action: 'memory.dismissed',
+          service: 'memory',
+          decisionSource: 'user',
+          result: 'success',
+          params: { type: snapshot.type, source: snapshot.source, sensitive: snapshot.sensitive },
+        },
+        trx
+      )
+    })
+    return snapshot
+  }
+
+  /**
+   * Telegram inline-button press (K044): `memory_confirm:yes:<id>` /
+   * `:no:<id>` decide a pending save as the linked owner. Foreign or
+   * unknown ids answer with the same "not available" text the K040
+   * approval callbacks use (existence hiding) and never throw to the
+   * inbound job. Returns the localized answer text for the callback.
+   */
+  async handleChannelCallback(input: {
+    userId: string
+    callbackData: string | undefined | null
+  }): Promise<{ outcome: 'confirmed' | 'dismissed' | 'ignored'; text: string }> {
+    const parsed = parseMemoryConfirmCallbackData(input.callbackData)
+    if (!parsed) {
+      return { outcome: 'ignored', text: await this.callbackText(input.userId, 'callbackIgnored') }
+    }
+    const actor: Actor = { userId: input.userId, via: 'channel' }
+    try {
+      if (parsed.decision === 'yes') {
+        await this.confirmPending(actor, parsed.memoryId)
+        return {
+          outcome: 'confirmed',
+          text: await this.callbackText(input.userId, 'callbackSaved'),
+        }
+      }
+      await this.dismissPending(actor, parsed.memoryId)
+      return {
+        outcome: 'dismissed',
+        text: await this.callbackText(input.userId, 'callbackDismissed'),
+      }
+    } catch (error) {
+      if (error instanceof MemoryNotFoundException) {
+        return {
+          outcome: 'ignored',
+          text: await this.callbackText(input.userId, 'callbackIgnored'),
+        }
+      }
+      throw error
+    }
+  }
+
   /**
    * In-place correction (MEM-06): content replaced and re-embedded in
    * the same transaction; when no embedding model is available the old
    * vector is dropped with the old text so recall can never match the
    * replaced wording again.
    */
-  async updateContent(actor: Actor, id: string, content: string): Promise<MemoryResource> {
+  async updateContent(
+    actor: Actor,
+    id: string,
+    content: string,
+    options: { activityAction?: ActivityAction; decisionSource?: ActivityDecisionSource } = {}
+  ): Promise<MemoryResource> {
     const existing = await this.memoryRepository.findForUser(actor.userId, id)
     if (!existing) {
       throw new MemoryNotFoundException()
@@ -184,11 +379,11 @@ export default class MemoryService {
       await this.activityService.append(
         actor,
         {
-          action: 'memory.corrected',
+          action: options.activityAction ?? 'memory.corrected',
           service: 'memory',
-          decisionSource: 'user',
+          decisionSource: options.decisionSource ?? 'user',
           result: 'success',
-          params: { type: memory.type, source: memory.source },
+          params: { type: memory.type, source: memory.source, sensitive: memory.sensitive },
         },
         trx
       )
