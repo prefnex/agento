@@ -40,6 +40,12 @@ export interface EnqueueOptions {
   backoff?: BackoffOptions
   /** Forwarded to BullMQ: hold the job back this many milliseconds. */
   delay?: number
+  /**
+   * Forwarded to BullMQ: drop the job from Redis once it completes, so
+   * a custom `jobId` does not stay burned forever (K061-R1). Without
+   * it, a repeat enqueue under the same id silently no-ops.
+   */
+  removeOnComplete?: boolean
 }
 
 /**
@@ -229,6 +235,7 @@ export default class BullmqQueue {
         attempts: options.attempts ?? this.config.defaultJobOptions.attempts,
         backoff: withChannelRetryStrategy(options.backoff ?? this.config.defaultJobOptions.backoff),
         delay: options.delay,
+        removeOnComplete: options.removeOnComplete,
       }
     )
   }

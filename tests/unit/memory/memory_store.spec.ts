@@ -35,7 +35,7 @@ async function setupEmbeddingModel(
   const provider = await AiProvider.create({
     name: 'Memory Fake Provider',
     sdkProvider: 'openai',
-    apiKeyEncrypted: null,
+    apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
     enabled: true,
   })
   const model = await AiModel.create({
@@ -350,7 +350,7 @@ test.group('Memory store + recall (K043)', (group) => {
     const provider = await AiProvider.create({
       name: 'Dims Provider',
       sdkProvider: 'openai',
-      apiKeyEncrypted: null,
+      apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
       enabled: true,
     })
     const narrow = await AiModel.create({
@@ -444,7 +444,7 @@ test.group('Memory store + recall (K043)', (group) => {
     const servedProvider = await AiProvider.create({
       name: 'Served Provider',
       sdkProvider: 'openai',
-      apiKeyEncrypted: null,
+      apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
       enabled: true,
     })
     const served = await AiModel.create({
