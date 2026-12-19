@@ -386,6 +386,12 @@ const routes = {
     tokens: [[0,"admin"],[0,"channels"],[0,"clear"]],
     types: placeholder as Registry['admin.channels.clear']['types'],
   },
+  'settings.system.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/system',
+    tokens: [[0,"settings"],[0,"system"]],
+    types: placeholder as Registry['settings.system.show']['types'],
+  },
   'settings.assistant.show': {
     methods: ["GET","HEAD"],
     pattern: '/settings/assistant',

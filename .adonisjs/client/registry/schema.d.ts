@@ -827,6 +827,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'settings.system.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/system'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/system_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/system_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/system_settings_controller').default['show']>>>
+    }
+  }
   'settings.assistant.show': {
     methods: ["GET","HEAD"]
     pattern: '/settings/assistant'

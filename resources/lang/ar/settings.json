@@ -8,7 +8,75 @@
     "appearance": "المظهر",
     "approvals": "الموافقات",
     "secrets": "الأسرار",
-    "channels": "القنوات"
+    "channels": "القنوات",
+    "system": "حالة النظام"
+  },
+  "system": {
+    "title": "حالة النظام",
+    "description": "حاجات الخادم الأساسية شغالة ولا لأ — الصفحة دي قراية بس، والإصلاح بيتم من صفحة كل حاجة.",
+    "fix": "صلّح",
+    "status": {
+      "ok": "شغال",
+      "missing": "ناقص",
+      "misconfigured": "محتاج تظبيط",
+      "unknown": "مش معروف"
+    },
+    "toast": {
+      "message": "فيه {count} مشاكل في حالة النظام — افتح الصفحة وصلّحها قبل ما تظهر للمستخدمين.",
+      "action": "حالة النظام"
+    },
+    "checks": {
+      "unknownDetail": "ما قدرناش نتحقق من الحالة دي دلوقتي.",
+      "postgres_vector": {
+        "label": "إضافة pgvector",
+        "ok": "إضافة vector مثبّتة في قاعدة البيانات.",
+        "notCreated": "إضافة vector متاحة على الخادم بس مش مثبّتة في قاعدة البيانات — شغّل CREATE EXTENSION vector بصلاحيات السوبر يوزر عشان ميزات الذاكرة (البحث الدلالي) تشتغل.",
+        "missing": "pgvector مش موجود على الخادم أصلاً — ثبّت حزمة الإضافة على PostgreSQL الأول وبعدين CREATE EXTENSION vector."
+      },
+      "postgres_citext": {
+        "label": "إضافة citext",
+        "ok": "إضافة citext مثبّتة في قاعدة البيانات.",
+        "notCreated": "إضافة citext متاحة على الخادم بس مش مثبّتة في قاعدة البيانات — شغّل CREATE EXTENSION citext بصلاحيات السوبر يوزر.",
+        "missing": "إضافة citext مش موجودة على الخادم أصلاً — ثبّت حزمة الإضافة على PostgreSQL الأول وبعدين CREATE EXTENSION citext."
+      },
+      "redis": {
+        "label": "Redis",
+        "ok": "Redis بيرد على الاتصال.",
+        "unreachable": "Redis مش بيرد — شغّل Redis واتأكد إن إعدادات REDIS_* صح."
+      },
+      "queues": {
+        "label": "الطوابير والعاملين (Workers)",
+        "ok": "الطوابير بترد وبتتعالج ({waiting} شغل مستني).",
+        "unreachable": "الطوابير مش بترد — Redis غالباً واقع أو إعداداته غلط.",
+        "stale": "فيه {waiting} شغل مستني بقاله أكتر من ٥ دقايق وماحدش بيستهلكه — غالباً مفيش عاملين (workers) شغالين، شغّل عملية الـworker."
+      },
+      "masterKey": {
+        "label": "المفتاح الرئيسي (Master Key)",
+        "ok": "المفتاح الرئيسي متظبط وبيقرأ من مزوّد المفاتيح.",
+        "unconfigured": "المفتاح الرئيسي مش متظبط — ظبّط KEY_PROVIDER و MASTER_KEY/MASTER_KEY_PATH على الخادم."
+      },
+      "aiProvider": {
+        "label": "مزود ذكاء اصطناعي (شات)",
+        "ok": "عندك {count} مزوّد شات جاهز.",
+        "missing": "لسه مربطتش بروفيدر شات جاهز — اربط بروفيدر وفعّل فيه موديل شات."
+      },
+      "telegram": {
+        "label": "بوت Telegram",
+        "ok": "توكن بوت Telegram متظبط.",
+        "unconfigured": "توكن بوت Telegram مش متظبط — ظبّطه من إعدادات القنوات."
+      },
+      "mail": {
+        "label": "البريد (SMTP)",
+        "ok": "البريد متظبط وجاهز للإرسال.",
+        "unconfigured": "البريد مش متظبط — ظبّط إعدادات البريد عشان رسايل النظام توصل."
+      },
+      "disk": {
+        "label": "مساحة الديسك",
+        "ok": "الديسك فيه {freePercent}% فاضي (الحد الأدنى {warnPercent}%).",
+        "low": "الديسك قرب يتملي: فاضل {freePercent}% بس (الحد الأدنى {warnPercent}%) — فضّي مساحة.",
+        "unknown": "ما قدرناش نقرا مساحة الديسك."
+      }
+    }
   },
   "approvals": {
     "title": "الموافقات",

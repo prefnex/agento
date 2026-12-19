@@ -99,6 +99,9 @@ export interface ApiDefinition {
         revokeOthers: typeof routes['settings.security.devices.revokeOthers']
       }
     }
+    system: {
+      show: typeof routes['settings.system.show']
+    }
     assistant: {
       show: typeof routes['settings.assistant.show']
       update: typeof routes['settings.assistant.update']

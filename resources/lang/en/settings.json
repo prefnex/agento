@@ -8,7 +8,75 @@
     "appearance": "Appearance",
     "approvals": "Approvals",
     "secrets": "Secrets",
-    "channels": "Channels"
+    "channels": "Channels",
+    "system": "System status"
+  },
+  "system": {
+    "title": "System status",
+    "description": "Whether the instance's core infrastructure is running — this page is read-only; each fix happens on its own page.",
+    "fix": "Fix",
+    "status": {
+      "ok": "OK",
+      "missing": "Missing",
+      "misconfigured": "Needs setup",
+      "unknown": "Unknown"
+    },
+    "toast": {
+      "message": "{count} system problem(s) need attention — open System status and fix them before users hit them.",
+      "action": "System status"
+    },
+    "checks": {
+      "unknownDetail": "We could not verify this check right now.",
+      "postgres_vector": {
+        "label": "pgvector extension",
+        "ok": "The vector extension is created in this database.",
+        "notCreated": "The vector extension is available on the server but not created in this database — run CREATE EXTENSION vector as a superuser so memory features (semantic search) work.",
+        "missing": "pgvector is not present on the server at all — install the extension package on PostgreSQL first, then CREATE EXTENSION vector."
+      },
+      "postgres_citext": {
+        "label": "citext extension",
+        "ok": "The citext extension is created in this database.",
+        "notCreated": "The citext extension is available on the server but not created in this database — run CREATE EXTENSION citext as a superuser.",
+        "missing": "The citext extension is not present on the server at all — install the extension package on PostgreSQL first, then CREATE EXTENSION citext."
+      },
+      "redis": {
+        "label": "Redis",
+        "ok": "Redis answers connections.",
+        "unreachable": "Redis is not answering — start Redis and check the REDIS_* settings."
+      },
+      "queues": {
+        "label": "Queues & workers",
+        "ok": "Queues respond and are being consumed ({waiting} job(s) waiting).",
+        "unreachable": "Queues are not responding — Redis is likely down or misconfigured.",
+        "stale": "{waiting} job(s) have been waiting over 5 minutes with nothing consuming them — likely no workers are running; start the worker process."
+      },
+      "masterKey": {
+        "label": "Master key",
+        "ok": "The master key is configured and readable from the key provider.",
+        "unconfigured": "The master key is not configured — set KEY_PROVIDER and MASTER_KEY/MASTER_KEY_PATH on the server."
+      },
+      "aiProvider": {
+        "label": "AI provider (chat)",
+        "ok": "You have {count} ready chat provider(s).",
+        "missing": "No ready chat provider yet — link a provider and enable a chat model on it."
+      },
+      "telegram": {
+        "label": "Telegram bot",
+        "ok": "The Telegram bot token is configured.",
+        "unconfigured": "The Telegram bot token is not configured — set it in channel settings."
+      },
+      "mail": {
+        "label": "Mail (SMTP)",
+        "ok": "Mail is configured and ready to send.",
+        "unconfigured": "Mail is not configured — set up mail so system emails can be delivered."
+      },
+      "disk": {
+        "label": "Disk space",
+        "ok": "The disk has {freePercent}% free (minimum {warnPercent}%).",
+        "low": "The disk is almost full: only {freePercent}% free (minimum {warnPercent}%) — free up space.",
+        "unknown": "We could not read the disk space."
+      }
+    }
   },
   "approvals": {
     "title": "Approvals",

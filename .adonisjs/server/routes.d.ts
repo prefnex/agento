@@ -67,6 +67,7 @@ export type ScannedRoutes = {
     'admin.channels.update': { paramsTuple?: []; params?: {} }
     'admin.channels.test': { paramsTuple?: []; params?: {} }
     'admin.channels.clear': { paramsTuple?: []; params?: {} }
+    'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
@@ -115,6 +116,7 @@ export type ScannedRoutes = {
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
+    'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
@@ -145,6 +147,7 @@ export type ScannedRoutes = {
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
+    'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }

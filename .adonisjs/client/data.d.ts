@@ -26,6 +26,7 @@ import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secre
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
+import type SystemSystemSettingsTransformer from '#transformers/system/system_settings_transformer'
 import type UserTransformer from '#transformers/user_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
@@ -126,6 +127,12 @@ export namespace Data {
     export type SecuritySettings = InferData<SettingsSecuritySettingsTransformer>
     export namespace SecuritySettings {
       export type Variants = InferVariants<SettingsSecuritySettingsTransformer>
+    }
+  }
+  export namespace System {
+    export type SystemSettings = InferData<SystemSystemSettingsTransformer>
+    export namespace SystemSettings {
+      export type Variants = InferVariants<SystemSystemSettingsTransformer>
     }
   }
   export type User = InferData<UserTransformer>

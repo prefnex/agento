@@ -299,6 +299,10 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
+      .get('/settings/system', [controllers.settings.SystemSettings, 'show'])
+      .as('settings.system.show')
+      .use(middleware.requireTerms())
+    router
       .get('/settings/assistant', [controllers.settings.AssistantSettings, 'show'])
       .as('settings.assistant.show')
       .use(middleware.requireTerms())

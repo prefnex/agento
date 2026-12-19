@@ -46,5 +46,6 @@ export const controllers = {
     ChannelSettings: () => import('#controllers/settings/channel_settings_controller'),
     SecretsSettings: () => import('#controllers/settings/secrets_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
+    SystemSettings: () => import('#controllers/settings/system_settings_controller'),
   },
 }

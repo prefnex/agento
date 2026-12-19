@@ -28,6 +28,11 @@ import ChannelSettingsTransformer, {
   type ChannelSettingsData,
 } from '#transformers/channels/channel_settings_transformer'
 import TelegramConfigService from '#services/channels/telegram_config_service'
+import SystemHealthService from '#services/system/system_health_service'
+import AdminPolicy from '#policies/admin_policy'
+import SystemSettingsTransformer, {
+  type SystemSettingsData,
+} from '#transformers/system/system_settings_transformer'
 import SecuritySettingsTransformer, {
   type SecuritySettingsData,
 } from '#transformers/settings/security_settings_transformer'
@@ -69,6 +74,8 @@ export type SettingsData = {
   approvals: StandingApprovalsData
   secrets: UserSecretsData
   channels: ChannelSettingsData
+  /** K059: live system checks — instance_admin only, `null` otherwise. */
+  system: SystemSettingsData | null
 }
 
 /**
@@ -115,7 +122,8 @@ export default class SettingsDataService {
     private approvals: ApprovalService,
     private secrets: UserSecretService,
     private modelCatalog: ModelCatalogService,
-    private telegramConfig: TelegramConfigService
+    private telegramConfig: TelegramConfigService,
+    private systemHealth: SystemHealthService
   ) {}
 
   async accountData(
@@ -271,6 +279,22 @@ export default class SettingsDataService {
       telegramBotUsername: await this.telegramConfig.getBotUsername(),
       telegramLinkCode,
     }).toObject()
+  }
+
+  /**
+   * K059: the instance admin's live prerequisite checks (SCL-02/04/09/10).
+   * Super-admin only: every other role gets `null` so the shell never
+   * lists the section and no check runs for them.
+   */
+  async systemData(user: SettingsDataUser) {
+    // K059-R3: the exact AdminPolicy.manageInstance predicate (role +
+    // active status), one place — same gate as the deep link and the
+    // `systemProblems` prop.
+    if (!new AdminPolicy().manageInstance(user)) {
+      return null
+    }
+    const checks = await this.systemHealth.runChecks()
+    return new SystemSettingsTransformer({ checks }).toObject()
   }
 
   /**
