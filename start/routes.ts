@@ -121,6 +121,18 @@ router
       .as('settings.account.close')
       .use(middleware.requireTerms())
     router
+      .post('/settings/channels/telegram/link-code', [
+        controllers.settings.ChannelSettings,
+        'store',
+      ])
+      .as('settings.channels.telegram.linkCode')
+      .use(middleware.requireTerms())
+    router
+      .delete('/settings/channels/telegram/:id', [controllers.settings.ChannelSettings, 'destroy'])
+      .as('settings.channels.telegram.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/account/closed', [controllers.account.AccountLifecycle, 'showClosed'])
       .as('account.closed.show')
     router

@@ -196,26 +196,36 @@ test.group('Telegram webhook ingest (K034)', (group) => {
     assert.equal(outboxRows.length, 0)
   })
 
-  test('AC4: a message from an unlinked account returns 200 and writes nothing', async ({
+  test('AC4: a message from an unlinked account returns 200 and writes nothing (K035: an invalid /start code queues only the failure reply)', async ({
     assert,
     client,
   }) => {
-    const response = await client
-      .post('/telegram/webhook')
-      .header(SECRET_HEADER, WEBHOOK_SECRET)
-      .json(textUpdate(999999, 801, '/start some-code'))
-      .redirects(0)
+    const releaseOutboxHold = await holdOutboxRowsPending()
+    try {
+      const response = await client
+        .post('/telegram/webhook')
+        .header(SECRET_HEADER, WEBHOOK_SECRET)
+        .json(textUpdate(999999, 801, '/start some-code'))
+        .redirects(0)
 
-    response.assertStatus(200)
+      response.assertStatus(200)
 
-    const messages = await Message.query()
-    const dedupeKeys = await MessageDedupeKey.query()
-    const conversations = await Conversation.query()
-    const outboxRows = await OutboxEntry.query()
-    assert.equal(messages.length, 0)
-    assert.equal(dedupeKeys.length, 0)
-    assert.equal(conversations.length, 0)
-    assert.equal(outboxRows.length, 0)
+      const messages = await Message.query()
+      const dedupeKeys = await MessageDedupeKey.query()
+      const conversations = await Conversation.query()
+      const outboxRows = await OutboxEntry.query()
+      assert.equal(messages.length, 0)
+      assert.equal(dedupeKeys.length, 0)
+      assert.equal(conversations.length, 0)
+      // K035: `/start <invalid-code>` from an unlinked sender queues the
+      // generic failure outbound reply and nothing else; a non-/start
+      // unlinked message still writes zero rows (covered in K035 spec).
+      assert.equal(outboxRows.length, 1)
+      assert.equal(outboxRows[0].jobName, 'channel.telegram.outbound')
+      assert.equal(outboxRows[0].payload.kind, 'link_result')
+    } finally {
+      releaseOutboxHold()
+    }
   })
 
   test('AC5: a persistence failure gets 500 so Telegram redelivers, with nothing queued in memory', async ({

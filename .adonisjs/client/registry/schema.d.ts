@@ -21,6 +21,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/home_controller').default['index']>>>
     }
   }
+  'telegram.webhook': {
+    methods: ["POST"]
+    pattern: '/telegram/webhook'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/channels/telegram_webhook_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/channels/telegram_webhook_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/channels/telegram_webhook_controller').default['handle']>>>
+    }
+  }
   'locale.store': {
     methods: ["POST"]
     pattern: '/locale'
@@ -357,6 +370,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
+    }
+  }
+  'settings.channels.telegram.linkCode': {
+    methods: ["POST"]
+    pattern: '/settings/channels/telegram/link-code'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['store']>>>
+    }
+  }
+  'settings.channels.telegram.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/channels/telegram/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['destroy']>>>
     }
   }
   'account.closed.show': {

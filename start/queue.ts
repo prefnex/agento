@@ -7,6 +7,7 @@ import { cleanupStaleDevicesJob } from '#jobs/maintenance/cleanup_stale_devices_
 import { refreshDbipJob } from '#jobs/maintenance/refresh_dbip_job'
 import { resumeExpiredPausesJob } from '#jobs/maintenance/resume_expired_pauses_job'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
+import { sendOutboundJob } from '#jobs/channels/send_outbound_job'
 
 /**
  * Registry of the application's background jobs.
@@ -28,6 +29,7 @@ export const jobDefinitions: JobDefinition[] = [
   refreshDbipJob,
   resumeExpiredPausesJob,
   telegramInboundJob,
+  sendOutboundJob,
 ]
 
 const queue = await app.container.make('queue')

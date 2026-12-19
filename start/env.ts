@@ -80,4 +80,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   TELEGRAM_WEBHOOK_SECRET: Env.schema.secret.optional(),
   // Long polling instead of webhooks (CH-22, self-hosted without a domain).
   TELEGRAM_POLLING: Env.schema.boolean.optional(),
+  // Bot username for the Settings deep link (`t.me/<name>?start=<code>`);
+  // optional, the page falls back to generic instructions without it.
+  TELEGRAM_BOT_USERNAME: Env.schema.string.optional(),
 })

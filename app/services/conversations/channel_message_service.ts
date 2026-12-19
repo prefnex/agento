@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import db from '@adonisjs/lucid/services/db'
 import type { UnifiedInboundMessage } from '#contracts/channel_adapter'
 import ConversationRepository from '#repositories/conversations/conversation_repository'
@@ -35,6 +36,20 @@ export default class ChannelMessageService {
     private messages: MessageRepository,
     private outbox: OutboxService
   ) {}
+
+  /**
+   * Resolve-or-create the identity's channel conversation inside a
+   * caller-owned transaction (K035 link redeem creates the identity and
+   * its conversation atomically; the channels module reaches the
+   * conversations repository only through this service per ARC-31).
+   */
+  async resolveOrCreateChannelConversation(
+    userId: string,
+    channelIdentityId: string,
+    trx: TransactionClientContract
+  ) {
+    return this.conversations.resolveOrCreateChannelConversation(userId, channelIdentityId, trx)
+  }
 
   async recordChannelMessage(input: {
     userId: string

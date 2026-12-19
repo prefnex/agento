@@ -3,6 +3,9 @@ import type { routes } from './index.ts'
 
 export interface ApiDefinition {
   home: typeof routes['home']
+  telegram: {
+    webhook: typeof routes['telegram.webhook']
+  }
   locale: {
     store: typeof routes['locale.store']
   }
@@ -55,6 +58,12 @@ export interface ApiDefinition {
       close: typeof routes['settings.account.close']
       email: {
         request: typeof routes['settings.account.email.request']
+      }
+    }
+    channels: {
+      telegram: {
+        linkCode: typeof routes['settings.channels.telegram.linkCode']
+        destroy: typeof routes['settings.channels.telegram.destroy']
       }
     }
     reauth: {

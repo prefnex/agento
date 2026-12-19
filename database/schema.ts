@@ -118,6 +118,23 @@ export class ChannelIdentitySchema extends BaseModel {
   declare userId: string
 }
 
+export class ChannelLinkCodeSchema extends BaseModel {
+  static $columns = ['channel', 'codeHash', 'expiresAt', 'id', 'usedAt', 'userId'] as const
+  $columns = ChannelLinkCodeSchema.$columns
+  @column()
+  declare channel: string
+  @column()
+  declare codeHash: Buffer
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: string
+}
+
 export class ConversationSchema extends BaseModel {
   static $columns = ['channelIdentityId', 'createdAt', 'id', 'kind', 'lastMessageAt', 'title', 'userId'] as const
   $columns = ConversationSchema.$columns

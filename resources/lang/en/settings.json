@@ -197,6 +197,29 @@
       "submit": "Request email change",
       "submitting": "Sending…",
       "hint": "We will email a confirmation link to the new address and a warning to your current address."
+    },
+    "telegram": {
+      "title": "Telegram",
+      "hint": "Link your Telegram account so you can talk to your assistant from the bot.",
+      "link": "Link Telegram",
+      "linking": "Generating code…",
+      "codeLabel": "Your linking code",
+      "codeHint": "Send this to the bot:",
+      "codeHintWithBot": "Send this to {bot}:",
+      "openBot": "Open the bot",
+      "expiresIn": "Expires in {time}",
+      "expired": "This code has expired.",
+      "regenerate": "Generate a new code",
+      "refresh": "I've linked it — refresh",
+      "linked": "Linked",
+      "linkedOn": "Linked on {date}",
+      "unknownName": "Telegram account",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Telegram?",
+      "unlinkBody": "Messages from this Telegram account will no longer reach your assistant.",
+      "unlinkConfirm": "Unlink",
+      "cancel": "Cancel",
+      "unlinked": "Telegram account unlinked."
     }
   },
   "profile": {

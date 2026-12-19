@@ -32,6 +32,12 @@
     "body": "A security change was just made to your account in {productName}, such as two-factor authentication or a passkey being turned on or off, or your recovery codes being regenerated. If this was you, you can ignore this message. If not, secure your account immediately.",
     "action": "Open dashboard"
   },
+  "channel_linked_notice": {
+    "subject": "A {channel} account was linked to your account — {productName}",
+    "heading": "Channel linked",
+    "body": "Your {channel} account was linked to your {productName} account on {occurredAt}. From now on, messages from that account reach your assistant. If this was not you, unlink the channel from Settings immediately.",
+    "action": "Open dashboard"
+  },
   "email_change_confirm": {
     "subject": "Confirm your new email — {productName}",
     "heading": "Confirm your new email",

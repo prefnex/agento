@@ -1,4 +1,16 @@
+import type { DateTime } from 'luxon'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import ChannelIdentity from '#models/channel_identity'
+
+export interface CreateChannelIdentityData {
+  userId: string
+  channel: string
+  externalId: string
+  displayName: string | null
+  notificationsEnabled: boolean
+  approvalsEnabled: boolean
+  linkedAt: DateTime
+}
 
 /**
  * Instance-level identity lookups (CH-05): ingest resolves a sender by
@@ -6,7 +18,47 @@ import ChannelIdentity from '#models/channel_identity'
  * to, so these methods deliberately do not take a `userId`.
  */
 export default class ChannelIdentityRepository {
-  findByChannelAndExternalId(channel: string, externalId: string): Promise<ChannelIdentity | null> {
-    return ChannelIdentity.query().where('channel', channel).where('externalId', externalId).first()
+  findByChannelAndExternalId(
+    channel: string,
+    externalId: string,
+    trx?: TransactionClientContract
+  ): Promise<ChannelIdentity | null> {
+    return ChannelIdentity.query(trx ? { client: trx } : undefined)
+      .where('channel', channel)
+      .where('externalId', externalId)
+      .first()
+  }
+
+  createIdentity(
+    data: CreateChannelIdentityData,
+    trx: TransactionClientContract
+  ): Promise<ChannelIdentity> {
+    return ChannelIdentity.create(data, { client: trx })
+  }
+
+  findByIdForUser(
+    id: string,
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<ChannelIdentity | null> {
+    return ChannelIdentity.query(trx ? { client: trx } : undefined)
+      .withScopes((scopes) => scopes.forUser(userId))
+      .where('id', id)
+      .first()
+  }
+
+  findForUserChannel(
+    userId: string,
+    channel: string,
+    trx?: TransactionClientContract
+  ): Promise<ChannelIdentity | null> {
+    return ChannelIdentity.query(trx ? { client: trx } : undefined)
+      .withScopes((scopes) => scopes.forUser(userId))
+      .where('channel', channel)
+      .first()
+  }
+
+  async deleteById(id: string, trx: TransactionClientContract): Promise<void> {
+    await ChannelIdentity.query({ client: trx }).where('id', id).delete()
   }
 }

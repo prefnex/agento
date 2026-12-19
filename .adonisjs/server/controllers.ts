@@ -20,6 +20,9 @@ export const controllers = {
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
   },
+  channels: {
+    TelegramWebhook: () => import('#controllers/channels/telegram_webhook_controller'),
+  },
   Dashboard: () => import('#controllers/dashboard_controller'),
   Home: () => import('#controllers/home_controller'),
   locale: {
@@ -31,6 +34,7 @@ export const controllers = {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),
     AppearanceSettings: () => import('#controllers/settings/appearance_settings_controller'),
     AssistantSettings: () => import('#controllers/settings/assistant_settings_controller'),
+    ChannelSettings: () => import('#controllers/settings/channel_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
   },
 }

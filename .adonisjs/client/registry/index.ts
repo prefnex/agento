@@ -14,6 +14,12 @@ const routes = {
     tokens: [[0,"/"]],
     types: placeholder as Registry['home']['types'],
   },
+  'telegram.webhook': {
+    methods: ["POST"],
+    pattern: '/telegram/webhook',
+    tokens: [[0,"telegram"],[0,"webhook"]],
+    types: placeholder as Registry['telegram.webhook']['types'],
+  },
   'locale.store': {
     methods: ["POST"],
     pattern: '/locale',
@@ -169,6 +175,18 @@ const routes = {
     pattern: '/settings/account/close',
     tokens: [[0,"settings"],[0,"account"],[0,"close"]],
     types: placeholder as Registry['settings.account.close']['types'],
+  },
+  'settings.channels.telegram.linkCode': {
+    methods: ["POST"],
+    pattern: '/settings/channels/telegram/link-code',
+    tokens: [[0,"settings"],[0,"channels"],[0,"telegram"],[0,"link-code"]],
+    types: placeholder as Registry['settings.channels.telegram.linkCode']['types'],
+  },
+  'settings.channels.telegram.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/channels/telegram/:id',
+    tokens: [[0,"settings"],[0,"channels"],[0,"telegram"],[1,"id"]],
+    types: placeholder as Registry['settings.channels.telegram.destroy']['types'],
   },
   'account.closed.show': {
     methods: ["GET","HEAD"],

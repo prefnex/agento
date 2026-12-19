@@ -5,6 +5,7 @@ type ParamValue = string | number | bigint | boolean
 export type ScannedRoutes = {
   ALL: {
     'home': { paramsTuple?: []; params?: {} }
+    'telegram.webhook': { paramsTuple?: []; params?: {} }
     'locale.store': { paramsTuple?: []; params?: {} }
     'email_verification.notice': { paramsTuple?: []; params?: {} }
     'email_verification.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -31,6 +32,8 @@ export type ScannedRoutes = {
     'settings.account.pause': { paramsTuple?: []; params?: {} }
     'settings.account.resume': { paramsTuple?: []; params?: {} }
     'settings.account.close': { paramsTuple?: []; params?: {} }
+    'settings.channels.telegram.linkCode': { paramsTuple?: []; params?: {} }
+    'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'account.closed.reopen': { paramsTuple?: []; params?: {} }
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
@@ -114,6 +117,7 @@ export type ScannedRoutes = {
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
+    'telegram.webhook': { paramsTuple?: []; params?: {} }
     'locale.store': { paramsTuple?: []; params?: {} }
     'new_account.store': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
@@ -128,6 +132,7 @@ export type ScannedRoutes = {
     'settings.account.pause': { paramsTuple?: []; params?: {} }
     'settings.account.resume': { paramsTuple?: []; params?: {} }
     'settings.account.close': { paramsTuple?: []; params?: {} }
+    'settings.channels.telegram.linkCode': { paramsTuple?: []; params?: {} }
     'account.closed.reopen': { paramsTuple?: []; params?: {} }
     'settings.reauth.store': { paramsTuple?: []; params?: {} }
     'settings.security.password.update': { paramsTuple?: []; params?: {} }
@@ -158,6 +163,7 @@ export type ScannedRoutes = {
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
+    'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
