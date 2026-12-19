@@ -38,6 +38,9 @@ test('AC1: no component in inertia/ uses a raw color', async ({ assert }) => {
   const offenders: string[] = []
 
   for (const file of await sourceFiles(app.makePath('inertia'))) {
+    // brand_icons.tsx is a logo asset module: its fills are the
+    // services' own brand colors (data), not theme tokens.
+    if (file.endsWith('brand_icons.tsx')) continue
     const source = await readFile(file, 'utf8')
     if (rawColor.test(source) || directional.test(source)) offenders.push(file)
   }
@@ -51,6 +54,9 @@ test('AC4: no hard-coded JSX text in pages, layouts or components', async ({ ass
 
   for (const dir of dirs) {
     for (const file of await sourceFiles(app.makePath(dir), ['.tsx'])) {
+      // Brand glyphs (calendar "31", Notion "N") are drawn text in
+      // logo assets, not hard-coded UI copy.
+      if (file.endsWith('brand_icons.tsx')) continue
       const raw = await readFile(file, 'utf8')
       const source = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\n)[ \t]*\/\/.*$/gm, '$1')
 
