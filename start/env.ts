@@ -39,6 +39,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   REDIS_DB: Env.schema.number(),
   WORKER_QUEUES: Env.schema.string.optional(),
 
+  // Dedicated exec Redis (K068-Q1=A, EX-12): the isolated-execution
+  // queue lives on a separate Redis instance/ACL from the main one.
+  // Optional so installs without isolated tools boot unchanged;
+  // isolated dispatch fails closed (unavailable) while unset.
+  EXEC_REDIS_URL: Env.schema.secret.optional(),
+
   // Rate limiting store (IAM-20). Defaults to the Redis store in
   // config/limiter.ts when unset.
   LIMITER_STORE: Env.schema.enum.optional(['redis', 'memory'] as const),

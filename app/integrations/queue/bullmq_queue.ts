@@ -51,6 +51,13 @@ export function sanitizeBullJobId(jobId: string | undefined): string | undefined
   return jobId
 }
 
+/** One job's outcome by enqueue-time id: state, return value, failure reason. */
+export interface JobOutcome {
+  state: string
+  returnvalue: unknown
+  failedReason: string | null
+}
+
 export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ as the job id. A later task uses it to dedupe
@@ -295,6 +302,31 @@ export default class BullmqQueue {
       return undefined
     }
     return job.getState()
+  }
+
+  /**
+   * The outcome of one job by its enqueue-time job id: BullMQ state,
+   * the handler's return value (completed jobs), and the failure
+   * reason (failed jobs). Used by the exec transport (EX-12) to poll
+   * for the executor's result record: the executor's return value IS
+   * the record. `undefined` when no job with that id exists.
+   */
+  async getJobOutcome(jobName: string, jobId: string): Promise<JobOutcome | undefined> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+    const job = await queue.getJob(jobId)
+    if (!job || job.name !== jobName) {
+      return undefined
+    }
+    return {
+      state: await job.getState(),
+      returnvalue: job.returnvalue,
+      failedReason: job.failedReason ?? null,
+    }
   }
 
   /**

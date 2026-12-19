@@ -35,10 +35,26 @@ export interface AssistantTool {
    */
   sensitive?: boolean
   /**
-   * Execution class (AG-02): `inline` in the worker or `isolated` in the
-   * exec queue (T305). Stored metadata in K039; omitted reads as inline.
+   * Execution class (AG-02, EX-01/EX-03): `inline` in the worker or
+   * `isolated` in the exec queue (T305). Omitted means unclassified —
+   * treated as isolated, always (EX-03), exactly like an unclassified
+   * tool is sensitive. Every production tool declares its class
+   * explicitly; the default exists so a forgotten classification can
+   * never run untrusted code inside the worker.
    */
   execution?: ToolExecutionKind
+  /**
+   * Network allowlist for an `isolated` tool (EX-14): hostnames or
+   * public IPs the executor-side container may reach. Empty/absent
+   * means no network access. Ignored for inline tools.
+   */
+  networkAllowlist?: readonly string[]
+  /**
+   * Id of the credential an `isolated` tool needs (EX-15/EX-18) —
+   * never the secret value. The worker prepares/sends with the
+   * secret itself; the executor only ever sees this reference.
+   */
+  credentialRef?: string
   /** JSON Schema offered to the model for this tool's arguments. */
   parametersSchema: Record<string, unknown>
   /** Vine validator for arguments before execution (ARC-42). */
@@ -56,7 +72,7 @@ export function isSensitiveTool(tool: AssistantTool | undefined): boolean {
   return tool === undefined || tool.sensitive !== false
 }
 
-/** AG-02: the execution class, defaulting to inline when unclassified. */
+/** AG-02/EX-03: the execution class; unclassified tools are isolated. */
 export function toolExecutionKind(tool: AssistantTool): ToolExecutionKind {
-  return tool.execution ?? 'inline'
+  return tool.execution ?? 'isolated'
 }

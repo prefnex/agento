@@ -44,6 +44,7 @@ import { monitorReconcileJob } from '#jobs/monitoring/monitor_reconcile_job'
 import { feedRefreshJob } from '#jobs/feed/feed_refresh_job'
 import { feedReconcileJob } from '#jobs/feed/feed_reconcile_job'
 import { feedPurgeJob } from '#jobs/feed/feed_purge_job'
+import { execRequestJob } from '#jobs/execution/exec_request_job'
 
 /**
  * Registry of the application's background jobs.
@@ -102,6 +103,13 @@ export const jobDefinitions: JobDefinition[] = [
   feedRefreshJob,
   feedReconcileJob,
   feedPurgeJob,
+  // EX-12: the exec wire definition. Registered here so the shape is
+  // part of the app's job registry, but exec jobs live on the
+  // DEDICATED exec Redis (see RedisExecTransport) — core workers never
+  // serve them, and the handler dead-letters if one ever lands here.
+  // Dispatch is synchronous request/response inside step execution
+  // (the step row is the record, EX-19), so no outbox row is written.
+  execRequestJob,
 ]
 
 const queue = await app.container.make('queue')
