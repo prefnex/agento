@@ -20,6 +20,7 @@ import VaultRotationInProgressException from '#exceptions/keys/vault_rotation_in
 import KeyUnwrapFailedException from '#exceptions/key_unwrap_failed_exception'
 import SecretDecryptFailedException from '#exceptions/secrets/secret_decrypt_failed_exception'
 import BackendVaultFileBytesStore from '#services/vault/backend_vault_file_bytes_store'
+import SpaceReferenceService from '#services/spaces/space_reference_service'
 
 /** Job name registered by `app/jobs/vault/rotate_vault_key_job.ts`. */
 export const VAULT_ROTATE_JOB_NAME = 'vault.rotateKey'
@@ -122,7 +123,8 @@ export default class VaultKeyService {
     private keyProvider: KeyProvider,
     private activity: ActivityService,
     private outbox: OutboxService,
-    private backendFileStore: BackendVaultFileBytesStore
+    private backendFileStore: BackendVaultFileBytesStore,
+    private spaceReferences: SpaceReferenceService
   ) {}
 
   /**
@@ -199,6 +201,11 @@ export default class VaultKeyService {
   ): Promise<Array<{ id: string; storageKey: string; backendId: string | null }>> {
     if (!(await this.vaultKeys.vaultFilesTableExists())) {
       return []
+    }
+    // K069 (§7.2): erased files drop their space memberships in
+    // the caller's transaction (erasure permanent points).
+    for (const fileId of fileIds) {
+      await this.spaceReferences.removeItemByReference('vault_file', fileId, trx)
     }
     return this.vaultKeys.deleteVaultFilesForUser(userId, fileIds, trx)
   }

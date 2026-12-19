@@ -551,6 +551,18 @@ export default class MonitorService {
   }
 
   /**
+   * Non-throwing twin of {@link getForUser} (K069 spaces, OVR-24):
+   * another module's ownership check reads null for foreign ids.
+   */
+  async findForUser(
+    userId: string,
+    monitorId: string,
+    trx?: TransactionClientContract
+  ): Promise<Monitor | null> {
+    return this.monitors.findByIdForUser(userId, monitorId, trx)
+  }
+
+  /**
    * Stops a monitor (MON-03 always-available stop): active →
    * stopped. A digest row stops by deletion (no row = off, MON-05).
    * Stopping a stopped/expired row is an idempotent no-op.

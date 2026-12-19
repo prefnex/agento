@@ -36,6 +36,7 @@ import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secre
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
+import type SpacesSpaceTransformer from '#transformers/spaces/space_transformer'
 import type SystemSystemSettingsTransformer from '#transformers/system/system_settings_transformer'
 import type TasksGoalCategoryTransformer from '#transformers/tasks/goal_category_transformer'
 import type TasksGoalTransformer from '#transformers/tasks/goal_transformer'
@@ -194,6 +195,12 @@ export namespace Data {
     export type SecuritySettings = InferData<SettingsSecuritySettingsTransformer>
     export namespace SecuritySettings {
       export type Variants = InferVariants<SettingsSecuritySettingsTransformer>
+    }
+  }
+  export namespace Spaces {
+    export type Space = InferData<SpacesSpaceTransformer>
+    export namespace Space {
+      export type Variants = InferVariants<SpacesSpaceTransformer>
     }
   }
   export namespace System {

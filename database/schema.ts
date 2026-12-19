@@ -744,6 +744,40 @@ export class ReminderSchema extends BaseModel {
   declare userId: string
 }
 
+export class SpaceItemSchema extends BaseModel {
+  static $columns = ['addedAt', 'id', 'itemId', 'itemType', 'spaceId', 'userId'] as const
+  $columns = SpaceItemSchema.$columns
+  @column.dateTime()
+  declare addedAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare itemId: string
+  @column()
+  declare itemType: string
+  @column()
+  declare spaceId: string
+  @column()
+  declare userId: string
+}
+
+export class SpaceSchema extends BaseModel {
+  static $columns = ['createdAt', 'description', 'id', 'name', 'updatedAt', 'userId'] as const
+  $columns = SpaceSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class StandingApprovalSchema extends BaseModel {
   static $columns = ['actionType', 'amountCapMinor', 'constraints', 'counterparty', 'createdAt', 'currency', 'expiresAt', 'id', 'revokedAt', 'updatedAt', 'userId'] as const
   $columns = StandingApprovalSchema.$columns

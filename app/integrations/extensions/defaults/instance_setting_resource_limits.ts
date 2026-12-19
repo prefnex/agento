@@ -36,6 +36,9 @@ export default class InstanceSettingResourceLimits extends ResourceLimits {
         typeof maxActive === 'number' && Number.isFinite(maxActive) && maxActive > 0
           ? Math.floor(maxActive)
           : null,
+      // SPC-06 cap (K069): no core instance setting for it — the
+      // core default is unlimited; per-plan values arrive with R44.
+      maxSpaces: null,
     }
   }
 }

@@ -705,6 +705,18 @@ export default class ReminderService {
     return reminder
   }
 
+  /**
+   * Non-throwing twin of {@link getForUser} (K069 spaces, OVR-24):
+   * another module's ownership check reads null for foreign ids.
+   */
+  async findForUser(
+    userId: string,
+    reminderId: string,
+    trx?: TransactionClientContract
+  ): Promise<Reminder | null> {
+    return this.reminders.findByIdForUser(userId, reminderId, trx)
+  }
+
   async updateReminder(
     actor: Actor,
     reminderId: string,

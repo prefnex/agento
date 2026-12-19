@@ -38,6 +38,9 @@ import MemoryImportEmptySelectionException from '#exceptions/memory/memory_impor
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
+import SpaceNotFoundException from '#exceptions/spaces/space_not_found_exception'
+import SpaceCapExceededException from '#exceptions/spaces/space_cap_exceeded_exception'
+import InvalidSpaceRequestException from '#exceptions/spaces/invalid_space_request_exception'
 import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
 import InvalidErasureRequestException from '#exceptions/privacy/invalid_erasure_request_exception'
 import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
@@ -105,6 +108,9 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'CONVERSATION_NOT_FOUND',
     'INVALID_MESSAGE',
     'INVALID_CONVERSATION_REQUEST',
+    'SPACE_NOT_FOUND',
+    'SPACE_CAP_EXCEEDED',
+    'INVALID_SPACE_REQUEST',
     'SECRET_NOT_FOUND',
     'SECRET_REFUSED',
     'INVALID_SECRET',
@@ -714,6 +720,56 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ...pageMessages(ctx.i18n, 'errors'),
       })
       return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof SpaceNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K069): a foreign space id renders
+      // the localized not-found page, never a permission leak.
+      const message = this.translated(ctx, 'spaces.errors.notFound', 'The space was not found.')
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (
+      error instanceof SpaceCapExceededException ||
+      error instanceof InvalidSpaceRequestException
+    ) {
+      const message =
+        error instanceof SpaceCapExceededException
+          ? this.translated(
+              ctx,
+              'spaces.errors.capExceeded',
+              'You have reached the maximum number of spaces for your plan.'
+            )
+          : this.translated(
+              ctx,
+              error.reason === 'item_not_found'
+                ? 'spaces.errors.itemNotFound'
+                : error.reason === 'invalid_item_type'
+                  ? 'spaces.errors.invalidItemType'
+                  : error.reason === 'invalid_name'
+                    ? 'spaces.errors.invalidName'
+                    : error.reason === 'invalid_description'
+                      ? 'spaces.errors.invalidDescription'
+                      : error.reason === 'empty_update'
+                        ? 'spaces.errors.emptyUpdate'
+                        : 'spaces.errors.invalidRequest',
+              error.message
+            )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
     }
 
     if (

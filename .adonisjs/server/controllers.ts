@@ -68,6 +68,9 @@ export const controllers = {
     SystemSettings: () => import('#controllers/settings/system_settings_controller'),
     VaultKeySettings: () => import('#controllers/settings/vault_key_settings_controller'),
   },
+  spaces: {
+    Spaces: () => import('#controllers/spaces/spaces_controller'),
+  },
   tasks: {
     Ideas: () => import('#controllers/tasks/ideas_controller'),
     Tasks: () => import('#controllers/tasks/tasks_controller'),

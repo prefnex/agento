@@ -379,6 +379,40 @@ router
       .get('/vault/download-all/:token', [controllers.vault.Vault, 'consumeDownloadAll'])
       .as('vault.downloadAll.consume')
       .use(middleware.requireTerms())
+    // Spaces (K069): grouping by reference; pages land in K071.
+    router
+      .get('/spaces', [controllers.spaces.Spaces, 'index'])
+      .as('spaces.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/spaces', [controllers.spaces.Spaces, 'store'])
+      .as('spaces.store')
+      .use(middleware.requireTerms())
+    router
+      .get('/spaces/:id', [controllers.spaces.Spaces, 'show'])
+      .as('spaces.show')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/spaces/:id', [controllers.spaces.Spaces, 'update'])
+      .as('spaces.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/spaces/:id', [controllers.spaces.Spaces, 'destroy'])
+      .as('spaces.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/spaces/:id/items', [controllers.spaces.Spaces, 'addItem'])
+      .as('spaces.items.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/spaces/:id/items/remove', [controllers.spaces.Spaces, 'removeItem'])
+      .as('spaces.items.remove')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
     router
       .get('/connections', [controllers.connections.Connections, 'index'])
       .as('connections.index')

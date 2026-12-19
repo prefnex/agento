@@ -9,6 +9,7 @@ import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import ResourceLimits from '#contracts/extensions/resource_limits'
 import type VaultFile from '#models/vault_file'
 import type VaultFolder from '#models/vault_folder'
@@ -26,6 +27,7 @@ import VaultKeyService, {
   wrapFileKey,
 } from '#services/keys/vault_key_service'
 import StorageLocationRepository from '#repositories/vault/storage_location_repository'
+import SpaceReferenceService from '#services/spaces/space_reference_service'
 import type { StorageBackend } from '#contracts/storage_backend'
 import StorageLocationUnavailableException from '#exceptions/vault/storage_location_unavailable_exception'
 import StorageBackendResolver from '#services/vault/storage_backend_resolver'
@@ -182,7 +184,8 @@ export default class VaultService {
     private activity: ActivityService,
     private outbox: OutboxService,
     private authTokens: AuthTokenService,
-    private locations: StorageLocationRepository
+    private locations: StorageLocationRepository,
+    private spaceReferences: SpaceReferenceService
   ) {}
 
   /**
@@ -489,6 +492,21 @@ export default class VaultService {
   async getFile(actor: Actor, fileId: string): Promise<VaultFileResource> {
     const file = await this.requireAvailableFile(actor.userId, fileId)
     return toFileResource(file)
+  }
+
+  /**
+   * Metadata-only read for another module's grouping check (K069
+   * spaces, OVR-24): the owner's file row by id, or null for
+   * foreign/unknown ids. Trashed rows still read (the row exists and
+   * is restorable); never decrypts, never returns bytes or keys.
+   */
+  async findFileForUser(
+    userId: string,
+    fileId: string,
+    trx?: TransactionClientContract
+  ): Promise<VaultFileResource | null> {
+    const file = await this.vault.findFile(userId, fileId, trx)
+    return file ? toFileResource(file) : null
   }
 
   async renameFile(actor: Actor, fileId: string, name: string): Promise<void> {
@@ -933,6 +951,9 @@ export default class VaultService {
     return db.transaction(async (trx) => {
       const removed = await this.vault.deleteFileRow(file.userId, file.id, trx)
       if (removed) {
+        // K069 (§7.2): permanent purge drops the file's space
+        // memberships in this transaction; trash/restore never do.
+        await this.spaceReferences.removeItemByReference('vault_file', file.id, trx)
         await this.activity.append(
           { userId: file.userId, via: 'job' },
           {

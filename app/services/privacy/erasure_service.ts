@@ -22,6 +22,7 @@ import ReminderService from '#services/schedule/reminder_service'
 import MonitorService from '#services/monitoring/monitor_service'
 import FeedService from '#services/feed/feed_service'
 import ConnectionService from '#services/connections/connection_service'
+import SpaceService from '#services/spaces/space_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -205,7 +206,8 @@ export default class ErasureService {
     private reminders: ReminderService,
     private monitors: MonitorService,
     private feeds: FeedService,
-    private connections: ConnectionService
+    private connections: ConnectionService,
+    private spaces: SpaceService
   ) {}
 
   /**
@@ -820,6 +822,9 @@ export default class ErasureService {
       // content — erased with everything (the secrets chunk above
       // already wiped the tokens; the SET NULL FKs detach the rest).
       await this.connections.deleteAllConnectionsInTransaction(userId, trx)
+      // K069: the user's spaces (and their memberships, by cascade)
+      // are erased with the account data (§7.2).
+      await this.spaces.deleteAllForUserInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)

@@ -25,6 +25,7 @@ import ConversationNotFoundException from '#exceptions/conversations/conversatio
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import SecretTextDetector from '#services/secrets/secret_text_detector'
+import SpaceReferenceService from '#services/spaces/space_reference_service'
 
 export type { Conversation, ConversationKind, MessageCursor }
 
@@ -173,7 +174,8 @@ export default class ConversationService {
     private conversations: ConversationRepository,
     private messages: MessageRepository,
     private runRepository: RunRepository,
-    private secretDetector: SecretTextDetector
+    private secretDetector: SecretTextDetector,
+    private spaceReferences: SpaceReferenceService
   ) {}
 
   /**
@@ -279,6 +281,19 @@ export default class ConversationService {
       throw new ConversationNotFoundException()
     }
     return conversation
+  }
+
+  /**
+   * Non-throwing twin of {@link getConversationForUser} (K069 spaces,
+   * OVR-24): another module's ownership check reads null for
+   * foreign/unknown ids instead of catching the 404.
+   */
+  async findConversationForUser(
+    userId: string,
+    conversationId: string,
+    trx?: TransactionClientContract
+  ): Promise<Conversation | null> {
+    return this.conversations.findByIdForUser(userId, conversationId, trx)
   }
 
   /**
@@ -649,6 +664,16 @@ export default class ConversationService {
     trx: TransactionClientContract
   ): Promise<number> {
     await this.messages.deleteDedupeByConversationIdsForUser(userId, conversationIds, trx)
+    // K069 (§7.2): permanent deletion drops the conversations'
+    // space memberships in this same transaction — and their tasks',
+    // since deleting the conversation cascade-deletes its tasks.
+    const tasks = await this.runRepository.listTasksForConversations(userId, conversationIds, trx)
+    for (const task of tasks) {
+      await this.spaceReferences.removeItemByReference('task', task.id, trx)
+    }
+    for (const conversationId of conversationIds) {
+      await this.spaceReferences.removeItemByReference('conversation', conversationId, trx)
+    }
     return this.conversations.deleteByIdsForUser(userId, conversationIds, trx)
   }
 
@@ -712,7 +737,19 @@ export default class ConversationService {
       await this.messages.deleteDedupeByMessageIdsForUser(userId, ids, trx)
       await this.messages.deleteDedupeByConversationIdsForUser(userId, [conversationId], trx)
       await this.messages.deleteByIdsForUser(userId, ids, trx)
+      // K069 (§7.2): the purged temporary chat leaves no grouping —
+      // its tasks' memberships go too (the conversation delete
+      // cascade-deletes its tasks), resolved before the rows go.
+      const tasks = await this.runRepository.listTasksForConversations(
+        userId,
+        [conversationId],
+        trx
+      )
+      for (const task of tasks) {
+        await this.spaceReferences.removeItemByReference('task', task.id, trx)
+      }
       await this.conversations.deleteByIdsForUser(userId, [conversationId], trx)
+      await this.spaceReferences.removeItemByReference('conversation', conversationId, trx)
       return ids.length
     })
   }

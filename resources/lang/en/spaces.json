@@ -1,0 +1,19 @@
+{
+  "title": "Spaces",
+  "description": "Group your files, chats, and tasks together by name.",
+  "created": "Space created.",
+  "updated": "Space updated.",
+  "deleted": "Space deleted. Its items are untouched.",
+  "itemAdded": "Added to the space.",
+  "itemRemoved": "Removed from the space.",
+  "errors": {
+    "notFound": "The space was not found.",
+    "capExceeded": "You have reached the maximum number of spaces for your plan.",
+    "itemNotFound": "That item was not found.",
+    "invalidItemType": "That kind of item cannot be grouped.",
+    "invalidName": "The space name is required.",
+    "invalidDescription": "The space description is too long.",
+    "emptyUpdate": "Nothing to update.",
+    "invalidRequest": "The space request is invalid."
+  }
+}
