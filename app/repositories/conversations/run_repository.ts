@@ -1,0 +1,305 @@
+import { DateTime } from 'luxon'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import Conversation from '#models/conversation'
+import Task, { type PausedReason, type TaskStatus } from '#models/task'
+import TaskStep, { type TaskStepKind, type TaskStepStatus } from '#models/task_step'
+import TaskStepKey from '#models/task_step_key'
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505'
+}
+
+/**
+ * Statuses that consumed their turn's messages (the fencing watermark).
+ * K039-Q2: `waiting_approval` deliberately does NOT consume — a message
+ * arriving during a pending approval mints a newer task and fences the
+ * parked one; K040's resume re-checks fence currency (fenced out →
+ * parked step `skipped`, fresh turn answers instead).
+ */
+export const TURN_CONSUMING_STATUSES: readonly TaskStatus[] = ['completed', 'failed']
+
+export interface NewTaskRecord {
+  userId: string
+  conversationId: string
+  title?: string | null
+  /** Turn bookkeeping (trigger/through message ids), stored as the plan. */
+  plan?: Record<string, unknown> | null
+}
+
+export interface NewStepRecord {
+  userId: string
+  taskId: string
+  kind: TaskStepKind
+  toolName?: string | null
+  sensitive?: boolean
+  connectionId?: string | null
+  input?: Record<string, unknown> | null
+  output?: Record<string, unknown> | null
+  status: TaskStepStatus
+  idempotencyKey?: string | null
+  attempt?: number
+  error?: string | null
+}
+
+export interface StepPatch {
+  status?: TaskStepStatus
+  output?: Record<string, unknown> | null
+  error?: string | null
+  attempt?: number
+}
+
+/**
+ * Turn/task/step rows for the assistant run loop (K039, T301): per-turn
+ * `tasks` rows under `task_steps`, with `task_step_keys` enforcing
+ * exactly-once step keys (AG-14, DAC-41). Every query is owner-scoped
+ * (IAM-12); status transitions are conditional updates (DAC-33) — a
+ * transition that loses its race writes nothing and reports `false`.
+ *
+ * Step rows are one-per-call: a step is created `pending`/`executing`
+ * before any external call and updated to its terminal status after
+ * (the AG-14 executing-then-result shape of database.md §6), with
+ * `attempt` recording retries. The append-only guarantee that matters
+ * (AG-11) is that each call's record is its own row, never a rewrite
+ * of the conversation.
+ */
+export default class RunRepository {
+  /** Creates the turn's task in `running` (its creation mints the fence). */
+  createTask(record: NewTaskRecord, trx?: TransactionClientContract): Promise<Task> {
+    return Task.create(
+      {
+        userId: record.userId,
+        conversationId: record.conversationId,
+        goalId: null,
+        title: record.title ?? null,
+        status: 'running',
+        pausedReason: null,
+        plan: record.plan ?? null,
+        unitsSpent: '0',
+        startedAt: DateTime.now(),
+        finishedAt: null,
+      },
+      { client: trx }
+    )
+  }
+
+  /**
+   * Conditional status transition (DAC-33): updates only when the task
+   * is still in one of `from`. Resolves whether the row changed.
+   */
+  async transitionTask(
+    userId: string,
+    taskId: string,
+    from: readonly TaskStatus[],
+    to: TaskStatus,
+    patch: { pausedReason?: PausedReason | null; finishedAt?: DateTime | null } = {},
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [updated] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .whereIn('status', [...from])
+      .update({
+        status: to,
+        pausedReason: patch.pausedReason ?? null,
+        finishedAt: patch.finishedAt ?? null,
+      })
+    return updated > 0
+  }
+
+  /** The conversation's newest task (the fencing head), if any. */
+  findLatestTaskForConversation(
+    userId: string,
+    conversationId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task | null> {
+    return Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .first()
+  }
+
+  /**
+   * The newest task that consumed a turn's messages (terminal or
+   * waiting): its plan's `throughMessageId` is the pending watermark.
+   * A still-`running` zombie never advances the watermark, so a
+   * takeover turn re-reads the same pending messages.
+   */
+  findLatestConsumingTaskForConversation(
+    userId: string,
+    conversationId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task | null> {
+    return Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+      .whereIn('status', [...TURN_CONSUMING_STATUSES])
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .first()
+  }
+
+  /**
+   * Locks the conversation row `FOR UPDATE` inside the caller's
+   * transaction (K039-R2): fencing writes take this lock BEFORE the
+   * latest-task check and hold it through their inserts/transition,
+   * so a takeover task committing mid-write either lands before the
+   * check (seen, write rejected) or after the holder commits.
+   */
+  async lockConversationRow(
+    userId: string,
+    conversationId: string,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await Conversation.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', conversationId)
+      .forUpdate()
+      .first()
+  }
+
+  /** Rewrites a task's plan (the pending watermark refresh, K039-R10). */
+  async updateTaskPlan(
+    userId: string,
+    taskId: string,
+    plan: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [updated] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .update({ plan })
+    return updated > 0
+  }
+
+  /**
+   * Fencing check (QL-13, DAC-44): true when `taskId` is still the
+   * conversation's latest task — no newer task row exists. Callers run
+   * this inside the write transaction so the check and the write are
+   * atomic.
+   */
+  async isLatestTaskForConversation(
+    userId: string,
+    conversationId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const latest = await this.findLatestTaskForConversation(userId, conversationId, trx)
+    return latest?.id === taskId
+  }
+
+  /**
+   * Appends one step row with the next `seq` for its task. Callers that
+   * also commit an idempotency key pass the same `trx` (AG-14: step +
+   * key commit together, before any external call).
+   */
+  async appendStep(record: NewStepRecord, trx: TransactionClientContract): Promise<TaskStep> {
+    const latest = await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(record.userId))
+      .where('taskId', record.taskId)
+      .orderBy('seq', 'desc')
+      .first()
+    return TaskStep.create(
+      {
+        userId: record.userId,
+        taskId: record.taskId,
+        seq: (latest?.seq ?? 0) + 1,
+        kind: record.kind,
+        toolName: record.toolName ?? null,
+        sensitive: record.sensitive ?? false,
+        connectionId: record.connectionId ?? null,
+        input: record.input ?? null,
+        output: record.output ?? null,
+        status: record.status,
+        idempotencyKey: record.idempotencyKey ?? null,
+        attempt: record.attempt ?? 1,
+        error: record.error ?? null,
+      },
+      { client: trx }
+    )
+  }
+
+  /** Updates one step row's outcome (terminal status, attempt, error). */
+  async updateStep(
+    userId: string,
+    stepId: string,
+    patch: StepPatch,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    const step = await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', stepId)
+      .first()
+    if (!step) {
+      return
+    }
+    step.merge(patch)
+    if (trx) {
+      step.useTransaction(trx)
+    }
+    await step.save()
+  }
+
+  /** All steps of one task in `seq` order (the run record). */
+  findStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep[]> {
+    return TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .orderBy('seq', 'asc')
+  }
+
+  /** The step row an idempotency key was committed for, if any. */
+  async findStepByIdempotencyKey(
+    userId: string,
+    idempotencyKey: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep | null> {
+    const key = await TaskStepKey.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('idempotencyKey', idempotencyKey)
+      .first()
+    if (!key) {
+      return null
+    }
+    return TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', key.taskStepId)
+      .where('taskId', key.taskId)
+      .first()
+  }
+
+  /**
+   * Commits a step's idempotency key (AG-14). The insert runs in a
+   * savepoint so a replay (PK conflict, DAC-41) reports `false`
+   * without aborting the caller's transaction.
+   */
+  async insertStepKey(
+    record: { userId: string; taskId: string; taskStepId: string; idempotencyKey: string },
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    try {
+      await trx.transaction(async (savepoint) => {
+        await TaskStepKey.create(
+          {
+            idempotencyKey: record.idempotencyKey,
+            userId: record.userId,
+            taskId: record.taskId,
+            taskStepId: record.taskStepId,
+          },
+          { client: savepoint }
+        )
+      })
+      return true
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return false
+      }
+      throw error
+    }
+  }
+}

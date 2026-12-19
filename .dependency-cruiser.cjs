@@ -232,6 +232,42 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-task',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/task.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/task\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-task-step',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/task_step.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/task_step\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-task-step-key',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/task_step_key.ts is owned by the conversations module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!conversations/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/task_step_key\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-ai-provider',
       severity: 'error',
       comment:

@@ -1,7 +1,22 @@
-import { embedMany, generateText, streamText, type LanguageModel, type EmbeddingModel } from 'ai'
+import {
+  embedMany,
+  generateText,
+  jsonSchema,
+  streamText,
+  tool,
+  type LanguageModel,
+  type EmbeddingModel,
+  type ModelMessage,
+  type Tool,
+} from 'ai'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
-import type { AiGatewayMessage, AiTokenUsage } from '#contracts/ai_gateway'
+import type {
+  AiGatewayMessage,
+  AiTokenUsage,
+  AiToolCall,
+  AiToolDefinition,
+} from '#contracts/ai_gateway'
 
 /**
  * The slice of the AI SDK the gateway needs, behind one factory seam
@@ -9,18 +24,24 @@ import type { AiGatewayMessage, AiTokenUsage } from '#contracts/ai_gateway'
  * spend provider credit (architecture §16). This file — under
  * `app/integrations/ai` — is the only AI SDK importer in the codebase.
  */
-/** One in-flight SDK stream: chunks plus the usage promise (rejects on stream error). */
+/** One in-flight SDK stream: chunks plus usage/tool-call promises (reject on stream error). */
 export interface AiSdkStreamHandle {
   textStream: AsyncIterable<string>
   usage: PromiseLike<AiTokenUsage>
+  toolCalls: PromiseLike<AiToolCall[]>
 }
 
 export interface AiSdkCaller {
   generateText(request: {
     modelKey: string
     messages: AiGatewayMessage[]
-  }): Promise<{ text: string; usage: AiTokenUsage }>
-  streamText(request: { modelKey: string; messages: AiGatewayMessage[] }): AiSdkStreamHandle
+    tools?: readonly AiToolDefinition[]
+  }): Promise<{ text: string; usage: AiTokenUsage; toolCalls: AiToolCall[] }>
+  streamText(request: {
+    modelKey: string
+    messages: AiGatewayMessage[]
+    tools?: readonly AiToolDefinition[]
+  }): AiSdkStreamHandle
   embed(request: {
     modelKey: string
     texts: string[]
@@ -61,7 +82,13 @@ export function splitSystemMessages(messages: AiGatewayMessage[]): {
   const rest: AiGatewayMessage[] = []
   for (const message of messages) {
     if (message.role === 'system') {
-      instructions.push(message.content)
+      // System content is plain text by construction (the prompt
+      // assembler emits one string); text parts join the same way.
+      instructions.push(
+        typeof message.content === 'string'
+          ? message.content
+          : message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
+      )
     } else {
       rest.push(message)
     }
@@ -70,6 +97,78 @@ export function splitSystemMessages(messages: AiGatewayMessage[]): {
     ...(instructions.length > 0 ? { instructions: instructions.join('\n\n') } : {}),
     messages: rest,
   }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Converts contract messages to AI SDK model messages (K039 tool loop):
+ * string content passes through; tool-call/tool-result parts map to the
+ * SDK shapes providers expect. Tool results ride as JSON output — the
+ * run loop only ever feeds back JSON-serializable tool outputs.
+ */
+export function toSdkMessages(messages: AiGatewayMessage[]): ModelMessage[] {
+  return messages.map((message) => {
+    if (typeof message.content === 'string') {
+      return { role: message.role, content: message.content } as ModelMessage
+    }
+    const parts = message.content.map((part) => {
+      if (part.type === 'text') {
+        return { type: 'text' as const, text: part.text }
+      }
+      if (part.type === 'tool-call') {
+        return {
+          type: 'tool-call' as const,
+          toolCallId: part.toolCallId,
+          toolName: part.toolName,
+          input: part.input,
+        }
+      }
+      return {
+        type: 'tool-result' as const,
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        output: { type: 'json' as const, value: part.output },
+      }
+    })
+    return { role: message.role, content: parts } as ModelMessage
+  })
+}
+
+/**
+ * Converts contract tool definitions to AI SDK tools (K039): schema-only
+ * tools (no `execute`) — the run loop executes manually so sensitive
+ * calls can park for approval in our code (AG-03), never inside the SDK.
+ */
+export function toSdkTools(
+  definitions: readonly AiToolDefinition[] | undefined
+): Record<string, Tool> | undefined {
+  if (!definitions || definitions.length === 0) {
+    return undefined
+  }
+  const tools: Record<string, Tool> = {}
+  for (const definition of definitions) {
+    tools[definition.name] = tool({
+      description: definition.description,
+      inputSchema: jsonSchema(definition.parametersSchema),
+    })
+  }
+  return tools
+}
+
+/** Maps SDK tool calls to contract calls (exported for unit tests, K039-R8). */
+export function toToolCalls(
+  calls: readonly { toolCallId: string; toolName: string; input: unknown }[]
+): AiToolCall[] {
+  return calls.map((call) => ({
+    id: call.toolCallId,
+    name: call.toolName,
+    // Providers deliver object inputs per the offered schema; anything
+    // else is wrapped so the contract's record shape always holds.
+    args: isPlainRecord(call.input) ? call.input : { value: call.input },
+  }))
 }
 
 export class UnsupportedAiSdkProviderError extends Error {
@@ -204,28 +303,39 @@ export function createAiSdkCaller(
   const provider = createSdkProvider(sdkProvider, apiKey)
 
   return {
-    async generateText({ modelKey, messages }) {
+    async generateText({ modelKey, messages, tools }) {
       const split = splitSystemMessages(messages)
+      const sdkTools = toSdkTools(tools)
       const result = await generateText({
         model: provider.languageModel(modelKey),
-        messages: split.messages,
+        messages: toSdkMessages(split.messages),
         ...(split.instructions !== undefined ? { instructions: split.instructions } : {}),
+        ...(sdkTools !== undefined ? { tools: sdkTools } : {}),
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
-      return { text: result.text, usage: toTokenUsage(result.usage) }
+      return {
+        text: result.text,
+        usage: toTokenUsage(result.usage),
+        toolCalls: toToolCalls(result.toolCalls),
+      }
     },
 
-    streamText({ modelKey, messages }) {
+    streamText({ modelKey, messages, tools }) {
       const split = splitSystemMessages(messages)
+      const sdkTools = toSdkTools(tools)
       const result = streamText({
         model: provider.languageModel(modelKey),
-        messages: split.messages,
+        messages: toSdkMessages(split.messages),
         ...(split.instructions !== undefined ? { instructions: split.instructions } : {}),
+        ...(sdkTools !== undefined ? { tools: sdkTools } : {}),
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
       return {
         textStream: result.textStream,
         usage: result.usage.then(toTokenUsage),
+        // The SDK exposes the collected calls as a completion promise
+        // like `usage`; normalize both shapes (array or promise) here.
+        toolCalls: Promise.resolve(result.toolCalls).then((calls) => toToolCalls(calls)),
       }
     },
 

@@ -27,6 +27,9 @@ export type { AssistantDefaults }
 /** The provisioned profile row `getOrProvisionProfile` returns; named so cross-module consumers that must not import the AssistantProfile model (ARC-31) can type precomputed profiles. */
 export type AssistantProfileRecord = AssistantProfile
 
+/** One preset row as preset listings return it; named for the same cross-module consumers (ARC-31) — the run loop types resolved presets through this. */
+export type AssistantPresetRecord = AssistantPreset
+
 export interface SaveAssistantPresetInput {
   kind: AssistantPresetKind
   label: { ar: string; en: string }

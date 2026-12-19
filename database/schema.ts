@@ -322,6 +322,87 @@ export class RecoveryCodeSchema extends BaseModel {
   declare userId: string
 }
 
+export class TaskStepKeySchema extends BaseModel {
+  static $columns = ['createdAt', 'idempotencyKey', 'taskId', 'taskStepId', 'userId'] as const
+  $columns = TaskStepKeySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare idempotencyKey: string
+  @column()
+  declare taskId: string
+  @column()
+  declare taskStepId: string
+  @column()
+  declare userId: string
+}
+
+export class TaskStepSchema extends BaseModel {
+  static $columns = ['attempt', 'connectionId', 'createdAt', 'error', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
+  $columns = TaskStepSchema.$columns
+  @column()
+  declare attempt: number
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare error: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare idempotencyKey: string | null
+  @column()
+  declare input: any | null
+  @column()
+  declare kind: string
+  @column()
+  declare output: any | null
+  @column()
+  declare sensitive: boolean
+  @column()
+  declare seq: number
+  @column()
+  declare status: string
+  @column()
+  declare taskId: string
+  @column()
+  declare toolName: string | null
+  @column()
+  declare userId: string
+}
+
+export class TaskSchema extends BaseModel {
+  static $columns = ['conversationId', 'createdAt', 'finishedAt', 'goalId', 'id', 'pausedReason', 'plan', 'startedAt', 'status', 'title', 'unitsSpent', 'updatedAt', 'userId'] as const
+  $columns = TaskSchema.$columns
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column()
+  declare goalId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare pausedReason: string | null
+  @column()
+  declare plan: any | null
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column()
+  declare title: string | null
+  @column()
+  declare unitsSpent: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class TermsAcceptanceSchema extends BaseModel {
   static $columns = ['acceptedAt', 'id', 'termsVersion', 'userId'] as const
   $columns = TermsAcceptanceSchema.$columns

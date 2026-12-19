@@ -26,9 +26,40 @@ export function decryptAiProviderKey(encrypted: Buffer): string {
   return plaintext
 }
 
+/**
+ * One content part of a gateway message (K039 tool loop, T301): plain
+ * text, an assistant tool call, or a tool result fed back to the model.
+ * String content stays the common case; parts exist so the run loop can
+ * hand tool calls/results to the next leg without leaving the contract.
+ * Conversion to AI SDK message shapes happens only in integrations/ai.
+ */
+export type AiGatewayContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'tool-call'; toolCallId: string; toolName: string; input: Record<string, unknown> }
+  | { type: 'tool-result'; toolCallId: string; toolName: string; output: unknown }
+
 export interface AiGatewayMessage {
-  role: 'system' | 'user' | 'assistant'
-  content: string
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string | readonly AiGatewayContentPart[]
+}
+
+/**
+ * A tool offered to the model for one call (K039): name, description and
+ * the JSON Schema for its arguments (architecture §9 — the model sees
+ * JSON Schema; VineJS validation of the returned arguments happens in
+ * the run loop via the tool's own validator).
+ */
+export interface AiToolDefinition {
+  name: string
+  description: string
+  parametersSchema: Record<string, unknown>
+}
+
+/** One tool call the model asked for on a leg (id is provider-assigned). */
+export interface AiToolCall {
+  id: string
+  name: string
+  args: Record<string, unknown>
 }
 
 export interface AiTokenUsage {
@@ -66,12 +97,16 @@ export interface AiGenerateTextInput {
   capability?: Extract<AiCapability, 'chat' | 'vision'>
   messages: AiGatewayMessage[]
   byok?: AiByokOverride
-  /** Task correlation written to the usage row; null until K039 lands tasks. */
+  /** Task correlation written to the usage row (K039 stamps the turn task). */
   taskId?: string | null
+  /** Tools offered to the model on this call; omitted/empty = plain chat. */
+  tools?: readonly AiToolDefinition[]
 }
 
 export interface AiGenerateTextResult extends AiCallOutcome {
   text: string
+  /** Tool calls the model requested (empty for a plain text reply). */
+  toolCalls: readonly AiToolCall[]
 }
 
 export interface AiStreamTextInput extends AiGenerateTextInput {}
@@ -85,6 +120,12 @@ export interface AiStreamTextResult {
    * stream raises on exhaustion or rejection.
    */
   usage: Promise<AiCallOutcome>
+  /**
+   * Resolves with the tool calls collected over the whole stream (empty
+   * for a plain text reply); rejects with the same typed error as
+   * `usage` when the stream fails.
+   */
+  toolCalls: Promise<readonly AiToolCall[]>
 }
 
 export interface AiEmbedInput {

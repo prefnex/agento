@@ -82,6 +82,61 @@ export default class MessageRepository {
     return rows.reverse()
   }
 
+  /** One message by id, scoped to its owner (IAM-12). */
+  findByIdForUser(
+    userId: string,
+    id: string,
+    trx?: TransactionClientContract
+  ): Promise<Message | null> {
+    return Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', id)
+      .first()
+  }
+
+  /** The newest message of one role in a conversation, if any. */
+  async findLatestByRole(
+    userId: string,
+    conversationId: string,
+    role: string,
+    trx?: TransactionClientContract
+  ): Promise<Message | null> {
+    const rows = await Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+      .where('role', role)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+    return rows[0] ?? null
+  }
+
+  /**
+   * Messages strictly after `cursor` in `(created_at, id)` order,
+   * oldest first (the run loop's pending-turn slice, K039): everything
+   * after the watermark message, whatever its role.
+   */
+  async findAfterCursor(
+    userId: string,
+    conversationId: string,
+    cursor: MessageCursor | null,
+    limit: number,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    const query = Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+    if (cursor) {
+      const at = cursor.createdAt.toJSDate()
+      query.where((group) => {
+        group.where('createdAt', '>', at).orWhere((tie) => {
+          tie.where('createdAt', at).where('id', '>', cursor.id)
+        })
+      })
+    }
+    return query.orderBy('createdAt', 'asc').orderBy('id', 'asc').limit(limit)
+  }
+
   /**
    * Cross-conversation context for the run loop (OVR-12 single memory):
    * the newest `limit` messages across the user's non-temporary

@@ -1,5 +1,5 @@
 import type { AiSdkCaller, AiSdkCallerFactory } from '#integrations/ai/sdk_caller'
-import type { AiTokenUsage } from '#contracts/ai_gateway'
+import type { AiGatewayMessage, AiTokenUsage, AiToolCall } from '#contracts/ai_gateway'
 
 export class FakeApiError extends Error {
   readonly statusCode: number
@@ -22,6 +22,8 @@ export interface FakeModelBehavior {
   embedError?: unknown
   embeddingTokens?: number
   embeddings?: number[][]
+  /** Tool calls the fake model requests (K039 contract extension). */
+  toolCalls?: AiToolCall[]
 }
 
 export interface FakeCallerCall {
@@ -46,8 +48,8 @@ export class FakeAiSdkCaller implements AiSdkCaller {
 
   async generateText(request: {
     modelKey: string
-    messages: Array<{ role: string; content: string }>
-  }): Promise<{ text: string; usage: AiTokenUsage }> {
+    messages: AiGatewayMessage[]
+  }): Promise<{ text: string; usage: AiTokenUsage; toolCalls: AiToolCall[] }> {
     this.record.push({
       sdkProvider: this.sdkProvider,
       apiKey: this.apiKey,
@@ -61,10 +63,11 @@ export class FakeAiSdkCaller implements AiSdkCaller {
     return {
       text: behavior.text ?? `fake:${request.modelKey}`,
       usage: behavior.usage ?? { inputTokens: 100, outputTokens: 50, cachedTokens: 10 },
+      toolCalls: behavior.toolCalls ?? [],
     }
   }
 
-  streamText(request: { modelKey: string; messages: Array<{ role: string; content: string }> }) {
+  streamText(request: { modelKey: string; messages: AiGatewayMessage[] }) {
     this.record.push({
       sdkProvider: this.sdkProvider,
       apiKey: this.apiKey,
@@ -109,6 +112,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
     return {
       textStream: generate(),
       usage: usageResolver.promise,
+      toolCalls: usageResolver.promise.then(() => behavior.toolCalls ?? []),
     }
   }
 

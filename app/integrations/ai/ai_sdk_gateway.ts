@@ -12,6 +12,7 @@ import AiGateway, {
   type AiStreamTextInput,
   type AiStreamTextResult,
   type AiTokenUsage,
+  type AiToolCall,
 } from '#contracts/ai_gateway'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
@@ -156,9 +157,10 @@ export default class AiSdkGateway extends AiGateway {
         const result = await caller.generateText({
           modelKey: candidate.model.modelKey,
           messages: input.messages,
+          tools: input.tools,
         })
         const outcome = await this.#recordSuccess(candidate, ctx, result.usage, attemptIndex)
-        return { text: result.text, ...outcome }
+        return { text: result.text, toolCalls: result.toolCalls, ...outcome }
       } catch (error) {
         await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
         attemptIndex += 1
@@ -180,10 +182,13 @@ export default class AiSdkGateway extends AiGateway {
     // Consumers may read only the stream; keep a rejection from surfacing
     // as unhandled when nobody awaits `usage`. Awaiting it still rejects.
     usageResolver.promise.catch(() => {})
+    const toolCallsResolver = Promise.withResolvers<readonly AiToolCall[]>()
+    toolCallsResolver.promise.catch(() => {})
 
     return {
-      textStream: this.#stream(pool, ctx, input, usageResolver),
+      textStream: this.#stream(pool, ctx, input, usageResolver, toolCallsResolver),
       usage: usageResolver.promise,
+      toolCalls: toolCallsResolver.promise,
     }
   }
 
@@ -259,7 +264,8 @@ export default class AiSdkGateway extends AiGateway {
     pool: UsableCandidate[],
     ctx: AttemptContext,
     input: AiStreamTextInput,
-    usageResolver: PromiseWithResolvers<AiCallOutcome>
+    usageResolver: PromiseWithResolvers<AiCallOutcome>,
+    toolCallsResolver: PromiseWithResolvers<readonly AiToolCall[]>
   ): AsyncGenerator<string> {
     let attemptIndex = 0
     for (const candidate of pool) {
@@ -277,6 +283,7 @@ export default class AiSdkGateway extends AiGateway {
         handle = caller.streamText({
           modelKey: candidate.model.modelKey,
           messages: input.messages,
+          tools: input.tools,
         })
         const iterator = handle.textStream[Symbol.asyncIterator]()
 
@@ -292,23 +299,31 @@ export default class AiSdkGateway extends AiGateway {
         const streamUsage = await Promise.resolve(handle.usage).catch(() => ZERO_USAGE)
         const outcome = await this.#recordSuccess(candidate, ctx, streamUsage, attemptIndex)
         usageResolver.resolve(outcome)
+        // A failed tool-call collection on an otherwise successful
+        // stream reads as "no calls" rather than masking the reply.
+        toolCallsResolver.resolve(
+          await Promise.resolve(handle.toolCalls).catch(() => [] as AiToolCall[])
+        )
         return
       } catch (error) {
         // R7a: the SDK usage promise rejects when the stream errors; always
         // observe it so no unhandled rejection can escape the generator.
         if (handle) {
           await Promise.resolve(handle.usage).catch(() => {})
+          await Promise.resolve(handle.toolCalls).catch(() => {})
         }
         await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
         attemptIndex += 1
         if (!isRetryableAiError(error)) {
           const rejected = new AiRequestRejectedException(providerStatusCode(error))
           usageResolver.reject(rejected)
+          toolCallsResolver.reject(rejected)
           throw rejected
         }
         if (started) {
           const unavailable = new AiUnavailableException()
           usageResolver.reject(unavailable)
+          toolCallsResolver.reject(unavailable)
           throw unavailable
         }
       }
@@ -317,6 +332,7 @@ export default class AiSdkGateway extends AiGateway {
     await this.#alertExhausted(ctx)
     const unavailable = new AiUnavailableException()
     usageResolver.reject(unavailable)
+    toolCallsResolver.reject(unavailable)
     throw unavailable
   }
 

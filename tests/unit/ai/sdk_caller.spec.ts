@@ -1,5 +1,10 @@
 import { test } from '@japa/runner'
-import { splitSystemMessages } from '#integrations/ai/sdk_caller'
+import {
+  splitSystemMessages,
+  toSdkMessages,
+  toSdkTools,
+  toToolCalls,
+} from '#integrations/ai/sdk_caller'
 
 test.group('AI SDK caller message split (K037 R1)', () => {
   test('system + user mix: system goes to instructions, rest pass through', ({ assert }) => {
@@ -43,5 +48,104 @@ test.group('AI SDK caller message split (K037 R1)', () => {
 
     assert.isUndefined(split.instructions)
     assert.deepEqual(split.messages, input)
+  })
+})
+
+test.group('AI SDK caller tool conversions (K039-R8)', () => {
+  test('toSdkTools: absent or empty definitions yield undefined (plain chat)', ({ assert }) => {
+    assert.isUndefined(toSdkTools(undefined))
+    assert.isUndefined(toSdkTools([]))
+  })
+
+  test('toSdkTools: definitions become schema-only SDK tools keyed by name', ({ assert }) => {
+    const schema = {
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: ['text'],
+    }
+    const tools = toSdkTools([
+      { name: 'echo_tool', description: 'Echoes text', parametersSchema: schema },
+    ])
+
+    assert.isDefined(tools)
+    assert.deepEqual(Object.keys(tools ?? {}), ['echo_tool'])
+    const echo = (
+      tools as Record<string, { description?: string; inputSchema?: { jsonSchema?: unknown } }>
+    )['echo_tool']
+    assert.equal(echo.description, 'Echoes text')
+    assert.deepEqual(echo.inputSchema?.jsonSchema, schema)
+    // Schema-only: the SDK must never execute our tools (AG-03).
+    assert.notProperty(echo as object, 'execute')
+  })
+
+  test('toSdkMessages: string content passes through, parts map to SDK shapes', ({ assert }) => {
+    const messages = toSdkMessages([
+      { role: 'user', content: 'ping' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'checking' },
+          {
+            type: 'tool-call',
+            toolCallId: 'call-1',
+            toolName: 'echo_tool',
+            input: { text: 'ping' },
+          },
+        ],
+      },
+    ])
+
+    assert.deepEqual(messages[0], { role: 'user', content: 'ping' })
+    assert.deepEqual(messages[1], {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'checking' },
+        { type: 'tool-call', toolCallId: 'call-1', toolName: 'echo_tool', input: { text: 'ping' } },
+      ],
+    })
+  })
+
+  test('toSdkMessages: tool-result parts become JSON tool output', ({ assert }) => {
+    const messages = toSdkMessages([
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call-1',
+            toolName: 'echo_tool',
+            output: { echoed: 'ping' },
+          },
+        ],
+      },
+    ])
+
+    assert.deepEqual(messages[0], {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call-1',
+          toolName: 'echo_tool',
+          output: { type: 'json', value: { echoed: 'ping' } },
+        },
+      ],
+    })
+  })
+
+  test('toToolCalls: maps provider calls to contract calls and wraps non-record inputs', ({
+    assert,
+  }) => {
+    const calls = toToolCalls([
+      { toolCallId: 'c1', toolName: 'echo_tool', input: { text: 'ping' } },
+      { toolCallId: 'c2', toolName: 'odd_tool', input: 'raw-string' },
+      { toolCallId: 'c3', toolName: 'list_tool', input: ['a', 'b'] },
+    ])
+
+    assert.deepEqual(calls, [
+      { id: 'c1', name: 'echo_tool', args: { text: 'ping' } },
+      { id: 'c2', name: 'odd_tool', args: { value: 'raw-string' } },
+      { id: 'c3', name: 'list_tool', args: { value: ['a', 'b'] } },
+    ])
   })
 })

@@ -40,6 +40,7 @@
     "#start/*": "./start/*.js",
     "#config/*": "./config/*.js",
     "#jobs/*": "./app/jobs/*.js",
+    "#agent/*": "./app/agent/*.js",
     "#integrations/*": "./app/integrations/*.js",
     "#contracts/*": "./app/contracts/*.js",
     "#theme/*": "./app/theme/*.js"

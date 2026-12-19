@@ -1,6 +1,10 @@
 import vine from '@vinejs/vine'
+import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import { defineJob } from '#jobs/define_job'
+import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
+import OutboxService from '#services/queue/outbox_service'
 
 /**
  * The outbox job written in the same transaction as an ingested Telegram
@@ -8,10 +12,9 @@ import { defineJob } from '#jobs/define_job'
  * redeem) and K039 (assistant run) consume; the {@link UnifiedInboundMessage}
  * fields are flattened in so the consumer never needs the raw Telegram update.
  *
- * The handler is intentionally a no-op for now: it exists because
- * `OutboxService.add` refuses unregistered job names, so the definition must
- * be registered before K039 can replace this handler with the assistant run.
- * The reconciler would otherwise retry an unknown job name forever (QL-21).
+ * K039: text/voice/file updates dispatch the assistant turn job
+ * (burst-debounced); callbacks are logged and left for K040's button
+ * handling.
  */
 export const telegramInboundJob = defineJob({
   name: 'channel.telegram.inbound',
@@ -44,15 +47,38 @@ export const telegramInboundJob = defineJob({
     senderDisplayName: vine.string().optional(),
   }),
   async handle(data) {
-    // K039 replaces this with the assistant run (K035 hooks link-code redeem
-    // for `callback`/text updates before the run). Nothing is acted on yet.
-    // Warn (not debug) so an unhandled inbound update is visible in logs
-    // until K039 lands; only ids/kind are logged, never message content.
-    logger
-      .use('app')
-      .warn(
-        { userId: data.userId, conversationId: data.conversationId, kind: data.kind },
-        'Telegram inbound job received; the consuming handler lands in K039'
+    // Callbacks are actions on an existing message (approval buttons,
+    // K040), not chat turns: nothing to answer here yet. Warn (not
+    // debug) so an unhandled callback stays visible in logs; only
+    // ids/kind are logged, never message content.
+    if (data.kind === 'callback') {
+      logger
+        .use('app')
+        .warn(
+          { userId: data.userId, conversationId: data.conversationId, kind: data.kind },
+          'Telegram callback received; button handling lands in K040'
+        )
+      return
+    }
+
+    // Text, voice and file updates start an assistant turn (K039):
+    // the turn job debounces bursts (QL-12) and answers voice/file
+    // with the localized not-yet-supported reply. The dispatch rides
+    // the outbox in its own transaction so it cannot be lost between
+    // here and the queue (QL-20).
+    const outbox = await app.container.make(OutboxService)
+    await db.transaction(async (trx) => {
+      await outbox.add(
+        data.userId,
+        assistantTurnJob.name,
+        {
+          userId: data.userId,
+          conversationId: data.conversationId,
+          ...(data.messageId ? { triggerMessageId: data.messageId } : {}),
+        },
+        trx,
+        { delay: BURST_DEBOUNCE_MS }
       )
+    })
   },
 })

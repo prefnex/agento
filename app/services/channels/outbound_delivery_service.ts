@@ -14,6 +14,7 @@ import {
 import { OutboundStateStore, outboundChatKey } from '#contracts/outbound_state_store'
 import { sendOutboundJob, type OutboundJobKind } from '#jobs/channels/send_outbound_job'
 import OutboxService from '#services/queue/outbox_service'
+import ChannelIdentityRepository from '#repositories/channels/channel_identity_repository'
 
 /**
  * QL-30 per-chat pacing: at most one send per second to the same chat.
@@ -166,8 +167,32 @@ export default class OutboundDeliveryService {
   constructor(
     private outbox: OutboxService,
     private sender: ChannelSender,
-    private store: OutboundStateStore
+    private store: OutboundStateStore,
+    private identities: ChannelIdentityRepository
   ) {}
+
+  /**
+   * Resolves one of the user's channel identities to its delivery
+   * routing fields (K039 run loop): owner-scoped, so a foreign
+   * identity id reads as absent.
+   */
+  async findOutboundIdentityById(
+    userId: string,
+    identityId: string
+  ): Promise<OutboundIdentity | null> {
+    const identity = await this.identities.findByIdForUser(identityId, userId)
+    if (!identity) {
+      return null
+    }
+    return {
+      id: identity.id,
+      userId: identity.userId,
+      channel: identity.channel,
+      externalId: identity.externalId,
+      notificationsEnabled: identity.notificationsEnabled,
+      approvalsEnabled: identity.approvalsEnabled,
+    }
+  }
 
   /** Test seam (MailService precedent): fake clock + sleeper, returns a restore fn. */
   setClockForTesting(nowFn: () => number, sleepFn: (ms: number) => Promise<void>): () => void {
