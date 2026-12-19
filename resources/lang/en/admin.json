@@ -8,7 +8,8 @@
     "assistantPresets": "Assistant presets",
     "appearance": "Appearance",
     "aiProviders": "AI providers",
-    "channels": "Channels"
+    "channels": "Channels",
+    "storageBackends": "Storage backends"
   },
   "breadcrumb": {
     "admin": "Admin",
@@ -16,7 +17,8 @@
     "assistantPresets": "Assistant presets",
     "appearance": "Appearance",
     "aiProviders": "AI providers",
-    "channels": "Channels"
+    "channels": "Channels",
+    "storageBackends": "Storage backends"
   },
   "assistantPresets": {
     "title": "Assistant presets",
@@ -406,6 +408,46 @@
       "confirmBody": "The saved bot token and webhook secret will be removed and the environment values will be used instead. The saved values cannot be recovered.",
       "cancel": "Cancel",
       "confirm": "Clear values"
+    }
+  },
+  "storageBackends": {
+    "title": "Storage backends",
+    "subtitle": "The physical places encrypted vault files are stored on. Connection details are encrypted and never shown after saving.",
+    "saved": "Storage backend saved.",
+    "name": "Name",
+    "kind": "Kind",
+    "status": "Status",
+    "weight": "Weight",
+    "capacity": "Capacity (bytes, empty = unlimited)",
+    "used": "Used now",
+    "add": "Add a storage backend",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "kinds": {
+      "local": "Local disk",
+      "s3": "S3 / S3-compatible"
+    },
+    "statuses": {
+      "active": "Active",
+      "read_only": "Read-only",
+      "draining": "Draining"
+    },
+    "config": {
+      "localLocation": "Disk path (empty = a per-backend folder under the default storage folder)",
+      "region": "Region",
+      "bucket": "Bucket",
+      "endpoint": "Endpoint (optional)",
+      "accessKeyId": "Access key",
+      "secretAccessKey": "Secret key (empty = keep current)",
+      "forcePathStyle": "Force path-style",
+      "supportsACL": "Supports ACLs"
+    },
+    "limits": {
+      "title": "Vault limits",
+      "maxFileSize": "Max file size (bytes)",
+      "managedQuota": "Managed quota (bytes)",
+      "hint": "Empty = default. Quota counts available, non-trashed files."
     }
   }
 }

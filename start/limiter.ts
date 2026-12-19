@@ -128,6 +128,18 @@ export const vaultKeyLimiter = limiter.define('vault_key', (ctx) => {
 })
 
 /**
+ * Vault uploads (K049, IAM-21): 30 per minute per account. The
+ * per-file size cap and quota are enforced by the vault service
+ * before anything streams to a backend (VLT-07).
+ */
+export const vaultUploadLimiter = limiter.define('vault_upload', (ctx) => {
+  return limiter
+    .allowRequests(30)
+    .every('1 minute')
+    .usingKey(`vault_upload:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Assistant messages: 30 per minute per account (falling back to IP for
  * signed-out previews) (IAM-21).
  */

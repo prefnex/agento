@@ -1,6 +1,6 @@
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { Brain, LayoutDashboard, MessagesSquare, ShieldCheck } from 'lucide-react'
+import { Brain, LayoutDashboard, MessagesSquare, ShieldCheck, Vault } from 'lucide-react'
 import Logo from '~/components/common/logo'
 import MoreMenu from '~/components/common/more_menu'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
@@ -77,6 +77,15 @@ export default function Rail() {
           className={linkClassName(isActive(url, '/memory'))}
         >
           <Brain aria-hidden="true" />
+        </Link>
+        <Link
+          route="vault.index"
+          aria-label={t('common.nav.vault')}
+          title={t('common.nav.vault')}
+          aria-current={isActive(url, '/vault') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/vault'))}
+        >
+          <Vault aria-hidden="true" />
         </Link>
         {manageInstance ? (
           <Link

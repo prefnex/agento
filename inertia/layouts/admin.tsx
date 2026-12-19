@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { Bot, Cpu, Palette, Puzzle, Send, Settings } from 'lucide-react'
+import { Bot, Cpu, Database, Palette, Puzzle, Send, Settings } from 'lucide-react'
 import BottomBar from '~/components/common/bottom_bar'
 import Breadcrumb from '~/components/common/breadcrumb'
 import FlashToasts from '~/components/common/flash_toasts'
@@ -30,6 +30,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const appearanceActive = url.split('?')[0] === '/admin/appearance'
   const aiProvidersActive = url.split('?')[0] === '/admin/ai-providers'
   const channelsActive = url.split('?')[0] === '/admin/channels'
+  const storageBackendsActive = url.split('?')[0] === '/admin/storage-backends'
 
   return (
     <SettingsOverlayProvider>
@@ -118,6 +119,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               {t('admin.nav.channels')}
             </Link>
 
+            <Link
+              route="admin.storageBackends.show"
+              aria-current={storageBackendsActive ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
+                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                storageBackendsActive
+                  ? 'bg-brand-soft text-brand shadow-elevation-1'
+                  : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+              )}
+            >
+              <Database aria-hidden="true" className="size-4 shrink-0" />
+              {t('admin.nav.storageBackends')}
+            </Link>
+
             {extensionPages.map((extensionPage) => (
               <Link
                 key={extensionPage.key}
@@ -141,15 +157,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               ariaLabel={t('common.breadcrumb')}
               items={[
                 { label: t('admin.breadcrumb.admin'), route: 'admin.instance.show' },
-                channelsActive
-                  ? { label: t('admin.breadcrumb.channels') }
-                  : aiProvidersActive
-                    ? { label: t('admin.breadcrumb.aiProviders') }
-                    : appearanceActive
-                      ? { label: t('admin.breadcrumb.appearance') }
-                      : assistantPresetsActive
-                        ? { label: t('admin.breadcrumb.assistantPresets') }
-                        : { label: t('admin.breadcrumb.instance') },
+                storageBackendsActive
+                  ? { label: t('admin.breadcrumb.storageBackends') }
+                  : channelsActive
+                    ? { label: t('admin.breadcrumb.channels') }
+                    : aiProvidersActive
+                      ? { label: t('admin.breadcrumb.aiProviders') }
+                      : appearanceActive
+                        ? { label: t('admin.breadcrumb.appearance') }
+                        : assistantPresetsActive
+                          ? { label: t('admin.breadcrumb.assistantPresets') }
+                          : { label: t('admin.breadcrumb.instance') },
               ]}
             />
 

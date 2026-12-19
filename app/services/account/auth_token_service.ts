@@ -62,6 +62,12 @@ export default class AuthTokenService {
     return { rawToken, expiresAt }
   }
 
+  /** Non-consuming validity check (see repository `findValidToken`). */
+  async peekValid(rawToken: string, purpose: AuthTokenPurpose, userId: string): Promise<boolean> {
+    const token = await this.tokens.findValidToken(hashRawToken(rawToken), purpose, userId)
+    return token !== null
+  }
+
   async consume(
     rawToken: string,
     purpose: AuthTokenPurpose,

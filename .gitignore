@@ -24,3 +24,7 @@ yarn-error.log
 
 # Platform specific
 .DS_Store
+
+# Vault runtime storage (K049): encrypted objects + download-all temp zips
+storage/vault/
+storage/vault-downloads/

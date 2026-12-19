@@ -53,6 +53,89 @@ export interface ApiDefinition {
     update: typeof routes['memory.update']
     destroy: typeof routes['memory.destroy']
   }
+  vault: {
+    index: typeof routes['vault.index']
+    files: {
+      store: typeof routes['vault.files.store']
+      download: typeof routes['vault.files.download']
+      preview: typeof routes['vault.files.preview']
+      rename: typeof routes['vault.files.rename']
+      move: typeof routes['vault.files.move']
+      trash: typeof routes['vault.files.trash']
+      restore: typeof routes['vault.files.restore']
+    }
+    folders: {
+      store: typeof routes['vault.folders.store']
+      rename: typeof routes['vault.folders.rename']
+      move: typeof routes['vault.folders.move']
+      destroy: typeof routes['vault.folders.destroy']
+    }
+    downloadAll: {
+      store: typeof routes['vault.downloadAll.store']
+      consume: typeof routes['vault.downloadAll.consume']
+    }
+    supportOpen: {
+      store: typeof routes['vault.supportOpen.store']
+    }
+  }
+  admin: typeof routes['admin'] & {
+    storageBackends: {
+      show: typeof routes['admin.storageBackends.show']
+      limits: {
+        update: typeof routes['admin.storageBackends.limits.update']
+      }
+      store: typeof routes['admin.storageBackends.store']
+      update: typeof routes['admin.storageBackends.update']
+    }
+    instance: {
+      show: typeof routes['admin.instance.show']
+      general: {
+        update: typeof routes['admin.instance.general.update']
+      }
+      registration: {
+        update: typeof routes['admin.instance.registration.update']
+      }
+      legal: {
+        update: typeof routes['admin.instance.legal.update']
+      }
+      mail: {
+        update: typeof routes['admin.instance.mail.update']
+        test: typeof routes['admin.instance.mail.test']
+      }
+      security: {
+        update: typeof routes['admin.instance.security.update']
+      }
+      lifecycle: {
+        update: typeof routes['admin.instance.lifecycle.update']
+      }
+    }
+    channels: {
+      show: typeof routes['admin.channels.show']
+      update: typeof routes['admin.channels.update']
+      test: typeof routes['admin.channels.test']
+      clear: typeof routes['admin.channels.clear']
+    }
+    appearance: {
+      show: typeof routes['admin.appearance.show']
+      update: typeof routes['admin.appearance.update']
+    }
+    assistantPresets: {
+      show: typeof routes['admin.assistantPresets.show']
+      store: typeof routes['admin.assistantPresets.store']
+      defaults: {
+        update: typeof routes['admin.assistantPresets.defaults.update']
+      }
+      update: typeof routes['admin.assistantPresets.update']
+      destroy: typeof routes['admin.assistantPresets.destroy']
+    }
+    aiProviders: {
+      show: typeof routes['admin.aiProviders.show']
+      store: typeof routes['admin.aiProviders.store']
+      update: typeof routes['admin.aiProviders.update']
+      fetchModels: typeof routes['admin.aiProviders.fetchModels']
+      updateModel: typeof routes['admin.aiProviders.updateModel']
+    }
+  }
   terms: {
     accept: {
       show: typeof routes['terms.accept.show']
@@ -136,56 +219,6 @@ export interface ApiDefinition {
     closed: {
       show: typeof routes['account.closed.show']
       reopen: typeof routes['account.closed.reopen']
-    }
-  }
-  admin: typeof routes['admin'] & {
-    instance: {
-      show: typeof routes['admin.instance.show']
-      general: {
-        update: typeof routes['admin.instance.general.update']
-      }
-      registration: {
-        update: typeof routes['admin.instance.registration.update']
-      }
-      legal: {
-        update: typeof routes['admin.instance.legal.update']
-      }
-      mail: {
-        update: typeof routes['admin.instance.mail.update']
-        test: typeof routes['admin.instance.mail.test']
-      }
-      security: {
-        update: typeof routes['admin.instance.security.update']
-      }
-      lifecycle: {
-        update: typeof routes['admin.instance.lifecycle.update']
-      }
-    }
-    channels: {
-      show: typeof routes['admin.channels.show']
-      update: typeof routes['admin.channels.update']
-      test: typeof routes['admin.channels.test']
-      clear: typeof routes['admin.channels.clear']
-    }
-    appearance: {
-      show: typeof routes['admin.appearance.show']
-      update: typeof routes['admin.appearance.update']
-    }
-    assistantPresets: {
-      show: typeof routes['admin.assistantPresets.show']
-      store: typeof routes['admin.assistantPresets.store']
-      defaults: {
-        update: typeof routes['admin.assistantPresets.defaults.update']
-      }
-      update: typeof routes['admin.assistantPresets.update']
-      destroy: typeof routes['admin.assistantPresets.destroy']
-    }
-    aiProviders: {
-      show: typeof routes['admin.aiProviders.show']
-      store: typeof routes['admin.aiProviders.store']
-      update: typeof routes['admin.aiProviders.update']
-      fetchModels: typeof routes['admin.aiProviders.fetchModels']
-      updateModel: typeof routes['admin.aiProviders.updateModel']
     }
   }
   approvals: {

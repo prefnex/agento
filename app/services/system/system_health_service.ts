@@ -8,6 +8,7 @@ import ModelCatalogService from '#services/ai/model_catalog_service'
 import TelegramConfigService from '#services/channels/telegram_config_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
+import StorageBackendsService from '#services/vault/storage_backends_service'
 
 export type SystemCheckStatus = 'ok' | 'missing' | 'misconfigured' | 'unknown'
 
@@ -59,6 +60,8 @@ export interface SystemHealthDeps {
   mailConfigured(): Promise<boolean>
   diskWarnPercent(): Promise<number>
   readDiskFreePercent(): Promise<number>
+  /** Active `storage_backends` count (K049 SCL-13); optional for older test stubs. */
+  countActiveStorageBackends?: () => Promise<number>
 }
 
 const CACHE_TTL_MS = 30_000
@@ -219,6 +222,11 @@ async function defaultDiskWarnPercent(): Promise<number> {
   return Math.min(100, Math.max(0, percent))
 }
 
+async function defaultCountActiveStorageBackends(): Promise<number> {
+  const service = await app.container.make(StorageBackendsService)
+  return service.countActive()
+}
+
 async function defaultReadDiskFreePercent(): Promise<number> {
   const stats = await statfs(process.cwd())
   const total = stats.bsize * stats.blocks
@@ -242,6 +250,7 @@ function defaultDeps(): SystemHealthDeps {
     mailConfigured: defaultMailConfigured,
     diskWarnPercent: defaultDiskWarnPercent,
     readDiskFreePercent: defaultReadDiskFreePercent,
+    countActiveStorageBackends: defaultCountActiveStorageBackends,
   }
 }
 
@@ -476,6 +485,19 @@ export default class SystemHealthService {
               status: 'missing',
               detailKey: 'settings.system.checks.mail.unconfigured',
               actionRoute: 'admin.instance.show',
+            },
+    })
+
+    this.register({
+      key: 'storage_backends',
+      labelKey: 'settings.system.checks.storage_backends.label',
+      run: async () =>
+        (await (this.deps.countActiveStorageBackends ?? defaultCountActiveStorageBackends)()) > 0
+          ? { status: 'ok', detailKey: 'settings.system.checks.storage_backends.ok' }
+          : {
+              status: 'missing',
+              detailKey: 'settings.system.checks.storage_backends.missing',
+              actionRoute: 'admin.storageBackends.show',
             },
     })
 

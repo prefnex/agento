@@ -1,0 +1,79 @@
+{
+  "title": "Vault",
+  "description": "Your files, encrypted and safely stored. What you upload stays encrypted on the server and downloads decrypted when you need it.",
+  "search": {
+    "label": "Search the vault",
+    "placeholder": "Search by name…"
+  },
+  "folders": {
+    "title": "Folders",
+    "all": "All files",
+    "root": "Root",
+    "fromAssistant": "From the assistant",
+    "create": "New folder",
+    "nameLabel": "Folder name",
+    "rename": "Rename",
+    "move": "Move",
+    "delete": "Delete folder",
+    "deleteTitle": "Delete this folder?",
+    "deleteDescription": "Files inside it move to the trash, where you can restore them for 30 days.",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "usage": {
+    "title": "Storage used",
+    "currentLocation": "Storage location",
+    "usedOf": "{used} of {quota}"
+  },
+  "upload": {
+    "button": "Upload file",
+    "dropHint": "Drag a file here, or pick one from your device.",
+    "uploading": "Uploading…",
+    "limitNote": "Single uploads are bounded by the route limit (100MB) and the max file size setting."
+  },
+  "view": {
+    "grid": "Grid",
+    "list": "List",
+    "trash": "Trash"
+  },
+  "types": {
+    "all": "All",
+    "document": "Documents",
+    "image": "Images",
+    "video": "Video",
+    "audio": "Audio",
+    "other": "Other",
+    "generated": "From the assistant"
+  },
+  "file": {
+    "download": "Download",
+    "rename": "Rename",
+    "move": "Move to",
+    "root": "Root",
+    "trash": "Trash",
+    "restore": "Restore",
+    "size": "Size",
+    "addedAt": "Added",
+    "kind": "Kind",
+    "close": "Close"
+  },
+  "selected": {
+    "count": "{count} selected",
+    "trash": "Move to trash",
+    "downloadAll": "Download all (ZIP)",
+    "preparing": "Preparing the zip…",
+    "ready": "The zip is ready",
+    "downloadZip": "Download the zip"
+  },
+  "trash": {
+    "title": "Trash",
+    "note": "Files in the trash are permanently deleted after 30 days.",
+    "empty": "The trash is empty."
+  },
+  "empty": "No files here yet. Drag a file here to upload it.",
+  "errors": {
+    "notFound": "The file was not found.",
+    "quota": "There is not enough vault space for this file.",
+    "tooLarge": "The file is larger than the maximum allowed size."
+  }
+}

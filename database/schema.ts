@@ -455,6 +455,50 @@ export class StandingApprovalSchema extends BaseModel {
   declare userId: string
 }
 
+export class StorageBackendSchema extends BaseModel {
+  static $columns = ['capacityBytes', 'configEncrypted', 'createdAt', 'id', 'kind', 'name', 'status', 'updatedAt', 'weight'] as const
+  $columns = StorageBackendSchema.$columns
+  @column()
+  declare capacityBytes: bigint | number | null
+  @column()
+  declare configEncrypted: Buffer
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare name: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare weight: number
+}
+
+export class StorageLocationSchema extends BaseModel {
+  static $columns = ['connectionId', 'createdAt', 'id', 'isDefault', 'kind', 'status', 'updatedAt', 'userId'] as const
+  $columns = StorageLocationSchema.$columns
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare isDefault: boolean
+  @column()
+  declare kind: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class TaskStepKeySchema extends BaseModel {
   static $columns = ['createdAt', 'idempotencyKey', 'taskId', 'taskStepId', 'userId'] as const
   $columns = TaskStepKeySchema.$columns
@@ -742,4 +786,100 @@ export class UserSchema extends BaseModel {
   declare timezone: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class VaultFileEmbeddingSchema extends BaseModel {
+  static $columns = ['embedding', 'fileId', 'model', 'userId'] as const
+  $columns = VaultFileEmbeddingSchema.$columns
+  @column()
+  declare embedding: any
+  @column({ isPrimary: true })
+  declare fileId: string
+  @column()
+  declare model: string
+  @column()
+  declare userId: string
+}
+
+export class VaultFileSchema extends BaseModel {
+  static $columns = ['backendId', 'createdAt', 'deletedAt', 'draftExpiresAt', 'folderId', 'id', 'locationId', 'mediaKind', 'mimeType', 'name', 'origin', 'sizeBytes', 'status', 'storageKey', 'summaryEncrypted', 'updatedAt', 'userId', 'userKeyId', 'wrappedFileKey'] as const
+  $columns = VaultFileSchema.$columns
+  @column()
+  declare backendId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+  @column.dateTime()
+  declare draftExpiresAt: DateTime | null
+  @column()
+  declare folderId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare locationId: string | null
+  @column()
+  declare mediaKind: string | null
+  @column()
+  declare mimeType: string
+  @column()
+  declare name: string
+  @column()
+  declare origin: string
+  @column()
+  declare sizeBytes: bigint | number
+  @column()
+  declare status: string
+  @column()
+  declare storageKey: string
+  @column()
+  declare summaryEncrypted: Buffer | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+  @column()
+  declare userKeyId: string
+  @column()
+  declare wrappedFileKey: Buffer
+}
+
+export class VaultFolderSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'name', 'parentId', 'updatedAt', 'userId'] as const
+  $columns = VaultFolderSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare parentId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class VaultTransferSchema extends BaseModel {
+  static $columns = ['createdAt', 'filesDone', 'filesTotal', 'fromLocationId', 'id', 'status', 'toLocationId', 'updatedAt', 'userId'] as const
+  $columns = VaultTransferSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare filesDone: number
+  @column()
+  declare filesTotal: number
+  @column()
+  declare fromLocationId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare status: string
+  @column()
+  declare toLocationId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
 }

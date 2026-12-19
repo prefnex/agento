@@ -80,6 +80,11 @@
         "ok": "The disk has {freePercent}% free (minimum {warnPercent}%).",
         "low": "The disk is almost full: only {freePercent}% free (minimum {warnPercent}%) — free up space.",
         "unknown": "We could not read the disk space."
+      },
+      "storage_backends": {
+        "label": "Storage backends",
+        "ok": "At least one storage backend is active.",
+        "missing": "No active storage backend — add one on the Storage backends page so uploads work."
       }
     }
   },

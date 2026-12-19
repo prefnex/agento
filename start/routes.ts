@@ -17,6 +17,7 @@ import {
   telegramTestLimiter,
   twoFactorLimiter,
   vaultKeyLimiter,
+  vaultUploadLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
@@ -118,6 +119,99 @@ router
       .as('memory.destroy')
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
+    router
+      .get('/vault', [controllers.vault.Vault, 'index'])
+      .as('vault.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files', [controllers.vault.Vault, 'upload'])
+      .as('vault.files.store')
+      .use(middleware.requireTerms())
+      .use(middleware.vaultBodyParser())
+      .use(vaultUploadLimiter)
+    router
+      .get('/vault/files/:id/download', [controllers.vault.Vault, 'download'])
+      .as('vault.files.download')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/vault/files/:id/preview', [controllers.vault.Vault, 'preview'])
+      .as('vault.files.preview')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/files/:id', [controllers.vault.Vault, 'renameFile'])
+      .as('vault.files.rename')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/files/:id/move', [controllers.vault.Vault, 'moveFile'])
+      .as('vault.files.move')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/vault/files/:id', [controllers.vault.Vault, 'trashFile'])
+      .as('vault.files.trash')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files/:id/restore', [controllers.vault.Vault, 'restoreFile'])
+      .as('vault.files.restore')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/folders', [controllers.vault.Vault, 'storeFolder'])
+      .as('vault.folders.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/folders/:id', [controllers.vault.Vault, 'renameFolder'])
+      .as('vault.folders.rename')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/folders/:id/move', [controllers.vault.Vault, 'moveFolder'])
+      .as('vault.folders.move')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/vault/folders/:id', [controllers.vault.Vault, 'destroyFolder'])
+      .as('vault.folders.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/download-all', [controllers.vault.Vault, 'requestDownloadAll'])
+      .as('vault.downloadAll.store')
+      .use(middleware.requireTerms())
+    router
+      .get('/vault/download-all/:token', [controllers.vault.Vault, 'consumeDownloadAll'])
+      .as('vault.downloadAll.consume')
+      .use(middleware.requireTerms())
+    router
+      .post('/admin/vault/support-open', [controllers.vault.SupportOpen, 'store'])
+      .as('vault.supportOpen.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/storage-backends', [controllers.admin.StorageBackends, 'show'])
+      .as('admin.storageBackends.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/storage-backends/limits', [controllers.admin.StorageBackends, 'updateLimits'])
+      .as('admin.storageBackends.limits.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/storage-backends', [controllers.admin.StorageBackends, 'store'])
+      .as('admin.storageBackends.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/storage-backends/:id', [controllers.admin.StorageBackends, 'update'])
+      .as('admin.storageBackends.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
     router
       .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
       .as('terms.accept.show')
