@@ -4,6 +4,7 @@ import {
   Bell,
   Brain,
   Cable,
+  FolderOpen,
   LayoutDashboard,
   Lightbulb,
   ListChecks,
@@ -148,6 +149,15 @@ export default function Rail() {
           className={linkClassName(isActive(url, '/connections'))}
         >
           <Cable aria-hidden="true" />
+        </Link>
+        <Link
+          route="spaces.index"
+          aria-label={t('common.nav.spaces')}
+          title={t('common.nav.spaces')}
+          aria-current={isActive(url, '/spaces') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/spaces'))}
+        >
+          <FolderOpen aria-hidden="true" />
         </Link>
         {manageInstance ? (
           <Link
