@@ -23,6 +23,14 @@ export interface AssistantToolContext {
    * accept a model-supplied message id.
    */
   attachmentMessageIds?: readonly string[]
+  /**
+   * K063-R2: the connection the runner (or turn loop) gated BEFORE
+   * execution for a tool declaring `connectionPermission` — from
+   * the step's bound connection. Tools MUST execute against this
+   * account; args naming a different one are a typed refusal,
+   * never a silent switch.
+   */
+  gatedConnectionId?: string
 }
 
 export interface AssistantTool {

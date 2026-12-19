@@ -5,6 +5,8 @@ export type ConnectorGateCode =
   | 'permission_denied'
   | 'upgrade_required'
   | 'ambiguous_connection'
+  | 'account_mismatch'
+  | 'connector_disabled'
 
 export interface ConnectorCandidate {
   connectionId: string

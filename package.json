@@ -116,6 +116,7 @@
     "edge.js": "^6.5.1",
     "exceljs": "^4.4.0",
     "file-type": "^22.4.0",
+    "googleapis": "^191.0.0",
     "grammy": "^1.48.0",
     "intl-messageformat": "^12.2.1",
     "ioredis": "^6.2.0",

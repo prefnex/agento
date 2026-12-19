@@ -25,6 +25,8 @@ import {
   createConnectionTools,
   resolveConnectionToolDepsFromContainer,
 } from '#agent/tools/connection_tools'
+import { createGmailTools, resolveGmailToolDepsFromContainer } from '#agent/tools/gmail_tools'
+import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -60,7 +62,7 @@ export default class AiServiceProvider {
     // registry tool modules register into at composition time. K039
     // ships zero production tools — external-service tools land with
     // R38 and register here; tests swap in their own instance.
-    this.app.container.singleton(AssistantToolRegistry, () => {
+    this.app.container.singleton(AssistantToolRegistry, async () => {
       const registry = new AssistantToolRegistry()
       // K046: the production `forget` tool (FGT-02) — deps resolve
       // lazily from the container at call time, so registering it
@@ -91,6 +93,17 @@ export default class AiServiceProvider {
       // K062: connection tools (INT-06 chat half, INT-05 picking) —
       // deps resolve lazily from the container at call time.
       for (const tool of createConnectionTools(resolveConnectionToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K063: Gmail tools (INT-30) — registered only while the
+      // gmail connector is instance-enabled (INT-09 boot-time
+      // unregister; tools also refuse at execute time after a
+      // runtime disable). Deps resolve lazily at call time.
+      const connectorCredentials = await this.app.container.make(ConnectorCredentialsService)
+      // K063-R9a: fail closed — a settings read failure at boot
+      // registers NO gmail tools (execute-time reads fail closed too).
+      const gmailEnabled = await connectorCredentials.isEnabled('gmail').catch(() => false)
+      for (const tool of createGmailTools(resolveGmailToolDepsFromContainer, gmailEnabled)) {
         registry.register(tool)
       }
       return registry
