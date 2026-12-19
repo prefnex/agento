@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
+import type { Redis } from 'ioredis'
 import User from '#models/user'
 import Message from '#models/message'
 import ActivityLog from '#models/activity_log'
@@ -18,6 +19,8 @@ import MonitorService, {
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import ConversationService from '#services/conversations/conversation_service'
 import ApprovalService from '#services/approvals/approval_service'
+import NotificationService from '#services/tasks/notification_service'
+import ChannelIdentity from '#models/channel_identity'
 import TaskRunnerService from '#services/tasks/task_runner_service'
 import DeviceService from '#services/account/device_service'
 import {
@@ -123,7 +126,9 @@ test.group('Monitoring engine (K057)', (group) => {
       assert.equal(monitor.status, 'active')
       // MON-03 default: ends 30 days out (instance monitor_default_days).
       assert.equal(monitor.endsAt?.toMillis(), T0.plus({ days: 30 }).toMillis())
-      assert.equal(monitor.lastStateText, 'date:pending')
+      // K057-R3: last_state_text carries the human value (target date),
+      // while dedupe still keys on the internal bucket state text.
+      assert.equal(monitor.lastStateText, '2026-12-21')
 
       // Threshold day arrives (Dec 20, Cairo): 1 day remaining.
       setNow(DateTime.fromISO('2026-12-20T10:00:00Z'))
@@ -135,7 +140,7 @@ test.group('Monitoring engine (K057)', (group) => {
 
       // Same bucket rechecked: silence, no second alert (MON-06).
       const current = await monitors.getForUser(user.id, monitor.id)
-      assert.equal(current.lastStateText, 'date:1')
+      assert.equal(current.lastStateText, '2026-12-21')
       const again = await monitors.checkMonitor(monitor.id, current.nextCheckAt!.toISO()!)
       assert.equal(again, 'checked')
       assert.lengthOf(await notificationsFor(user.id, 'monitor.alert'), 1)
@@ -221,7 +226,7 @@ test.group('Monitoring engine (K057)', (group) => {
     }
   })
 
-  test('MON-06: two alerts inside the coalescing window arrive as one grouped notification', async ({
+  test('MON-06/R1: two alerts in one bucket GROUP into one row delivered at bucket close; later bucket is separate', async ({
     assert,
   }) => {
     const user = await createUser('monitors-coalesce@test.local')
@@ -233,25 +238,61 @@ test.group('Monitoring engine (K057)', (group) => {
       })
       const second = await monitors.createMonitor(actorFor(user), {
         kind: 'date',
-        condition: { targetDate: '2026-12-21', thresholdDays: 5, label: 'Second watch' },
+        condition: { targetDate: '2026-12-22', thresholdDays: 5, label: 'Second watch' },
+      })
+      const third = await monitors.createMonitor(actorFor(user), {
+        kind: 'date',
+        condition: { targetDate: '2026-12-23', thresholdDays: 5, label: 'Third watch' },
       })
 
-      // Both cross a fresh daily bucket in the same window.
-      setNow(DateTime.fromISO('2026-12-20T10:00:00Z'))
+      // Both cross a fresh daily bucket inside the same 15-minute window.
+      const windowStart = DateTime.fromISO('2026-12-20T10:00:00Z')
+      setNow(windowStart)
       assert.equal(await monitors.checkMonitor(first.id, first.nextCheckAt!.toISO()!), 'triggered')
       assert.equal(
         await monitors.checkMonitor(second.id, second.nextCheckAt!.toISO()!),
         'triggered'
       )
 
+      // GROUPED, not dropped: exactly one row carrying BOTH lines,
+      // deliver_after pinned to the bucket close (10:15Z).
       const alerts = await notificationsFor(user.id, 'monitor.alert')
       assert.lengthOf(alerts, 1)
+      const groupedText = notificationText(alerts[0])
+      assert.include(groupedText, 'First watch')
+      assert.include(groupedText, '2026-12-21')
+      assert.include(groupedText, 'Second watch')
+      assert.include(groupedText, '2026-12-22')
+      assert.equal(alerts[0].deliverAfter.toMillis(), windowStart.plus({ minutes: 15 }).toMillis())
       assert.match(alerts[0].groupKey ?? '', /^monitor-alert:\d+$/)
-      // Both triggers are still on the activity record (metadata only).
+      assert.isNull(alerts[0].deliveredAt)
+
+      // Delivered exactly once after the window closes.
+      const notifications = await app.container.make(NotificationService)
+      const dueMs = windowStart.plus({ minutes: 16 }).toMillis()
+      const restoreNotifications = notifications.setClockForTesting(() => dueMs)
+      try {
+        assert.equal(await notifications.deliverDue(), 1)
+        assert.equal(await notifications.deliverDue(), 0)
+      } finally {
+        restoreNotifications()
+      }
+      const delivered = await Notification.findOrFail(alerts[0].id)
+      assert.exists(delivered.deliveredAt)
+
+      // A third alert in a LATER bucket lands in its own row.
+      setNow(DateTime.fromISO('2026-12-20T10:16:00Z'))
+      assert.equal(await monitors.checkMonitor(third.id, third.nextCheckAt!.toISO()!), 'triggered')
+      const all = await notificationsFor(user.id, 'monitor.alert')
+      assert.lengthOf(all, 2)
+      assert.notEqual(all[1].groupKey, all[0].groupKey)
+      assert.include(notificationText(all[1]), 'Third watch')
+
+      // Every trigger is on the activity record (metadata only).
       const triggered = await ActivityLog.query()
         .where('user_id', user.id)
         .where('action', 'monitor.triggered')
-      assert.lengthOf(triggered, 2)
+      assert.lengthOf(triggered, 3)
     } finally {
       restore()
     }
@@ -551,6 +592,148 @@ test.group('Monitoring engine (K057)', (group) => {
 
       const again = await monitors.reconcileSchedules()
       assert.equal(again, 0)
+    } finally {
+      restore()
+    }
+  })
+
+  test('R2: reconciler re-enqueues when the live job row is in failed state (monitor not stuck)', async ({
+    assert,
+  }) => {
+    const user = await createUser('monitors-reconcile-failed@test.local')
+    const { monitors, restore } = await serviceWithClock(T0)
+    try {
+      const monitor = await monitors.createMonitor(actorFor(user), {
+        kind: 'date',
+        condition: { targetDate: '2027-01-05', label: 'Failed job watch' },
+      })
+      const queue = await app.container.make('queue')
+      const jobId = monitorCheckJobId(monitor.id, monitor.nextCheckAt!)
+      const raw = queue.getQueue('background')
+      const job = await raw.getJob(jobId)
+      assert.exists(job)
+      // Move the job to the failed set directly in Redis (no worker
+      // in tests): zrem from delayed/wait, zadd to failed.
+      // Library-internal seam: BullMQ's backend wraps the shared
+      // ioredis client the app already negotiated (no public getter).
+      const backend = (raw as unknown as { backend: { client: Promise<Redis> } }).backend
+      const client = await backend.client
+      await client.zrem('bull:background:delayed', jobId)
+      await client.lrem('bull:background:wait', 0, jobId)
+      await client.zadd('bull:background:failed', Date.now(), jobId)
+      await client.hset(`bull:background:${jobId}`, 'failedReason', 'Error: test failure')
+      assert.equal(await queue.getJobState(MONITOR_CHECK_JOB_NAME, jobId), 'failed')
+
+      const enqueued = await monitors.reconcileSchedules()
+      assert.isAtLeast(enqueued, 1)
+      const state = await queue.getJobState(MONITOR_CHECK_JOB_NAME, jobId)
+      assert.exists(state)
+      assert.notEqual(state, 'failed')
+      assert.notEqual(state, 'completed')
+
+      const again = await monitors.reconcileSchedules()
+      assert.equal(again, 0)
+      await raw
+        .getJob(jobId)
+        .then((live) => live?.remove())
+        .catch(() => false)
+    } finally {
+      restore()
+    }
+  })
+
+  test('R4: warn window already open at creation pulls first check to now+1min so the ask fires (no silent expiry)', async ({
+    assert,
+  }) => {
+    const user = await createUser('monitors-r4@test.local')
+    const { monitors, setNow, restore } = await serviceWithClock(T0)
+    try {
+      const monitor = await monitors.createMonitor(actorFor(user), {
+        kind: 'date',
+        condition: { targetDate: '2027-06-01', thresholdDays: 0, label: 'Short fuse' },
+        endsAt: T0.plus({ hours: 14 }).toISO()!,
+        checkEveryMinutes: 1440,
+      })
+      // Warn window (3 days) opened long before creation: first check
+      // is one minute out, NOT ends_at fourteen hours away.
+      assert.equal(monitor.nextCheckAt?.toMillis(), T0.plus({ minutes: 1 }).toMillis())
+
+      setNow(T0.plus({ minutes: 1 }))
+      const outcome = await monitors.checkMonitor(monitor.id, monitor.nextCheckAt!.toISO()!)
+      assert.equal(outcome, 'checked')
+      const after = await monitors.getForUser(user.id, monitor.id)
+      assert.equal(after.status, 'active')
+      assert.exists(after.expiryAskedAt)
+      assert.lengthOf(await notificationsFor(user.id, 'monitor.expiry_ask'), 1)
+    } finally {
+      restore()
+    }
+  })
+
+  test('R5: expiry ask sends channel buttons (monitor_extend/monitor_stop) and callbacks answer them', async ({
+    assert,
+  }) => {
+    const user = await createUser('monitors-r5@test.local')
+    const stranger = await createUser('monitors-r5-stranger@test.local')
+    await ChannelIdentity.create({
+      userId: user.id,
+      channel: 'telegram',
+      externalId: '999001',
+      displayName: 'Ask Owner',
+      notificationsEnabled: true,
+      approvalsEnabled: true,
+    })
+    const { monitors, setNow, restore } = await serviceWithClock(T0)
+    try {
+      const monitor = await monitors.createMonitor(actorFor(user), {
+        kind: 'date',
+        condition: { targetDate: '2027-06-01', thresholdDays: 0, label: 'Button watch' },
+        endsAt: T0.plus({ hours: 14 }).toISO()!,
+      })
+
+      setNow(T0.plus({ minutes: 1 }))
+      assert.equal(
+        await monitors.checkMonitor(monitor.id, monitor.nextCheckAt!.toISO()!),
+        'checked'
+      )
+
+      // The outbound send landed on the outbound queue carrying both buttons.
+      const queue = await app.container.make('queue')
+      const raw = queue.getQueue('outbound')
+      const jobs = await raw.getJobs(['waiting', 'delayed', 'prioritized'], 0, 100)
+      const found = jobs.find((job) => {
+        const data = job.data as { data?: { deliveryKey?: string } }
+        return data.data?.deliveryKey?.startsWith(`monitor-expiry-ask:${monitor.id}:`) === true
+      })
+      assert.exists(found)
+      const payload = (found!.data as { data: { buttons?: Array<{ callbackData: string }> } }).data
+      const callbackData = (payload.buttons ?? []).map((button) => button.callbackData)
+      assert.include(callbackData, `monitor_extend:${monitor.id}`)
+      assert.include(callbackData, `monitor_stop:${monitor.id}`)
+      await found!.remove().catch(() => false)
+
+      // Button presses decide as the owner; foreign presses are ignored.
+      const extended = await monitors.handleChannelCallback({
+        userId: user.id,
+        callbackData: `monitor_extend:${monitor.id}`,
+      })
+      assert.equal(extended.outcome, 'extended')
+      const afterExtend = await monitors.getForUser(user.id, monitor.id)
+      assert.isTrue(afterExtend.endsAt!.toMillis() > T0.plus({ hours: 14 }).toMillis())
+
+      const foreign = await monitors.handleChannelCallback({
+        userId: stranger.id,
+        callbackData: `monitor_stop:${monitor.id}`,
+      })
+      assert.equal(foreign.outcome, 'ignored')
+
+      const stopped = await monitors.handleChannelCallback({
+        userId: user.id,
+        callbackData: `monitor_stop:${monitor.id}`,
+      })
+      assert.equal(stopped.outcome, 'stopped')
+      const stoppedRow = await monitors.getForUser(user.id, monitor.id)
+      assert.equal(stoppedRow.status, 'stopped')
     } finally {
       restore()
     }

@@ -71,6 +71,18 @@ export function quietDeliverAfter(
   return now
 }
 
+/** Alert lines kept verbatim in one grouped row before a `+N more` trailer (K057-R1). */
+export const GROUPED_ALERT_MAX_LINES = 10
+
+export interface CreateGroupedNotificationInput {
+  userId: string
+  kind: string
+  text: string
+  groupKey: string
+  /** Bucket-close instant: the row delivers no earlier (K057-R1). */
+  deliverAfter: DateTime
+}
+
 export interface CreateTaskNotificationInput {
   userId: string
   kind: string
@@ -172,6 +184,55 @@ export default class NotificationService {
       delay: Math.max(0, deliverAfter.toMillis() - now.toMillis()),
     })
     return row.id
+  }
+
+  /**
+   * Creates the first row of a grouped alert bucket (K057-R1,
+   * MON-06): no dedupe suppression — later alerts in the bucket
+   * append into this row via {@link appendToGroupedNotification}
+   * — and `deliver_after` is the bucket close, so appends land
+   * before the delivery sweep can claim the row. The wake-up job
+   * carries the same delay; the per-minute sweep is the safety net.
+   */
+  async createGroupedNotification(
+    input: CreateGroupedNotificationInput,
+    trx: TransactionClientContract
+  ): Promise<string> {
+    const now = this.now()
+    const row = await this.notifications.create(
+      {
+        userId: input.userId,
+        kind: input.kind,
+        payload: { taskId: null, text: input.text },
+        urgent: false,
+        groupKey: input.groupKey,
+        deliverAfter: input.deliverAfter,
+      },
+      trx
+    )
+    await this.outbox.add(input.userId, TASK_NOTIFICATION_JOB_NAME, {}, trx, {
+      delay: Math.max(0, input.deliverAfter.toMillis() - now.toMillis()),
+    })
+    return row.id
+  }
+
+  /**
+   * Appends one alert line into the bucket's pending row
+   * (K057-R1): true when the line landed (cap/trailer handled in
+   * the repository), false when no undelivered bucket row exists
+   * and the caller must create one.
+   */
+  async appendToGroupedNotification(
+    userId: string,
+    groupKey: string,
+    line: string,
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    const row = await this.notifications.findUndeliveredByGroupKey(userId, groupKey, trx)
+    if (!row) {
+      return false
+    }
+    return this.notifications.appendToGroupText(row.id, line, GROUPED_ALERT_MAX_LINES, trx)
   }
 
   /**

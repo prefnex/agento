@@ -21,6 +21,7 @@ import NotificationService from '#services/tasks/notification_service'
 import ReminderService, { effectiveFireAt } from '#services/schedule/reminder_service'
 import MemoryService from '#services/memory/memory_service'
 import TaskPlanningService, { type PlannerStepInput } from '#services/tasks/task_planning_service'
+import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 
 import { DateMonitorSource } from '#services/monitoring/date_monitor_source'
 import type { MonitorSource, MonitorState } from '#contracts/monitor_source'
@@ -102,7 +103,7 @@ export interface DigestResource {
   knownSections: string[]
 }
 
-export type CheckOutcome = 'checked' | 'triggered' | 'skipped' | 'expired' | 'digest_sent' | 'error'
+export type CheckOutcome = 'checked' | 'triggered' | 'skipped' | 'expired' | 'digest_sent'
 
 /** Deterministic BullMQ job id per scheduled check (Q-03 idempotency). */
 export function monitorCheckJobId(monitorId: string, at: DateTime): string {
@@ -159,7 +160,8 @@ export default class MonitorService {
     private notifications: NotificationService,
     private reminders: ReminderService,
     private memories: MemoryService,
-    private planning: TaskPlanningService
+    private planning: TaskPlanningService,
+    private outbound: OutboundDeliveryService
   ) {
     this.sources.set('date', new DateMonitorSource())
   }
@@ -301,7 +303,15 @@ export default class MonitorService {
     if (input.endsAt) {
       if (!input.expiryAskedAt && settings.expiryWarnDays > 0) {
         const askAt = input.endsAt.minus({ days: settings.expiryWarnDays })
-        if (askAt.toMillis() > now.toMillis() && askAt.toMillis() < next.toMillis()) {
+        if (askAt.toMillis() <= now.toMillis()) {
+          // K057-R4: the warn window is already open — pull the next
+          // check to one minute out so the ask fires on the next
+          // sweep instead of silently expiring at ends_at.
+          const soon = now.plus({ minutes: 1 })
+          if (soon.toMillis() < next.toMillis()) {
+            next = soon
+          }
+        } else if (askAt.toMillis() < next.toMillis()) {
           next = askAt
         }
       }
@@ -501,7 +511,9 @@ export default class MonitorService {
           nextCheckAt,
           endsAt,
           lastStateHash: this.stateHash(seeded.stateText),
-          lastStateText: seeded.stateText,
+          // K057-R3: the human value is what rows/tools display; the
+          // hash above still keys on the stable state text.
+          lastStateText: seeded.value,
           expiryAskedAt: null,
           standingApprovalId: input.standingApprovalId ?? null,
           status: 'active',
@@ -787,14 +799,17 @@ export default class MonitorService {
     try {
       state = await this.resolveState(snapshot, now, timezone)
     } catch (error) {
+      // K057-R2: fail the job so BullMQ backoff retries apply (the
+      // row stays due on the same occurrence; the reconciler also
+      // treats the failed job as absent). Never complete silently.
       logger.use('app').warn(
         {
           monitorId: snapshot.id,
           errName: error instanceof Error ? error.name : 'UnknownError',
         },
-        'Monitor source resolution failed; the check job retries and the row stays due'
+        'Monitor source resolution failed; throwing so the check job retries'
       )
-      return 'error'
+      throw error
     }
 
     const hash = this.stateHash(state.stateText)
@@ -805,6 +820,12 @@ export default class MonitorService {
       settings.minCheckMinutes
     )
     const messages = i18nManager.locale(locale)
+    // Filled inside the transaction when the expiry ask fires; the
+    // channel button sends run after commit (K057-R5).
+    const expiryAsk: { text: string | null; monitorId: string | null } = {
+      text: null,
+      monitorId: null,
+    }
 
     const outcome = await db.transaction(async (trx): Promise<CheckOutcome> => {
       const monitor = await this.monitors.findById(snapshot.id, trx)
@@ -836,7 +857,8 @@ export default class MonitorService {
 
       const patch: Parameters<MonitorRepository['advanceCheck']>[2] = {
         lastStateHash: hash,
-        lastStateText: state.stateText,
+        // K057-R3: persist the human-readable value, not the bucket text.
+        lastStateText: state.value,
       }
       // MON-03 pre-expiry ask, exactly once (stamp rides the patch).
       let askText: string | null = null
@@ -870,6 +892,8 @@ export default class MonitorService {
       await this.enqueueCheck(monitor.userId, monitor, nextCheckAt, trx)
 
       if (askText) {
+        expiryAsk.text = askText
+        expiryAsk.monitorId = monitor.id
         const conversation = await this.conversations.getOrProvisionMain(monitor.userId, trx)
         await this.conversations.appendMessage(
           actor,
@@ -915,29 +939,48 @@ export default class MonitorService {
           },
           trx
         )
-        const bucket = Math.floor(
-          now.toMillis() / Math.max(1, settings.coalesceWindowMinutes * 60_000)
-        )
-        await this.notifications.createTaskNotification(
-          {
-            userId: monitor.userId,
-            kind: 'monitor.alert',
-            taskId: null,
-            text: messages.t('schedule.monitor.alert', {
-              label: this.labelOf(monitor),
-              value: state.value,
-            }),
-            urgent: false,
-            groupKey: `monitor-alert:${bucket}`,
-          },
+        // K057-R1 (MON-06): alerts inside one coalescing bucket
+        // GROUP into a single notification row — the first creates
+        // it with deliver_after at bucket close, later ones append
+        // their line into the still-undelivered row. Nothing is
+        // dropped; the hash advance above already landed.
+        const windowMs = Math.max(1, settings.coalesceWindowMinutes * 60_000)
+        const bucketStartMs = Math.floor(now.toMillis() / windowMs) * windowMs
+        const groupKey = `monitor-alert:${bucketStartMs}`
+        const alertLine = messages.t('schedule.monitor.alert', {
+          label: this.labelOf(monitor),
+          value: state.value,
+        })
+        const appended = await this.notifications.appendToGroupedNotification(
+          monitor.userId,
+          groupKey,
+          alertLine,
           trx
         )
+        if (!appended) {
+          await this.notifications.createGroupedNotification(
+            {
+              userId: monitor.userId,
+              kind: 'monitor.alert',
+              text: alertLine,
+              groupKey,
+              deliverAfter: DateTime.fromMillis(bucketStartMs + windowMs),
+            },
+            trx
+          )
+        }
         return 'triggered'
       }
       return 'checked'
     })
     if (outcome === 'skipped') {
       return 'skipped'
+    }
+    // K057-R5: the ask row + chat message landed in the transaction
+    // above (the durable record); channel buttons go out after
+    // commit like the reminder fire sends (extend/stop callbacks).
+    if (expiryAsk.text && expiryAsk.monitorId) {
+      await this.sendExpiryAskButtons(snapshot.userId, expiryAsk.monitorId, expiryAsk.text, locale)
     }
     if (outcome === 'triggered' && this.actionOf(snapshot)) {
       try {
@@ -1052,6 +1095,51 @@ export default class MonitorService {
     return { text: lines.join('\n'), rendered }
   }
 
+  /**
+   * Sends the expiry ask to the owner's notification channels WITH
+   * extend/stop buttons (K057-R5, reminder-fire pattern): the
+   * notification row + chat message from the check transaction
+   * remain the durable record, so identities without a supporting
+   * channel simply keep the text ask. Button presses land in
+   * {@link handleChannelCallback} via the telegram inbound job.
+   */
+  private async sendExpiryAskButtons(
+    userId: string,
+    monitorId: string,
+    text: string,
+    locale: string
+  ): Promise<void> {
+    const labels = i18nManager.locale(locale)
+    const identities = await this.outbound.listOutboundIdentitiesForUser(userId)
+    for (const identity of identities.filter((item) => item.notificationsEnabled)) {
+      try {
+        await this.outbound.send(identity, text, {
+          kind: 'monitor_expiry',
+          deliveryKey: `monitor-expiry-ask:${monitorId}:${identity.id}`,
+          buttons: [
+            {
+              label: labels.t('schedule.monitor.extend'),
+              callbackData: `monitor_extend:${monitorId}`,
+            },
+            {
+              label: labels.t('schedule.monitor.stop'),
+              callbackData: `monitor_stop:${monitorId}`,
+            },
+          ],
+        })
+      } catch (error) {
+        logger.use('app').warn(
+          {
+            monitorId,
+            identityId: identity.id,
+            errName: error instanceof Error ? error.name : 'UnknownError',
+          },
+          'Monitor expiry-ask channel delivery failed; the notification row stands'
+        )
+      }
+    }
+  }
+
   /** Fires one digest occurrence: compose, notify (urgent — user-set time), reschedule daily. */
   private async fireDigest(
     snapshot: Monitor,
@@ -1070,15 +1158,14 @@ export default class MonitorService {
       now
     )
     const nextCheckAt = nextDailyAt(time, timezone, now)
-    let sent = false
-    const committed = await db.transaction(async (trx): Promise<boolean> => {
+    const outcome = await db.transaction(async (trx): Promise<CheckOutcome> => {
       const advanced = await this.monitors.advanceCheck(snapshot.id, expected, { nextCheckAt }, trx)
       if (!advanced) {
-        return false
+        return 'skipped'
       }
       await this.enqueueCheck(snapshot.userId, snapshot, nextCheckAt, trx)
       const dayKey = now.setZone(timezone).toFormat('yyyy-MM-dd')
-      await this.notifications.createTaskNotification(
+      const createdId = await this.notifications.createTaskNotification(
         {
           userId: snapshot.userId,
           kind: 'monitor.digest',
@@ -1089,6 +1176,17 @@ export default class MonitorService {
         },
         trx
       )
+      // K057-R1 (corroborated): suppressed as a same-day duplicate —
+      // honestly NOT sent: no digest_sent activity, no sent outcome.
+      if (!createdId) {
+        logger
+          .use('app')
+          .warn(
+            { monitorId: snapshot.id },
+            'Monitor digest suppressed as a same-day duplicate; not marked sent'
+          )
+        return 'checked'
+      }
       await this.activity.append(
         actor,
         {
@@ -1103,10 +1201,9 @@ export default class MonitorService {
         },
         trx
       )
-      sent = true
-      return true
+      return 'digest_sent'
     })
-    return committed && sent ? 'digest_sent' : 'skipped'
+    return outcome
   }
 
   /** The owner's digest configuration (off = no row, MON-05). */
@@ -1258,8 +1355,14 @@ export default class MonitorService {
       const jobId = monitorCheckJobId(monitor.id, monitor.nextCheckAt)
       try {
         const state = await queue.getJobState(MONITOR_CHECK_JOB_NAME, jobId)
-        if (state !== undefined) {
+        if (state !== undefined && state !== 'completed' && state !== 'failed') {
           continue
+        }
+        // K057-R2: a completed/failed job under this id is a dead
+        // end — BullMQ would dedupe a re-enqueue against it. Remove
+        // it first so the fresh occurrence actually lands.
+        if (state !== undefined) {
+          await queue.removeJob(MONITOR_CHECK_JOB_NAME, jobId).catch(() => false)
         }
         await queue.enqueue(
           MONITOR_CHECK_JOB_NAME,
