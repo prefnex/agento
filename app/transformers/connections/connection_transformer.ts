@@ -22,6 +22,7 @@ export interface ConnectionResource {
   dependentTasks: Array<{ id: string; title: string | null; status: string }>
   dependentMonitorCount: number
   tools: string[]
+  scopeNoteKey: string | null
 }
 
 export type ConnectionData = ConnectionResource
@@ -29,7 +30,8 @@ export type ConnectionData = ConnectionResource
 /** Builds the page resource from a dashboard summary (service-assembled). */
 export function toConnectionResource(
   summary: ConnectionSummary,
-  tools: string[] = []
+  tools: string[] = [],
+  scopeNoteKey: string | null = null
 ): ConnectionResource {
   const connection: Connection = summary.connection
   return {
@@ -50,6 +52,7 @@ export function toConnectionResource(
     dependentTasks: summary.dependentTasks,
     dependentMonitorCount: summary.dependentMonitorCount,
     tools,
+    scopeNoteKey,
   }
 }
 
@@ -67,6 +70,7 @@ export type AvailableConnectorResource = {
   enabled: boolean
   configured: boolean
   tools: string[]
+  scopeNoteKey: string | null
 }
 
 export function toAvailableConnectorResource(
@@ -79,6 +83,7 @@ export function toAvailableConnectorResource(
     enabled: available.enabled,
     configured: available.configured,
     tools: available.definition.tools,
+    scopeNoteKey: available.definition.scopeNoteKey ?? null,
   }
 }
 

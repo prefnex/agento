@@ -141,7 +141,10 @@
       "actions": {
         "send_email": "إرسال إيميل",
         "scheduled_message": "إرسال رسالة مجدولة",
-        "payment": "دفع مبلغ"
+        "payment": "دفع مبلغ",
+        "drive_update_file": "تعديل ملف في درايف",
+        "drive_share_file": "مشاركة ملف في درايف",
+        "drive_delete_file": "نقل ملف في درايف للمهملات"
       }
     }
   },

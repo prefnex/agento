@@ -141,7 +141,10 @@
       "actions": {
         "send_email": "send an email",
         "scheduled_message": "send a scheduled message",
-        "payment": "make a payment"
+        "payment": "make a payment",
+        "drive_update_file": "edit a Drive file",
+        "drive_share_file": "share a Drive file",
+        "drive_delete_file": "move a Drive file to trash"
       }
     }
   },

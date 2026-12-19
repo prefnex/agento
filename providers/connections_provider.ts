@@ -7,6 +7,8 @@ import { GmailClient } from '#contracts/gmail_client'
 import GoogleGmailClient from '#integrations/connectors/gmail/google_gmail_client'
 import { CalendarClient } from '#contracts/calendar_client'
 import GoogleCalendarClient from '#integrations/connectors/google_calendar/google_calendar_client'
+import { DriveClient } from '#contracts/drive_client'
+import GoogleDriveClient from '#integrations/connectors/google_drive/google_drive_client'
 
 /**
  * Binds the connector framework contracts (K062, ARC-21): the static
@@ -27,5 +29,8 @@ export default class ConnectionsProvider {
     this.app.container.singleton(GmailClient, () => new GoogleGmailClient())
     // K064: the Calendar SDK client behind the CalendarClient contract.
     this.app.container.singleton(CalendarClient, () => new GoogleCalendarClient())
+    // K065: the Drive v3 client behind the DriveClient contract;
+    // per-connection auth arrives with each call (K062 tokens).
+    this.app.container.singleton(DriveClient, () => new GoogleDriveClient())
   }
 }

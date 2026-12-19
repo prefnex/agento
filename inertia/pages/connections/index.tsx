@@ -41,6 +41,7 @@ type AvailableConnector = {
   enabled: boolean
   configured: boolean
   tools: string[]
+  scopeNoteKey: string | null
 } & Record<string, JSONDataTypes>
 
 type ConnectionItem = Data.Connections.Connection
@@ -149,6 +150,11 @@ export default function Connections({ available, connections }: PageProps) {
                         {connector.tools.length > 0 ? (
                           <span className="text-xs text-muted-foreground">
                             {connector.tools.join(', ')}
+                          </span>
+                        ) : null}
+                        {connector.scopeNoteKey ? (
+                          <span className="text-xs text-muted-foreground">
+                            {t(connector.scopeNoteKey)}
                           </span>
                         ) : null}
                         {connector.configured ? (
@@ -270,6 +276,9 @@ export default function Connections({ available, connections }: PageProps) {
                 ) : (
                   <p className="text-sm text-muted-foreground">{t('connections.toolsEmpty')}</p>
                 )}
+                {selected.scopeNoteKey ? (
+                  <p className="text-sm text-muted-foreground">{t(selected.scopeNoteKey)}</p>
+                ) : null}
               </div>
 
               {selected.dependentTasks.length > 0 ? (

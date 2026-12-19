@@ -563,6 +563,15 @@ export default class ConnectionService {
     return this.permissions.listForConnection(actor.userId, connectionId)
   }
 
+  /** K065: the tool-facing grant list behind folder-scope checks. */
+  async listConnectionPermissions(
+    actor: Actor,
+    connectionId: string
+  ): Promise<ConnectionPermission[]> {
+    await this.getForUser(actor, connectionId)
+    return this.permissions.listForConnection(actor.userId, connectionId)
+  }
+
   async revokePermission(
     actor: Actor,
     connectionId: string,

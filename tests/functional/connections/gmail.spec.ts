@@ -1047,4 +1047,38 @@ test.group('Gmail connector (K063)', (group) => {
       'gmail_delete',
     ])
   })
+
+  test('K065-R2 regression: resource-only send grant refuses at the coarse gate for gmail (Drive-only scoped pass)', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k065-r2-gmail@test.local')
+    await configureGmail(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+    // Replace the connection-wide send grant with a resource-only
+    // one: the K065 coarse-gate scoped pass is google_drive-only,
+    // so gmail must still refuse typed with zero API calls.
+    await harness.connections.revokePermission(actorFor(user), connection.id, 'send', null)
+    await harness.connections.grantPermission(
+      actorFor(user),
+      connection.id,
+      'send',
+      'label-resource-1'
+    )
+
+    const send = new GmailSendTool(harness.resolveDeps)
+    await expectGate(
+      () =>
+        send.execute(ctxFor(user), {
+          to: 'bob@example.com',
+          subject: 'Hi',
+          body: 'Hello',
+          connectionId: connection.id,
+        }),
+      'upgrade_required',
+      'send'
+    )
+    assert.lengthOf(harness.gmail.calls, 0, 'no API call behind a resource-only grant')
+  })
 })

@@ -26,6 +26,7 @@ import {
   resolveConnectionToolDepsFromContainer,
 } from '#agent/tools/connection_tools'
 import { createGmailTools, resolveGmailToolDepsFromContainer } from '#agent/tools/gmail_tools'
+import { createDriveTools, resolveDriveToolDepsFromContainer } from '#agent/tools/drive_tools'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import {
   createCalendarTools,
@@ -120,6 +121,12 @@ export default class AiServiceProvider {
         resolveCalendarToolDepsFromContainer,
         calendarEnabled
       )) {
+        registry.register(tool)
+      }
+      // K065: Google Drive tools (INT-34) — same INT-09 boot-time
+      // unregister + fail-closed pattern as Gmail above.
+      const driveEnabled = await connectorCredentials.isEnabled('google_drive').catch(() => false)
+      for (const tool of createDriveTools(resolveDriveToolDepsFromContainer, driveEnabled)) {
         registry.register(tool)
       }
       return registry
