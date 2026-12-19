@@ -4,7 +4,9 @@ import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
 import ReminderService from '#services/schedule/reminder_service'
 import MonitorService from '#services/monitoring/monitor_service'
+import SuggestionService from '#services/schedule/suggestion_service'
 import ScheduleDashboardService from '#services/schedule/schedule_dashboard_service'
+import InvalidReminderRequestException from '#exceptions/schedule/invalid_reminder_request_exception'
 import ReminderTransformer from '#transformers/schedule/reminder_transformer'
 import MonitorTransformer from '#transformers/schedule/monitor_transformer'
 import {
@@ -31,7 +33,8 @@ export default class ScheduleController {
   constructor(
     private dashboard: ScheduleDashboardService,
     private reminders: ReminderService,
-    private monitors: MonitorService
+    private monitors: MonitorService,
+    private suggestions: SuggestionService
   ) {}
 
   async index(ctx: HttpContext) {
@@ -50,15 +53,33 @@ export default class ScheduleController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(createReminderValidator)
-    await this.reminders.createReminder(
-      { userId: user.id, via: 'dashboard' },
-      {
-        body: payload.body,
-        fireAt: payload.fireAt,
-        recurrence: payload.recurrence,
-        conversationId: null,
-      }
-    )
+    if (payload.kind === 'third_party') {
+      // K056/SCH-05: scheduled through the exact-version approval —
+      // the message can only fire after the owner approves it.
+      await this.reminders.createThirdPartyReminder(
+        { userId: user.id, via: 'dashboard' },
+        {
+          recipient: {
+            channel: payload.recipientChannel ?? '',
+            externalId: payload.recipientExternalId ?? '',
+          },
+          body: payload.body,
+          fireAt: payload.fireAt,
+          recurrence: payload.recurrence,
+          conversationId: null,
+        }
+      )
+    } else {
+      await this.reminders.createReminder(
+        { userId: user.id, via: 'dashboard' },
+        {
+          body: payload.body,
+          fireAt: payload.fireAt,
+          recurrence: payload.recurrence,
+          conversationId: null,
+        }
+      )
+    }
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
   }
@@ -71,6 +92,10 @@ export default class ScheduleController {
       body: payload.body,
       fireAt: payload.fireAt,
       recurrence: payload.recurrence,
+      recipient:
+        payload.recipientChannel && payload.recipientExternalId
+          ? { channel: payload.recipientChannel, externalId: payload.recipientExternalId }
+          : undefined,
     })
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
@@ -84,16 +109,44 @@ export default class ScheduleController {
     return ctx.response.redirect().back()
   }
 
+  /** SCH-06 one-tap accept from the web suggestion card (K056). */
+  async acceptSuggestion(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = ctx.auth.getUserOrFail()
+    await this.suggestions.acceptSuggestion({ userId: user.id, via: 'dashboard' }, ctx.params.id)
+    ctx.session.flash('success', ctx.i18n.t('schedule.suggestion.acceptFlash'))
+    return ctx.response.redirect().back()
+  }
+
+  /** SCH-06 dismiss from the web suggestion card (K056). */
+  async dismissSuggestion(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = ctx.auth.getUserOrFail()
+    await this.suggestions.dismissSuggestion({ userId: user.id, via: 'dashboard' }, ctx.params.id)
+    ctx.session.flash('success', ctx.i18n.t('schedule.suggestion.dismissFlash'))
+    return ctx.response.redirect().back()
+  }
+
   async snoozeReminder(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(snoozeReminderValidator)
-    await this.reminders.snoozeReminder(
-      { userId: user.id, via: 'dashboard' },
-      ctx.params.id,
-      payload.minutes ?? 60,
-      payload.occurrenceAt ?? null
-    )
+    try {
+      await this.reminders.snoozeReminder(
+        { userId: user.id, via: 'dashboard' },
+        ctx.params.id,
+        payload.minutes ?? 60,
+        payload.occurrenceAt ?? null
+      )
+    } catch (error) {
+      // K056-R4: a refused snooze (e.g. a third-party row's approved
+      // instant) is a flash + redirect, never a bare 422 page.
+      if (error instanceof InvalidReminderRequestException) {
+        ctx.session.flash('error', ctx.i18n.t('schedule.snoozeRefused'))
+        return ctx.response.redirect().back()
+      }
+      throw error
+    }
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
   }

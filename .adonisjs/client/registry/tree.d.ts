@@ -80,6 +80,10 @@ export interface ApiDefinition {
     digest: {
       save: typeof routes['schedule.digest.save']
     }
+    suggestions: {
+      accept: typeof routes['schedule.suggestions.accept']
+      dismiss: typeof routes['schedule.suggestions.dismiss']
+    }
   }
   memory: {
     index: typeof routes['memory.index']

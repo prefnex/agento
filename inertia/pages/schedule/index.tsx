@@ -93,6 +93,7 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
   const [tab, setTab] = useState<Tab>('reminders')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Reminder | null>(null)
+  const [kind, setKind] = useState<'self' | 'third_party'>('self')
   const [mode, setMode] = useState<Mode>('oneShot')
   const [preset, setPreset] = useState<Preset>('daily')
   const [weekday, setWeekday] = useState<string>('TH')
@@ -109,6 +110,10 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
   // Presets derive the RRULE text; custom edits it freely.
   const recurrenceText =
     preset === 'custom' ? customText : buildRule(preset, weekday, ordinal, time)
+
+  // Recipient fields show for a new third-party message or when
+  // editing one (the kind itself is immutable after creation).
+  const showRecipient = editing ? editing.kind === 'third_party' : kind === 'third_party'
 
   const statusLabel = (status: string) => {
     const key = `schedule.status.${status}`
@@ -130,6 +135,7 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
 
   const openCreate = () => {
     setEditing(null)
+    setKind('self')
     setMode('oneShot')
     setPreset('daily')
     setFireAt(toLocalInputValue(null))
@@ -139,6 +145,7 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
 
   const openEdit = (reminder: Reminder) => {
     setEditing(reminder)
+    setKind(reminder.kind === 'third_party' ? 'third_party' : 'self')
     if (reminder.recurrence) {
       setMode('recurring')
       setPreset('custom')
@@ -198,13 +205,24 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
                         </span>
                       ) : null}
                       <Badge variant="neutral">{statusLabel(reminder.status)}</Badge>
+                      {reminder.kind === 'third_party' ? (
+                        <Badge variant="neutral">{t('schedule.kind.third_party')}</Badge>
+                      ) : null}
                     </span>
                     <span dir="auto" className="break-words">
                       {reminder.body}
                     </span>
                     <span className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                       <span>{reminder.recurrenceLabel}</span>
-                      <span>{channelLabel(reminder.channel)}</span>
+                      {reminder.kind === 'third_party' &&
+                      reminder.recipientChannel &&
+                      reminder.recipientExternalId ? (
+                        <span dir="auto">
+                          {reminder.recipientChannel}:{reminder.recipientExternalId}
+                        </span>
+                      ) : (
+                        <span>{channelLabel(reminder.channel)}</span>
+                      )}
                       {reminder.snoozedUntil ? (
                         <span>
                           {t('schedule.snoozedUntil', {
@@ -221,6 +239,8 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
                   </div>
                   {reminder.status !== 'cancelled' ? (
                     <span className="flex shrink-0 items-center gap-1">
+                      {reminder.kind !== 'third_party' ? (
+                        <>
                       <Form
                         route="schedule.reminders.snooze"
                         routeParams={{ id: reminder.id }}
@@ -243,6 +263,8 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
                           {t('schedule.actions.snooze1d')}
                         </Button>
                       </Form>
+                        </>
+                      ) : null}
                       {reminder.status === 'active' ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger
@@ -456,6 +478,50 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
                     autoFocus
                   />
                 </Field>
+                {!editing ? (
+                  <Field>
+                    <FieldLabel>{t('schedule.fields.kind')}</FieldLabel>
+                    <input type="hidden" name="kind" value={kind} />
+                    <Segmented
+                      ariaLabel={t('schedule.fields.kind')}
+                      value={kind}
+                      onChange={(value) => setKind(value as 'self' | 'third_party')}
+                      options={[
+                        { value: 'self', label: t('schedule.kind.self') },
+                        { value: 'third_party', label: t('schedule.kind.third_party') },
+                      ]}
+                    />
+                  </Field>
+                ) : null}
+                {showRecipient ? (
+                  <>
+                    <Field>
+                      <FieldLabel>{t('schedule.fields.recipientChannel')}</FieldLabel>
+                      <Input
+                        name="recipientChannel"
+                        required
+                        dir="ltr"
+                        maxLength={50}
+                        placeholder={t('schedule.fields.recipientChannelPlaceholder')}
+                        defaultValue={editing?.recipientChannel ?? 'telegram'}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel>{t('schedule.fields.recipientExternalId')}</FieldLabel>
+                      <Input
+                        name="recipientExternalId"
+                        required
+                        dir="auto"
+                        maxLength={200}
+                        placeholder={t('schedule.fields.recipientExternalIdPlaceholder')}
+                        defaultValue={editing?.recipientExternalId ?? ''}
+                      />
+                    </Field>
+                    <p className="text-xs text-muted-foreground">
+                      {t('schedule.thirdParty.approvalNote')}
+                    </p>
+                  </>
+                ) : null}
                 <Segmented
                   ariaLabel={t('schedule.title')}
                   value={mode}

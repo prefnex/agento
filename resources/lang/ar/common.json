@@ -133,8 +133,12 @@
       "callbackAlreadyDecided": "اتقرر خلاص",
       "callbackIgnored": "الموافقة دي مش متاحة هنا.",
       "unknownNotice": "نفذت «{tool}» بس ما قدرتش أتأكد إذا كان تم فعلاً. اتأكد الأول قبل ما تطلب مني أعيده — تنفيذ مرتين ممكن يكرر الإجراء.",
+      "scheduledBodyLabel": "الرسالة",
+      "scheduledWhenLabel": "تتبعت إمتى",
+      "scheduledRecurrenceLabel": "التكرار",
       "actions": {
         "send_email": "إرسال إيميل",
+        "scheduled_message": "إرسال رسالة مجدولة",
         "payment": "دفع مبلغ"
       }
     }

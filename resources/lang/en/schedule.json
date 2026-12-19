@@ -11,7 +11,12 @@
     "time": "Time",
     "weekday": "Weekday",
     "modeOneShot": "Once",
-    "modeRecurring": "Repeating"
+    "modeRecurring": "Repeating",
+    "kind": "Who is it for?",
+    "recipientChannel": "Recipient channel",
+    "recipientChannelPlaceholder": "telegram",
+    "recipientExternalId": "Recipient id",
+    "recipientExternalIdPlaceholder": "Linked identity id on that channel"
   },
   "presets": {
     "label": "Preset",
@@ -142,5 +147,29 @@
       "sections": "Sections",
       "save": "Save summary"
     }
+  },
+  "kind": {
+    "self": "For me",
+    "third_party": "Scheduled message"
+  },
+  "snoozeRefused": "That reminder cannot be snoozed.",
+  "thirdParty": {
+    "taskTitle": "Scheduled message",
+    "refusedNotice": "That scheduled message was not sent: its approval is no longer valid (rejected, expired, or changed). Nothing was sent.",
+    "failedNotice": "That scheduled message could not be sent: the recipient could not be reached. Nothing was sent — edit it to try again with a reachable recipient.",
+    "approvalNote": "Scheduled messages ask for your approval over the exact recipient, text and time before they can send."
+  },
+  "suggestion": {
+    "text": "Want this every time? {recurrence} — tap to set it up.",
+    "taskText": "Want me to keep this as a task? “{title}”",
+    "acceptedReminder": "Done — it's scheduled.",
+    "acceptedTask": "Done — the task is created.",
+    "accept": "Yes, set it up",
+    "dismiss": "No thanks",
+    "acceptFlash": "Suggestion applied.",
+    "dismissFlash": "Suggestion dismissed.",
+    "callbackAccepted": "Done — it's scheduled.",
+    "callbackDismissed": "Okay, no suggestion.",
+    "callbackNotAvailable": "That suggestion is no longer available."
   }
 }

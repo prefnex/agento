@@ -133,8 +133,12 @@
       "callbackAlreadyDecided": "Already decided",
       "callbackIgnored": "That approval isn't available here.",
       "unknownNotice": "I ran {tool} but couldn't confirm whether it went through. Please check before asking me to retry it — running it twice could repeat the action.",
+      "scheduledBodyLabel": "Message",
+      "scheduledWhenLabel": "Send at",
+      "scheduledRecurrenceLabel": "Repeats",
       "actions": {
         "send_email": "send an email",
+        "scheduled_message": "send a scheduled message",
         "payment": "make a payment"
       }
     }

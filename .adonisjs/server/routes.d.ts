@@ -45,6 +45,8 @@ export type ScannedRoutes = {
     'schedule.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.digest.save': { paramsTuple?: []; params?: {} }
+    'schedule.suggestions.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.suggestions.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
@@ -292,6 +294,8 @@ export type ScannedRoutes = {
     'schedule.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'schedule.digest.save': { paramsTuple?: []; params?: {} }
+    'schedule.suggestions.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.suggestions.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
     'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'vault.files.store': { paramsTuple?: []; params?: {} }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
@@ -14,6 +15,12 @@ import UserRecipientService from '#services/account/user_recipient_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import ConversationService from '#services/conversations/conversation_service'
+import ApprovalService, { type ApprovalDisplay } from '#services/approvals/approval_service'
+import { payloadMatchesHash } from '#services/approvals/payload_hash'
+import {
+  ScheduledMessageSender,
+  type ScheduledMessageRecipient,
+} from '#contracts/scheduled_message_sender'
 import type { Actor } from '#services/actor'
 import ReminderNotFoundException from '#exceptions/schedule/reminder_not_found_exception'
 import InvalidReminderRequestException from '#exceptions/schedule/invalid_reminder_request_exception'
@@ -256,6 +263,66 @@ export interface UpdateReminderInput {
   body?: string
   fireAt?: string | DateTime
   recurrence?: string
+  /** Third-party rows only (K056): the approved recipient may change with a fresh approval. */
+  recipient?: ScheduledMessageRecipient
+}
+
+export interface CreateThirdPartyReminderInput {
+  /** Resolves to one of the owner's linked identities at fire time (K056-Q1). */
+  recipient: ScheduledMessageRecipient
+  body: string
+  fireAt?: string | DateTime
+  recurrence?: string
+  conversationId?: string | null
+  /** Chat-tool run task the approval attaches to; minted when absent (dashboard). */
+  taskId?: string | null
+  timezone?: string
+}
+
+export interface UpdateThirdPartyReminderInput {
+  recipient?: ScheduledMessageRecipient
+  body?: string
+  fireAt?: string | DateTime
+  recurrence?: string
+}
+
+export interface CreateThirdPartyReminderResult {
+  reminder: Reminder
+  approvalId: string
+  approvalOutcome: 'pending' | 'approved'
+}
+
+const SCHEDULED_MESSAGE_ACTION_TYPE = 'scheduled_message'
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Validates a third-party recipient shape (resolution happens at fire time). */
+function normalizeRecipient(recipient: ScheduledMessageRecipient): ScheduledMessageRecipient {
+  const channel = recipient?.channel?.trim()
+  const externalId = recipient?.externalId?.trim()
+  if (!channel || channel.length > 50 || !externalId || externalId.length > 200) {
+    throw new InvalidReminderRequestException('invalid_recipient')
+  }
+  return { channel, externalId }
+}
+
+/** Reads the recipient snapshot out of an approved payload (null when malformed). */
+function recipientFromPayload(payload: unknown): ScheduledMessageRecipient | null {
+  if (!isPlainRecord(payload) || !isPlainRecord(payload.recipient)) {
+    return null
+  }
+  const channel = payload.recipient.channel
+  const externalId = payload.recipient.externalId
+  if (typeof channel !== 'string' || typeof externalId !== 'string') {
+    return null
+  }
+  const trimmedChannel = channel.trim()
+  const trimmedExternalId = externalId.trim()
+  return trimmedChannel && trimmedExternalId
+    ? { channel: trimmedChannel, externalId: trimmedExternalId }
+    : null
 }
 
 export type FireOutcome = 'fired' | 'skipped'
@@ -284,7 +351,9 @@ export default class ReminderService {
     private recipients: UserRecipientService,
     private instanceSettings: InstanceSettingStoreService,
     private outbound: OutboundDeliveryService,
-    private conversations: ConversationService
+    private conversations: ConversationService,
+    private approvals: ApprovalService,
+    private sender: ScheduledMessageSender
   ) {}
 
   /** Test seam (precedent: NotificationService): fake wall clock, returns a restore fn. */
@@ -320,6 +389,186 @@ export default class ReminderService {
     const row = await this.instanceSettings.read(REMINDERS_MAX_ACTIVE_SETTING_KEY)
     const value = row?.value.maxActive
     return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+  }
+
+  /** Throws `over_limit` when the owner already holds the instance cap of active reminders. */
+  private async assertWithinActiveLimit(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    const maxActive = await this.maxActiveReminders()
+    if (maxActive !== null) {
+      const active = await this.reminders.countActiveForUser(userId, trx)
+      if (active >= maxActive) {
+        throw new InvalidReminderRequestException('over_limit')
+      }
+    }
+  }
+
+  /**
+   * The exact-version approval payload of a scheduled third-party
+   * message (K056, P017): recipient, body, first fire instant and
+   * recurrence — hashed whole by K040, re-verified at fire time.
+   */
+  private scheduledMessagePayload(
+    recipient: ScheduledMessageRecipient,
+    body: string,
+    schedule: { recurrence: string | null; nextFireAt: DateTime }
+  ): Record<string, unknown> {
+    return {
+      recipient: { channel: recipient.channel, externalId: recipient.externalId },
+      body,
+      // K056-R2: UTC-normalized so the fire-time candidate rebuilt
+      // from the DB-loaded row snapshot serializes identically
+      // (a zone-carrying `+02:00` string would never re-hash).
+      fireAt: schedule.nextFireAt.toUTC().toISO(),
+      recurrence: schedule.recurrence,
+    }
+  }
+
+  /**
+   * Mints the completed anchor task a taskless `scheduled_message`
+   * approval attaches to (K040 approvals carry a task FK): the
+   * approval's resume enqueue finds no parked step and no-ops, so
+   * the reminder row + fire-time gate own the lifecycle.
+   *
+   * K056-R6: the anchor lives in a DEDICATED side conversation,
+   * never the main conversation — the run loop's fence is "latest
+   * task in this conversation", so an anchor minted in main while
+   * a turn is live would stale that turn. The approval card still
+   * lands in the anchor conversation (reachable in the chats
+   * list), and channel copies are unaffected.
+   */
+  private async mintApprovalAnchorTask(actor: Actor): Promise<string> {
+    const title = await this.localeText(actor.userId, 'schedule.thirdParty.taskTitle')
+    return db.transaction(async (trx) => {
+      const host = await this.conversations.createSideConversation(actor, { title }, trx)
+      const task = await this.conversations.createPlannedTask(
+        {
+          userId: actor.userId,
+          conversationId: host.id,
+          title,
+          plan: { source: SCHEDULED_MESSAGE_ACTION_TYPE },
+          status: 'completed',
+          startedAt: null,
+        },
+        [],
+        trx
+      )
+      return task.id
+    })
+  }
+
+  /**
+   * Approval display for a scheduled message (K056-R1, APR-13/15):
+   * recipient plus the exact body, the fire time formatted in the
+   * owner's timezone/locale, and the recurrence label — rendered
+   * verbatim by the approval text builder.
+   */
+  private async scheduledMessageDisplay(
+    actor: Actor,
+    recipient: ScheduledMessageRecipient,
+    body: string,
+    schedule: { recurrence: string | null; nextFireAt: DateTime },
+    timezone: string
+  ): Promise<ApprovalDisplay> {
+    const recipientRow = await this.recipients.findRecipientById(actor.userId)
+    const locale = recipientRow?.locale ?? i18nManager.defaultLocale
+    const when = schedule.nextFireAt
+      .setZone(timezone)
+      .setLocale(locale)
+      .toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY)
+    return {
+      to: `${recipient.channel}:${recipient.externalId}`,
+      whatKey: SCHEDULED_MESSAGE_ACTION_TYPE,
+      whatParams: {
+        body,
+        when,
+        ...(schedule.recurrence
+          ? { recurrence: recurrenceLabel(locale, schedule.recurrence) }
+          : {}),
+      },
+    }
+  }
+
+  /**
+   * Schedules a message to a third party (K056, SCH-05): the exact
+   * `{recipient, body, fireAt, recurrence}` is approved NOW through
+   * K040 (`scheduled_message`, never standing-approved); the
+   * reminder row links the approval and only ever fires while that
+   * approval is `approved` with a matching payload hash. Rejection
+   * or expiry leaves nothing to send (fire gate + reconcile sweep
+   * cancel the row with a notice).
+   */
+  async createThirdPartyReminder(
+    actor: Actor,
+    input: CreateThirdPartyReminderInput
+  ): Promise<CreateThirdPartyReminderResult> {
+    const body = input.body?.trim()
+    if (!body || body.length > BODY_MAX_LENGTH) {
+      throw new InvalidReminderRequestException('body_required')
+    }
+    const recipient = normalizeRecipient(input.recipient)
+    const timezone = await this.timezoneFor(actor.userId, input.timezone)
+    const schedule = this.resolveSchedule(input, timezone, this.now())
+    // Cap first: an over-limit schedule never mints a pending approval.
+    await this.assertWithinActiveLimit(actor.userId)
+    const taskId = input.taskId ?? (await this.mintApprovalAnchorTask(actor))
+    const requested = await this.approvals.requestApproval(actor, {
+      taskId,
+      stepId: randomUUID(),
+      actionType: SCHEDULED_MESSAGE_ACTION_TYPE,
+      display: await this.scheduledMessageDisplay(actor, recipient, body, schedule, timezone),
+      payload: this.scheduledMessagePayload(recipient, body, schedule),
+      bypassStanding: true,
+    })
+    const createdCardText = await this.localeText(actor.userId, 'schedule.card.createdMessage')
+    const reminder = await db.transaction(async (trx) => {
+      await this.assertWithinActiveLimit(actor.userId, trx)
+      const created = await this.reminders.create(
+        {
+          userId: actor.userId,
+          conversationId: input.conversationId ?? null,
+          kind: 'third_party',
+          body,
+          recurrence: schedule.recurrence,
+          timezone,
+          nextFireAt: schedule.nextFireAt,
+          snoozedUntil: null,
+          approvalId: requested.approvalId,
+          status: 'active',
+        },
+        trx
+      )
+      await this.enqueueFire(actor.userId, created, schedule.nextFireAt, trx)
+      if (created.conversationId) {
+        await this.conversations.appendMessage(
+          actor,
+          {
+            conversationId: created.conversationId,
+            role: 'system',
+            inputType: 'text',
+            content: createdCardText,
+            card: { type: 'reminder', id: created.id },
+          },
+          trx
+        )
+      }
+      await this.activity.append(
+        actor,
+        {
+          action: 'reminder.third_party_scheduled',
+          decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+          result: 'success',
+          // Ids only (P018): the body lives in the approval payload.
+          params: { reminderId: created.id, kind: 'third_party', approvalId: requested.approvalId },
+          approvalId: requested.approvalId,
+        },
+        trx
+      )
+      return created
+    })
+    return { reminder, approvalId: requested.approvalId, approvalOutcome: requested.outcome }
   }
 
   /**
@@ -394,13 +643,7 @@ export default class ReminderService {
     const schedule = this.resolveSchedule(input, timezone, now)
     const createdCardText = await this.localeText(actor.userId, 'schedule.card.createdMessage')
     return db.transaction(async (trx) => {
-      const maxActive = await this.maxActiveReminders()
-      if (maxActive !== null) {
-        const active = await this.reminders.countActiveForUser(actor.userId, trx)
-        if (active >= maxActive) {
-          throw new InvalidReminderRequestException('over_limit')
-        }
-      }
+      await this.assertWithinActiveLimit(actor.userId, trx)
       const reminder = await this.reminders.create(
         {
           userId: actor.userId,
@@ -467,6 +710,19 @@ export default class ReminderService {
     reminderId: string,
     input: UpdateReminderInput
   ): Promise<Reminder> {
+    // K056: third-party rows edit only through a fresh exact-version
+    // approval — the old approval is withdrawn and its text can
+    // never send again (the snapshot swaps atomically with the new
+    // approval id, and the fire gate refuses anything unapproved).
+    const existing = await this.reminders.findByIdForUser(actor.userId, reminderId)
+    if (existing?.kind === 'third_party') {
+      return this.updateThirdPartyReminder(actor, reminderId, {
+        recipient: input.recipient,
+        body: input.body,
+        fireAt: input.fireAt,
+        recurrence: input.recurrence,
+      })
+    }
     const body = input.body?.trim()
     if (input.body !== undefined && (!body || body.length > BODY_MAX_LENGTH)) {
       throw new InvalidReminderRequestException('body_required')
@@ -508,6 +764,115 @@ export default class ReminderService {
           decisionSource: 'user',
           result: 'success',
           params: { reminderId: reminder.id, kind: reminder.kind },
+        },
+        trx
+      )
+      return updated
+    })
+  }
+
+  /**
+   * Edits a scheduled third-party message (K056, P014 AC4): any
+   * change — body, recipient, time, recurrence — withdraws the old
+   * approval and requests a fresh exact-version one; the row
+   * snapshot swaps in the same step, so the old text can never
+   * fire. Until the new approval lands the fire gate refuses.
+   */
+  async updateThirdPartyReminder(
+    actor: Actor,
+    reminderId: string,
+    input: UpdateThirdPartyReminderInput
+  ): Promise<Reminder> {
+    const existing = await this.getForUser(actor.userId, reminderId)
+    if (existing.kind !== 'third_party') {
+      throw new InvalidReminderRequestException('not_third_party')
+    }
+    if (existing.status !== 'active') {
+      throw new InvalidReminderRequestException('not_active')
+    }
+    const body = input.body !== undefined ? input.body.trim() : existing.body
+    if (!body || body.length > BODY_MAX_LENGTH) {
+      throw new InvalidReminderRequestException('body_required')
+    }
+    const oldApproval = existing.approvalId
+      ? await this.approvals.findApprovalById(existing.approvalId)
+      : null
+    const recipient = input.recipient
+      ? normalizeRecipient(input.recipient)
+      : (recipientFromPayload(oldApproval?.payload) ?? null)
+    if (!recipient) {
+      throw new InvalidReminderRequestException('invalid_recipient')
+    }
+    let schedule: { recurrence: string | null; nextFireAt: DateTime }
+    if (input.fireAt !== undefined || input.recurrence !== undefined) {
+      schedule = this.resolveSchedule(
+        { fireAt: input.fireAt, recurrence: input.recurrence },
+        existing.timezone,
+        this.now()
+      )
+    } else if (existing.nextFireAt) {
+      schedule = { recurrence: existing.recurrence, nextFireAt: existing.nextFireAt }
+    } else {
+      // Paused after a failed fire: an explicit new time is required.
+      throw new InvalidReminderRequestException('schedule_required')
+    }
+    // K056-R5 ordering: the NEW approval is requested first (the
+    // row still points at the old, approved one — the refusal sweep
+    // skips approved/pending approvals, so it can never cancel the
+    // row mid-edit); then ONE transaction locks the row, re-checks
+    // it is still active, withdraws the old approval inside the
+    // same transaction, and swaps snapshot + approval id.
+    const taskId =
+      oldApproval && oldApproval.userId === actor.userId
+        ? oldApproval.taskId
+        : await this.mintApprovalAnchorTask(actor)
+    const requested = await this.approvals.requestApproval(actor, {
+      taskId,
+      stepId: randomUUID(),
+      actionType: SCHEDULED_MESSAGE_ACTION_TYPE,
+      display: await this.scheduledMessageDisplay(
+        actor,
+        recipient,
+        body,
+        schedule,
+        existing.timezone
+      ),
+      payload: this.scheduledMessagePayload(recipient, body, schedule),
+      bypassStanding: true,
+    })
+    return db.transaction(async (trx) => {
+      const current = await this.reminders.findByIdForUserLocked(actor.userId, reminderId, trx)
+      if (!current || current.kind !== 'third_party' || current.status !== 'active') {
+        throw new InvalidReminderRequestException('not_active')
+      }
+      if (current.approvalId && current.approvalId !== requested.approvalId) {
+        await this.approvals.withdraw(actor, current.approvalId, { trx })
+      }
+      await this.reminders.update(
+        reminderId,
+        {
+          body,
+          recurrence: schedule.recurrence,
+          nextFireAt: schedule.nextFireAt,
+          snoozedUntil: null,
+          approvalId: requested.approvalId,
+        },
+        trx
+      )
+      const updated = (await this.reminders.findByIdForUser(actor.userId, reminderId, trx))!
+      await this.enqueueFire(actor.userId, updated, schedule.nextFireAt, trx)
+      await this.activity.append(
+        actor,
+        {
+          action: 'reminder.third_party_updated',
+          decisionSource: 'user',
+          result: 'success',
+          params: {
+            reminderId,
+            kind: 'third_party',
+            approvalId: requested.approvalId,
+          },
+          approvalId: requested.approvalId,
         },
         trx
       )
@@ -585,6 +950,11 @@ export default class ReminderService {
       }
       if (reminder.status === 'cancelled') {
         throw new InvalidReminderRequestException('cancelled')
+      }
+      if (reminder.kind === 'third_party') {
+        // The approved instant is part of the approval (SCH-05): a
+        // snooze would move the send without a fresh approval.
+        throw new InvalidReminderRequestException('third_party_no_snooze')
       }
       const delivered =
         reminder.status === 'active' &&
@@ -716,6 +1086,11 @@ export default class ReminderService {
         return 'fired'
       }
       missed = effective.toMillis() < now.toMillis() - 60_000
+      if (reminder.kind === 'third_party') {
+        // K056: a third-party occurrence re-verifies its approval
+        // (status + exact payload hash) before anything sends.
+        return this.fireThirdPartyOccurrence(reminder, expected, now, locale, missed, trx)
+      }
       const actor: Actor = { userId: reminder.userId, via: 'job' }
       let nextFireAt: DateTime | null = reminder.nextFireAt
       let done = false
@@ -843,6 +1218,309 @@ export default class ReminderService {
   }
 
   /**
+   * Fire-time gate for one third-party occurrence (K056, SCH-05):
+   * the linked approval must still be `approved` and the snapshot
+   * `{recipient, body, fireAt, recurrence}` must still hash to the
+   * approved payload — any drift (tampered row, edited approval,
+   * rejected/expired/withdrawn approval) refuses the send, cancels
+   * the reminder and notifies the owner in chat. An approved,
+   * matching occurrence sends through the `ScheduledMessageSender`
+   * contract inside the fire transaction (durable outbox enqueue);
+   * a sender failure is loud: the occurrence is consumed with a
+   * failed-fire notice (one-shot pauses with no next fire —
+   * status stays active, the reconciler skips null fires — and a
+   * recurring series advances), never a silent resend.
+   */
+  private async fireThirdPartyOccurrence(
+    reminder: Reminder,
+    expected: DateTime,
+    now: DateTime,
+    locale: string,
+    missed: boolean,
+    trx: TransactionClientContract
+  ): Promise<FireOutcome> {
+    const actor: Actor = { userId: reminder.userId, via: 'job' }
+    const approval = reminder.approvalId
+      ? await this.approvals.findApprovalById(reminder.approvalId)
+      : null
+    const refusal = this.thirdPartyRefusal(reminder, approval)
+    if (refusal) {
+      await this.cancelThirdPartyRefused(
+        reminder,
+        approval && approval.userId === reminder.userId ? approval.id : null,
+        refusal,
+        locale,
+        trx
+      )
+      return 'skipped'
+    }
+    const approved = approval!
+    const recipient = recipientFromPayload(approved.payload)!
+
+    let nextFireAt: DateTime | null = reminder.nextFireAt
+    let done = false
+    if (!reminder.recurrence) {
+      done = true
+    } else {
+      const anchor = reminder.nextFireAt ?? expected
+      let next = nextFireAfter(reminder.recurrence, anchor, reminder.timezone)
+      if (!next || next.toMillis() <= now.toMillis()) {
+        next = nextFireAfter(reminder.recurrence, now, reminder.timezone)
+      }
+      if (!next) {
+        done = true
+      } else {
+        nextFireAt = next
+      }
+    }
+    const advanced = await this.reminders.advanceOccurrence(
+      reminder.id,
+      reminder.nextFireAt,
+      reminder.snoozedUntil,
+      { status: done ? 'done' : 'active', nextFireAt, snoozedUntil: null },
+      trx
+    )
+    if (!advanced) {
+      return 'skipped'
+    }
+
+    let sendFailed = false
+    try {
+      await this.sender.send({
+        userId: reminder.userId,
+        recipient,
+        body: reminder.body,
+        deliveryKey: `scheduled:${reminder.id}:${expected.toMillis()}`,
+        trx,
+      })
+    } catch (error) {
+      sendFailed = true
+      logger.use('app').warn(
+        {
+          reminderId: reminder.id,
+          approvalId: approved.id,
+          errName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Scheduled third-party send failed; owner notified, nothing silently resent'
+      )
+    }
+
+    const conversation = reminder.conversationId
+      ? await this.conversations.getConversationForUser(
+          reminder.userId,
+          reminder.conversationId,
+          trx
+        )
+      : await this.conversations.getOrProvisionMain(reminder.userId, trx)
+    if (sendFailed) {
+      if (done) {
+        // Paused one-shot: active with no scheduled fire (the
+        // reconciler only re-enqueues rows with a fire instant).
+        await this.reminders.update(
+          reminder.id,
+          { status: 'active', nextFireAt: null, snoozedUntil: null },
+          trx
+        )
+      }
+      await this.conversations.appendMessage(
+        actor,
+        {
+          conversationId: conversation.id,
+          role: 'system',
+          inputType: 'text',
+          content: i18nManager.locale(locale).t('schedule.thirdParty.failedNotice'),
+          card: { type: 'reminder', id: reminder.id },
+        },
+        trx
+      )
+      await this.activity.append(
+        actor,
+        {
+          action: 'reminder.third_party_failed',
+          decisionSource: 'automatic',
+          result: 'failed',
+          params: { reminderId: reminder.id, kind: 'third_party', approvalId: approved.id },
+          approvalId: approved.id,
+        },
+        trx
+      )
+    } else {
+      await this.conversations.appendMessage(
+        actor,
+        {
+          conversationId: conversation.id,
+          role: 'system',
+          inputType: 'text',
+          content: reminder.body,
+          card: { type: 'reminder', id: reminder.id },
+        },
+        trx
+      )
+      await this.activity.append(
+        actor,
+        {
+          action: 'reminder.third_party_fired',
+          decisionSource: 'automatic',
+          result: 'success',
+          params: {
+            reminderId: reminder.id,
+            kind: 'third_party',
+            approvalId: approved.id,
+            ...(missed ? { missed: true } : {}),
+          },
+          approvalId: approved.id,
+        },
+        trx
+      )
+    }
+    if (!done && nextFireAt) {
+      await this.enqueueFire(reminder.userId, reminder, nextFireAt, trx)
+    }
+    return 'fired'
+  }
+
+  /**
+   * Why an approval refuses a third-party fire (null = may send):
+   * missing/cross-owner approval, not `approved`, or the row
+   * snapshot no longer hashes to the approved payload (the
+   * recipient + first fire instant come from the approved payload
+   * itself, so tampering either side breaks the hash).
+   */
+  private thirdPartyRefusal(
+    reminder: Reminder,
+    approval: { userId: string; status: string; payload: unknown; payloadHash: Buffer } | null
+  ): 'approval_missing' | 'approval_not_approved' | 'hash_mismatch' | null {
+    if (!approval || approval.userId !== reminder.userId) {
+      return 'approval_missing'
+    }
+    if (approval.status !== 'approved') {
+      return 'approval_not_approved'
+    }
+    const approved = isPlainRecord(approval.payload) ? approval.payload : {}
+    // K056-R2: the row snapshot is authoritative for a one-shot's
+    // fire instant (tampering `next_fire_at` breaks the hash); a
+    // recurring series legitimately fires after the approved first
+    // instant, so later occurrences verify against the payload's.
+    // The recipient has no row snapshot — it comes from the
+    // approved payload, so payload tampering breaks the hash too.
+    const candidate = {
+      recipient: approved.recipient,
+      body: reminder.body,
+      fireAt: reminder.recurrence
+        ? typeof approved.fireAt === 'string'
+          ? approved.fireAt
+          : null
+        : (reminder.nextFireAt?.toUTC().toISO() ?? null),
+      recurrence: reminder.recurrence,
+    }
+    if (!payloadMatchesHash(candidate, approval.payloadHash)) {
+      return 'hash_mismatch'
+    }
+    if (!recipientFromPayload(approved)) {
+      return 'hash_mismatch'
+    }
+    return null
+  }
+
+  /**
+   * Cancels a third-party reminder whose approval no longer
+   * authorizes it (fire gate and reconcile sweep share this): the
+   * row is cancelled conditionally on its current occurrence, the
+   * owner gets a chat notice, and the refusal is logged with ids
+   * and the reason only.
+   */
+  private async cancelThirdPartyRefused(
+    reminder: Reminder,
+    approvalId: string | null,
+    reason: string,
+    locale: string,
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    const advanced = await this.reminders.advanceOccurrence(
+      reminder.id,
+      reminder.nextFireAt,
+      reminder.snoozedUntil,
+      { status: 'cancelled', snoozedUntil: null },
+      trx
+    )
+    if (!advanced) {
+      return false
+    }
+    const actor: Actor = { userId: reminder.userId, via: 'job' }
+    const conversation = reminder.conversationId
+      ? await this.conversations.getConversationForUser(
+          reminder.userId,
+          reminder.conversationId,
+          trx
+        )
+      : await this.conversations.getOrProvisionMain(reminder.userId, trx)
+    await this.conversations.appendMessage(
+      actor,
+      {
+        conversationId: conversation.id,
+        role: 'system',
+        inputType: 'text',
+        content: i18nManager.locale(locale).t('schedule.thirdParty.refusedNotice'),
+        card: { type: 'reminder', id: reminder.id },
+      },
+      trx
+    )
+    await this.activity.append(
+      actor,
+      {
+        action: 'reminder.third_party_refused',
+        decisionSource: 'automatic',
+        result: 'rejected',
+        params: {
+          reminderId: reminder.id,
+          kind: 'third_party',
+          ...(approvalId ? { approvalId } : {}),
+          reason,
+        },
+        ...(approvalId ? { approvalId } : {}),
+      },
+      trx
+    )
+    return true
+  }
+
+  /**
+   * Approval-state sweep (K056): active third-party reminders
+   * whose approval was rejected, expired, withdrawn or edited
+   * away are cancelled with a notice within a minute of the
+   * decision — rejecting an approval leaves nothing scheduled,
+   * not merely nothing sendable. Pending approvals (awaiting the
+   * owner's decision) stay untouched; the fire gate is the hard
+   * stop either way.
+   */
+  private async cancelRefusedThirdParty(): Promise<number> {
+    const reminders = await this.reminders.findActiveThirdParty(500)
+    let cancelled = 0
+    for (const reminder of reminders) {
+      const approval = reminder.approvalId
+        ? await this.approvals.findApprovalById(reminder.approvalId)
+        : null
+      const owned = approval && approval.userId === reminder.userId ? approval : null
+      // K056-R5: `pending` is skipped — post-swap the row points at
+      // the NEW approval while it awaits its decision, and pre-swap
+      // it consulted the old approved one; neither state may cancel.
+      if (owned && (owned.status === 'approved' || owned.status === 'pending')) {
+        continue
+      }
+      const reason = owned ? 'approval_not_approved' : 'approval_missing'
+      const recipient = await this.recipients.findRecipientById(reminder.userId)
+      const locale = recipient?.locale ?? i18nManager.defaultLocale
+      const moved = await db.transaction(async (trx) =>
+        this.cancelThirdPartyRefused(reminder, owned?.id ?? null, reason, locale, trx)
+      )
+      if (moved) {
+        cancelled++
+      }
+    }
+    return cancelled
+  }
+
+  /**
    * Q-06 reconciler: every active reminder whose BullMQ job is
    * missing (Redis wipe, dropped queue) gets its next occurrence
    * re-enqueued from the DB with the deterministic occurrence job
@@ -851,6 +1529,7 @@ export default class ReminderService {
    * defers to the next minute.
    */
   async reconcileSchedules(): Promise<number> {
+    await this.cancelRefusedThirdParty()
     const queue = await app.container.make('queue')
     const definition = queue.getDefinition(REMINDER_FIRE_JOB_NAME)
     const now = this.now()

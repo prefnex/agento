@@ -250,7 +250,7 @@ export default class ChatsService {
       role: message.role,
       content: message.content,
       createdAt: message.createdAt?.toISO() ?? null,
-      card: await this.resolveCard(userId, message.card),
+      card: await this.resolveCard(userId, message.card, message.id),
     }
   }
 
@@ -261,7 +261,11 @@ export default class ChatsService {
    * `findTaskForUser`. Unknown types stay placeholders — the stored
    * payload beyond type+id is never trusted or rendered.
    */
-  private async resolveCard(userId: string, card: unknown): Promise<ChatCardResource | null> {
+  private async resolveCard(
+    userId: string,
+    card: unknown,
+    messageId?: string
+  ): Promise<ChatCardResource | null> {
     const stub = chatCardStub(card)
     if (!stub) {
       return null
@@ -270,6 +274,27 @@ export default class ChatsService {
       try {
         const approval = await this.approvals.getApprovalForUser(userId, stub.id)
         const data = new ApprovalTransformer(approval).toObject()
+        // K056-R1: a scheduled-message approval shows the exact
+        // body (the free-text `title` slot), the approved fire
+        // instant and its recurrence label on the web card too.
+        let title: string | null = null
+        let nextFireAt: string | null = null
+        let scheduledRecurrenceLabel: string | null = null
+        if (data.actionType === 'scheduled_message') {
+          const payload = data.payload
+          if (typeof payload === 'object' && payload !== null && !Array.isArray(payload)) {
+            const record = payload as Record<string, unknown>
+            title = typeof record.body === 'string' ? record.body : null
+            nextFireAt = typeof record.fireAt === 'string' ? record.fireAt : null
+            if (typeof record.recurrence === 'string') {
+              const recipient = await this.recipients.findRecipientById(userId)
+              scheduledRecurrenceLabel = recurrenceLabel(
+                recipient?.locale ?? 'en',
+                record.recurrence
+              )
+            }
+          }
+        }
         return {
           type: 'approval',
           id: data.id,
@@ -279,7 +304,9 @@ export default class ChatsService {
           recipient: data.recipient,
           amountMinor: data.amountMinor,
           currency: data.currency,
-          title: null,
+          title,
+          nextFireAt,
+          recurrenceLabel: scheduledRecurrenceLabel,
         }
       } catch (error) {
         if (error instanceof ApprovalNotFoundException) {
@@ -360,6 +387,7 @@ export default class ChatsService {
           recurrenceLabel: recurrenceLabel(recipient?.locale ?? 'en', reminder.recurrence),
           snoozedUntil: reminder.snoozedUntil?.toISO() ?? null,
           occurrenceAt: stub.occurrenceAt ?? null,
+          kind: reminder.kind,
         }
       } catch (error) {
         if (error instanceof ReminderNotFoundException) {
@@ -367,6 +395,55 @@ export default class ChatsService {
         }
         throw error
       }
+    }
+    if (stub.type === 'suggestion') {
+      // K056/SCH-06: the suggestion card resolves from its own
+      // stored draft (validated shape only): status drives the
+      // accept/dismiss buttons, `title` carries the reminder body
+      // or task title, and `id` carries the MESSAGE id the tap
+      // routes act on. A malformed draft stays a placeholder.
+      const record = card as Record<string, unknown>
+      const rawAction = record.action
+      if (
+        messageId &&
+        typeof record === 'object' &&
+        record !== null &&
+        typeof rawAction === 'object' &&
+        rawAction !== null &&
+        !Array.isArray(rawAction)
+      ) {
+        const action = rawAction as Record<string, unknown>
+        const draft = action.draft
+        if (
+          (action.kind === 'reminder' || action.kind === 'task') &&
+          typeof draft === 'object' &&
+          draft !== null &&
+          !Array.isArray(draft)
+        ) {
+          const draftRecord = draft as Record<string, unknown>
+          const title =
+            typeof draftRecord.title === 'string'
+              ? draftRecord.title
+              : typeof draftRecord.body === 'string'
+                ? draftRecord.body
+                : null
+          const recipient =
+            typeof draftRecord.recurrence === 'string'
+              ? await this.recipients.findRecipientById(userId)
+              : null
+          return {
+            ...unresolvedCard(stub),
+            id: messageId,
+            status: typeof record.status === 'string' ? record.status : 'pending',
+            title,
+            recurrenceLabel:
+              typeof draftRecord.recurrence === 'string'
+                ? recurrenceLabel(recipient?.locale ?? 'en', draftRecord.recurrence)
+                : null,
+          }
+        }
+      }
+      return unresolvedCard(stub)
     }
     return unresolvedCard(stub)
   }

@@ -254,6 +254,18 @@ const routes = {
     tokens: [[0,"schedule"],[0,"digest"]],
     types: placeholder as Registry['schedule.digest.save']['types'],
   },
+  'schedule.suggestions.accept': {
+    methods: ["POST"],
+    pattern: '/schedule/suggestions/:id/accept',
+    tokens: [[0,"schedule"],[0,"suggestions"],[1,"id"],[0,"accept"]],
+    types: placeholder as Registry['schedule.suggestions.accept']['types'],
+  },
+  'schedule.suggestions.dismiss': {
+    methods: ["POST"],
+    pattern: '/schedule/suggestions/:id/dismiss',
+    tokens: [[0,"schedule"],[0,"suggestions"],[1,"id"],[0,"dismiss"]],
+    types: placeholder as Registry['schedule.suggestions.dismiss']['types'],
+  },
   'memory.index': {
     methods: ["GET","HEAD"],
     pattern: '/memory',

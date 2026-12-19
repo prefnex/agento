@@ -7,8 +7,13 @@ import MonitorService, { type DigestResource } from '#services/monitoring/monito
 import ConversationService from '#services/conversations/conversation_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import UserRecipientService from '#services/account/user_recipient_service'
+import ApprovalService from '#services/approvals/approval_service'
 import type { ReminderResource } from '#transformers/schedule/reminder_transformer'
 import type { MonitorResource } from '#transformers/schedule/monitor_transformer'
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 /**
  * Read side of `/schedule` (K055/K057, screens §3.7): the owner's
@@ -26,7 +31,8 @@ export default class ScheduleDashboardService {
     private conversations: ConversationService,
     private outbound: OutboundDeliveryService,
     private monitors: MonitorService,
-    private recipients: UserRecipientService
+    private recipients: UserRecipientService,
+    private approvals: ApprovalService
   ) {}
 
   async getDashboard(
@@ -83,6 +89,21 @@ export default class ScheduleDashboardService {
         }
       }
       const effective = effectiveFireAt(reminder)
+      // K056: the approved recipient snapshot comes from the linked
+      // approval payload (the reminder row itself carries no recipient).
+      let recipientChannel: string | null = null
+      let recipientExternalId: string | null = null
+      if (reminder.kind === 'third_party' && reminder.approvalId) {
+        const approval = await this.approvals.findApprovalById(reminder.approvalId)
+        if (approval && approval.userId === userId && isPlainRecord(approval.payload)) {
+          const recipient = approval.payload.recipient
+          if (isPlainRecord(recipient)) {
+            recipientChannel = typeof recipient.channel === 'string' ? recipient.channel : null
+            recipientExternalId =
+              typeof recipient.externalId === 'string' ? recipient.externalId : null
+          }
+        }
+      }
       resources.push({
         id: reminder.id,
         body: reminder.body,
@@ -94,6 +115,8 @@ export default class ScheduleDashboardService {
         nextFireAt: reminder.nextFireAt?.toISO() ?? null,
         snoozedUntil: reminder.snoozedUntil?.toISO() ?? null,
         effectiveFireAt: effective ? effective.toISO() : null,
+        recipientChannel,
+        recipientExternalId,
         channel,
         conversationId: reminder.conversationId,
         createdAt: reminder.createdAt?.toISO() ?? null,

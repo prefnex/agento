@@ -37,7 +37,12 @@
       "forgetConversation": "Forget this chat",
       "forgetApplied": "Forgotten",
       "forgetMore": "…and {count} more",
-      "forgetViewAll": "View the full list"
+      "forgetViewAll": "View the full list",
+      "suggestion": "Suggestion",
+      "suggestionAccept": "Yes, set it up",
+      "suggestionDismiss": "No thanks",
+      "suggestionAccepted": "Set up",
+      "suggestionDismissed": "Dismissed"
     },
     "memoryConfirmAsk": "This looks sensitive, so I haven't saved it yet. Should I remember this? \"{content}\"",
     "status": {

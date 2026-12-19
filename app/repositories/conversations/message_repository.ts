@@ -54,6 +54,66 @@ export default class MessageRepository {
     return Number(rows[0] ?? 0) === 1
   }
 
+  /**
+   * Replaces one own message's card stub (K056 SCH-06): accepting
+   * or dismissing a suggestion rewrites the card's status in place
+   * so the same tap can never create twice and a dismissal is
+   * remembered. Returns false for foreign/unknown ids.
+   */
+  async updateCard(
+    userId: string,
+    messageId: string,
+    card: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', messageId)
+      .update({ card })
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  /**
+   * Conditional card replacement (K056-R3): the new card lands only
+   * while the stored card still carries `expectedStatus`
+   * (`card->>'status' = ?`) — the claim-first stamp that makes a
+   * double-tap (web + channel, or two rapid taps) create exactly
+   * once. Returns false when the claim was lost.
+   */
+  async updateCardWhereStatus(
+    userId: string,
+    messageId: string,
+    expectedStatus: string,
+    card: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', messageId)
+      .whereRaw(`card->>'status' = ?`, [expectedStatus])
+      .update({ card })
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  /**
+   * Recent suggestion-card messages of one own conversation (K056
+   * SCH-06): the dismissal memory — a dismissed draft hash in this
+   * conversation suppresses re-emitting the same suggestion.
+   */
+  findSuggestionCardsForConversation(
+    userId: string,
+    conversationId: string,
+    limit = 50,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    return Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+      .whereRaw(`card->>'type' = 'suggestion'`)
+      .orderBy('created_at', 'desc')
+      .limit(limit)
+  }
+
   createMessage(record: NewMessageRecord, trx: TransactionClientContract): Promise<Message> {
     return Message.create(
       {

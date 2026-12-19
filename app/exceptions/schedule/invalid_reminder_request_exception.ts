@@ -11,6 +11,9 @@ export type InvalidReminderReason =
   | 'cancelled'
   | 'invalid_snooze'
   | 'over_limit'
+  | 'invalid_recipient'
+  | 'not_third_party'
+  | 'third_party_no_snooze'
 
 /**
  * Honest refusal of a malformed reminder request (K055): a badly
@@ -34,6 +37,11 @@ export default class InvalidReminderRequestException extends Exception {
       cancelled: 'A cancelled reminder cannot be snoozed.',
       invalid_snooze: 'Snooze must be between 1 minute and 7 days.',
       over_limit: 'The active reminder limit for this instance is reached.',
+      invalid_recipient:
+        'A scheduled message needs a recipient channel and address from a linked identity.',
+      not_third_party: 'Only scheduled third-party messages can be edited this way.',
+      third_party_no_snooze:
+        'A scheduled third-party message keeps its approved time; edit it for a new approval instead.',
     }
     super(message ?? defaults[reason], { code: 'INVALID_REMINDER_REQUEST', status: 422 })
     this.reason = reason

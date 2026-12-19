@@ -541,6 +541,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['saveDigest']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'schedule.suggestions.accept': {
+    methods: ["POST"]
+    pattern: '/schedule/suggestions/:id/accept'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['acceptSuggestion']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['acceptSuggestion']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['acceptSuggestion']>>>
+    }
+  }
+  'schedule.suggestions.dismiss': {
+    methods: ["POST"]
+    pattern: '/schedule/suggestions/:id/dismiss'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['dismissSuggestion']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['dismissSuggestion']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['dismissSuggestion']>>>
+    }
+  }
   'memory.index': {
     methods: ["GET","HEAD"]
     pattern: '/memory'

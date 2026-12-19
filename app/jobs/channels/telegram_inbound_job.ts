@@ -5,6 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import { defineJob } from '#jobs/define_job'
 import ReminderService from '#services/schedule/reminder_service'
 import MonitorService from '#services/monitoring/monitor_service'
+import SuggestionService from '#services/schedule/suggestion_service'
 import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import OutboxService from '#services/queue/outbox_service'
 import ApprovalService from '#services/approvals/approval_service'
@@ -109,13 +110,18 @@ export const telegramInboundJob = defineJob({
           answerText = result.text
         } else if (
           data.callbackData?.startsWith('monitor_extend:') ||
-          data.callbackData?.startsWith('monitor_stop:')
+          data.callbackData?.startsWith('monitor_stop:') ||
+          data.callbackData?.startsWith('suggestion_go:') ||
+          data.callbackData?.startsWith('suggestion_no:')
         ) {
-          // K057: extend/stop buttons on a monitor expiry ask decide
-          // as the linked owner; foreign ids answer "not available"
-          // inside the monitor service (existence hiding, K055).
-          const monitors = await app.container.make(MonitorService)
-          const result = await monitors.handleChannelCallback({
+          // K057/K056: monitor expiry-ask buttons and suggestion buttons decide
+          // as the linked owner; foreign ids answer "not available" inside the
+          // owning service (existence hiding, K055).
+          const service =
+            data.callbackData?.startsWith('monitor_')
+              ? await app.container.make(MonitorService)
+              : await app.container.make(SuggestionService)
+          const result = await service.handleChannelCallback({
             userId: identity.userId,
             callbackData: data.callbackData,
           })
