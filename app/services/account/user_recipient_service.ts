@@ -21,6 +21,11 @@ export default class UserRecipientService {
     return this.toRecipient(user)
   }
 
+  /** Every account id (K047-R3: retention purge applies the instance default to unset accounts). */
+  async listAllUserIds(): Promise<string[]> {
+    return this.userRepository.listAllIds()
+  }
+
   /** Active instance admins as recipients (system alerts fan out to them). */
   async listInstanceAdmins(): Promise<UserRecipient[]> {
     const admins = await this.userRepository.listInstanceAdmins()

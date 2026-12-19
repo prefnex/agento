@@ -25,6 +25,7 @@ import type MemoryMemoryTransformer from '#transformers/memory/memory_transforme
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
 import type PrivacyErasurePreviewTransformer from '#transformers/privacy/erasure_preview_transformer'
+import type PrivacyPrivacySettingsTransformer from '#transformers/privacy/privacy_settings_transformer'
 import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secrets_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
@@ -129,6 +130,10 @@ export namespace Data {
     export type ErasurePreview = InferData<PrivacyErasurePreviewTransformer>
     export namespace ErasurePreview {
       export type Variants = InferVariants<PrivacyErasurePreviewTransformer>
+    }
+    export type PrivacySettings = InferData<PrivacyPrivacySettingsTransformer>
+    export namespace PrivacySettings {
+      export type Variants = InferVariants<PrivacyPrivacySettingsTransformer>
     }
   }
   export namespace Secrets {

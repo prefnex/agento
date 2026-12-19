@@ -298,6 +298,23 @@ export default class MemoryImportService {
   }
 
   /** Hourly sweeper (maintenance queue): expired rows are deleted whole (DB clock, K045-R2). */
+  /**
+   * K047 export: every import row of the owner incl. candidates
+   * (the user's own pasted data, classified). Saved/cancelled rows
+   * have their candidates wiped server-side already.
+   */
+  async listImportsForUser(userId: string) {
+    const rows = await this.importRepository.listForUser(userId)
+    return rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      savedCount: row.savedCount,
+      candidates: Array.isArray(row.candidates) ? row.candidates : [],
+      expiresAt: row.expiresAt?.toISO() ?? null,
+      createdAt: row.createdAt?.toISO() ?? null,
+    }))
+  }
+
   /** Owner import count (K046 everything preview). */
   async countImportsForUser(userId: string): Promise<number> {
     return this.importRepository.countForUser(userId)

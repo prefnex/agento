@@ -43,6 +43,11 @@ import StandingApprovalsTransformer, {
 import ModelCatalogService from '#services/ai/model_catalog_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import VaultKeyService from '#services/keys/vault_key_service'
+import RetentionOptionsSettingsService from '#services/settings/retention_options_settings_service'
+import DataExportService from '#services/privacy/data_export_service'
+import PrivacySettingsTransformer, {
+  type PrivacySettingsData,
+} from '#transformers/privacy/privacy_settings_transformer'
 import UserSecretsTransformer, {
   type UserSecretsData,
 } from '#transformers/secrets/user_secrets_transformer'
@@ -77,6 +82,8 @@ export type SettingsData = {
   channels: ChannelSettingsData
   /** K059: live system checks — instance_admin only, `null` otherwise. */
   system: SystemSettingsData | null
+  /** K047: auto-save pref, retention pick + options, export state. */
+  privacy: PrivacySettingsData
 }
 
 /**
@@ -125,7 +132,9 @@ export default class SettingsDataService {
     private modelCatalog: ModelCatalogService,
     private telegramConfig: TelegramConfigService,
     private systemHealth: SystemHealthService,
-    private vaultKeys: VaultKeyService
+    private vaultKeys: VaultKeyService,
+    private retentionOptionsSettings: RetentionOptionsSettingsService,
+    private dataExport: DataExportService
   ) {}
 
   async accountData(
@@ -304,6 +313,32 @@ export default class SettingsDataService {
     }
     const checks = await this.systemHealth.runChecks()
     return new SystemSettingsTransformer({ checks }).toObject()
+  }
+
+  /**
+   * K047: the Privacy & data section (screens §3.12) — the shared
+   * PRV-02 auto-save switch, the user's stored PRV-07 retention
+   * pick (null = forever/unset in the K046 storage semantics), the
+   * instance-configured options + default, and the export state.
+   */
+  async privacyData(user: SettingsDataUser) {
+    const [autoMemory, storedRetentionDays, retentionSettings, exportStatus, exportAvailable] =
+      await Promise.all([
+        this.themeService.isAutoMemoryEnabled(user.id),
+        this.themeService.getRetentionDays(user.id),
+        this.retentionOptionsSettings.getSettings(),
+        this.dataExport.exportStatus({ userId: user.id, via: 'dashboard' }),
+        this.retentionOptionsSettings.getDataExportEnabled(),
+      ])
+    // K047-R3: unset accounts are governed by the instance default.
+    const retentionDays = storedRetentionDays ?? retentionSettings.defaultDays
+    return new PrivacySettingsTransformer({
+      autoMemory,
+      retentionDays,
+      retentionOptions: retentionSettings.options,
+      retentionDefaultDays: retentionSettings.defaultDays,
+      export: { ...exportStatus, available: exportAvailable },
+    }).toObject()
   }
 
   /**

@@ -30,6 +30,11 @@ export default class ActivityLogRepository {
       .first()
     return row !== null
   }
+  /** The owner's own rows, oldest first (K047 export). */
+  async listForUser(userId: string): Promise<ActivityLog[]> {
+    return ActivityLog.query().where('userId', userId).orderBy('occurredAt', 'asc').exec()
+  }
+
   async appendForUser(
     userId: string,
     entry: NewActivityLogRecord,

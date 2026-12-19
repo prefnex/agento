@@ -118,6 +118,14 @@ export default class MemoryImportRepository {
   }
 
   /** The hourly sweeper: DB-clock-expired rows (candidates included) go. */
+  /** Every import row of the owner incl. candidates (K047 export). */
+  async listForUser(userId: string): Promise<MemoryImport[]> {
+    return MemoryImport.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
   /** Owner import count, candidates never read (K046 everything preview). */
   async countForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
     const [row] = await MemoryImport.query({ client: trx })

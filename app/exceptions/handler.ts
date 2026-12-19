@@ -40,6 +40,11 @@ import InvalidMessageException from '#exceptions/conversations/invalid_message_e
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
 import InvalidErasureRequestException from '#exceptions/privacy/invalid_erasure_request_exception'
+import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
+import DataExportNotFoundException from '#exceptions/privacy/data_export_not_found_exception'
+import InvalidRetentionOptionsException from '#exceptions/privacy/invalid_retention_options_exception'
+import InvalidRetentionChoiceException from '#exceptions/privacy/invalid_retention_choice_exception'
+import DataExportUnavailableException from '#exceptions/privacy/data_export_unavailable_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -81,6 +86,11 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'MEMORY_NOT_FOUND',
     'ERASURE_NOT_FOUND',
     'INVALID_ERASURE_REQUEST',
+    'INVALID_ERASE_CONFIRMATION',
+    'DATA_EXPORT_NOT_FOUND',
+    'INVALID_RETENTION_OPTIONS',
+    'INVALID_RETENTION_CHOICE',
+    'DATA_EXPORT_UNAVAILABLE',
     'ASSISTANT_PRESET_NOT_FOUND',
     'INVALID_ASSISTANT_PRESET',
     'CUSTOM_DESCRIPTION_NOT_ALLOWED',
@@ -553,6 +563,83 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ctx,
         'privacy.errors.invalidRequest',
         'The erasure request is invalid.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidEraseConfirmationException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.erase.invalidWord',
+        'Type the confirmation word exactly as shown to continue.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof DataExportNotFoundException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.export.errors.notFound',
+        'That export is not available.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof InvalidRetentionChoiceException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.retention.invalidChoice',
+        'That retention choice is not available.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof DataExportUnavailableException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.export.errors.unavailable',
+        'Data export is not available on this instance right now.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidRetentionOptionsException) {
+      const message = this.translated(
+        ctx,
+        'admin.retentionOptions.errors.invalid',
+        'Those retention options are invalid.'
       )
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {

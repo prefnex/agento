@@ -51,6 +51,7 @@ export const controllers = {
     ApprovalsSettings: () => import('#controllers/settings/approvals_settings_controller'),
     AssistantSettings: () => import('#controllers/settings/assistant_settings_controller'),
     ChannelSettings: () => import('#controllers/settings/channel_settings_controller'),
+    PrivacySettings: () => import('#controllers/settings/privacy_settings_controller'),
     SecretsSettings: () => import('#controllers/settings/secrets_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
     SystemSettings: () => import('#controllers/settings/system_settings_controller'),

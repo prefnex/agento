@@ -356,6 +356,30 @@ export default class RunRepository {
     await step.save()
   }
 
+  /** Every task row of the owner (K047 export; caller maps plain). */
+  listExportTasksForUser(userId: string): Promise<Task[]> {
+    return Task.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
+  /** One page of a task's steps in `seq` order (K047-R10 export streaming). */
+  findStepsPageForTask(
+    userId: string,
+    taskId: string,
+    offset: number,
+    limit: number
+  ): Promise<TaskStep[]> {
+    return TaskStep.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .orderBy('seq', 'asc')
+      .offset(offset)
+      .limit(limit)
+      .exec()
+  }
+
   /** All steps of one task in `seq` order (the run record). */
   findStepsForTask(
     userId: string,

@@ -103,6 +103,8 @@ export type ScannedRoutes = {
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.retentionOptions.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.dataExport.update': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
     'admin.channels.update': { paramsTuple?: []; params?: {} }
     'admin.channels.test': { paramsTuple?: []; params?: {} }
@@ -119,6 +121,12 @@ export type ScannedRoutes = {
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.autoMemory.update': { paramsTuple?: []; params?: {} }
+    'settings.privacy.retention.update': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.request': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.download': { paramsTuple?: []; params?: {} }
+    'settings.privacy.eraseEverything': { paramsTuple?: []; params?: {} }
     'approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -171,6 +179,8 @@ export type ScannedRoutes = {
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
     'settings.secrets.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.download': { paramsTuple?: []; params?: {} }
     'approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
@@ -212,6 +222,8 @@ export type ScannedRoutes = {
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
     'settings.secrets.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.download': { paramsTuple?: []; params?: {} }
     'approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
@@ -267,6 +279,8 @@ export type ScannedRoutes = {
     'admin.channels.clear': { paramsTuple?: []; params?: {} }
     'settings.approvals.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.request': { paramsTuple?: []; params?: {} }
+    'settings.privacy.eraseEverything': { paramsTuple?: []; params?: {} }
     'approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
@@ -304,10 +318,14 @@ export type ScannedRoutes = {
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.retentionOptions.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.dataExport.update': { paramsTuple?: []; params?: {} }
     'admin.channels.update': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.update': { paramsTuple?: []; params?: {} }
     'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.privacy.autoMemory.update': { paramsTuple?: []; params?: {} }
+    'settings.privacy.retention.update': { paramsTuple?: []; params?: {} }
     'admin.appearance.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

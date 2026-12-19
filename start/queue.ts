@@ -22,6 +22,7 @@ import { downloadAllVaultJob } from '#jobs/vault/download_all_job'
 import { retentionPurgeJob } from '#jobs/privacy/retention_purge_job'
 import { temporaryPurgeJob } from '#jobs/privacy/temporary_purge_job'
 import { deletionExpiryJob } from '#jobs/privacy/deletion_expiry_job'
+import { dataExportJob, sweepExportsJob } from '#jobs/privacy/data_export_job'
 
 /**
  * Registry of the application's background jobs.
@@ -58,6 +59,8 @@ export const jobDefinitions: JobDefinition[] = [
   retentionPurgeJob,
   temporaryPurgeJob,
   deletionExpiryJob,
+  dataExportJob,
+  sweepExportsJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -76,6 +79,7 @@ try {
   await queue.schedule(retentionPurgeJob.name, DAY_MS)
   await queue.schedule(temporaryPurgeJob.name, 60 * 60 * 1000)
   await queue.schedule(deletionExpiryJob.name, DAY_MS)
+  await queue.schedule(sweepExportsJob.name, 60 * 60 * 1000)
 } catch (error) {
   logger.warn(
     { err: error },

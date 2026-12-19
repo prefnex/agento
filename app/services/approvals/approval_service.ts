@@ -843,6 +843,35 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     return this.approvals.listForTasks(userId, taskIds)
   }
 
+  /**
+   * K047 export: every approval of the owner as plain rows, payloads
+   * included (the user's own action payloads). The payload hash is
+   * an integrity digest, not user data — excluded.
+   */
+  async listApprovalsForUserExport(userId: string) {
+    const rows = await this.approvals.listExportForUser(userId)
+    return rows.map((row) => ({
+      id: row.id,
+      taskId: row.taskId,
+      taskStepId: row.taskStepId,
+      standingApprovalId: row.standingApprovalId,
+      actionType: row.actionType,
+      payload: row.payload,
+      targetAccount: row.targetAccount,
+      recipient: row.recipient,
+      amountMinor: row.amountMinor,
+      currency: row.currency,
+      reversible: row.reversible,
+      status: row.status,
+      decidedVia: row.decidedVia,
+      decidedChannelIdentityId: row.decidedChannelIdentityId,
+      decidedAt: row.decidedAt?.toISO() ?? null,
+      expiresAt: row.expiresAt?.toISO() ?? null,
+      createdAt: row.createdAt?.toISO() ?? null,
+      updatedAt: row.updatedAt?.toISO() ?? null,
+    }))
+  }
+
   /** Every approval id+actionType of the owner (K046 everything preview). */
   async listApprovalsForUser(userId: string): Promise<Array<{ id: string; actionType: string }>> {
     return this.approvals.listForUser(userId)

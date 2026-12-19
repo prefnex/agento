@@ -602,6 +602,18 @@ const routes = {
     tokens: [[0,"admin"],[0,"instance"],[0,"lifecycle"]],
     types: placeholder as Registry['admin.instance.lifecycle.update']['types'],
   },
+  'admin.instance.retentionOptions.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/retention-options',
+    tokens: [[0,"admin"],[0,"instance"],[0,"retention-options"]],
+    types: placeholder as Registry['admin.instance.retentionOptions.update']['types'],
+  },
+  'admin.instance.dataExport.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/instance/data-export',
+    tokens: [[0,"admin"],[0,"instance"],[0,"data-export"]],
+    types: placeholder as Registry['admin.instance.dataExport.update']['types'],
+  },
   'admin.channels.show': {
     methods: ["GET","HEAD"],
     pattern: '/admin/channels',
@@ -697,6 +709,42 @@ const routes = {
     pattern: '/settings/secrets/:id',
     tokens: [[0,"settings"],[0,"secrets"],[1,"id"]],
     types: placeholder as Registry['settings.secrets.destroy']['types'],
+  },
+  'settings.privacy.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/privacy',
+    tokens: [[0,"settings"],[0,"privacy"]],
+    types: placeholder as Registry['settings.privacy.show']['types'],
+  },
+  'settings.privacy.autoMemory.update': {
+    methods: ["PATCH"],
+    pattern: '/settings/privacy/auto-memory',
+    tokens: [[0,"settings"],[0,"privacy"],[0,"auto-memory"]],
+    types: placeholder as Registry['settings.privacy.autoMemory.update']['types'],
+  },
+  'settings.privacy.retention.update': {
+    methods: ["PATCH"],
+    pattern: '/settings/privacy/retention',
+    tokens: [[0,"settings"],[0,"privacy"],[0,"retention"]],
+    types: placeholder as Registry['settings.privacy.retention.update']['types'],
+  },
+  'settings.privacy.export.request': {
+    methods: ["POST"],
+    pattern: '/settings/privacy/export',
+    tokens: [[0,"settings"],[0,"privacy"],[0,"export"]],
+    types: placeholder as Registry['settings.privacy.export.request']['types'],
+  },
+  'settings.privacy.export.download': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/privacy/export/download',
+    tokens: [[0,"settings"],[0,"privacy"],[0,"export"],[0,"download"]],
+    types: placeholder as Registry['settings.privacy.export.download']['types'],
+  },
+  'settings.privacy.eraseEverything': {
+    methods: ["POST"],
+    pattern: '/settings/privacy/erase-everything',
+    tokens: [[0,"settings"],[0,"privacy"],[0,"erase-everything"]],
+    types: placeholder as Registry['settings.privacy.eraseEverything']['types'],
   },
   'approvals.show': {
     methods: ["GET","HEAD"],

@@ -9,6 +9,8 @@ export interface UpsertAppearancePreferencesData {
   reduceMotion?: boolean
   /** PRV-02 auto-save switch (memory dashboard + settings share it). */
   autoMemory?: boolean
+  /** PRV-07 message retention pick; null = keep forever. */
+  messageRetentionDays?: number | null
 }
 
 /**
