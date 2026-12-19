@@ -96,11 +96,12 @@ export default class ScheduleDashboardService {
       if (reminder.kind === 'third_party' && reminder.approvalId) {
         const approval = await this.approvals.findApprovalById(reminder.approvalId)
         if (approval && approval.userId === userId && isPlainRecord(approval.payload)) {
-          const recipient = approval.payload.recipient
-          if (isPlainRecord(recipient)) {
-            recipientChannel = typeof recipient.channel === 'string' ? recipient.channel : null
+          const recipientPayload = approval.payload.recipient
+          if (isPlainRecord(recipientPayload)) {
+            recipientChannel =
+              typeof recipientPayload.channel === 'string' ? recipientPayload.channel : null
             recipientExternalId =
-              typeof recipient.externalId === 'string' ? recipient.externalId : null
+              typeof recipientPayload.externalId === 'string' ? recipientPayload.externalId : null
           }
         }
       }

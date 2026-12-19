@@ -117,10 +117,9 @@ export const telegramInboundJob = defineJob({
           // K057/K056: monitor expiry-ask buttons and suggestion buttons decide
           // as the linked owner; foreign ids answer "not available" inside the
           // owning service (existence hiding, K055).
-          const service =
-            data.callbackData?.startsWith('monitor_')
-              ? await app.container.make(MonitorService)
-              : await app.container.make(SuggestionService)
+          const service = data.callbackData?.startsWith('monitor_')
+            ? await app.container.make(MonitorService)
+            : await app.container.make(SuggestionService)
           const result = await service.handleChannelCallback({
             userId: identity.userId,
             callbackData: data.callbackData,
