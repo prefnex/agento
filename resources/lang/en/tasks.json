@@ -72,7 +72,20 @@
     "resourcePaused": "Task paused — a resource is unavailable: {title}\nReason: {reason}",
     "options": "Options: resume or cancel from the Tasks page{extra}",
     "optionsApproval": "; request the approval again from the Tasks page",
-    "goalReport": "Goal update: {title} — {percent}%"
+    "goalReport": "Goal update: {title} — {percent}%",
+    "reason": {
+      "step_failed": "A step failed after all its attempts",
+      "approval_expired": "Approval expired before it was answered",
+      "approval_rejected": "The approval was rejected",
+      "step_skipped": "A step was skipped",
+      "max_steps": "Step limit reached",
+      "max_seconds": "Time limit reached",
+      "max_cost": "Cost limit reached",
+      "file": "A needed file is unavailable",
+      "connection": "A needed connection is unavailable",
+      "unknown": "Outcome unknown",
+      "unknown_outcome": "Outcome unknown"
+    }
   },
   "goals": {
     "saved": "Goal saved.",

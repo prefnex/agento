@@ -98,6 +98,7 @@ class RecordingSender extends ChannelSender {
 interface EnqueueCall {
   jobName: string
   payload: Record<string, unknown>
+  options: Record<string, unknown>
 }
 
 type Cleanup = (callback: () => void | Promise<void>) => void
@@ -107,8 +108,12 @@ function recordEnqueues(cleanup: Cleanup): Promise<EnqueueCall[]> {
     const calls: EnqueueCall[] = []
     const queue = await app.container.make('queue')
     const originalEnqueue = queue.enqueue.bind(queue)
-    queue.enqueue = (async (jobName: string, payload: unknown) => {
-      calls.push({ jobName, payload: payload as Record<string, unknown> })
+    queue.enqueue = (async (
+      jobName: string,
+      payload: unknown,
+      options?: Record<string, unknown>
+    ) => {
+      calls.push({ jobName, payload: payload as Record<string, unknown>, options: options ?? {} })
       return { id: 'recorded-job' } as never
     }) as typeof queue.enqueue
     cleanup(() => {
@@ -191,6 +196,7 @@ interface Setup {
   planning: TaskPlanningService
   approvals: ApprovalService
   notificationsSvc: NotificationService
+  outbound: OutboundDeliveryService
 }
 
 async function setup(cleanup: Cleanup): Promise<Setup> {
@@ -227,6 +233,7 @@ async function setup(cleanup: Cleanup): Promise<Setup> {
     planning: await app.container.make(TaskPlanningService),
     approvals: await app.container.make(ApprovalService),
     notificationsSvc: await app.container.make(NotificationService),
+    outbound,
   }
 }
 
@@ -407,11 +414,11 @@ test.group('TaskRunnerService (K053)', (group) => {
     assert.equal(fakes.calls['send_tool'], 1)
   })
 
-  test('TSK-09: a step exhausting attempts fails the task, skips dependents, and notifies with options', async ({
+  test('TSK-09/R9: spaced retries re-enqueue with delay; exhausting attempts fails the task and skips dependents', async ({
     assert,
     cleanup,
   }) => {
-    const { runner, planning, fakes } = await setup(cleanup)
+    const { runner, planning, fakes, enqueues } = await setup(cleanup)
     await setInstanceSetting('task_step_max_attempts', 3)
     const user = await makeUser('tsk09@test.local')
     const conversationId = await mainConversationId(user)
@@ -424,11 +431,26 @@ test.group('TaskRunnerService (K053)', (group) => {
         { kind: 'tool', toolName: 'read_tool', title: 'Independent', dependsOnIndexes: [] },
       ],
     })
+    const [failStep] = await TaskStep.query().where('taskId', planned.taskId).orderBy('seq', 'asc')
 
-    const outcome = await runner.dispatchTask(planned.taskId)
-    assert.equal(outcome, 'failed')
+    enqueues.length = 0
+    const first = await runner.dispatchTask(planned.taskId)
+    assert.equal(first, 'retry_scheduled')
+    assert.equal(fakes.calls['fail_tool'], 1)
+    // Independent step ran in the same pass; the dependent never executed.
+    assert.equal(fakes.calls['read_tool'], 1)
+    const delayed = enqueues.filter(
+      (e) =>
+        e.jobName === 'task.dispatch' && typeof e.options.delay === 'number' && e.options.delay > 0
+    )
+    assert.lengthOf(delayed, 1)
+    assert.equal(delayed[0].options.jobId, `task:retry:${failStep.id}:2`)
+
+    // The delayed wake-ups fire the remaining attempts, then exhaustion fails.
+    assert.equal(await runner.dispatchTask(planned.taskId), 'retry_scheduled')
+    assert.equal(fakes.calls['fail_tool'], 2)
+    assert.equal(await runner.dispatchTask(planned.taskId), 'failed')
     assert.equal(fakes.calls['fail_tool'], 3)
-    // Independent step ran; the dependent never executed.
     assert.equal(fakes.calls['read_tool'], 1)
     const steps = await TaskStep.query().where('taskId', planned.taskId).orderBy('seq', 'asc')
     assert.deepEqual(
@@ -441,7 +463,7 @@ test.group('TaskRunnerService (K053)', (group) => {
     const failed = rows.find((r) => r.kind === 'task.failed')
     assert.isDefined(failed)
     assert.isTrue(failed!.urgent)
-    assert.include(payloadText(failed!), 'step_failed')
+    assert.include(payloadText(failed!), 'A step failed after all its attempts')
     assert.include(payloadText(failed!), 'Options:')
   })
 
@@ -472,7 +494,7 @@ test.group('TaskRunnerService (K053)', (group) => {
     const paused = rows.find((r) => r.kind === 'task.paused_budget')
     assert.isDefined(paused)
     assert.isTrue(paused!.urgent)
-    assert.include(payloadText(paused!), 'max_steps')
+    assert.include(payloadText(paused!), 'Step limit reached')
   })
 
   test('TSK-15: wall-time cap pauses before executing further steps', async ({
@@ -851,5 +873,303 @@ test.group('TaskRunnerService (K053)', (group) => {
     assert.isTrue(messages.some((m) => cardId(m) === goal.id))
     const rows = await Notification.query().where('userId', user.id)
     assert.isTrue(rows.some((r) => r.kind === 'goal.report'))
+  })
+
+  test('R1: a sweep mid-flight never terminal-resolves the running task; it completes exactly once', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, fakes } = await setup(cleanup)
+    const user = await makeUser('r1@test.local')
+    const conversationId = await mainConversationId(user)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Gated read',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'gate_tool', title: 'Gate', dependsOnIndexes: [] }],
+    })
+
+    const dispatching = runner.dispatchTask(planned.taskId)
+    await fakes.enteredGate
+    await runner.runSweep()
+
+    const midFlight = await Task.findOrFail(planned.taskId)
+    assert.equal(midFlight.status, 'running')
+    const notices = await Notification.query().where('userId', user.id)
+    assert.isFalse(notices.some((r) => r.kind === 'task.failed'))
+    const stepMid = await TaskStep.query().where('taskId', planned.taskId).firstOrFail()
+    assert.equal(stepMid.status, 'executing')
+    assert.isNotNull(stepMid.executingAt)
+
+    fakes.releaseGate()
+    assert.equal(await dispatching, 'completed')
+    assert.equal(fakes.calls['gate_tool'], 1)
+    const done = await Task.findOrFail(planned.taskId)
+    assert.equal(done.status, 'completed')
+  })
+
+  test('R2: staleness measures from executing_at — an old-created step claimed now is not stale', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, fakes } = await setup(cleanup)
+    const user = await makeUser('r2fresh@test.local')
+    const conversationId = await mainConversationId(user)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Old row, fresh claim',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'gate_tool', title: 'Gate', dependsOnIndexes: [] }],
+    })
+    await TaskStep.query()
+      .where('taskId', planned.taskId)
+      .update({ createdAt: DateTime.now().minus({ hours: 1 }).toJSDate() })
+
+    const dispatching = runner.dispatchTask(planned.taskId)
+    await fakes.enteredGate
+    await runner.runSweep()
+    const stepMid = await TaskStep.query().where('taskId', planned.taskId).firstOrFail()
+    assert.equal(stepMid.status, 'executing')
+
+    fakes.releaseGate()
+    assert.equal(await dispatching, 'completed')
+  })
+
+  test('R2: a step whose executing_at is stale becomes unknown and pauses the task', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, fakes } = await setup(cleanup)
+    const user = await makeUser('r2stale@test.local')
+    const conversationId = await mainConversationId(user)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Stuck claim',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'read_tool', title: 'Read', dependsOnIndexes: [] }],
+    })
+    const now = DateTime.now()
+    await TaskStep.query()
+      .where('taskId', planned.taskId)
+      .update({
+        status: 'executing',
+        executingAt: now.minus({ hours: 1 }).toJSDate(),
+        createdAt: now.toJSDate(),
+      })
+    await Task.query().where('id', planned.taskId).update({ status: 'running' })
+
+    assert.equal(await runner.dispatchTask(planned.taskId), 'paused_unknown')
+    assert.equal(fakes.calls['read_tool'] ?? 0, 0)
+    const step = await TaskStep.query().where('taskId', planned.taskId).firstOrFail()
+    assert.equal(step.status, 'unknown')
+  })
+
+  test('R3: the sweep delivers due notification rows without any wake-up job', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, enqueues } = await setup(cleanup)
+    const user = await makeUser('r3@test.local')
+    await ChannelIdentity.create({
+      userId: user.id,
+      channel: 'telegram',
+      externalId: 'ext-r3',
+      displayName: null,
+      notificationsEnabled: true,
+      approvalsEnabled: true,
+      linkedAt: DateTime.now(),
+    })
+    const row = await Notification.create({
+      userId: user.id,
+      kind: 'task.completed',
+      payload: { taskId: null, text: 'sweep delivered this' },
+      urgent: true,
+      groupKey: 'task:r3:task.completed',
+      deliverAfter: DateTime.now().minus({ minutes: 5 }),
+      deliveredAt: null,
+    })
+
+    enqueues.length = 0
+    await runner.runSweep()
+    const delivered = await Notification.findOrFail(row.id)
+    assert.isNotNull(delivered.deliveredAt)
+    const sent = enqueues.filter((e) => e.jobName === 'channel.telegram.outbound')
+    assert.isTrue(sent.some((e) => e.payload.text === 'sweep delivered this'))
+  })
+
+  test('R4: two pause cycles for one task write exactly one origin system message', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning } = await setup(cleanup)
+    await setInstanceSetting('task_max_seconds', 60)
+    const user = await makeUser('r4@test.local')
+    const conversationId = await mainConversationId(user)
+    const planned = await planning.planTask(actorFor(user), {
+      title: 'Pause twice',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'read_tool', title: 'Read', dependsOnIndexes: [] }],
+    })
+    const backdate = () =>
+      Task.query()
+        .where('id', planned.taskId)
+        .update({ startedAt: DateTime.now().minus({ hours: 2 }).toJSDate() })
+
+    await backdate()
+    assert.equal(await runner.dispatchTask(planned.taskId), 'paused_budget')
+    await planning.resumeTask(actorFor(user), planned.taskId, { confirmPlan: true })
+    await backdate()
+    assert.equal(await runner.dispatchTask(planned.taskId), 'paused_budget')
+
+    const systemMessages = await Message.query()
+      .where('conversationId', conversationId)
+      .where('role', 'system')
+    assert.lengthOf(
+      systemMessages.filter((m) => cardId(m) === planned.taskId),
+      1
+    )
+    const rows = await Notification.query().where('userId', user.id)
+    assert.lengthOf(
+      rows.filter((r) => r.kind === 'task.paused_budget'),
+      1
+    )
+  })
+
+  test('R5: concurrent dispatches under limit 1 claim exactly one slot', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, fakes } = await setup(cleanup)
+    await setInstanceSetting('task_concurrency_default', 1)
+    const user = await makeUser('r5@test.local')
+    const conversationId = await mainConversationId(user)
+    const first = await planning.planTask(actorFor(user), {
+      title: 'Race A',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'gate_tool', title: 'Gate', dependsOnIndexes: [] }],
+    })
+    const second = await planning.planTask(actorFor(user), {
+      title: 'Race B',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'gate_tool', title: 'Gate', dependsOnIndexes: [] }],
+    })
+
+    const outcomes = new Map<string, string>()
+    const track = (id: string, promise: Promise<string>) =>
+      promise.then((outcome) => {
+        outcomes.set(id, outcome)
+        return outcome
+      })
+    const p1 = track(first.taskId, runner.dispatchTask(first.taskId))
+    const p2 = track(second.taskId, runner.dispatchTask(second.taskId))
+    await fakes.enteredGate
+    // The loser settles at the gate while the winner stays gated.
+    for (let i = 0; i < 200 && outcomes.size === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    assert.isTrue(outcomes.size >= 1)
+    const loserOutcome = [...outcomes.values()][0]
+    assert.equal(loserOutcome, 'queued_limited')
+
+    fakes.releaseGate()
+    const settled = await Promise.all([p1, p2])
+    assert.isTrue(settled.includes('completed'))
+    assert.isTrue(settled.includes('queued_limited'))
+  })
+
+  test('R6: an approved task waits for a concurrency slot, then the sweep runs it', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { runner, planning, approvals, fakes } = await setup(cleanup)
+    await setInstanceSetting('task_concurrency_default', 1)
+    const user = await makeUser('r6@test.local')
+    const conversationId = await mainConversationId(user)
+    const sensitive = await planning.planTask(actorFor(user), {
+      title: 'Needs approval',
+      conversationId,
+      steps: [
+        {
+          kind: 'tool',
+          toolName: 'send_tool',
+          title: 'Send',
+          input: { text: 'hi' },
+          dependsOnIndexes: [],
+        },
+      ],
+    })
+    await planning.resumeTask(actorFor(user), sensitive.taskId, { confirmPlan: true })
+    assert.equal(await runner.dispatchTask(sensitive.taskId), 'waiting_approval')
+
+    const blocker = await planning.planTask(actorFor(user), {
+      title: 'Blocker',
+      conversationId,
+      steps: [{ kind: 'tool', toolName: 'gate_tool', title: 'Gate', dependsOnIndexes: [] }],
+    })
+    const blocking = runner.dispatchTask(blocker.taskId)
+    await fakes.enteredGate
+
+    const approval = await Approval.query().where('taskId', sensitive.taskId).firstOrFail()
+    await approvals.decide(actorFor(user), approval.id, 'approve', { via: 'dashboard' })
+    assert.equal(await runner.dispatchTask(sensitive.taskId), 'queued_limited')
+    const parked = await Task.findOrFail(sensitive.taskId)
+    assert.equal(parked.status, 'waiting_approval')
+    assert.equal(fakes.calls['send_tool'] ?? 0, 0)
+
+    fakes.releaseGate()
+    assert.equal(await blocking, 'completed')
+    await runner.runSweep()
+    const done = await Task.findOrFail(sensitive.taskId)
+    assert.equal(done.status, 'completed')
+    assert.equal(fakes.calls['send_tool'], 1)
+  })
+
+  test('R8: a failed channel send leaves the row undelivered; the retry delivers exactly once', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { notificationsSvc, outbound, enqueues } = await setup(cleanup)
+    const user = await makeUser('r8@test.local')
+    await ChannelIdentity.create({
+      userId: user.id,
+      channel: 'telegram',
+      externalId: 'ext-r8',
+      displayName: null,
+      notificationsEnabled: true,
+      approvalsEnabled: true,
+      linkedAt: DateTime.now(),
+    })
+    const row = await Notification.create({
+      userId: user.id,
+      kind: 'task.failed',
+      payload: { taskId: null, text: 'retry me' },
+      urgent: true,
+      groupKey: 'task:r8:task.failed',
+      deliverAfter: DateTime.now().minus({ minutes: 1 }),
+      deliveredAt: null,
+    })
+
+    let failing = true
+    const originalSend = outbound.send.bind(outbound)
+    outbound.send = (async (...args: Parameters<typeof originalSend>) => {
+      if (failing) {
+        throw new Error('channel down')
+      }
+      return originalSend(...args)
+    }) as typeof outbound.send
+
+    enqueues.length = 0
+    assert.equal(await notificationsSvc.deliverDue(), 0)
+    const undelivered = await Notification.findOrFail(row.id)
+    assert.isNull(undelivered.deliveredAt)
+
+    failing = false
+    assert.equal(await notificationsSvc.deliverDue(), 1)
+    const delivered = await Notification.findOrFail(row.id)
+    assert.isNotNull(delivered.deliveredAt)
+    assert.isTrue(enqueues.filter((e) => e.jobName === 'channel.telegram.outbound').length >= 1)
+    const afterOnce = enqueues.filter((e) => e.jobName === 'channel.telegram.outbound').length
+    assert.equal(await notificationsSvc.deliverDue(), 0)
+    assert.equal(
+      enqueues.filter((e) => e.jobName === 'channel.telegram.outbound').length,
+      afterOnce
+    )
   })
 })

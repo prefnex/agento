@@ -630,7 +630,7 @@ export class TaskStepKeySchema extends BaseModel {
 }
 
 export class TaskStepSchema extends BaseModel {
-  static $columns = ['attempt', 'connectionId', 'createdAt', 'dependsOn', 'error', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
+  static $columns = ['attempt', 'connectionId', 'createdAt', 'dependsOn', 'error', 'executingAt', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
   $columns = TaskStepSchema.$columns
   @column()
   declare attempt: number
@@ -642,6 +642,8 @@ export class TaskStepSchema extends BaseModel {
   declare dependsOn: any | null
   @column()
   declare error: string | null
+  @column.dateTime()
+  declare executingAt: DateTime | null
   @column({ isPrimary: true })
   declare id: string
   @column()

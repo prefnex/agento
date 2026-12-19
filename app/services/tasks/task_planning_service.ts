@@ -13,7 +13,7 @@ import InstanceSettingStoreService from '#services/settings/instance_setting_sto
 import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import OutboxService from '#services/queue/outbox_service'
-import { TASK_DISPATCH_JOB_NAME } from '#services/approvals/approval_service'
+import { TASK_DISPATCH_JOB_NAME, taskDispatchJobId } from '#services/approvals/approval_service'
 import type { Actor } from '#services/actor'
 import TaskNotFoundException from '#exceptions/tasks/task_not_found_exception'
 import InvalidTaskPlanException from '#exceptions/tasks/invalid_task_plan_exception'
@@ -100,6 +100,10 @@ export interface TaskCaps {
   maxSteps: number
   maxSeconds: number
   maxStepAttempts: number
+  /** K053-R12: instance cost ceiling in USD; null = unset/unlimited. */
+  maxCostUsd: number | null
+  /** K053-R12: default per-user concurrency when plans don't narrow it. */
+  concurrencyDefault: number | null
 }
 
 const TASK_STEP_KINDS: readonly TaskStepKind[] = ['model', 'tool', 'input', 'approval']
@@ -108,6 +112,8 @@ export const DEFAULT_TASK_CAPS: TaskCaps = {
   maxSteps: 25,
   maxSeconds: 14_400,
   maxStepAttempts: 3,
+  maxCostUsd: null,
+  concurrencyDefault: null,
 }
 
 /**
@@ -126,10 +132,24 @@ async function resolveTaskCaps(store: InstanceSettingStoreService): Promise<Task
       ? raw
       : fallback
   }
+  const costRecord = await store.read('task_max_cost_usd')
+  const costRaw = costRecord?.value.value
+  const concurrencyRecord = await store.read('task_concurrency_default')
+  const concurrencyRaw = concurrencyRecord?.value.value
   return {
     maxSteps: await pick('task_max_steps', DEFAULT_TASK_CAPS.maxSteps, 1, 1_000),
     maxSeconds: await pick('task_max_seconds', DEFAULT_TASK_CAPS.maxSeconds, 60, 604_800),
     maxStepAttempts: await pick('task_step_max_attempts', DEFAULT_TASK_CAPS.maxStepAttempts, 1, 20),
+    // K053-R12: 0/absent/malformed cost = unset (no cost cap).
+    maxCostUsd:
+      typeof costRaw === 'number' && Number.isFinite(costRaw) && costRaw > 0 ? costRaw : null,
+    concurrencyDefault:
+      typeof concurrencyRaw === 'number' &&
+      Number.isInteger(concurrencyRaw) &&
+      concurrencyRaw >= 1 &&
+      concurrencyRaw <= 50
+        ? concurrencyRaw
+        : null,
   }
 }
 
@@ -192,6 +212,23 @@ export default class TaskPlanningService {
         null,
         trx
       )
+      // K053-R12: optional caps are removed when unset so the read
+      // side falls back to the unlimited default.
+      if (caps.maxCostUsd !== null) {
+        await this.capStore.upsert('task_max_cost_usd', { value: caps.maxCostUsd }, null, trx)
+      } else {
+        await this.capStore.remove('task_max_cost_usd', trx)
+      }
+      if (caps.concurrencyDefault !== null) {
+        await this.capStore.upsert(
+          'task_concurrency_default',
+          { value: caps.concurrencyDefault },
+          null,
+          trx
+        )
+      } else {
+        await this.capStore.remove('task_concurrency_default', trx)
+      }
       await this.activity.append(
         actor,
         {
@@ -297,6 +334,8 @@ export default class TaskPlanningService {
         maxSteps: input.caps.maxSteps,
         maxSeconds: input.caps.maxSeconds,
         maxStepAttempts: input.caps.maxStepAttempts,
+        maxCostUsd: input.caps.maxCostUsd,
+        concurrencyDefault: input.caps.concurrencyDefault,
       },
       steps: input.steps.map((step) => ({
         index: step.index,
@@ -447,7 +486,9 @@ export default class TaskPlanningService {
       // through the outbox in the creation transaction (DAC-22);
       // review/input plans dispatch on resume instead.
       if (status === 'queued') {
-        await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId: created.id }, trx)
+        await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId: created.id }, trx, {
+          jobId: taskDispatchJobId(created.id),
+        })
       }
       return created
     })
@@ -782,7 +823,9 @@ export default class TaskPlanningService {
         trx
       )
       // K053: a resumed task wakes the runner in the same transaction.
-      await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx)
+      await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx, {
+        jobId: taskDispatchJobId(taskId),
+      })
       return 'queued' as TaskStatus
     })
   }

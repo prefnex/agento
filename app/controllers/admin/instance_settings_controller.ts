@@ -140,6 +140,8 @@ export default class InstanceSettingsController {
       maxSteps: payload.taskMaxSteps,
       maxSeconds: payload.taskMaxSeconds,
       maxStepAttempts: payload.taskStepMaxAttempts,
+      maxCostUsd: payload.taskMaxCostUsd ?? null,
+      concurrencyDefault: payload.taskConcurrencyDefault ?? null,
     })
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()

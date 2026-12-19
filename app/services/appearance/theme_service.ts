@@ -175,9 +175,11 @@ export default class ThemeService {
     userId: string
   ): Promise<{ quietStart: string | null; quietEnd: string | null }> {
     const preference = await this.userPreferenceRepository.findByUserId(userId)
+    // Postgres `time` columns read back as HH:MM:SS; normalize to
+    // the HH:MM the inputs and the quiet-hours math use.
     return {
-      quietStart: preference?.quietStart ?? null,
-      quietEnd: preference?.quietEnd ?? null,
+      quietStart: preference?.quietStart ? preference.quietStart.slice(0, 5) : null,
+      quietEnd: preference?.quietEnd ? preference.quietEnd.slice(0, 5) : null,
     }
   }
 

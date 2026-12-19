@@ -72,7 +72,20 @@
     "resourcePaused": "المهمة وقفت — مورد مش متاح: {title}\nالسبب: {reason}",
     "options": "الاختيارات: كمّل أو ألغي من صفحة المهام{extra}",
     "optionsApproval": "؛ اطلب الموافقة تاني من صفحة المهام",
-    "goalReport": "تحديث هدف: {title} — {percent}٪"
+    "goalReport": "تحديث هدف: {title} — {percent}٪",
+    "reason": {
+      "step_failed": "خطوة فشلت بعد كل محاولاتها",
+      "approval_expired": "الموافقة انتهت قبل ما حد يرد عليها",
+      "approval_rejected": "الموافقة اترفضت",
+      "step_skipped": "خطوة اتخطّت",
+      "max_steps": "وصلت لحد عدد الخطوات",
+      "max_seconds": "وصلت لحد الوقت",
+      "max_cost": "وصلت لحد التكلفة",
+      "file": "ملف مطلوب مش متاح",
+      "connection": "اتصال مطلوب مش متاح",
+      "unknown": "النتيجة مش معروفة",
+      "unknown_outcome": "النتيجة مش معروفة"
+    }
   },
   "goals": {
     "saved": "الهدف اتحفظ.",

@@ -36,6 +36,16 @@ export const APPROVAL_EXPIRY_JOB_NAME = 'approval.expire_pending'
  */
 export const TASK_DISPATCH_JOB_NAME = 'task.dispatch'
 
+/**
+ * Deterministic BullMQ job id for one task's dispatch wake-up
+ * (K053-R1): the 3-part colon form BullMQ's job-id rules accept
+ * (`task:dispatch:<uuid>`), so the sweeper can ask the queue for
+ * live state by id.
+ */
+export function taskDispatchJobId(taskId: string): string {
+  return `task:dispatch:${taskId}`
+}
+
 /** Unanswered approvals expire after 24h (TSK-11, database.md §6). */
 export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000
 /** Standing pre-approvals expire after 30 days by default (APR-21/22). */
@@ -718,7 +728,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           actor.userId,
           TASK_DISPATCH_JOB_NAME,
           { taskId: approval.taskId },
-          trx
+          trx,
+          { jobId: taskDispatchJobId(approval.taskId) }
         )
       } else {
         await this.outbox.add(
@@ -798,7 +809,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           actor.userId,
           TASK_DISPATCH_JOB_NAME,
           { taskId: approval.taskId },
-          trx
+          trx,
+          { jobId: taskDispatchJobId(approval.taskId) }
         )
       } else {
         await this.outbox.add(
@@ -864,7 +876,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
             pending.userId,
             TASK_DISPATCH_JOB_NAME,
             { taskId: pending.taskId },
-            trx
+            trx,
+            { jobId: taskDispatchJobId(pending.taskId) }
           )
         } else {
           await this.outbox.add(

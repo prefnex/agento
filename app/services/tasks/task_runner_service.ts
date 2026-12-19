@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import i18nManager from '@adonisjs/i18n/services/main'
 import db from '@adonisjs/lucid/services/db'
@@ -16,10 +17,12 @@ import ConversationService, {
 } from '#services/conversations/conversation_service'
 import TaskPlanningService, { type TaskCaps } from '#services/tasks/task_planning_service'
 import NotificationService from '#services/tasks/notification_service'
-import ApprovalService, { TASK_DISPATCH_JOB_NAME } from '#services/approvals/approval_service'
+import ApprovalService, {
+  TASK_DISPATCH_JOB_NAME,
+  taskDispatchJobId,
+} from '#services/approvals/approval_service'
 import ActivityService from '#services/activity/activity_service'
 import UserRecipientService from '#services/account/user_recipient_service'
-import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import OutboxService from '#services/queue/outbox_service'
 import RunLimitSettingsService from '#services/settings/run_limit_settings_service'
 import UsageCostService from '#services/ai/usage_cost_service'
@@ -42,6 +45,7 @@ export type DispatchOutcome =
   | 'waiting_approval'
   | 'waiting_input'
   | 'queued_limited'
+  | 'retry_scheduled'
   | 'noop'
 
 type StepOutcome =
@@ -53,6 +57,7 @@ type StepOutcome =
   | 'resource_connection'
   | 'unknown'
   | 'skipped'
+  | 'retry'
 
 const TERMINAL_STATUSES: readonly TaskStatus[] = ['completed', 'failed', 'cancelled']
 /** An `executing` step older than this is a crashed dispatch (Q-06). */
@@ -161,7 +166,6 @@ export default class TaskRunnerService {
     private gateway: AiGateway,
     private registry: AssistantToolRegistry,
     private resourceLimits: ResourceLimits,
-    private settings: InstanceSettingStoreService,
     private activity: ActivityService,
     private recipients: UserRecipientService,
     private notifications: NotificationService,
@@ -198,6 +202,11 @@ export default class TaskRunnerService {
     return task.title?.trim() ? task.title : task.id.slice(0, 8)
   }
 
+  /** Deterministic BullMQ job id for a task's dispatch wake-up (K053-R1). */
+  static dispatchJobId(taskId: string): string {
+    return taskDispatchJobId(taskId)
+  }
+
   /** Enqueues one dispatch wake-up for a task (outbox, DAC-22). */
   async enqueueDispatch(taskId: string): Promise<void> {
     const task = await this.conversations.findTaskById(taskId)
@@ -205,8 +214,30 @@ export default class TaskRunnerService {
       return
     }
     await db.transaction(async (trx) => {
-      await this.outbox.add(task.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx)
+      await this.outbox.add(task.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx, {
+        jobId: TaskRunnerService.dispatchJobId(taskId),
+      })
     })
+  }
+
+  /**
+   * True when a dispatch job for this task is queued/running in
+   * BullMQ (K053-R1): the sweeper must not re-dispatch live tasks.
+   * Best-effort — an unreachable queue reads as "no live job".
+   */
+  private async hasLiveDispatchJob(taskId: string): Promise<boolean> {
+    try {
+      const queue = await app.container.make('queue')
+      const state = await queue.getJobState(
+        TASK_DISPATCH_JOB_NAME,
+        TaskRunnerService.dispatchJobId(taskId)
+      )
+      return (
+        state === 'waiting' || state === 'active' || state === 'delayed' || state === 'prioritized'
+      )
+    } catch {
+      return false
+    }
   }
 
   // -- entry points ----------------------------------------------------
@@ -314,7 +345,9 @@ export default class TaskRunnerService {
         },
         trx
       )
-      await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx)
+      await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx, {
+        jobId: TaskRunnerService.dispatchJobId(taskId),
+      })
     })
   }
 
@@ -389,7 +422,9 @@ export default class TaskRunnerService {
       )
       await this.touchGoal(actor.userId, task.goalId, trx)
       if (requested.outcome === 'approved') {
-        await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx)
+        await this.outbox.add(actor.userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx, {
+          jobId: TaskRunnerService.dispatchJobId(taskId),
+        })
       }
     })
     return { approvalId: requested.approvalId, outcome: requested.outcome }
@@ -414,65 +449,63 @@ export default class TaskRunnerService {
       return 'noop'
     }
 
-    if (status === 'queued') {
-      const limit = await this.concurrencyLimit(actor)
-      if (limit !== null) {
-        const running = await this.conversations.countRunningPlannerTasks(userId)
-        if (running >= limit) {
-          return 'queued_limited'
+    const caps = await this.planning.getCaps()
+
+    if (status === 'queued' || status === 'waiting_approval') {
+      // K053-R5/R6: the concurrency gate runs inside the claim
+      // transaction under a per-user advisory lock, so two racing
+      // dispatches cannot both claim the last slot. A
+      // waiting_approval task that loses the gate stays parked —
+      // the sweeper re-dispatches it once a slot frees.
+      const gate = await db.transaction(async (trx) => {
+        await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [userId])
+        const limit = await this.concurrencyLimit(actor, caps)
+        if (limit !== null) {
+          const running = await this.conversations.countRunningPlannerTasks(userId, trx)
+          if (running >= limit) {
+            return 'limited' as const
+          }
         }
-      }
-      const moved = await db.transaction(async (trx) => {
+        const from: TaskStatus[] = status === 'queued' ? ['queued'] : ['waiting_approval']
         const ok = await this.conversations.transitionTaskStatus(
           userId,
           taskId,
-          ['queued'],
+          from,
           'running',
           {},
           trx
         )
-        if (ok) {
-          const stamped = await this.conversations.stampTaskStarted(userId, taskId, this.now(), trx)
-          if (stamped) {
-            await this.activity.append(
-              actor,
-              {
-                action: 'task.started',
-                decisionSource: 'automatic',
-                result: 'success',
-                params: { taskId },
-                taskId,
-              },
-              trx
-            )
-          }
+        if (!ok) {
+          return 'raced' as const
         }
-        return ok
+        const stamped = await this.conversations.stampTaskStarted(userId, taskId, this.now(), trx)
+        if (stamped) {
+          await this.activity.append(
+            actor,
+            {
+              action: 'task.started',
+              decisionSource: 'automatic',
+              result: 'success',
+              params: { taskId },
+              taskId,
+            },
+            trx
+          )
+        }
+        return 'running' as const
       })
-      if (!moved) {
+      if (gate === 'limited') {
+        return 'queued_limited'
+      }
+      if (gate === 'raced') {
         const fresh = await this.conversations.findTaskById(taskId)
         if (!fresh || fresh.status !== 'running') {
           return 'noop'
         }
       }
-    } else if (status === 'waiting_approval') {
-      // An approval decision woke us: back to running for this pass.
-      await db.transaction(async (trx) => {
-        await this.conversations.transitionTaskStatus(
-          userId,
-          taskId,
-          ['waiting_approval'],
-          'running',
-          {},
-          trx
-        )
-        await this.conversations.stampTaskStarted(userId, taskId, this.now(), trx)
-      })
     } else if (status !== 'running') {
       return 'noop'
     }
-
-    const caps = await this.planning.getCaps()
     let steps = await this.conversations.findStepsForTask(userId, taskId)
 
     // Stale `executing` steps (a crashed dispatch) become unknown —
@@ -480,7 +513,10 @@ export default class TaskRunnerService {
     const staleBefore = this.now().minus({ milliseconds: EXECUTING_STALE_MS })
     let foundUnknown = false
     for (const step of steps) {
-      if (step.status !== 'executing' || !step.createdAt || step.createdAt >= staleBefore) {
+      // K053-R2: staleness measures from the claim stamp; legacy
+      // rows without one fall back to plan-time creation.
+      const claimedAt = step.executingAt ?? step.createdAt
+      if (step.status !== 'executing' || !claimedAt || claimedAt >= staleBefore) {
         continue
       }
       const moved = await this.conversations.transitionStep(userId, step.id, ['executing'], {
@@ -507,10 +543,17 @@ export default class TaskRunnerService {
       }
     }
 
+    // K053-R9: steps that failed with attempts left go back to
+    // `pending` and re-wake through a delayed dispatch (exponential
+    // backoff, Q-05) instead of a hot loop. They are skipped for the
+    // rest of this pass.
+    const retryStepIds = new Set<string>()
+    const retriesDue: Array<{ stepId: string; nextAttempt: number }> = []
+
     for (;;) {
       let progress = false
       for (const step of steps) {
-        if (step.status !== 'pending') {
+        if (step.status !== 'pending' || retryStepIds.has(step.id)) {
           continue
         }
         const deps = this.dependenciesOf(task, step, steps)
@@ -559,6 +602,12 @@ export default class TaskRunnerService {
           await this.pauseUnknown(actor, task)
           return 'paused_unknown'
         }
+        if (outcome === 'retry') {
+          retryStepIds.add(step.id)
+          retriesDue.push({ stepId: step.id, nextAttempt: (step.attempt || 1) + 1 })
+          progress = true
+          continue
+        }
         if (outcome !== 'parked' && outcome !== 'waiting_input') {
           progress = true
         }
@@ -577,11 +626,29 @@ export default class TaskRunnerService {
       }
     }
 
+    if (retriesDue.length > 0) {
+      await db.transaction(async (trx) => {
+        for (const retry of retriesDue) {
+          const delay = Math.min(1000 * 2 ** (retry.nextAttempt - 2), 30_000)
+          await this.outbox.add(userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx, {
+            delay,
+            jobId: `task:retry:${retry.stepId}:${retry.nextAttempt}`,
+          })
+        }
+      })
+      return 'retry_scheduled'
+    }
+
     return this.finishPass(actor, task, steps)
   }
 
   /** Terminal/parked resolution after a pass with no runnable steps left. */
   private async finishPass(actor: Actor, task: Task, steps: TaskStep[]): Promise<DispatchOutcome> {
+    // K053-R1: an executing step is in-flight in another dispatch —
+    // never terminal-resolve underneath it (no fail/park/complete).
+    if (steps.some((s) => s.status === 'executing')) {
+      return 'noop'
+    }
     const pending = steps.filter((s) => s.status === 'pending')
     if (pending.length === 0) {
       if (steps.length === 0 || steps.every((s) => s.status === 'succeeded')) {
@@ -757,6 +824,7 @@ export default class TaskRunnerService {
     const claimed = await this.conversations.transitionStep(userId, step.id, ['pending'], {
       status: 'executing',
       attempt: step.attempt || 1,
+      executingAt: this.now(),
     })
     if (!claimed) {
       return 'parked'
@@ -776,43 +844,48 @@ export default class TaskRunnerService {
       .map((s) => `step ${s.seq}: ${JSON.stringify(s.output ?? null).slice(0, 1000)}`)
     const prompt = depLines.length > 0 ? `${promptText}\n\n${depLines.join('\n')}` : promptText
 
-    for (let attempt = step.attempt || 1; attempt <= maxAttempts; attempt++) {
-      try {
-        const result = await this.gateway.generateText({
-          userId,
-          taskId: task.id,
-          messages: [{ role: 'user', content: prompt }],
-        })
+    // K053-R9: one attempt per dispatch; a retryable failure goes
+    // back to pending with attempt+1 and the caller re-wakes it
+    // through a delayed dispatch.
+    const attempt = step.attempt || 1
+    try {
+      const result = await this.gateway.generateText({
+        userId,
+        taskId: task.id,
+        messages: [{ role: 'user', content: prompt }],
+      })
+      await this.conversations.updateStep(userId, step.id, {
+        status: 'succeeded',
+        output: redactSecrets({ text: result.text }) ?? { text: result.text },
+        attempt,
+        error: null,
+      })
+      return 'succeeded'
+    } catch (error) {
+      if (error instanceof StorageLocationUnavailableException) {
         await this.conversations.updateStep(userId, step.id, {
-          status: 'succeeded',
-          output: redactSecrets({ text: result.text }) ?? { text: result.text },
-          attempt,
-          error: null,
+          status: 'pending',
+          executingAt: null,
+          error: 'storage_unavailable',
         })
-        return 'succeeded'
-      } catch (error) {
-        if (error instanceof StorageLocationUnavailableException) {
-          await this.conversations.updateStep(userId, step.id, {
-            status: 'pending',
-            error: 'storage_unavailable',
-          })
-          return 'resource_file'
-        }
-        if (attempt >= maxAttempts) {
-          await this.conversations.updateStep(userId, step.id, {
-            status: 'failed',
-            error: sanitizeError(error),
-            attempt,
-          })
-          return 'failed'
-        }
-        await this.conversations.updateStep(userId, step.id, {
-          attempt: attempt + 1,
-          error: sanitizeError(error),
-        })
+        return 'resource_file'
       }
+      if (attempt >= maxAttempts) {
+        await this.conversations.updateStep(userId, step.id, {
+          status: 'failed',
+          error: sanitizeError(error),
+          attempt,
+        })
+        return 'failed'
+      }
+      await this.conversations.updateStep(userId, step.id, {
+        status: 'pending',
+        executingAt: null,
+        attempt: attempt + 1,
+        error: sanitizeError(error),
+      })
+      return 'retry'
     }
-    return 'failed'
   }
 
   private async executeToolStep(
@@ -857,7 +930,7 @@ export default class TaskRunnerService {
           userId,
           step.id,
           ['pending'],
-          { status: 'executing', attempt: 1 },
+          { status: 'executing', attempt: step.attempt || 1, executingAt: this.now() },
           trx
         )
       })
@@ -890,54 +963,57 @@ export default class TaskRunnerService {
 
     const limits = await this.runLimits.getSettings()
     const sensitiveExecution = approvalId !== undefined
-    const attempts = sensitiveExecution ? 1 : maxAttempts
-
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-      try {
-        const raw = await this.runToolWithTimeout(tool, task, validated, limits.toolTimeoutMs)
-        const output = toJsonValue(raw)
+    // K053-R9: one attempt per dispatch (sensitive steps never retry
+    // at all); a retryable non-sensitive failure returns 'retry' and
+    // the caller re-wakes it through a delayed dispatch.
+    const attempt = step.attempt || 1
+    try {
+      const raw = await this.runToolWithTimeout(tool, task, validated, limits.toolTimeoutMs)
+      const output = toJsonValue(raw)
+      await this.conversations.updateStep(userId, step.id, {
+        status: 'succeeded',
+        output: redactSecrets(isPlainRecord(output) ? output : { value: output }),
+        attempt,
+        error: null,
+      })
+      return 'succeeded'
+    } catch (error) {
+      if (error instanceof StorageLocationUnavailableException) {
         await this.conversations.updateStep(userId, step.id, {
-          status: 'succeeded',
-          output: redactSecrets(isPlainRecord(output) ? output : { value: output }),
-          attempt,
-          error: null,
+          status: 'pending',
+          executingAt: null,
+          error: 'storage_unavailable',
         })
-        return 'succeeded'
-      } catch (error) {
-        if (error instanceof StorageLocationUnavailableException) {
-          await this.conversations.updateStep(userId, step.id, {
-            status: 'pending',
-            error: 'storage_unavailable',
-          })
-          return 'resource_file'
-        }
-        const timedOut = error instanceof ToolTimeoutSignal
-        if (sensitiveExecution) {
-          // K040-R1: an approved sensitive call that threw may have
-          // happened — unknown, never retried blindly.
-          await this.conversations.updateStep(userId, step.id, {
-            status: 'unknown',
-            error: timedOut ? 'tool_timeout' : sanitizeError(error),
-            output: { approval: 'unknown_outcome' },
-            attempt,
-          })
-          return 'unknown'
-        }
-        if (timedOut || attempt >= attempts) {
-          await this.conversations.updateStep(userId, step.id, {
-            status: 'failed',
-            error: timedOut ? 'tool_timeout' : sanitizeError(error),
-            attempt,
-          })
-          return 'failed'
-        }
-        await this.conversations.updateStep(userId, step.id, {
-          attempt: attempt + 1,
-          error: sanitizeError(error),
-        })
+        return 'resource_file'
       }
+      const timedOut = error instanceof ToolTimeoutSignal
+      if (sensitiveExecution) {
+        // K040-R1: an approved sensitive call that threw may have
+        // happened — unknown, never retried blindly.
+        await this.conversations.updateStep(userId, step.id, {
+          status: 'unknown',
+          error: timedOut ? 'tool_timeout' : sanitizeError(error),
+          output: { approval: 'unknown_outcome' },
+          attempt,
+        })
+        return 'unknown'
+      }
+      if (timedOut || attempt >= maxAttempts) {
+        await this.conversations.updateStep(userId, step.id, {
+          status: 'failed',
+          error: timedOut ? 'tool_timeout' : sanitizeError(error),
+          attempt,
+        })
+        return 'failed'
+      }
+      await this.conversations.updateStep(userId, step.id, {
+        status: 'pending',
+        executingAt: null,
+        attempt: attempt + 1,
+        error: sanitizeError(error),
+      })
+      return 'retry'
     }
-    return 'failed'
   }
 
   private async runToolWithTimeout(
@@ -977,7 +1053,11 @@ export default class TaskRunnerService {
     steps: TaskStep[],
     caps: TaskCaps
   ): Promise<CapBreach | null> {
-    const executed = steps.filter((s) => s.status !== 'pending').length
+    // K053-R10: only steps that actually ran count toward the cap
+    // (skipped/executing are in-flight or never ran).
+    const executed = steps.filter(
+      (s) => s.status === 'succeeded' || s.status === 'failed' || s.status === 'unknown'
+    ).length
     if (executed >= caps.maxSteps) {
       return { cap: 'max_steps', limit: caps.maxSteps, actual: executed }
     }
@@ -987,7 +1067,7 @@ export default class TaskRunnerService {
         return { cap: 'max_seconds', limit: caps.maxSeconds, actual: Math.floor(elapsedSeconds) }
       }
     }
-    const costCap = await this.taskMaxCostUsd()
+    const costCap = caps.maxCostUsd
     if (costCap !== null) {
       const cost = await this.usage.sumCostForTask(task.userId, task.id)
       if (cost > costCap) {
@@ -997,20 +1077,17 @@ export default class TaskRunnerService {
     return null
   }
 
-  private async taskMaxCostUsd(): Promise<number | null> {
-    const record = await this.settings.read('task_max_cost_usd')
-    const raw = record?.value.value
-    return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null
-  }
-
-  private async concurrencyLimit(actor: Actor): Promise<number | null> {
+  private async concurrencyLimit(actor: Actor, caps: TaskCaps): Promise<number | null> {
     const limits = await this.resourceLimits.forActor(actor)
     if (limits.maxParallelTasks !== null) {
       return limits.maxParallelTasks
     }
-    const record = await this.settings.read('task_concurrency_default')
-    const raw = record?.value.value
-    return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 ? raw : null
+    return caps.concurrencyDefault
+  }
+
+  /** Localized reason text for a notice code (K053-R11). */
+  private reasonText(locale: string, code: string): string {
+    return i18nManager.locale(locale).t(`tasks.runner.reason.${code}`, {}, code)
   }
 
   private dependenciesOf(task: Task, step: TaskStep, steps: TaskStep[]): string[] {
@@ -1040,6 +1117,12 @@ export default class TaskRunnerService {
     task: Task,
     notice: { kind: string; urgent: boolean; text: string; groupKey?: string | null }
   ): Promise<void> {
+    const groupKey = notice.groupKey ?? `task:${task.id}:${notice.kind}`
+    // K053-R4: dedupe covers the conversation message too — a
+    // pause/resume cycle inside the window writes no second notice.
+    if (await this.notifications.hasRecentNotification(task.userId, groupKey, trx)) {
+      return
+    }
     const actor: Actor = { userId: task.userId, via: 'job' }
     await this.conversations.appendMessage(
       actor,
@@ -1059,7 +1142,7 @@ export default class TaskRunnerService {
         taskId: task.id,
         text: notice.text,
         urgent: notice.urgent,
-        groupKey: notice.groupKey ?? `task:${task.id}:${notice.kind}`,
+        groupKey,
       },
       trx
     )
@@ -1114,7 +1197,7 @@ export default class TaskRunnerService {
     const locale = await this.localeFor(task.userId)
     const text = `${i18nManager.locale(locale).t('tasks.runner.failed', {
       title: this.taskTitle(task, locale),
-      reason,
+      reason: this.reasonText(locale, reason),
     })}\n${this.optionsText(locale, approvalExpired)}`
     await db.transaction(async (trx) => {
       const moved = await this.conversations.transitionTaskStatus(
@@ -1146,10 +1229,9 @@ export default class TaskRunnerService {
 
   private async pauseBudget(actor: Actor, task: Task, breach: CapBreach): Promise<void> {
     const locale = await this.localeFor(task.userId)
-    const reason = breach.cap
     const text = `${i18nManager.locale(locale).t('tasks.runner.budgetPaused', {
       title: this.taskTitle(task, locale),
-      reason,
+      reason: this.reasonText(locale, breach.cap),
     })}\n${this.optionsText(locale)}`
     await db.transaction(async (trx) => {
       const moved = await this.conversations.transitionTaskStatus(
@@ -1233,7 +1315,7 @@ export default class TaskRunnerService {
     const locale = await this.localeFor(task.userId)
     const text = i18nManager.locale(locale).t(`tasks.runner.${notice.textKey}`, {
       title: this.taskTitle(task, locale),
-      reason: notice.reasonText,
+      reason: this.reasonText(locale, notice.reasonText),
     })
     return db.transaction(async (trx) => {
       const moved = await this.conversations.transitionTaskStatus(
@@ -1301,6 +1383,10 @@ export default class TaskRunnerService {
       if (queued.some((q) => q.id === task.id)) {
         continue
       }
+      // K053-R1: never re-dispatch a task with a live dispatch job.
+      if (await this.hasLiveDispatchJob(task.id)) {
+        continue
+      }
       await this.dispatchTask(task.id)
       acted++
     }
@@ -1339,6 +1425,10 @@ export default class TaskRunnerService {
       }
     }
     acted += await this.generateDueGoalReports()
+    // K053-R3: due notification rows are the schedule (Q-06) — the
+    // per-minute sweep delivers them even if every wake-up job was
+    // lost with Redis.
+    acted += await this.notifications.deliverDue()
     return acted
   }
 

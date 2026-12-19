@@ -249,6 +249,21 @@ export default class BullmqQueue {
     const queue = this.getQueue(definition.queue)
     await this.waitForQueueReady(queue)
 
+    // K053-R1: deterministic job ids (task.dispatch:<taskId>) are
+    // reused across wake-ups; a retained completed/failed job would
+    // swallow the re-enqueue (BullMQ dedupes on job id), so finished
+    // jobs are removed first (K048-R1 precedent).
+    const sanitizedJobId = sanitizeBullJobId(options.jobId)
+    if (sanitizedJobId) {
+      const existing = await queue.getJob(sanitizedJobId)
+      if (existing && existing.name === jobName) {
+        const state = await existing.getState()
+        if (state === 'completed' || state === 'failed') {
+          await existing.remove()
+        }
+      }
+    }
+
     return queue.add(
       jobName,
       { v: options.version ?? definition.version, data: payload },

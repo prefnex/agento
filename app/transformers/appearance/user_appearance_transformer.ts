@@ -44,8 +44,8 @@ export default class UserAppearanceTransformer extends BaseTransformer<UserAppea
         preset: preference?.themePreset ?? null,
         reduceTransparency: preference?.reduceTransparency ?? false,
         reduceMotion: preference?.reduceMotion ?? false,
-        quietStart: preference?.quietStart ?? null,
-        quietEnd: preference?.quietEnd ?? null,
+        quietStart: preference?.quietStart ? preference.quietStart.slice(0, 5) : null,
+        quietEnd: preference?.quietEnd ? preference.quietEnd.slice(0, 5) : null,
         hasPreference: preference !== null,
       },
       allow: {

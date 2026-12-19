@@ -331,6 +331,51 @@ export default function InstanceSettings({
                       )}
                     </Field>
                   </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskMaxCostUsd">
+                        {t('admin.taskCaps.maxCostUsd.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskMaxCostUsd"
+                        name="taskMaxCostUsd"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="—"
+                        defaultValue={taskCaps?.maxCostUsd ?? ''}
+                        aria-invalid={allErrors.taskMaxCostUsd ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxCostUsd.hint')}</FieldDescription>
+                      {allErrors.taskMaxCostUsd && (
+                        <FieldError>{allErrors.taskMaxCostUsd}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskConcurrencyDefault">
+                        {t('admin.taskCaps.concurrencyDefault.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskConcurrencyDefault"
+                        name="taskConcurrencyDefault"
+                        type="number"
+                        min={1}
+                        max={50}
+                        step={1}
+                        placeholder="—"
+                        defaultValue={taskCaps?.concurrencyDefault ?? ''}
+                        aria-invalid={allErrors.taskConcurrencyDefault ? 'true' : 'false'}
+                      />
+                      <FieldDescription>
+                        {t('admin.taskCaps.concurrencyDefault.hint')}
+                      </FieldDescription>
+                      {allErrors.taskConcurrencyDefault && (
+                        <FieldError>{allErrors.taskConcurrencyDefault}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
                 </GroupedList>
 
                 <div className="flex justify-end">

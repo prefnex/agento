@@ -57,6 +57,8 @@ export interface StepPatch {
   output?: Record<string, unknown> | null
   error?: string | null
   attempt?: number
+  /** Claim stamp for the executing transition (K053-R2); null clears it. */
+  executingAt?: DateTime | null
 }
 
 /**

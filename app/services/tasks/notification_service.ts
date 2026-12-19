@@ -15,7 +15,8 @@ export const TASK_NOTIFICATION_JOB_NAME = 'task.notification.deliver'
 export const DEFAULT_QUIET_START = '23:00'
 export const DEFAULT_QUIET_END = '07:00'
 
-const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/
+// Accepts HH:MM and the HH:MM:SS shape Postgres `time` columns return.
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
 
 function minutesOfDay(value: string): number {
   const [h, m] = value.split(':').map(Number)
@@ -167,26 +168,47 @@ export default class NotificationService {
   }
 
   /**
-   * Sends every due notification once: each row is claimed with a
-   * conditional `delivered_at` stamp before sending, so concurrent
-   * sweeps cannot double-send. Returns the number delivered.
+   * K053-R4: a recent row with this dedupe key (same 10-minute
+   * window `createTaskNotification` uses), checked by the runner
+   * BEFORE it writes the conversation notice so a pause/resume
+   * cycle cannot duplicate the system message either.
+   */
+  async hasRecentNotification(
+    userId: string,
+    groupKey: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const recent = await this.notifications.findRecentByGroupKey(
+      userId,
+      groupKey,
+      this.now().minus({ minutes: 10 }),
+      trx
+    )
+    return recent !== null
+  }
+
+  /**
+   * Sends every due notification (K053-R3/R8): rows are claimed
+   * with a conditional `delivered_at` stamp only AFTER every
+   * channel send was enqueued successfully — a send failure leaves
+   * the row undelivered for the next sweep, and the deterministic
+   * `deliveryKey` guards replay of the successful sends.
    */
   async deliverDue(): Promise<number> {
     const now = this.now()
     const due = await this.notifications.findDue(now, 50)
     let delivered = 0
     for (const row of due) {
-      const claimed = await this.notifications.claimDelivery(row.id, now)
-      if (!claimed) {
-        continue
-      }
-      delivered++
       const payload = row.payload as { taskId?: string | null; text?: string } | null
       const text = typeof payload?.text === 'string' ? payload.text : ''
       if (!text) {
+        if (await this.notifications.claimDelivery(row.id, now)) {
+          delivered++
+        }
         continue
       }
       const identities = await this.outbound.listOutboundIdentitiesForUser(row.userId)
+      let failed = false
       for (const identity of identities.filter((item) => item.notificationsEnabled)) {
         try {
           await this.outbound.send(identity, text, {
@@ -194,15 +216,22 @@ export default class NotificationService {
             deliveryKey: `notification:${row.id}:${identity.id}`,
           })
         } catch (error) {
+          failed = true
           logger.use('app').warn(
             {
               notificationId: row.id,
               identityId: identity.id,
               errName: error instanceof Error ? error.name : 'UnknownError',
             },
-            'Task notification channel delivery failed'
+            'Task notification channel delivery failed; row stays undelivered for the next sweep'
           )
         }
+      }
+      if (failed) {
+        continue
+      }
+      if (await this.notifications.claimDelivery(row.id, now)) {
+        delivered++
       }
     }
     return delivered
