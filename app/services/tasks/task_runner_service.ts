@@ -926,12 +926,16 @@ export default class TaskRunnerService {
     // names its connection — a typed refusal parks the step pending
     // and pauses the task at `paused_reason='connection'` with the
     // upgrade payload on the step, never a fallback service.
+    let gatedConnectionId: string | undefined
     if (tool.connectionPermission) {
       const rawInput = isPlainRecord(step.input) ? step.input : {}
       const connectionId =
         step.connectionId ??
         (typeof rawInput.connectionId === 'string' ? rawInput.connectionId : null)
       if (connectionId) {
+        // K063-R2: the account gated here binds the execution —
+        // threaded into the tool context below.
+        gatedConnectionId = connectionId
         try {
           await this.connectorGate.assertUsable({
             userId,
@@ -1024,7 +1028,13 @@ export default class TaskRunnerService {
       })
     }
     try {
-      const raw = await this.runToolWithTimeout(tool, task, validated, limits.toolTimeoutMs)
+      const raw = await this.runToolWithTimeout(
+        tool,
+        task,
+        validated,
+        limits.toolTimeoutMs,
+        gatedConnectionId
+      )
       const output = toJsonValue(raw)
       await this.conversations.updateStep(userId, step.id, {
         status: 'succeeded',
@@ -1193,7 +1203,8 @@ export default class TaskRunnerService {
     tool: AssistantTool,
     task: Task,
     args: Record<string, unknown>,
-    timeoutMs: number
+    timeoutMs: number,
+    gatedConnectionId?: string
   ): Promise<unknown> {
     const controller = new AbortController()
     const { promise: timeoutPromise, reject: rejectTimeout } = Promise.withResolvers<never>()
@@ -1209,6 +1220,7 @@ export default class TaskRunnerService {
             conversationId: task.conversationId,
             taskId: task.id,
             signal: controller.signal,
+            gatedConnectionId,
           },
           args
         ),

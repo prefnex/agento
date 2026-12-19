@@ -9,6 +9,20 @@
  * return TRIMMED shapes only (CN-07): headers, snippet and a bounded
  * text body — never raw payloads, never attachment bytes.
  */
+/**
+ * Header injection through a user/model-supplied address or subject
+ * (K063-R1): CR/LF in a header-bound field. Typed so callers map it
+ * to a tool failure, never a partial send.
+ */
+export class GmailHeaderInjectionError extends Error {
+  readonly code = 'GMAIL_HEADER_INJECTION'
+
+  constructor(field: string) {
+    super(`Refusing to build a message with CR/LF in the ${field} header.`)
+    this.name = 'GmailHeaderInjectionError'
+  }
+}
+
 export interface GmailMessageSummary {
   id: string
   threadId: string | null

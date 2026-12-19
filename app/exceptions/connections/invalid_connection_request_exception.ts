@@ -13,6 +13,7 @@ export type InvalidConnectionReason =
   | 'connection_revoked'
   | 'account_mismatch'
   | 'token_refresh_failed'
+  | 'no_labels'
 
 const MESSAGES: Record<InvalidConnectionReason, string> = {
   unknown_connector: 'Unknown connector.',
@@ -27,6 +28,7 @@ const MESSAGES: Record<InvalidConnectionReason, string> = {
   connection_revoked: 'This connection has been disconnected.',
   account_mismatch: 'The provider account does not match this connection.',
   token_refresh_failed: 'Refreshing the connection token temporarily failed. Please retry.',
+  no_labels: 'At least one label to add or remove is required.',
 }
 
 /**

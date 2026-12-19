@@ -6,7 +6,23 @@ import { GmailClient, type GmailClientAuth } from '#contracts/gmail_client'
 import ActivityService from '#services/activity/activity_service'
 import ConnectionService from '#services/connections/connection_service'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
+import ConnectorGateException from '#exceptions/connections/connector_gate_exception'
+import InvalidConnectionRequestException from '#exceptions/connections/invalid_connection_request_exception'
 import type { Actor } from '#services/actor'
+
+/**
+ * Header-bound field shapes (K063-R1): a single inbox address or a
+ * comma list of `Name <addr>` / bare addresses; CR/LF anywhere is
+ * refused by the regexes (defense in depth lives in `buildRaw`).
+ */
+const ADDRESS_LIST_RE =
+  /^[^<>\r\n]+<[^<>\s\r\n]+@[^<>\s\r\n]+>(,\s*[^<>\r\n]+<[^<>\s\r\n]+@[^<>\s\r\n]+>)*$|^[^\s<>\r\n,;]+@[^\s<>\r\n,;]+(,\s*[^\s<>\r\n,;]+@[^\s<>\r\n,;]+)*$/
+const addressValue = vine.string().trim().minLength(3).maxLength(320).regex(ADDRESS_LIST_RE)
+const subjectValue = vine
+  .string()
+  .trim()
+  .maxLength(500)
+  .regex(/^[^\r\n]*$/)
 
 /**
  * APR-30 framing for mail content (K063, CN-06; K058 feed precedent):
@@ -83,49 +99,120 @@ abstract class GmailTool implements AssistantTool {
       auth: GmailClientAuth,
       connection: GmailConnectionRef
     ) => Promise<T>
-  ): Promise<T | { outcome: 'connector_disabled' }> {
+  ): Promise<T> {
     const deps = await this.resolveDeps()
     const actor = actorFor(ctx)
-    if (!(await deps.credentials.isEnabled('gmail'))) {
-      return { outcome: 'connector_disabled' }
-    }
-    const connection = await deps.connections.resolveConnectionForTool({
-      userId: actor.userId,
-      connector: 'gmail',
-      reference: args.connectionId ?? args.accountRef ?? null,
-      permission: this.connectionPermission,
-    })
-    const call = async (accessToken: string) => execute(deps.gmail, { accessToken }, connection)
-    let result: T
-    try {
-      result = await call(
-        await deps.connections.getUsableAccessToken(actor, connection.id, this.connectionPermission)
-      )
-    } catch (error) {
-      if (!isUnauthenticated(error)) {
-        throw error
+    const gatedId = ctx.gatedConnectionId ?? null
+    let resolvedConnection: GmailConnectionRef | null = null
+    const record = async (result: 'success' | 'failed', outcome?: string) => {
+      try {
+        await db.transaction(async (trx) => {
+          await deps.activity.append(
+            actor,
+            {
+              action: `gmail.${this.name.replace(/^gmail_/, '')}`,
+              service: 'gmail',
+              decisionSource: 'user',
+              result,
+              accountLabel: resolvedConnection?.label ?? null,
+              params: {
+                tool: this.name,
+                permission: this.connectionPermission,
+                ...((resolvedConnection?.id ?? gatedId ?? args.connectionId)
+                  ? {
+                      connectionId: (resolvedConnection?.id ??
+                        gatedId ??
+                        args.connectionId) as string,
+                    }
+                  : {}),
+                ...(outcome ? { outcome } : {}),
+              },
+            },
+            trx
+          )
+        })
+      } catch {
+        // Activity is best-effort on the failure path: never mask
+        // the typed refusal the caller must see (K063-R7).
       }
-      result = await call(await deps.connections.forceRefreshAccessToken(actor, connection.id))
     }
-    await db.transaction(async (trx) => {
-      await deps.activity.append(
-        actor,
-        {
-          action: `gmail.${this.name.replace(/^gmail_/, '')}`,
-          service: 'gmail',
-          decisionSource: 'user',
-          result: 'success',
-          accountLabel: connection.label,
-          params: {
-            tool: this.name,
-            connectionId: connection.id,
+    try {
+      // K063-R9a: settings read failure fails CLOSED as a typed
+      // connector_disabled refusal (which the runner pauses on).
+      let enabled = false
+      try {
+        enabled = await deps.credentials.isEnabled('gmail')
+      } catch {
+        enabled = false
+      }
+      if (!enabled) {
+        throw new ConnectorGateException({
+          code: 'connector_disabled',
+          connectionId: gatedId,
+          permission: this.connectionPermission,
+          message: 'The Gmail connector is turned off on this instance.',
+        })
+      }
+      // K063-R2: the runner-gated account binds the execution; args
+      // naming a different account refuse typed, never switch.
+      if (gatedId && args.connectionId && args.connectionId !== gatedId) {
+        throw new ConnectorGateException({
+          code: 'account_mismatch',
+          connectionId: gatedId,
+          permission: this.connectionPermission,
+          message: 'This action was approved for a different connected account.',
+        })
+      }
+      const connection = await deps.connections.resolveConnectionForTool({
+        userId: actor.userId,
+        connector: 'gmail',
+        reference: gatedId ?? args.connectionId ?? args.accountRef ?? null,
+        permission: this.connectionPermission,
+      })
+      resolvedConnection = connection
+      if (gatedId && args.accountRef) {
+        const named = await deps.connections.resolveConnectionForTool({
+          userId: actor.userId,
+          connector: 'gmail',
+          reference: args.accountRef,
+        })
+        if (named.id !== gatedId) {
+          throw new ConnectorGateException({
+            code: 'account_mismatch',
+            connectionId: gatedId,
             permission: this.connectionPermission,
-          },
-        },
-        trx
-      )
-    })
-    return result
+            message: 'This action was approved for a different connected account.',
+          })
+        }
+      }
+      const call = async (accessToken: string) => execute(deps.gmail, { accessToken }, connection)
+      let result: T
+      try {
+        result = await call(
+          await deps.connections.getUsableAccessToken(
+            actor,
+            connection.id,
+            this.connectionPermission
+          )
+        )
+      } catch (error) {
+        if (!isUnauthenticated(error)) {
+          throw error
+        }
+        result = await call(await deps.connections.forceRefreshAccessToken(actor, connection.id))
+      }
+      await record('success')
+      return result
+    } catch (error) {
+      const outcome =
+        error instanceof ConnectorGateException
+          ? error.gateCode
+          : error instanceof InvalidConnectionRequestException
+            ? error.reason
+            : 'error'
+      await record('failed', outcome)
+      throw error
+    }
   }
 
   abstract execute(ctx: AssistantToolContext, args: Record<string, unknown>): Promise<unknown>
@@ -221,8 +308,8 @@ export class GmailCreateDraftTool extends GmailTool {
     additionalProperties: false,
   }
   parametersValidator = vine.create({
-    to: vine.string().trim().minLength(3).maxLength(320),
-    subject: vine.string().trim().maxLength(500),
+    to: addressValue,
+    subject: subjectValue,
     body: vine.string().maxLength(50000),
     ...accountArgs,
   })
@@ -306,7 +393,7 @@ export class GmailLabelTool extends GmailTool {
       const addLabelIds = (args.addLabelIds as string[] | undefined) ?? []
       const removeLabelIds = (args.removeLabelIds as string[] | undefined) ?? []
       if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
-        return { outcome: 'invalid', reason: 'no_labels' }
+        throw new InvalidConnectionRequestException('no_labels')
       }
       const modified = await gmail.modifyMessage({
         auth,
@@ -339,8 +426,8 @@ export class GmailSendTool extends GmailTool {
     additionalProperties: false,
   }
   parametersValidator = vine.create({
-    to: vine.string().trim().minLength(3).maxLength(320),
-    subject: vine.string().trim().maxLength(500),
+    to: addressValue,
+    subject: subjectValue,
     body: vine.string().maxLength(50000),
     threadId: vine.string().trim().maxLength(200).optional(),
     ...accountArgs,

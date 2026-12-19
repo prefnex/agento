@@ -100,7 +100,9 @@ export default class AiServiceProvider {
       // unregister; tools also refuse at execute time after a
       // runtime disable). Deps resolve lazily at call time.
       const connectorCredentials = await this.app.container.make(ConnectorCredentialsService)
-      const gmailEnabled = await connectorCredentials.isEnabled('gmail').catch(() => true)
+      // K063-R9a: fail closed — a settings read failure at boot
+      // registers NO gmail tools (execute-time reads fail closed too).
+      const gmailEnabled = await connectorCredentials.isEnabled('gmail').catch(() => false)
       for (const tool of createGmailTools(resolveGmailToolDepsFromContainer, gmailEnabled)) {
         registry.register(tool)
       }

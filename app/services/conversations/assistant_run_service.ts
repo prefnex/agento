@@ -1621,10 +1621,21 @@ export default class AssistantRunService {
       controller.abort()
       rejectTimeout(new Error('tool_timeout'))
     }, args.toolTimeoutMs)
+    // K063-R2: bind a permission-gated tool to the step's account.
+    const gatedStep = tool?.connectionPermission
+      ? await this.runRepository.findStepByIdForUser(userId, stepId)
+      : null
     try {
       const raw = await Promise.race([
         tool.execute(
-          { userId, conversationId, taskId, signal: controller.signal, attachmentMessageIds },
+          {
+            userId,
+            conversationId,
+            taskId,
+            signal: controller.signal,
+            attachmentMessageIds,
+            gatedConnectionId: gatedStep?.connectionId ?? undefined,
+          },
           validated
         ),
         timeoutPromise,
@@ -2756,7 +2767,16 @@ export default class AssistantRunService {
       try {
         const raw = await Promise.race([
           tool.execute(
-            { userId, conversationId, taskId, signal: controller.signal, attachmentMessageIds },
+            {
+              userId,
+              conversationId,
+              taskId,
+              signal: controller.signal,
+              attachmentMessageIds,
+              gatedConnectionId: tool.connectionPermission
+                ? (step.connectionId ?? undefined)
+                : undefined,
+            },
             validated
           ),
           timeoutPromise,
