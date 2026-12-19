@@ -23,6 +23,22 @@ export interface AssistantToolContext {
    * accept a model-supplied message id.
    */
   attachmentMessageIds?: readonly string[]
+  /**
+   * K063-R2: the connection the runner (or turn loop) gated BEFORE
+   * execution for a tool declaring `connectionPermission` — from
+   * the step's bound connection. Tools MUST execute against this
+   * account; args naming a different one are a typed refusal,
+   * never a silent switch.
+   */
+  gatedConnectionId?: string
+  /**
+   * K064-R5: true when this execution carries an approved approval
+   * (runner approved path / turn-loop approved step). Tools whose
+   * classification could change between approval and execution
+   * (TOCTOU re-checks) must never use this to bypass the approval —
+   * it only ever confirms the approval already happened.
+   */
+  approved?: boolean
 }
 
 export interface AssistantTool {
@@ -35,14 +51,64 @@ export interface AssistantTool {
    */
   sensitive?: boolean
   /**
-   * Execution class (AG-02): `inline` in the worker or `isolated` in the
-   * exec queue (T305). Stored metadata in K039; omitted reads as inline.
+   * Execution class (AG-02, EX-01/EX-03): `inline` in the worker or
+   * `isolated` in the exec queue (T305). Omitted means unclassified —
+   * treated as isolated, always (EX-03), exactly like an unclassified
+   * tool is sensitive. Every production tool declares its class
+   * explicitly; the default exists so a forgotten classification can
+   * never run untrusted code inside the worker.
    */
   execution?: ToolExecutionKind
+  /**
+   * Network allowlist for an `isolated` tool (EX-14): hostnames or
+   * public IPs the executor-side container may reach. Empty/absent
+   * means no network access. Ignored for inline tools.
+   */
+  networkAllowlist?: readonly string[]
+  /**
+   * Id of the credential an `isolated` tool needs (EX-15/EX-18) —
+   * never the secret value. The worker prepares/sends with the
+   * secret itself; the executor only ever sees this reference.
+   */
+  credentialRef?: string
   /** JSON Schema offered to the model for this tool's arguments. */
   parametersSchema: Record<string, unknown>
   /** Vine validator for arguments before execution (ARC-42). */
   parametersValidator: VineValidator<any, any>
+  /**
+   * K062 (CN-03/CN-04): the INT-14 connection permission this tool
+   * needs. When set, the task runner asserts the tool gate for the
+   * step's connection (or the validated `connectionId` argument)
+   * BEFORE claiming the step; a typed refusal pauses the task at
+   * `paused_reason='connection'` with the upgrade payload instead
+   * of executing. Connector tools also gate inside `execute` via
+   * `ConnectionService.getUsableAccessToken` (defense in depth for
+   * the chat path, which has no runner pause).
+   */
+  connectionPermission?: string
+  /**
+   * K064 (INT-31): deterministic per-call sensitivity classifier
+   * owned by the tool module — computed from VALIDATED args (and,
+   * for updates, the existing resource), never from the model's
+   * claim. Classification sites (planner step creation, runner,
+   * chat turn loop) run the tool's `parametersValidator` FIRST
+   * (K063-R3/K064-R3 validate-then-classify; malformed args follow
+   * the existing invalid-args path and never park); any classifier
+   * failure fails safe to sensitive=true. Lowering below the static
+   * classification additionally requires `classifierMayLowerSensitivity`.
+   */
+  classifySensitivity?: (
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ) => Promise<boolean>
+  /**
+   * K064-R4: explicit opt-in for a classifier to LOWER sensitivity
+   * below the static `sensitive` classification (e.g. INT-31
+   * personal calendar events). Without this, a classifier may only
+   * RAISE sensitivity (static || classifier). Only tools whose
+   * module owns a deterministic rule may set this.
+   */
+  classifierMayLowerSensitivity?: boolean
   /**
    * Runs the tool with already-validated arguments. The return value is
    * fed back to the model as a JSON tool result, so it must be
@@ -56,7 +122,36 @@ export function isSensitiveTool(tool: AssistantTool | undefined): boolean {
   return tool === undefined || tool.sensitive !== false
 }
 
-/** AG-02: the execution class, defaulting to inline when unclassified. */
+/**
+ * K064: effective sensitivity for one call — the tool's dynamic
+ * classifier when declared (fail-safe sensitive on any throw),
+ * else the static AG-02 classification.
+ */
+export async function resolveToolSensitive(
+  tool: AssistantTool | undefined,
+  ctx: AssistantToolContext,
+  args: Record<string, unknown>
+): Promise<boolean> {
+  if (!tool) {
+    return true
+  }
+  if (tool.classifySensitivity) {
+    try {
+      const classified = await tool.classifySensitivity(ctx, args)
+      // K064-R4: lowering below the static classification requires
+      // the tool's explicit opt-in; otherwise classifiers only raise.
+      if (!classified && tool.sensitive !== false && !tool.classifierMayLowerSensitivity) {
+        return true
+      }
+      return classified
+    } catch {
+      return true
+    }
+  }
+  return tool.sensitive !== false
+}
+
+/** AG-02/EX-03: the execution class; unclassified tools are isolated. */
 export function toolExecutionKind(tool: AssistantTool): ToolExecutionKind {
-  return tool.execution ?? 'inline'
+  return tool.execution ?? 'isolated'
 }

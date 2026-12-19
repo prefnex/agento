@@ -21,6 +21,12 @@ import SecretRefusedException from '#exceptions/secrets/secret_refused_exception
 const SECRET_NONCE_BYTES = 24
 const USER_KEY_BYTES = 32
 
+/** Active-key material prepared outside the caller's transaction (see prepareConnectionTokenStore). */
+export interface PreparedConnectionTokenStore {
+  keyRow: UserKey
+  rawKey: Uint8Array
+}
+
 export interface CreateUserSecretInput {
   label: string
   kind: UserSecretKind
@@ -133,6 +139,137 @@ export default class UserSecretService {
     trx: TransactionClientContract
   ): Promise<number> {
     return this.secrets.deleteAllForUser(userId, trx)
+  }
+
+  /**
+   * Resolves the active-key material for a connection-token store
+   * in its OWN transaction (K041-R1 mint path). Callers that already
+   * hold a transaction MUST call this BEFORE opening theirs and pass
+   * the result to `storeConnectionTokensInTransaction` — minting a
+   * nested transaction on a second pool connection can starve the
+   * outer one. The secret itself never leaves this service.
+   */
+  async prepareConnectionTokenStore(userId: string): Promise<PreparedConnectionTokenStore> {
+    return this.activeUserKeyMaterial(userId)
+  }
+
+  /**
+   * Tx-joining OAuth token store for one connection (K062, CN-05):
+   * replaces whatever access/refresh rows the connection held inside
+   * the CALLER's transaction (connect / upgrade / refresh-on-use),
+   * encrypted under the owner's active key exactly like `create`.
+   * The caller owns the connection row and its activity entry; this
+   * doorway writes no activity of its own. Active-key material is
+   * resolved first (its own mint transaction, K041-R1) and the
+   * encrypt-under-lock recheck still runs inside `trx` (K048-R8).
+   */
+  async storeConnectionTokensInTransaction(
+    userId: string,
+    connectionId: string,
+    input: {
+      label: string
+      allowedHost: string
+      accessToken: string
+      refreshToken?: string | null
+      accessExpiresAt?: Date | null
+    },
+    trx: TransactionClientContract,
+    prepared?: PreparedConnectionTokenStore
+  ): Promise<void> {
+    const allowedHost = normalizeSecretHost(input.allowedHost)
+    if (!allowedHost) {
+      throw new InvalidSecretException('Allowed host must be a valid host name.')
+    }
+    const accessToken = input.accessToken.trim()
+    if (!accessToken) {
+      throw new InvalidSecretException('Access token is required.')
+    }
+    // Callers inside an open transaction MUST pass `prepared`
+    // (resolved BEFORE their transaction opened): minting inside
+    // would take a second pool connection the outer transaction can
+    // starve (K062 deadlock). The encrypt-under-lock recheck below
+    // still runs inside `trx`.
+    const resolved = prepared ?? (await this.activeUserKeyMaterial(userId))
+    await this.secrets.deleteByConnection(userId, connectionId, trx)
+    const rows: Array<{
+      kind: UserSecretKind
+      label: string
+      value: string
+      expiresAt: Date | null
+    }> = [
+      {
+        kind: 'oauth_access',
+        label: `${input.label} access token`,
+        value: accessToken,
+        expiresAt: input.accessExpiresAt ?? null,
+      },
+    ]
+    const refreshToken = input.refreshToken?.trim()
+    if (refreshToken) {
+      rows.push({
+        kind: 'oauth_refresh',
+        label: `${input.label} refresh token`,
+        value: refreshToken,
+        expiresAt: null,
+      })
+    }
+    for (const row of rows) {
+      const { keyRow, ciphertext, nonce } = await this.encryptUnderCurrentActive(
+        trx,
+        userId,
+        resolved,
+        row.value
+      )
+      await this.secrets.createSecret(
+        {
+          userId,
+          userKeyId: keyRow.id,
+          kind: row.kind,
+          label: row.label,
+          allowedHost,
+          ciphertext,
+          nonce,
+          connectionId,
+          aiProviderId: null,
+          expiresAt: row.expiresAt,
+        },
+        trx
+      )
+    }
+  }
+
+  /**
+   * The connection-token read path (K062, SCR-03): decrypts the
+   * newest token of one kind bound to one connection for the
+   * connector's own host and returns value + expiry to the immediate
+   * caller. Expiry is REPORTED, not refused — refresh-on-use decides
+   * what an expired access token means; a host mismatch still throws
+   * the typed refusal. Null when the connection has no such token.
+   */
+  async resolveConnectionToken(
+    userId: string,
+    connectionId: string,
+    kind: 'oauth_access' | 'oauth_refresh',
+    targetHost: string
+  ): Promise<{ value: string; expiresAt: DateTime | null } | null> {
+    const secret = await this.secrets.findByConnectionKind(userId, connectionId, kind)
+    if (!secret) {
+      return null
+    }
+    const normalized = normalizeSecretHost(targetHost)
+    if (!normalized || normalized !== secret.allowedHost) {
+      throw new SecretRefusedException('host_mismatch')
+    }
+    return { value: await this.decryptSecret(secret), expiresAt: secret.expiresAt }
+  }
+
+  /** Tx-joining wipe of one connection's tokens (K062 disconnect cascade). */
+  async deleteConnectionSecretsInTransaction(
+    userId: string,
+    connectionId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.secrets.deleteByConnection(userId, connectionId, trx)
   }
 
   /** Metadata-only list for the owner (never values or ciphertext). */

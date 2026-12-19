@@ -21,6 +21,22 @@ import {
   resolveReminderToolDepsFromContainer,
 } from '#agent/tools/reminder_tools'
 import { createMonitorTools, resolveMonitorToolDepsFromContainer } from '#agent/tools/monitor_tools'
+import {
+  createConnectionTools,
+  resolveConnectionToolDepsFromContainer,
+} from '#agent/tools/connection_tools'
+import { createGmailTools, resolveGmailToolDepsFromContainer } from '#agent/tools/gmail_tools'
+import { createDriveTools, resolveDriveToolDepsFromContainer } from '#agent/tools/drive_tools'
+import { createNotionTools, resolveNotionToolDepsFromContainer } from '#agent/tools/notion_tools'
+import {
+  createFacebookTools,
+  resolveFacebookToolDepsFromContainer,
+} from '#agent/tools/facebook_tools'
+import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
+import {
+  createCalendarTools,
+  resolveCalendarToolDepsFromContainer,
+} from '#agent/tools/calendar_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -56,7 +72,7 @@ export default class AiServiceProvider {
     // registry tool modules register into at composition time. K039
     // ships zero production tools — external-service tools land with
     // R38 and register here; tests swap in their own instance.
-    this.app.container.singleton(AssistantToolRegistry, () => {
+    this.app.container.singleton(AssistantToolRegistry, async () => {
       const registry = new AssistantToolRegistry()
       // K046: the production `forget` tool (FGT-02) — deps resolve
       // lazily from the container at call time, so registering it
@@ -82,6 +98,55 @@ export default class AiServiceProvider {
       // K057: monitor tools (MON-01/03) — deps resolve lazily from
       // the container at call time.
       for (const tool of createMonitorTools(resolveMonitorToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K062: connection tools (INT-06 chat half, INT-05 picking) —
+      // deps resolve lazily from the container at call time.
+      for (const tool of createConnectionTools(resolveConnectionToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K063: Gmail tools (INT-30) — registered only while the
+      // gmail connector is instance-enabled (INT-09 boot-time
+      // unregister; tools also refuse at execute time after a
+      // runtime disable). Deps resolve lazily at call time.
+      const connectorCredentials = await this.app.container.make(ConnectorCredentialsService)
+      // K063-R9a: fail closed — a settings read failure at boot
+      // registers NO gmail tools (execute-time reads fail closed too).
+      const gmailEnabled = await connectorCredentials.isEnabled('gmail').catch(() => false)
+      for (const tool of createGmailTools(resolveGmailToolDepsFromContainer, gmailEnabled)) {
+        registry.register(tool)
+      }
+      // K064: Calendar tools (INT-31) — same fail-closed boot gate
+      // as Gmail (INT-09); the deterministic attendee classifier
+      // lives on the tools themselves.
+      const calendarEnabled = await connectorCredentials
+        .isEnabled('google_calendar')
+        .catch(() => false)
+      for (const tool of createCalendarTools(
+        resolveCalendarToolDepsFromContainer,
+        calendarEnabled
+      )) {
+        registry.register(tool)
+      }
+      // K065: Google Drive tools (INT-34) — same INT-09 boot-time
+      // unregister + fail-closed pattern as Gmail above.
+      const driveEnabled = await connectorCredentials.isEnabled('google_drive').catch(() => false)
+      for (const tool of createDriveTools(resolveDriveToolDepsFromContainer, driveEnabled)) {
+        registry.register(tool)
+      }
+      // K067: Notion tools (INT-40) — same INT-09 boot-time
+      // unregister + fail-closed pattern as Gmail above.
+      const notionEnabled = await connectorCredentials.isEnabled('notion').catch(() => false)
+      for (const tool of createNotionTools(resolveNotionToolDepsFromContainer, notionEnabled)) {
+        registry.register(tool)
+      }
+      // K066: Facebook tools (INT-32) — same INT-09 boot-time
+      // unregister + fail-closed pattern as Gmail/Drive above.
+      const facebookEnabled = await connectorCredentials.isEnabled('facebook').catch(() => false)
+      for (const tool of createFacebookTools(
+        resolveFacebookToolDepsFromContainer,
+        facebookEnabled
+      )) {
         registry.register(tool)
       }
       return registry

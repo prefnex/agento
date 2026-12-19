@@ -117,6 +117,12 @@ export interface ApprovalDisplay {
   amountMinor?: number | null
   currency?: string | null
   reversible?: boolean
+  /** K064-R9: calendar event title for the approval card. */
+  summary?: string | null
+  /** K064-R9: calendar event start (ISO) for the approval card. */
+  start?: string | null
+  /** K064-R9: attendee emails involved (INT-31 approval context). */
+  attendees?: string[]
 }
 
 export interface RequestApprovalInput {
@@ -986,6 +992,44 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       throw new ApprovalNotFoundException()
     }
     return approval
+  }
+
+  /** K066: approved approvals of one action type for the owner, newest first (scheduled-fire re-verification). */
+  listApprovedByActionForUser(userId: string, actionType: string): Promise<Approval[]> {
+    return this.approvals.listApprovedByActionForUser(userId, actionType)
+  }
+
+  /** K066-R6: every approved approval of one action type (reconciler sweep). */
+  listApprovedByAction(actionType: string): Promise<Approval[]> {
+    return this.approvals.listApprovedByAction(actionType)
+  }
+
+  /** K066-R3: conditional consumed-stamp claim for scheduled-fire idempotency. */
+  claimScheduleApproval(
+    approvalId: string,
+    expectedDecidedAt: DateTime | null,
+    expectedExpiresAt: DateTime | null,
+    claimTime: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.approvals.claimScheduleApproval(
+      approvalId,
+      expectedDecidedAt,
+      expectedExpiresAt,
+      claimTime,
+      trx
+    )
+  }
+
+  /** K066-R4: release a schedule claim after a pre-accept retryable failure. */
+  releaseScheduleApproval(
+    approvalId: string,
+    claimTime: DateTime,
+    decidedAt: DateTime | null,
+    expiresAt: DateTime | null,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.approvals.releaseScheduleApproval(approvalId, claimTime, decidedAt, expiresAt, trx)
   }
 
   /** True when `payload` still hashes to the approved version (APR-15). */

@@ -1,0 +1,31 @@
+{
+  "name": "agento-executor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "prettier": "@adonisjs/prettier-config",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint src tests tool",
+    "test": "node --import=@poppinss/ts-exec --test tests/executor.spec.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "bullmq": "^6.7.15",
+    "ioredis": "^6.2.0"
+  },
+  "devDependencies": {
+    "@adonisjs/eslint-config": "^3.1.0",
+    "@adonisjs/prettier-config": "^1.5.0",
+    "@poppinss/ts-exec": "^1.5.2",
+    "@types/node": "~26.6.11",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  }
+}

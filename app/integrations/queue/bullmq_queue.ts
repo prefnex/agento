@@ -51,6 +51,13 @@ export function sanitizeBullJobId(jobId: string | undefined): string | undefined
   return jobId
 }
 
+/** One job's outcome by enqueue-time id: state, return value, failure reason. */
+export interface JobOutcome {
+  state: string
+  returnvalue: unknown
+  failedReason: string | null
+}
+
 export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ as the job id. A later task uses it to dedupe
@@ -65,9 +72,15 @@ export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ: drop the job from Redis once it completes, so
    * a custom `jobId` does not stay burned forever (K061-R1). Without
-   * it, a repeat enqueue under the same id silently no-ops.
+   * it, a repeat enqueue under the same id silently no-ops. Accepts
+   * BullMQ's bounded-retention form `{ age, count }` (K068-R4).
    */
-  removeOnComplete?: boolean
+  removeOnComplete?: boolean | { age: number; count?: number }
+  /**
+   * Forwarded to BullMQ: bounded retention for failed jobs, same
+   * forms as `removeOnComplete` (K068-R4).
+   */
+  removeOnFail?: boolean | { age: number; count?: number }
 }
 
 /**
@@ -87,7 +100,9 @@ export function createQueueRedisConnection(
   const connection = new Redis({
     host: config.connection.host,
     port: config.connection.port,
+    username: config.connection.username,
     password: config.connection.password,
+    tls: config.connection.tls ? {} : undefined,
     db: config.connection.db,
     // Worker clients keep `maxRetriesPerRequest: null`, which BullMQ
     // requires; the shared queue/store client fails fast instead.
@@ -273,6 +288,7 @@ export default class BullmqQueue {
         backoff: withChannelRetryStrategy(options.backoff ?? this.config.defaultJobOptions.backoff),
         delay: options.delay,
         removeOnComplete: options.removeOnComplete,
+        removeOnFail: options.removeOnFail,
       }
     )
   }
@@ -295,6 +311,31 @@ export default class BullmqQueue {
       return undefined
     }
     return job.getState()
+  }
+
+  /**
+   * The outcome of one job by its enqueue-time job id: BullMQ state,
+   * the handler's return value (completed jobs), and the failure
+   * reason (failed jobs). Used by the exec transport (EX-12) to poll
+   * for the executor's result record: the executor's return value IS
+   * the record. `undefined` when no job with that id exists.
+   */
+  async getJobOutcome(jobName: string, jobId: string): Promise<JobOutcome | undefined> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+    const job = await queue.getJob(jobId)
+    if (!job || job.name !== jobName) {
+      return undefined
+    }
+    return {
+      state: await job.getState(),
+      returnvalue: job.returnvalue,
+      failedReason: job.failedReason ?? null,
+    }
   }
 
   /**

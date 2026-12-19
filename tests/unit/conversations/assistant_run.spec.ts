@@ -39,7 +39,11 @@ import {
 } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
 import type { AssistantTool } from '#contracts/assistant_tool'
+import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
+import ExecSettingsService from '#services/settings/exec_settings_service'
+import ActivityService from '#services/activity/activity_service'
 import AssistantToolRegistry from '#agent/tools/registry'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
@@ -391,6 +395,26 @@ async function waitFor(condition: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200 && !condition(); attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
+}
+
+/** K068 fake executor transport: records requests, echoes args back. */
+class FakeExecTransport extends ExecTransport {
+  enqueued: ExecRequest[] = []
+
+  async enqueue(request: ExecRequest): Promise<void> {
+    this.enqueued.push(request)
+  }
+
+  async hasRequest(requestId: string): Promise<boolean> {
+    return this.enqueued.some((entry) => entry.requestId === requestId)
+  }
+
+  async awaitResult(requestId: string): Promise<ExecRecord | null> {
+    const request = this.enqueued.find((entry) => entry.requestId === requestId)
+    return { requestId, status: 'succeeded', result: { echoed: request?.args ?? {} } }
+  }
+
+  async close(): Promise<void> {}
 }
 
 function echoTool(onExecute: (args: Record<string, unknown>) => void): AssistantTool {
@@ -924,6 +948,93 @@ test.group('AssistantRunService (K039)', (group) => {
     assert.include(String(notice?.payload.text), 'approval')
   })
 
+  test('K064-R8 chat: classifier-lowered personal tool executes inline; attendee args park', async ({
+    assert,
+    cleanup,
+  }) => {
+    // Mirrors calendar_create_event's INT-31 contract: static
+    // sensitive=true, classifier lowers only with the explicit
+    // opt-in, computed from validated args.attendees.
+    const executions: Array<Record<string, unknown>> = []
+    const dynamicTool: AssistantTool = {
+      name: 'calendar_create_event',
+      description: 'Create a calendar event',
+      sensitive: true,
+      classifierMayLowerSensitivity: true,
+      classifySensitivity: async (_ctx, args) =>
+        Array.isArray(args.attendees) && args.attendees.length > 0,
+      execution: 'inline',
+      parametersSchema: {
+        type: 'object',
+        properties: {
+          summary: { type: 'string' },
+          attendees: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['summary'],
+      },
+      parametersValidator: vine.create({
+        summary: vine.string().minLength(1),
+        attendees: vine.array(vine.string()).optional(),
+      }),
+      async execute(_ctx, args) {
+        executions.push(args)
+        return { created: true }
+      },
+    }
+    const { gateway } = await setupRun(cleanup, [dynamicTool])
+    const { user, identity, conversationId } = await makeChannelUser()
+    const runService = await app.container.make(AssistantRunService)
+
+    // Personal (no attendees): executes inline in the turn.
+    gateway.legs.push({
+      chunks: [],
+      toolCalls: [
+        {
+          id: 'call-p1',
+          name: 'calendar_create_event',
+          args: { summary: 'Focus time' },
+        },
+      ],
+    })
+    gateway.legs.push({ chunks: ['Booked.'] })
+    const personal = await appendUser(user.id, conversationId, 'book focus time')
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: personal.id,
+        identity,
+      }),
+      'completed'
+    )
+    assert.lengthOf(executions, 1)
+
+    // Attendee invite: parks for approval, zero executions.
+    gateway.legs.push({
+      chunks: [],
+      toolCalls: [
+        {
+          id: 'call-a1',
+          name: 'calendar_create_event',
+          args: { summary: 'Sync', attendees: ['bob@example.test'] },
+        },
+      ],
+    })
+    const attendee = await appendUser(user.id, conversationId, 'book a sync with bob')
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: attendee.id,
+        identity,
+      }),
+      'parked'
+    )
+    assert.lengthOf(executions, 1, 'attendee call must not execute before approval')
+    const tasks = await Task.query().where('conversation_id', conversationId).orderBy('created_at')
+    assert.equal(tasks[tasks.length - 1].status, 'waiting_approval')
+  })
+
   test('AC4: an unclassified tool is treated as sensitive and parks the turn', async ({
     assert,
     cleanup,
@@ -1297,14 +1408,14 @@ test.group('AssistantRunService (K039)', (group) => {
     assert.include(JSON.stringify(gateway.inputs[1].messages), 'duplicate_idempotency_key')
   })
 
-  test('R7: an isolated non-sensitive tool fails closed and parks the turn with zero executions', async ({
+  test('R7 (K068): an isolated non-sensitive tool dispatches through the executor and never runs inline', async ({
     assert,
     cleanup,
   }) => {
     let executions = 0
     const isolatedTool: AssistantTool = {
       name: 'iso_tool',
-      description: 'Runs in the isolated executor (T305, not built yet)',
+      description: 'Runs in the isolated executor (T305)',
       sensitive: false,
       execution: 'isolated',
       parametersSchema: { type: 'object', properties: {} },
@@ -1315,10 +1426,25 @@ test.group('AssistantRunService (K039)', (group) => {
       },
     }
     const { gateway } = await setupRun(cleanup, [isolatedTool])
-    gateway.legs.push({
-      chunks: [],
-      toolCalls: [{ id: 'iso-1', name: 'iso_tool', args: {} }],
-    })
+    const transport = new FakeExecTransport()
+    app.container.swap(ExecTransport, () => transport)
+    cleanup(() => app.container.restore(ExecTransport))
+    // K068-R6: dispatcher is a process singleton — swap in a manual
+    // instance bound to the fake transport.
+    const dispatcher = new ExecDispatcherService(
+      transport,
+      await app.container.make(ExecSettingsService),
+      await app.container.make(ActivityService)
+    )
+    app.container.swap(ExecDispatcherService, () => dispatcher)
+    cleanup(() => app.container.restore(ExecDispatcherService))
+    gateway.legs.push(
+      {
+        chunks: [],
+        toolCalls: [{ id: 'iso-1', name: 'iso_tool', args: {} }],
+      },
+      { chunks: ['done isolated'] }
+    )
     const { user, identity, conversationId } = await makeChannelUser()
     const message = await appendUser(user.id, conversationId, 'run it isolated')
 
@@ -1330,17 +1456,21 @@ test.group('AssistantRunService (K039)', (group) => {
         triggerMessageId: message.id,
         identity,
       }),
-      'parked'
+      'completed'
     )
     assert.equal(executions, 0)
+    assert.lengthOf(transport.enqueued, 1)
+    assert.equal(transport.enqueued[0].toolName, 'iso_tool')
 
     const task = await Task.query().where('conversation_id', conversationId).firstOrFail()
-    assert.equal(task.status, 'waiting_approval')
+    assert.equal(task.status, 'completed')
     const allSteps = await TaskStep.query().where('task_id', task.id)
     const toolStep = allSteps.find((step) => step.kind === 'tool')
-    assert.equal(toolStep?.status, 'pending')
+    assert.equal(toolStep?.status, 'succeeded')
     assert.equal(toolStep?.sensitive, false)
     assert.equal((toolStep?.output as Record<string, unknown>).execution, 'isolated')
+    // EX-17: the model receives the APR-30-framed executor result.
+    assert.include(JSON.stringify(gateway.inputs[1].messages), 'isolated')
   })
 
   test('R5: credential-shaped string values are redacted in args and in stored error text', async ({
@@ -1351,6 +1481,7 @@ test.group('AssistantRunService (K039)', (group) => {
       name: 'leaky_tool',
       description: 'Always fails with a credentialed error',
       sensitive: false,
+      execution: 'inline',
       parametersSchema: {
         type: 'object',
         properties: { note: { type: 'string' } },
@@ -1510,6 +1641,7 @@ test.group('AssistantRunService (K039)', (group) => {
       name: 'hanging_tool',
       description: 'Honors the abort signal but never finishes on its own',
       sensitive: false,
+      execution: 'inline',
       parametersSchema: { type: 'object', properties: {} },
       parametersValidator: vine.create({}),
       async execute(ctx) {

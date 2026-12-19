@@ -223,6 +223,24 @@ export default class MemoryRepository {
   }
 
   /**
+   * Every memory learned from one connection (K062, INT-22): the
+   * disconnect dialog's optional erase set. Owner-scoped; confirmed
+   * and pending rows alike — provided memory is provided memory.
+   */
+  findBySourceConnectionForUser(
+    userId: string,
+    sourceConnectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<Memory[]> {
+    return Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('source_connection_id', sourceConnectionId)
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+      .exec()
+  }
+
+  /**
    * Bulk delete inside the caller's transaction (K046 erasure): the
    * embeddings cascade with their memories in the same transaction
    * (VEC-06). Returns the rows deleted; foreign ids simply miss.

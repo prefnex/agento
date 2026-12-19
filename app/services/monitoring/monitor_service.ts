@@ -576,7 +576,7 @@ export default class MonitorService {
         return monitor
       }
       if (monitor.status === 'active') {
-        await this.monitors.update(monitor.id, { status: 'stopped' }, trx)
+        await this.monitors.update(monitor.id, { status: 'stopped', stoppedReason: 'user' }, trx)
         await this.activity.append(
           actor,
           {
@@ -774,7 +774,7 @@ export default class MonitorService {
         const advanced = await this.monitors.advanceCheck(
           snapshot.id,
           expected,
-          { status: 'expired' },
+          { status: 'expired', stoppedReason: 'expired' },
           trx
         )
         if (!advanced) {
@@ -836,7 +836,7 @@ export default class MonitorService {
         const advanced = await this.monitors.advanceCheck(
           monitor.id,
           expected,
-          { status: 'expired' },
+          { status: 'expired', stoppedReason: 'expired' },
           trx
         )
         if (!advanced) {
@@ -1436,6 +1436,87 @@ export default class MonitorService {
   private async localeText(userId: string, key: string): Promise<string> {
     const { locale } = await this.recipientFor(userId)
     return i18nManager.locale(locale).t(key)
+  }
+
+  /**
+   * Tx-joining connection cascade (K062, INT-21/23): stops every
+   * active monitor bound to the connection inside the caller's
+   * transaction, one `monitor.stopped` activity line each. Returns
+   * the rows that changed so the caller can name them in its notice.
+   */
+  async stopMonitorsForConnectionInTransaction(
+    actor: Actor,
+    connectionId: string,
+    trx: TransactionClientContract
+  ): Promise<Monitor[]> {
+    const bound = await this.monitors.findByConnectionForUser(actor.userId, connectionId, trx)
+    const stopped: Monitor[] = []
+    for (const monitor of bound) {
+      if (monitor.kind === 'digest' || monitor.status !== 'active') {
+        continue
+      }
+      await this.monitors.update(
+        monitor.id,
+        { status: 'stopped', stoppedReason: 'connection' },
+        trx
+      )
+      await this.activity.append(
+        actor,
+        {
+          action: 'monitor.stopped',
+          decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+          result: 'success',
+          params: { monitorId: monitor.id, kind: monitor.kind, connectionId },
+        },
+        trx
+      )
+      stopped.push(monitor)
+    }
+    return stopped
+  }
+
+  /**
+   * Tx-joining reconnect resume (K062, INT-23): reactivates the
+   * stopped monitors bound to the connection inside the caller's
+   * transaction and re-arms their next check at now; the reconciler
+   * picks them up from Postgres state (Q-06). One
+   * `monitor.resumed` activity line each.
+   */
+  async resumeMonitorsForConnectionInTransaction(
+    actor: Actor,
+    connectionId: string,
+    trx: TransactionClientContract
+  ): Promise<Monitor[]> {
+    const bound = await this.monitors.findByConnectionForUser(actor.userId, connectionId, trx)
+    const resumed: Monitor[] = []
+    for (const monitor of bound) {
+      // K062-R8: only connection-stopped monitors resume — a
+      // user-stopped or expired watch stays stopped (INT-23).
+      if (
+        monitor.kind === 'digest' ||
+        monitor.status !== 'stopped' ||
+        monitor.stoppedReason !== 'connection'
+      ) {
+        continue
+      }
+      await this.monitors.update(
+        monitor.id,
+        { status: 'active', nextCheckAt: DateTime.now(), stoppedReason: null },
+        trx
+      )
+      await this.activity.append(
+        actor,
+        {
+          action: 'monitor.resumed',
+          decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+          result: 'success',
+          params: { monitorId: monitor.id, kind: monitor.kind, connectionId },
+        },
+        trx
+      )
+      resumed.push(monitor)
+    }
+    return resumed
   }
 
   /** Tx-joining wipe of every monitor of the owner (K046 everything erasure). */

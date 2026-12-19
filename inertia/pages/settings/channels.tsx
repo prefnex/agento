@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Loader2 } from 'lucide-react'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
+import { TelegramIcon } from '~/components/common/brand_icons'
 import PageHeader from '~/components/common/page_header'
 import {
   AlertDialog,
@@ -69,7 +70,14 @@ export default function ChannelsSettings({
       </div>
 
       <div className="flex flex-col gap-6">
-        <GroupedList title={t('settings.channels.telegram.title')}>
+        <GroupedList
+          title={
+            <span className="flex items-center gap-2">
+              <TelegramIcon className="size-5 shrink-0" />
+              {t('settings.channels.telegram.title')}
+            </span>
+          }
+        >
           {linkedIdentities.length > 0 ? (
             linkedIdentities.map((identity) => (
               <GroupedListRow key={identity.id}>

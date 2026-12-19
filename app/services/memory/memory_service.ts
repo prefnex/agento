@@ -469,6 +469,20 @@ export default class MemoryService {
     return memories.map(toResource)
   }
 
+  /** Memories learned from one connection (K062, INT-22 disconnect erase set). */
+  async findBySourceConnectionId(
+    userId: string,
+    sourceConnectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<MemoryResource[]> {
+    const memories = await this.memoryRepository.findBySourceConnectionForUser(
+      userId,
+      sourceConnectionId,
+      trx
+    )
+    return memories.map(toResource)
+  }
+
   /**
    * Tx-joining bulk delete for the K046 erasure transaction (no
    * activity entry here — the erasure writes exactly one

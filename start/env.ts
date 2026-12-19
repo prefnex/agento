@@ -39,6 +39,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   REDIS_DB: Env.schema.number(),
   WORKER_QUEUES: Env.schema.string.optional(),
 
+  // Dedicated exec Redis (K068-Q1=A, EX-12): the isolated-execution
+  // queue lives on a separate Redis instance/ACL from the main one.
+  // Optional so installs without isolated tools boot unchanged;
+  // isolated dispatch fails closed (unavailable) while unset.
+  EXEC_REDIS_URL: Env.schema.secret.optional(),
+
   // Rate limiting store (IAM-20). Defaults to the Redis store in
   // config/limiter.ts when unset.
   LIMITER_STORE: Env.schema.enum.optional(['redis', 'memory'] as const),
@@ -91,4 +97,15 @@ export default await Env.create(new URL('../', import.meta.url), {
   // oauth user secrets (K041), never env values.
   GOOGLE_OAUTH_CLIENT_ID: Env.schema.string.optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: Env.schema.secret.optional(),
+
+  // Connector OAuth apps (K062, K062-Q1 A): env is the fallback
+  // override when set; the instance-admin dashboard values win
+  // otherwise. Optional so the app boots with no connector
+  // configured — tiles then refuse to connect.
+  GOOGLE_CLIENT_ID: Env.schema.string.optional(),
+  GOOGLE_CLIENT_SECRET: Env.schema.secret.optional(),
+  FACEBOOK_CLIENT_ID: Env.schema.string.optional(),
+  FACEBOOK_CLIENT_SECRET: Env.schema.secret.optional(),
+  NOTION_CLIENT_ID: Env.schema.string.optional(),
+  NOTION_CLIENT_SECRET: Env.schema.secret.optional(),
 })

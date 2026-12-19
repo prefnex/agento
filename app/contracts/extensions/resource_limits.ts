@@ -13,6 +13,13 @@ export interface UserResourceLimits {
   maxMonitors: number | null
   maxStorageBytes: number | null
   activityLogRetentionDays: number | null
+  /**
+   * Active+stopped connections per user (K062, INT-05). Optional so
+   * existing implementations keep satisfying the contract;
+   * absent reads as unlimited. The core default fills it from the
+   * `connections_max_active` instance setting.
+   */
+  maxConnections?: number | null
 }
 
 export default abstract class ResourceLimits {

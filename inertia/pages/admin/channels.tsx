@@ -5,6 +5,7 @@ import { Check, Copy, Loader2 } from 'lucide-react'
 import AdminLayout from '~/layouts/admin'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
+import { TelegramIcon } from '~/components/common/brand_icons'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -71,7 +72,12 @@ export default function ChannelsSettings({
       <Head title={t('admin.channels.title')} />
 
       <div className="flex flex-col gap-2">
-        <PageHeader title={t('admin.channels.title')} />
+        <div className="flex items-center gap-3">
+          <TelegramIcon className="size-8 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <PageHeader title={t('admin.channels.title')} />
+          </span>
+        </div>
         <p className="text-sm text-muted-foreground">{t('admin.channels.subtitle')}</p>
       </div>
 

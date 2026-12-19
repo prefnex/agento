@@ -94,7 +94,20 @@ const queueConfig = {
   >,
 }
 
-export type QueueConfig = Omit<typeof queueConfig, 'queues'> & {
+export type QueueConfig = Omit<typeof queueConfig, 'queues' | 'connection'> & {
+  /**
+   * Redis connection. `username`/`tls` stay optional: the main queue
+   * connection never sets them, while the dedicated exec connection
+   * (K068-R3) forwards ACL username and TLS from `EXEC_REDIS_URL`.
+   */
+  connection: {
+    host: string
+    port: number
+    password?: string
+    username?: string
+    tls?: boolean
+    db: number
+  }
   queues: Record<QueueName, { concurrency: number; limiter?: { max: number; duration: number } }>
 }
 

@@ -579,6 +579,23 @@ export default class RunRepository {
       .orderBy('seq', 'asc')
   }
 
+  /**
+   * Every step of the owner bound to one connection (K062): the
+   * disconnect/mark-stopped cascade pauses the tasks behind these
+   * steps, and reconnect resumes them.
+   */
+  listStepsByConnectionForUser(
+    userId: string,
+    connectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep[]> {
+    return TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('connectionId', connectionId)
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
   /** The step row an idempotency key was committed for, if any. */
   async findStepByIdempotencyKey(
     userId: string,

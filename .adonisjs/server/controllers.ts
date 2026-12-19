@@ -20,6 +20,7 @@ export const controllers = {
     Appearance: () => import('#controllers/admin/appearance_controller'),
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     ChannelsSettings: () => import('#controllers/admin/channels_settings_controller'),
+    ConnectorsSettings: () => import('#controllers/admin/connectors_settings_controller'),
     GoalCategories: () => import('#controllers/admin/goal_categories_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
     StorageBackends: () => import('#controllers/admin/storage_backends_controller'),
@@ -32,6 +33,9 @@ export const controllers = {
   },
   chats: {
     Chats: () => import('#controllers/chats/chats_controller'),
+  },
+  connections: {
+    Connections: () => import('#controllers/connections/connections_controller'),
   },
   Dashboard: () => import('#controllers/dashboard_controller'),
   feed: {
