@@ -129,6 +129,27 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .get('/feed', [controllers.feed.Feed, 'index'])
+      .as('feed.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed', [controllers.feed.Feed, 'save'])
+      .as('feed.save')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed/refresh', [controllers.feed.Feed, 'refresh'])
+      .as('feed.refresh')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed/status', [controllers.feed.Feed, 'setStatus'])
+      .as('feed.setStatus')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed/items/:id/discuss', [controllers.feed.Feed, 'discuss'])
+      .as('feed.discuss')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .post('/tasks/goals', [controllers.tasks.Tasks, 'storeGoal'])
       .as('tasks.goals.store')
       .use(middleware.requireTerms())

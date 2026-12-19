@@ -496,6 +496,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-feed',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/feed.ts is owned by the feed module (K058).',
+      from: {
+        path: '^app/[^/]+/(?!feed/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/feed\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-feed-item',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/feed_item.ts is owned by the feed module (K058).',
+      from: {
+        path: '^app/[^/]+/(?!feed/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/feed_item\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

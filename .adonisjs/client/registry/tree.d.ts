@@ -65,6 +65,13 @@ export interface ApiDefinition {
     requestApproval: typeof routes['tasks.requestApproval']
     cancel: typeof routes['tasks.cancel']
   }
+  feed: {
+    index: typeof routes['feed.index']
+    save: typeof routes['feed.save']
+    refresh: typeof routes['feed.refresh']
+    setStatus: typeof routes['feed.setStatus']
+    discuss: typeof routes['feed.discuss']
+  }
   schedule: {
     index: typeof routes['schedule.index']
     reminders: {

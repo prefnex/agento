@@ -324,6 +324,60 @@ export class DeletionRequestSchema extends BaseModel {
   declare userId: string
 }
 
+export class FeedItemSchema extends BaseModel {
+  static $columns = ['createdAt', 'dedupeHash', 'discussedConversationId', 'fetchedAt', 'id', 'imageUrl', 'publishedAt', 'sourceName', 'sourceUrl', 'summary', 'title', 'updatedAt', 'userId'] as const
+  $columns = FeedItemSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dedupeHash: Buffer
+  @column()
+  declare discussedConversationId: string | null
+  @column.dateTime()
+  declare fetchedAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare imageUrl: string | null
+  @column.dateTime()
+  declare publishedAt: DateTime | null
+  @column()
+  declare sourceName: string
+  @column()
+  declare sourceUrl: string
+  @column()
+  declare summary: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class FeedSchema extends BaseModel {
+  static $columns = ['createdAt', 'lastRefreshedAt', 'nextRefreshAt', 'prompt', 'refreshEvery', 'sources', 'status', 'updatedAt', 'userId'] as const
+  $columns = FeedSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare lastRefreshedAt: DateTime | null
+  @column.dateTime()
+  declare nextRefreshAt: DateTime | null
+  @column()
+  declare prompt: string
+  @column()
+  declare refreshEvery: string
+  @column()
+  declare sources: any
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column({ isPrimary: true })
+  declare userId: string
+}
+
 export class GoalCategorySchema extends BaseModel {
   static $columns = ['createdAt', 'enabled', 'icon', 'id', 'key', 'label', 'sortOrder', 'updatedAt'] as const
   $columns = GoalCategorySchema.$columns

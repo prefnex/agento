@@ -72,6 +72,7 @@ export default defineConfig({
     () => import('#providers/theme_provider'),
     () => import('#providers/extensions_provider'),
     () => import('#providers/telegram_provider'),
+    () => import('#providers/feed_provider'),
     () => import('#providers/approval_dispatch_provider'),
     () => import('#providers/schedule_provider'),
     () => import('#providers/system_health_provider'),

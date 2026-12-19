@@ -7,6 +7,7 @@ import {
   Lightbulb,
   ListChecks,
   MessagesSquare,
+  Rss,
   ShieldCheck,
   Vault,
 } from 'lucide-react'
@@ -101,6 +102,15 @@ export default function Rail() {
               {ideasCount}
             </span>
           ) : null}
+        </Link>
+        <Link
+          route="feed.index"
+          aria-label={t('common.nav.feed')}
+          title={t('common.nav.feed')}
+          aria-current={isActive(url, '/feed') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/feed'))}
+        >
+          <Rss aria-hidden="true" />
         </Link>
         <Link
           route="schedule.index"
