@@ -1,0 +1,115 @@
+{
+  "title": "Vault",
+  "description": "Your files, encrypted and safely stored. What you upload stays encrypted on the server and downloads decrypted when you need it.",
+  "search": {
+    "label": "Search the vault",
+    "placeholder": "Search by name…"
+  },
+  "folders": {
+    "title": "Folders",
+    "all": "All files",
+    "root": "Root",
+    "fromAssistant": "From the assistant",
+    "create": "New folder",
+    "nameLabel": "Folder name",
+    "rename": "Rename",
+    "move": "Move",
+    "delete": "Delete folder",
+    "deleteTitle": "Delete this folder?",
+    "deleteDescription": "Files inside it move to the trash, where you can restore them for 30 days.",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "usage": {
+    "title": "Storage used",
+    "currentLocation": "Storage location",
+    "usedOf": "{used} of {quota}"
+  },
+  "upload": {
+    "button": "Upload file",
+    "dropHint": "Drag a file here, or pick one from your device.",
+    "uploading": "Uploading…",
+    "limitNote": "Single uploads are bounded by the route limit (100MB) and the max file size setting."
+  },
+  "view": {
+    "grid": "Grid",
+    "list": "List",
+    "trash": "Trash"
+  },
+  "types": {
+    "all": "All",
+    "document": "Documents",
+    "image": "Images",
+    "video": "Video",
+    "audio": "Audio",
+    "other": "Other",
+    "generated": "From the assistant"
+  },
+  "file": {
+    "download": "Download",
+    "rename": "Rename",
+    "move": "Move to",
+    "root": "Root",
+    "trash": "Trash",
+    "restore": "Restore",
+    "size": "Size",
+    "addedAt": "Added",
+    "kind": "Kind",
+    "close": "Close",
+    "understandingPending": "Understanding…",
+    "understandingFailed": "Could not understand this file",
+    "understandingRetry": "Try again"
+  },
+  "deepSearch": {
+    "title": "Deep file search",
+    "label": "Search inside file contents",
+    "description": "Off (default): search uses file names and short summaries only. On: the full extracted text of your files is embedded in chunks so search can find content inside files.",
+    "warning": "Chunk embeddings are stored unencrypted (like all vectors) and are deleted again when you turn this off."
+  },
+  "selected": {
+    "count": "{count} selected",
+    "trash": "Move to trash",
+    "downloadAll": "Download all (ZIP)",
+    "preparing": "Preparing the zip…",
+    "ready": "The zip is ready",
+    "downloadZip": "Download the zip"
+  },
+  "trash": {
+    "title": "Trash",
+    "note": "Files in the trash are permanently deleted after 30 days.",
+    "empty": "The trash is empty."
+  },
+  "empty": "No files here yet. Drag a file here to upload it.",
+  "locations": {
+    "title": "Storage locations",
+    "managed": "Agento managed storage",
+    "drive": "Google Drive",
+    "default": "Default for new files",
+    "makeDefault": "Use for new files",
+    "add": "Add location",
+    "addDescription": "Pick the access and refresh tokens you saved for Google Drive.",
+    "accessSecret": "Access token secret",
+    "refreshSecret": "Refresh token secret",
+    "noSecrets": "No Google Drive tokens saved yet.",
+    "filesHere": "{count} files here",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect this location?",
+    "disconnectDescription": "{count} files are stored here. Move them all to managed storage, or abandon them — abandoned files stay listed as lost and cannot be downloaded.",
+    "moveAll": "Move all to managed",
+    "abandon": "Abandon files",
+    "cancel": "Cancel",
+    "disconnected": "Disconnected",
+    "lost": "Lost",
+    "lostNotice": "The file “{name}” is no longer at its storage location. It is listed as lost in your vault.",
+    "transferring": "Moving…",
+    "transferProgress": "Moving files: {done} of {total}",
+    "resumeTransfer": "Resume",
+    "moveFile": "Move to location",
+    "quotaExceeded": "There is not enough space in the target location for these files."
+  },
+  "errors": {
+    "notFound": "The file was not found.",
+    "quota": "There is not enough vault space for this file.",
+    "tooLarge": "The file is larger than the maximum allowed size."
+  }
+}

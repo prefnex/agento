@@ -2,6 +2,7 @@ import { type ReactNode } from 'react'
 import BottomBar from '~/components/common/bottom_bar'
 import FlashToasts from '~/components/common/flash_toasts'
 import Rail from '~/components/common/rail'
+import SystemProblemToast from '~/components/common/system_problem_toast'
 import SettingsOverlayProvider from '~/components/common/settings_overlay_provider'
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <BottomBar />
         <FlashToasts />
+        <SystemProblemToast />
       </div>
     </SettingsOverlayProvider>
   )

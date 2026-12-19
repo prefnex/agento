@@ -20,7 +20,14 @@ import AccountLifecycleService from '#services/account/account_lifecycle_service
 import AdminPolicy from '#policies/admin_policy'
 import ThemeService from '#services/appearance/theme_service'
 import SettingsDataService, { type SettingsData } from '#services/settings/settings_data_service'
+import SystemHealthService, { type SystemCheckResult } from '#services/system/system_health_service'
 import { stashThemeResolution } from '#theme/request_theme'
+import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
+
+export type SystemProblemsData = {
+  count: number
+  items: Array<Pick<SystemCheckResult, 'key' | 'labelKey'>>
+}
 
 function localeFromContext(ctx: Partial<HttpContext>): string {
   const { i18n } = ctx
@@ -149,6 +156,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
           appearance: await settings.appearanceData(sharedUser),
           approvals: await settings.approvalsData(sharedUser),
           secrets: await settings.secretsData(sharedUser),
+          channels: await settings.channelsData(sharedUser, session),
+          system: await settings.systemData(sharedUser),
+          privacy: await settings.privacyData(sharedUser),
         }
         messages = {
           ...messages,
@@ -184,10 +194,46 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       stashThemeResolution(request, resolution)
     }
 
+    /**
+     * K054: the open-ideas count rides on every authenticated page so
+     * the rail item shows its badge (pull, not interruptive). Guests
+     * get no count; a database failure falls back to undefined.
+     */
+    let ideasCount: number | undefined
+    if (sharedUser) {
+      try {
+        const ideas = await ctx.containerResolver.make(AssistantIdeasService)
+        ideasCount = await ideas.countOpenForUser(sharedUser.id)
+      } catch {
+        ideasCount = undefined
+      }
+    }
+
     const { bouncer } = ctx as Partial<HttpContext>
     const manageInstance = bouncer
       ? await bouncer.with(AdminPolicy).allows('manageInstance')
       : false
+
+    /**
+     * K059: the dashboard-problems toast payload — instance admins
+     * only, computed from the health service's 30s-cached checks
+     * (problems = missing | misconfigured). Everyone else gets no
+     * prop at all. A failure here never breaks the page: the toast
+     * simply does not appear.
+     */
+    let systemProblems: SystemProblemsData | undefined
+    if (manageInstance) {
+      try {
+        const health = await ctx.containerResolver.make(SystemHealthService)
+        const checks = await health.runChecks()
+        const items = checks
+          .filter((check) => check.status === 'missing' || check.status === 'misconfigured')
+          .map((check) => ({ key: check.key, labelKey: check.labelKey }))
+        systemProblems = { count: items.length, items }
+      } catch {
+        systemProblems = undefined
+      }
+    }
 
     /**
      * Data shared with all Inertia pages. Make sure you are using
@@ -217,7 +263,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       }),
       productName: ctx.inertia.always(productName),
       assistantSummary: ctx.inertia.always(assistantSummary),
+      ideasCount: ctx.inertia.always(ideasCount),
       settingsData: ctx.inertia.always(settingsData),
+      systemProblems: ctx.inertia.always(systemProblems),
     }
   }
 

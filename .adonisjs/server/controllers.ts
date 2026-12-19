@@ -19,7 +19,10 @@ export const controllers = {
     AiProviders: () => import('#controllers/admin/ai_providers_controller'),
     Appearance: () => import('#controllers/admin/appearance_controller'),
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
+    ChannelsSettings: () => import('#controllers/admin/channels_settings_controller'),
+    GoalCategories: () => import('#controllers/admin/goal_categories_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
+    StorageBackends: () => import('#controllers/admin/storage_backends_controller'),
   },
   approvals: {
     Approvals: () => import('#controllers/approvals/approvals_controller'),
@@ -31,11 +34,23 @@ export const controllers = {
     Chats: () => import('#controllers/chats/chats_controller'),
   },
   Dashboard: () => import('#controllers/dashboard_controller'),
+  feed: {
+    Feed: () => import('#controllers/feed/feed_controller'),
+  },
   Home: () => import('#controllers/home_controller'),
   locale: {
     Locale: () => import('#controllers/locale/locale_controller'),
   },
+  memory: {
+    Memory: () => import('#controllers/memory/memory_controller'),
+  },
   NewAccount: () => import('#controllers/new_account_controller'),
+  privacy: {
+    Erasure: () => import('#controllers/privacy/erasure_controller'),
+  },
+  schedule: {
+    Schedule: () => import('#controllers/schedule/schedule_controller'),
+  },
   Session: () => import('#controllers/session_controller'),
   settings: {
     AccountSettings: () => import('#controllers/settings/account_settings_controller'),
@@ -43,7 +58,18 @@ export const controllers = {
     ApprovalsSettings: () => import('#controllers/settings/approvals_settings_controller'),
     AssistantSettings: () => import('#controllers/settings/assistant_settings_controller'),
     ChannelSettings: () => import('#controllers/settings/channel_settings_controller'),
+    PrivacySettings: () => import('#controllers/settings/privacy_settings_controller'),
     SecretsSettings: () => import('#controllers/settings/secrets_settings_controller'),
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
+    SystemSettings: () => import('#controllers/settings/system_settings_controller'),
+    VaultKeySettings: () => import('#controllers/settings/vault_key_settings_controller'),
+  },
+  tasks: {
+    Ideas: () => import('#controllers/tasks/ideas_controller'),
+    Tasks: () => import('#controllers/tasks/tasks_controller'),
+  },
+  vault: {
+    SupportOpen: () => import('#controllers/vault/support_open_controller'),
+    Vault: () => import('#controllers/vault/vault_controller'),
   },
 }

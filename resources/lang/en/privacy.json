@@ -1,0 +1,60 @@
+{
+  "title": "Forget",
+  "description": "Exactly what will be erased is listed below. Nothing is deleted until you confirm.",
+  "preview": {
+    "title": "Forget these items?",
+    "description": "This cannot be undone. Everything derived from these items is included.",
+    "confirm": "Yes, forget them",
+    "cancel": "Keep them",
+    "empty": "Nothing matches — there is nothing to forget.",
+    "unavailableTitle": "Files are not available yet",
+    "unavailableDescription": "The vault is not set up on this instance yet, so file forgetting is unavailable. Your other data can still be forgotten right now."
+  },
+  "scopes": {
+    "item": "One memory",
+    "topic": "A topic",
+    "conversation": "A conversation",
+    "file": "A file",
+    "everything": "Everything"
+  },
+  "counts": {
+    "memories": "Memories",
+    "messages": "Messages",
+    "conversations": "Conversations",
+    "files": "Files",
+    "secrets": "Secrets",
+    "identities": "Linked channels",
+    "dedupeKeys": "Dedupe keys",
+    "preferences": "Preferences",
+    "tasks": "Tasks",
+    "approvals": "Approvals",
+    "imports": "Memory imports",
+    "profiles": "Assistant profile"
+  },
+  "externalNote": "This does not undo anything already done in the outside world — for example, a sent email stays sent. Only your data here is erased.",
+  "everythingNote": "Everything existing when you confirm is erased — including anything added after this preview (the counts above show what exists right now). Your account and sign-in stay: this erases your data, it does not close the account. Activity and erasure proof records stay as receipts.",
+  "card": {
+    "summary": "Forget preview ({scope}): {memories} memories, {messages} messages, {conversations} conversations, {files} files. Nothing is deleted until you confirm."
+  },
+  "tool": {
+    "previewAsk": "Before I forget anything, here is exactly what would be erased: {memories} memories, {messages} messages, {conversations} conversations, {files} files. Confirm below and I will erase exactly that — nothing is deleted yet.",
+    "externalNote": "Note: this does not undo anything already done in the outside world (for example, a sent email stays sent).",
+    "confirm": "Yes, forget it",
+    "cancel": "Keep it"
+  },
+  "callback": {
+    "erased": "Forgotten. It will not appear in future replies.",
+    "cancelled": "Kept — nothing was erased.",
+    "gone": "That request isn't available here.",
+    "reauthRequired": "Erasing everything needs a fresh sign-in on the website first."
+  },
+  "topic": {
+    "label": "Forget by topic",
+    "placeholder": "e.g. old work",
+    "action": "Preview what will be forgotten"
+  },
+  "errors": {
+    "notFound": "The erasure request was not found.",
+    "invalidRequest": "The erasure request is invalid."
+  }
+}

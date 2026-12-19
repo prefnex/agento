@@ -1,0 +1,175 @@
+{
+  "title": "Reminders",
+  "subtitle": "One-shot and repeating reminders you set, in your own words.",
+  "new": "New reminder",
+  "empty": "No reminders yet. Ask in chat, like “remind me tomorrow at 5”.",
+  "fields": {
+    "body": "Reminder text",
+    "bodyPlaceholder": "What should I remind you about?",
+    "fireAt": "Date and time",
+    "recurrence": "Recurrence (RRULE)",
+    "time": "Time",
+    "weekday": "Weekday",
+    "modeOneShot": "Once",
+    "modeRecurring": "Repeating",
+    "kind": "Who is it for?",
+    "recipientChannel": "Recipient channel",
+    "recipientChannelPlaceholder": "telegram",
+    "recipientExternalId": "Recipient id",
+    "recipientExternalIdPlaceholder": "Linked identity id on that channel"
+  },
+  "presets": {
+    "label": "Preset",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "monthly": "Every month on this day",
+    "monthlyOrdinal": "Monthly on the {ordinal} {weekday}",
+    "custom": "Custom rule"
+  },
+  "actions": {
+    "edit": "Edit",
+    "cancel": "Cancel reminder",
+    "snooze1h": "Snooze 1h",
+    "snooze1d": "Snooze 1 day",
+    "save": "Save",
+    "create": "Create reminder",
+    "menu": "Reminder actions"
+  },
+  "dialog": {
+    "createTitle": "New reminder",
+    "editTitle": "Edit reminder",
+    "description": "Pick a time or a repeating pattern. Repeat rules use RRULE text; presets fill it for you."
+  },
+  "status": {
+    "active": "Active",
+    "done": "Done",
+    "cancelled": "Cancelled"
+  },
+  "recurrence": {
+    "oneShot": "Once",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "weeklyOn": "Every week on {days}",
+    "monthly": "Every month",
+    "monthlyOrdinal": "Every {ordinal} {weekday} of the month",
+    "yearly": "Every year",
+    "hourly": "Every hour",
+    "custom": "Custom schedule"
+  },
+  "weekday": {
+    "mo": "Monday",
+    "tu": "Tuesday",
+    "we": "Wednesday",
+    "th": "Thursday",
+    "fr": "Friday",
+    "sa": "Saturday",
+    "su": "Sunday"
+  },
+  "ordinal": {
+    "1": "first",
+    "2": "second",
+    "3": "third",
+    "4": "fourth",
+    "5": "fifth",
+    "-1": "last",
+    "-2": "second last"
+  },
+  "channel": {
+    "web": "Dashboard",
+    "telegram": "Telegram"
+  },
+  "saved": "Reminder saved.",
+  "snoozedUntil": "Snoozed until {time}",
+  "card": {
+    "createdMessage": "Reminder set.",
+    "snooze1h": "Snooze 1h",
+    "cancel": "Cancel"
+  },
+  "callback": {
+    "snoozed": "Snoozed for one hour.",
+    "cancelled": "Reminder cancelled.",
+    "notAvailable": "That reminder is no longer available."
+  },
+  "tabs": {
+    "reminders": "Reminders",
+    "monitors": "Monitors",
+    "summaries": "Summaries"
+  },
+  "monitor": {
+    "empty": "No monitors yet. Ask in chat, like “watch the price and tell me if it drops”.",
+    "extend": "Extend",
+    "stop": "Stop",
+    "lastValue": "Last value",
+    "endsAt": "Ends {date}",
+    "nextCheck": "Next check {time}",
+    "everyMinutes": "Every {minutes} min",
+    "actionLabel": "On trigger",
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "stopped": "Stopped"
+    },
+    "kind": {
+      "change": "Change",
+      "price": "Price",
+      "date": "Date",
+      "digest": "Digest"
+    },
+    "summary": {
+      "date": "On {date}, alerting {days} days before",
+      "price": "When it reaches {threshold}",
+      "change": "When it changes",
+      "digest": "Morning digest"
+    },
+    "alert": "Monitor triggered: {label} — {value}",
+    "expiryAsk": "Your monitor “{label}” ends on {date}. Keep watching? Extend it or stop it from the schedule page or by asking me in chat.",
+    "digestSaved": "Summary saved.",
+    "digest": {
+      "title": "Your morning digest",
+      "none": "Nothing here today.",
+      "pendingApprovals": "{count} approval(s) waiting for you.",
+      "sections": {
+        "reminders": "Today’s reminders",
+        "tasks": "Open tasks",
+        "commitments": "Commitments",
+        "approvals": "Approvals"
+      }
+    },
+    "callback": {
+      "extended": "Monitor extended.",
+      "stopped": "Monitor stopped.",
+      "notAvailable": "That monitor is no longer available."
+    },
+    "summaries": {
+      "title": "Morning digest",
+      "hint": "Off by default. Pick a time and the sections you want.",
+      "time": "Digest time",
+      "sections": "Sections",
+      "save": "Save summary"
+    }
+  },
+  "kind": {
+    "self": "For me",
+    "third_party": "Scheduled message"
+  },
+  "snoozeRefused": "That reminder cannot be snoozed.",
+  "thirdParty": {
+    "taskTitle": "Scheduled message",
+    "refusedNotice": "That scheduled message was not sent: its approval is no longer valid (rejected, expired, or changed). Nothing was sent.",
+    "failedNotice": "That scheduled message could not be sent: the recipient could not be reached. Nothing was sent — edit it to try again with a reachable recipient.",
+    "approvalNote": "Scheduled messages ask for your approval over the exact recipient, text and time before they can send."
+  },
+  "suggestion": {
+    "text": "Want this every time? {recurrence} — tap to set it up.",
+    "taskText": "Want me to keep this as a task? “{title}”",
+    "acceptedReminder": "Done — it's scheduled.",
+    "acceptedTask": "Done — the task is created.",
+    "accept": "Yes, set it up",
+    "dismiss": "No thanks",
+    "acceptFlash": "Suggestion applied.",
+    "dismissFlash": "Suggestion dismissed.",
+    "callbackAccepted": "Done — it's scheduled.",
+    "callbackDismissed": "Okay, no suggestion.",
+    "callbackNotAvailable": "That suggestion is no longer available."
+  }
+}

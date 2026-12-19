@@ -4,55 +4,97 @@ import { Bot } from 'grammy'
 import env from '#start/env'
 import { ChannelAdapter } from '#contracts/channel_adapter'
 import { ChannelSender } from '#contracts/channel_sender'
+import TelegramBotProbe from '#contracts/telegram_bot_probe'
+import GrammyTelegramBotProbe from '#integrations/telegram/telegram_bot_probe'
 import TelegramAdapter from '#integrations/telegram/telegram_adapter'
 import TelegramSender from '#integrations/telegram/telegram_sender'
 import TelegramIngestService from '#services/channels/telegram_ingest_service'
+import TelegramConfigService from '#services/channels/telegram_config_service'
+import ActivityService from '#services/activity/activity_service'
+import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 
 /**
  * Binds the {@link ChannelAdapter} contract to the grammY-backed Telegram
- * adapter and {@link ChannelSender} to its outbound half (ARC-21). One
- * shared `Bot` instance serves both directions. The bot is created only
- * when `TELEGRAM_BOT_TOKEN` is configured — booting (and the test suite)
- * never depends on a token or on Telegram being reachable. Polling
- * (CH-22) is opt-in via `TELEGRAM_POLLING=true` for self-hosted instances
- * without a domain; the webhook stays the default and the only mode the
- * Cloud runs (CH-21). The token itself is a secret: it is never logged
- * (SCR-05).
+ * adapter, {@link ChannelSender} to its outbound half (ARC-21), and
+ * `TelegramConfigService`/`TelegramBotProbe` for the dashboard config
+ * (K060). One shared `Bot` serves both directions. The bot is resolved
+ * per call through `TelegramConfigService` (dashboard value → env), so
+ * saving a token in the dashboard takes effect without a restart and a
+ * process with no token anywhere still boots — sending then fails as
+ * `not_configured`. Polling (CH-22) is opt-in via `TELEGRAM_POLLING=true`
+ * for self-hosted instances without a domain; the webhook stays the
+ * default and the only mode the Cloud runs (CH-21). The token itself is
+ * a secret: it is never logged (SCR-05).
  */
 export default class TelegramProvider {
   private adapter: TelegramAdapter | undefined
-  private bot: Bot | null | undefined
+  private botCache: { token: string; bot: Bot } | null = null
 
   constructor(protected app: ApplicationService) {}
 
   register(): void {
-    this.app.container.singleton(ChannelAdapter, () => {
-      this.adapter = new TelegramAdapter(this.getBot(), async (message) => {
-        const ingest = await this.app.container.make(TelegramIngestService)
-        await ingest.recordInbound(message)
-      })
+    // Singleton so the config service's 30s cache is shared across every
+    // caller and invalidated on save (MailSettingsProvider precedent).
+    this.app.container.singleton(TelegramConfigService, async (resolver) => {
+      const store = await resolver.make(InstanceSettingStoreService)
+      const activity = await resolver.make(ActivityService)
+      return new TelegramConfigService(store, activity)
+    })
+
+    this.app.container.singleton(TelegramBotProbe, () => new GrammyTelegramBotProbe())
+
+    this.app.container.singleton(ChannelAdapter, async () => {
+      this.adapter = new TelegramAdapter(
+        () => this.resolveBot(),
+        async (message) => {
+          const ingest = await this.app.container.make(TelegramIngestService)
+          await ingest.recordInbound(message)
+        }
+      )
       return this.adapter
     })
-    this.app.container.singleton(ChannelSender, () => new TelegramSender(this.getBot()))
+    this.app.container.singleton(ChannelSender, async () => {
+      return new TelegramSender(() => this.resolveBot())
+    })
   }
 
-  /** The one shared grammY bot, created lazily; `null` without a token. */
-  private getBot(): Bot | null {
-    if (this.bot === undefined) {
-      const token = env.get('TELEGRAM_BOT_TOKEN')?.release()
-      this.bot = token ? new Bot(token) : null
+  /**
+   * The shared grammY bot for the currently resolved token, created
+   * afresh only when the token changes; `null` without a token.
+   */
+  private async resolveBot(): Promise<Bot | null> {
+    const config = await this.app.container.make(TelegramConfigService)
+    const token = await config.getBotToken()
+    if (!token) {
+      this.botCache = null
+      return null
     }
-    return this.bot
+    if (this.botCache?.token === token) {
+      return this.botCache.bot
+    }
+    const bot = new Bot(token)
+    this.botCache = { token, bot }
+    return bot
   }
 
   async boot(): Promise<void> {
-    const token = env.get('TELEGRAM_BOT_TOKEN')?.release()
-    if (!token) {
-      return
-    }
-
-    const adapter = await this.app.container.make(ChannelAdapter)
-    if (!(adapter instanceof TelegramAdapter)) {
+    let adapter: TelegramAdapter
+    try {
+      const config = await this.app.container.make(TelegramConfigService)
+      if (!(await config.getBotToken())) {
+        return
+      }
+      const resolved = await this.app.container.make(ChannelAdapter)
+      if (!(resolved instanceof TelegramAdapter)) {
+        return
+      }
+      adapter = resolved
+    } catch {
+      // The settings table may not exist yet (first boot) or the DB may
+      // be briefly unavailable: polling/init are best-effort at boot,
+      // the webhook path resolves the token per request afterwards.
+      // Silent on purpose: the logger is not reliably available this
+      // early in provider boot (test processes surface exactly that).
       return
     }
 

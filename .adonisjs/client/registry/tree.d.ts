@@ -47,6 +47,183 @@ export interface ApiDefinition {
     index: typeof routes['chats.index']
     show: typeof routes['chats.show']
   }
+  tasks: {
+    index: typeof routes['tasks.index']
+    ideas: {
+      index: typeof routes['tasks.ideas.index']
+      refresh: typeof routes['tasks.ideas.refresh']
+      start: typeof routes['tasks.ideas.start']
+      dismiss: typeof routes['tasks.ideas.dismiss']
+      snooze: typeof routes['tasks.ideas.snooze']
+    }
+    goals: {
+      store: typeof routes['tasks.goals.store']
+      update: typeof routes['tasks.goals.update']
+    }
+    pause: typeof routes['tasks.pause']
+    resume: typeof routes['tasks.resume']
+    requestApproval: typeof routes['tasks.requestApproval']
+    cancel: typeof routes['tasks.cancel']
+  }
+  feed: {
+    index: typeof routes['feed.index']
+    save: typeof routes['feed.save']
+    refresh: typeof routes['feed.refresh']
+    setStatus: typeof routes['feed.setStatus']
+    discuss: typeof routes['feed.discuss']
+  }
+  schedule: {
+    index: typeof routes['schedule.index']
+    reminders: {
+      store: typeof routes['schedule.reminders.store']
+      update: typeof routes['schedule.reminders.update']
+      cancel: typeof routes['schedule.reminders.cancel']
+      snooze: typeof routes['schedule.reminders.snooze']
+    }
+    monitors: {
+      stop: typeof routes['schedule.monitors.stop']
+      extend: typeof routes['schedule.monitors.extend']
+    }
+    digest: {
+      save: typeof routes['schedule.digest.save']
+    }
+    suggestions: {
+      accept: typeof routes['schedule.suggestions.accept']
+      dismiss: typeof routes['schedule.suggestions.dismiss']
+    }
+  }
+  memory: {
+    index: typeof routes['memory.index']
+    importShow: typeof routes['memory.importShow']
+    importStore: typeof routes['memory.importStore']
+    importReview: typeof routes['memory.importReview']
+    importSelect: typeof routes['memory.importSelect']
+    importCancel: typeof routes['memory.importCancel']
+    autoMemory: typeof routes['memory.autoMemory']
+    confirmPending: typeof routes['memory.confirmPending']
+    dismissPending: typeof routes['memory.dismissPending']
+    update: typeof routes['memory.update']
+    destroy: typeof routes['memory.destroy']
+  }
+  vault: {
+    index: typeof routes['vault.index']
+    files: {
+      store: typeof routes['vault.files.store']
+      download: typeof routes['vault.files.download']
+      preview: typeof routes['vault.files.preview']
+      rename: typeof routes['vault.files.rename']
+      move: typeof routes['vault.files.move']
+      trash: typeof routes['vault.files.trash']
+      restore: typeof routes['vault.files.restore']
+      transfer: typeof routes['vault.files.transfer']
+      understandRetry: typeof routes['vault.files.understandRetry']
+    }
+    folders: {
+      store: typeof routes['vault.folders.store']
+      rename: typeof routes['vault.folders.rename']
+      move: typeof routes['vault.folders.move']
+      destroy: typeof routes['vault.folders.destroy']
+    }
+    locations: {
+      store: typeof routes['vault.locations.store']
+      default: typeof routes['vault.locations.default']
+      disconnect: typeof routes['vault.locations.disconnect']
+    }
+    transfers: {
+      resume: typeof routes['vault.transfers.resume']
+    }
+    deepSearch: {
+      update: typeof routes['vault.deepSearch.update']
+    }
+    downloadAll: {
+      store: typeof routes['vault.downloadAll.store']
+      consume: typeof routes['vault.downloadAll.consume']
+    }
+    supportOpen: {
+      store: typeof routes['vault.supportOpen.store']
+    }
+  }
+  admin: typeof routes['admin'] & {
+    storageBackends: {
+      show: typeof routes['admin.storageBackends.show']
+      limits: {
+        update: typeof routes['admin.storageBackends.limits.update']
+      }
+      store: typeof routes['admin.storageBackends.store']
+      update: typeof routes['admin.storageBackends.update']
+    }
+    goalCategories: {
+      show: typeof routes['admin.goalCategories.show']
+      update: typeof routes['admin.goalCategories.update']
+    }
+    instance: {
+      show: typeof routes['admin.instance.show']
+      general: {
+        update: typeof routes['admin.instance.general.update']
+      }
+      registration: {
+        update: typeof routes['admin.instance.registration.update']
+      }
+      legal: {
+        update: typeof routes['admin.instance.legal.update']
+      }
+      mail: {
+        update: typeof routes['admin.instance.mail.update']
+        test: typeof routes['admin.instance.mail.test']
+      }
+      security: {
+        update: typeof routes['admin.instance.security.update']
+      }
+      lifecycle: {
+        update: typeof routes['admin.instance.lifecycle.update']
+      }
+      retentionOptions: {
+        update: typeof routes['admin.instance.retentionOptions.update']
+      }
+      dataExport: {
+        update: typeof routes['admin.instance.dataExport.update']
+      }
+      taskCaps: {
+        update: typeof routes['admin.instance.taskCaps.update']
+      }
+    }
+    channels: {
+      show: typeof routes['admin.channels.show']
+      update: typeof routes['admin.channels.update']
+      test: typeof routes['admin.channels.test']
+      clear: typeof routes['admin.channels.clear']
+    }
+    appearance: {
+      show: typeof routes['admin.appearance.show']
+      update: typeof routes['admin.appearance.update']
+    }
+    assistantPresets: {
+      show: typeof routes['admin.assistantPresets.show']
+      store: typeof routes['admin.assistantPresets.store']
+      defaults: {
+        update: typeof routes['admin.assistantPresets.defaults.update']
+      }
+      update: typeof routes['admin.assistantPresets.update']
+      destroy: typeof routes['admin.assistantPresets.destroy']
+    }
+    aiProviders: {
+      show: typeof routes['admin.aiProviders.show']
+      store: typeof routes['admin.aiProviders.store']
+      update: typeof routes['admin.aiProviders.update']
+      fetchModels: typeof routes['admin.aiProviders.fetchModels']
+      updateModel: typeof routes['admin.aiProviders.updateModel']
+    }
+  }
+  privacy: {
+    forgetItem: typeof routes['privacy.forgetItem']
+    forgetTopic: typeof routes['privacy.forgetTopic']
+    forgetConversation: typeof routes['privacy.forgetConversation']
+    forgetFile: typeof routes['privacy.forgetFile']
+    forgetEverything: typeof routes['privacy.forgetEverything']
+    forgetPreview: typeof routes['privacy.forgetPreview']
+    forgetConfirm: typeof routes['privacy.forgetConfirm']
+    forgetCancel: typeof routes['privacy.forgetCancel']
+  }
   terms: {
     accept: {
       show: typeof routes['terms.accept.show']
@@ -65,6 +242,7 @@ export interface ApiDefinition {
       }
     }
     channels: {
+      show: typeof routes['settings.channels.show']
       telegram: {
         linkCode: typeof routes['settings.channels.telegram.linkCode']
         destroy: typeof routes['settings.channels.telegram.destroy']
@@ -97,6 +275,13 @@ export interface ApiDefinition {
         destroy: typeof routes['settings.security.devices.destroy']
         revokeOthers: typeof routes['settings.security.devices.revokeOthers']
       }
+      vaultKey: {
+        export: typeof routes['settings.security.vaultKey.export']
+        rotate: typeof routes['settings.security.vaultKey.rotate']
+      }
+    }
+    system: {
+      show: typeof routes['settings.system.show']
     }
     assistant: {
       show: typeof routes['settings.assistant.show']
@@ -117,55 +302,25 @@ export interface ApiDefinition {
       rotate: typeof routes['settings.secrets.rotate']
       destroy: typeof routes['settings.secrets.destroy']
     }
+    privacy: {
+      show: typeof routes['settings.privacy.show']
+      autoMemory: {
+        update: typeof routes['settings.privacy.autoMemory.update']
+      }
+      retention: {
+        update: typeof routes['settings.privacy.retention.update']
+      }
+      export: {
+        request: typeof routes['settings.privacy.export.request']
+        download: typeof routes['settings.privacy.export.download']
+      }
+      eraseEverything: typeof routes['settings.privacy.eraseEverything']
+    }
   }
   account: {
     closed: {
       show: typeof routes['account.closed.show']
       reopen: typeof routes['account.closed.reopen']
-    }
-  }
-  admin: typeof routes['admin'] & {
-    instance: {
-      show: typeof routes['admin.instance.show']
-      general: {
-        update: typeof routes['admin.instance.general.update']
-      }
-      registration: {
-        update: typeof routes['admin.instance.registration.update']
-      }
-      legal: {
-        update: typeof routes['admin.instance.legal.update']
-      }
-      mail: {
-        update: typeof routes['admin.instance.mail.update']
-        test: typeof routes['admin.instance.mail.test']
-      }
-      security: {
-        update: typeof routes['admin.instance.security.update']
-      }
-      lifecycle: {
-        update: typeof routes['admin.instance.lifecycle.update']
-      }
-    }
-    appearance: {
-      show: typeof routes['admin.appearance.show']
-      update: typeof routes['admin.appearance.update']
-    }
-    assistantPresets: {
-      show: typeof routes['admin.assistantPresets.show']
-      store: typeof routes['admin.assistantPresets.store']
-      defaults: {
-        update: typeof routes['admin.assistantPresets.defaults.update']
-      }
-      update: typeof routes['admin.assistantPresets.update']
-      destroy: typeof routes['admin.assistantPresets.destroy']
-    }
-    aiProviders: {
-      show: typeof routes['admin.aiProviders.show']
-      store: typeof routes['admin.aiProviders.store']
-      update: typeof routes['admin.aiProviders.update']
-      fetchModels: typeof routes['admin.aiProviders.fetchModels']
-      updateModel: typeof routes['admin.aiProviders.updateModel']
     }
   }
   approvals: {

@@ -3,7 +3,13 @@ import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import AuthToken from '#models/auth_token'
 
-export type AuthTokenPurpose = 'verify_email' | 'reset_password' | 'change_email' | 'reauth'
+export type AuthTokenPurpose =
+  | 'verify_email'
+  | 'reset_password'
+  | 'change_email'
+  | 'reauth'
+  | 'vault_download_all'
+  | 'data_export'
 
 export interface CreateAuthTokenData {
   userId: string
@@ -91,6 +97,58 @@ export default class AuthTokenRepository {
       usedAt: row.used_at ? toDateTime(row.used_at) : (now ?? DateTime.now()),
     })
     return token
+  }
+
+  /**
+   * Reads a still-valid token without consuming it (K049 download-all
+   * status poll): same unused + unexpired rule as the consume UPDATE,
+   * evaluated against the database clock.
+   */
+  async findValidToken(
+    tokenHash: Buffer,
+    purpose: AuthTokenPurpose,
+    userId: string
+  ): Promise<AuthToken | null> {
+    return AuthToken.query()
+      .withScopes((scopes) => scopes.forUser(userId))
+      .where('purpose', purpose)
+      .where('tokenHash', tokenHash)
+      .whereNull('used_at')
+      .whereRaw('expires_at > NOW()')
+      .first()
+  }
+
+  /**
+   * The user's currently valid token for a purpose (K047 export
+   * dedupe/download): latest unconsumed, unexpired row by the DB
+   * clock, or null. The caller never learns the raw token from it.
+   */
+  async findActiveForUser(userId: string, purpose: AuthTokenPurpose): Promise<AuthToken | null> {
+    return AuthToken.query()
+      .withScopes((scopes) => scopes.forUser(userId))
+      .where('purpose', purpose)
+      .whereNull('used_at')
+      .whereRaw('expires_at > NOW()')
+      .orderBy('expiresAt', 'desc')
+      .first()
+  }
+
+  /**
+   * Deletes expired-but-unconsumed rows for (user, purpose) — the
+   * one-active partial unique index (K047-R9) counts them as active,
+   * so the issue path clears them (DB clock) before inserting.
+   */
+  async deleteExpiredUnconsumed(
+    userId: string,
+    purpose: AuthTokenPurpose,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await AuthToken.query({ client: trx })
+      .withScopes((scopes) => scopes.forUser(userId))
+      .where('purpose', purpose)
+      .whereNull('used_at')
+      .whereRaw('expires_at <= NOW()')
+      .delete()
   }
 
   async invalidateActiveForUser(

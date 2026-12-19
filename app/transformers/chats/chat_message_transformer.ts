@@ -16,6 +16,18 @@ export interface ChatCardResource {
   amountMinor: number | null
   currency: string | null
   title: string | null
+  /** K046 forget_confirm: capped exact preview set (kind + label). */
+  items?: Array<{ kind: string; label: string }>
+  overflowCount?: number
+  /** K055 reminder (live-resolved): schedule facts for the card. */
+  nextFireAt?: string | null
+  recurrence?: string | null
+  recurrenceLabel?: string | null
+  snoozedUntil?: string | null
+  /** K055-R2: delivered-occurrence snooze hint from the fire stub. */
+  occurrenceAt?: string | null
+  /** K056-R4: reminder kind (`self` | `third_party`) — the card hides snooze for third-party rows. */
+  kind?: string | null
 }
 
 export type ChatCardData = {
@@ -28,6 +40,17 @@ export type ChatCardData = {
   amountMinor: number | null
   currency: string | null
   title: string | null
+  items?: Array<{ kind: string; label: string }>
+  overflowCount?: number
+  /** K055 reminder (live-resolved): schedule facts for the card. */
+  nextFireAt?: string | null
+  recurrence?: string | null
+  recurrenceLabel?: string | null
+  snoozedUntil?: string | null
+  /** K055-R2: delivered-occurrence snooze hint from the fire stub. */
+  occurrenceAt?: string | null
+  /** K056-R4: reminder kind (`self` | `third_party`) — the card hides snooze for third-party rows. */
+  kind?: string | null
 }
 
 /** Plain enriched message row produced by the chats read service (K042). */

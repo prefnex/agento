@@ -117,6 +117,24 @@ export default class UserSecretService {
     private catalog: ModelCatalogService
   ) {}
 
+  /** Owner secret count, values never read (K046 everything preview). */
+  async countSecretsForUser(userId: string): Promise<number> {
+    return this.secrets.countForUser(userId)
+  }
+
+  /**
+   * Tx-joining wipe of every secret value of the owner (K046
+   * everything scope): rows are deleted outright, so the ciphertext
+   * can never be decrypted again. No per-secret activity here — the
+   * erasure writes its single content-free line itself.
+   */
+  async deleteAllSecretsInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.secrets.deleteAllForUser(userId, trx)
+  }
+
   /** Metadata-only list for the owner (never values or ciphertext). */
   async listMetadata(actor: Actor): Promise<UserSecret[]> {
     return this.secrets.listForUser(actor.userId)
@@ -156,10 +174,19 @@ export default class UserSecretService {
     // K041-R1: minting happens in its OWN transaction (advisory-lock
     // serialized) BEFORE the secret transaction opens, so a mint race
     // can never abort the secret write with it.
-    const { keyRow, rawKey } = await this.activeUserKeyMaterial(actor.userId)
-    const { ciphertext, nonce } = await encryptSecretValue(rawKey, value)
+    const resolved = await this.activeUserKeyMaterial(actor.userId)
 
     return db.transaction(async (trx) => {
+      // K048-R8: re-take the lifecycle lock inside this transaction
+      // and re-encrypt under whichever key is active under it — a
+      // rotation swap cannot interleave between the recheck and the
+      // insert, so the row can never strand on a just-retired key.
+      const { keyRow, ciphertext, nonce } = await this.encryptUnderCurrentActive(
+        trx,
+        actor.userId,
+        resolved,
+        value
+      )
       const secret = await this.secrets.createSecret(
         {
           userId: actor.userId,
@@ -204,10 +231,16 @@ export default class UserSecretService {
 
     // K041-R1: active-key material is resolved before the transaction
     // opens (mint races live in their own transaction, never here).
-    const { keyRow, rawKey } = await this.activeUserKeyMaterial(actor.userId)
-    const { ciphertext, nonce } = await encryptSecretValue(rawKey, value)
+    const resolved = await this.activeUserKeyMaterial(actor.userId)
 
     return db.transaction(async (trx) => {
+      // K048-R8: same lifecycle-lock recheck as create().
+      const { keyRow, ciphertext, nonce } = await this.encryptUnderCurrentActive(
+        trx,
+        actor.userId,
+        resolved,
+        value
+      )
       const secret = await this.findOwnedOrFail(actor.userId, secretId, trx)
       secret.merge({
         userKeyId: keyRow.id,
@@ -335,6 +368,39 @@ export default class UserSecretService {
       throw new SecretNotFoundException()
     }
     return secret
+  }
+
+  /**
+   * Encrypts `value` under the key that is active UNDER the lifecycle
+   * advisory lock (K048-R8), held to the end of the caller's
+   * transaction. The lock is the same `user_key:` advisory lock the
+   * vault rotation swap takes (reused via this module's repository
+   * helper `lockUserKeyMint`), so the swap — which recounts rows
+   * under the lock before retiring the old version — either commits
+   * strictly before this transaction (and the recheck sees the new
+   * active key) or strictly after it (and the recount sees this row
+   * still on the old key, aborting the swap for the job retry to
+   * drain it). Either way no secret can strand on a retired key.
+   */
+  private async encryptUnderCurrentActive(
+    trx: TransactionClientContract,
+    userId: string,
+    resolved: { keyRow: UserKey; rawKey: Uint8Array },
+    value: string
+  ): Promise<{ keyRow: UserKey; ciphertext: Buffer; nonce: Buffer }> {
+    await this.secrets.lockUserKeyMint(userId, trx)
+    const current = await this.secrets.findActiveUserKey(userId, trx)
+    if (!current || current.id === resolved.keyRow.id) {
+      const { ciphertext, nonce } = await encryptSecretValue(resolved.rawKey, value)
+      return { keyRow: current ?? resolved.keyRow, ciphertext, nonce }
+    }
+    const rawKey = await this.keyProvider.unwrapKey({
+      provider: current.keyProvider,
+      nonce: new Uint8Array(current.nonce),
+      ciphertext: new Uint8Array(current.wrappedKey),
+    })
+    const { ciphertext, nonce } = await encryptSecretValue(rawKey, value)
+    return { keyRow: current, ciphertext, nonce }
   }
 
   /**

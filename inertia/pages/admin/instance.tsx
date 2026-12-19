@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Head } from '@inertiajs/react'
+import { Head, router } from '@inertiajs/react'
+import { urlFor } from '~/client'
 import { Form } from '@adonisjs/inertia/react'
 import AdminLayout from '~/layouts/admin'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
@@ -29,6 +30,9 @@ export default function InstanceSettings({
   mail,
   security,
   lifecycle,
+  taskCaps,
+  retentionOptions,
+  dataExportEnabled,
 }: Data.Settings.AdminInstanceSettings) {
   const { t } = useTranslation()
   const [registrationOpen, setRegistrationOpen] = useState(registration.open)
@@ -255,6 +259,227 @@ export default function InstanceSettings({
                 <div className="flex justify-end">
                   <Button type="submit" disabled={processing} aria-busy={processing}>
                     {t('admin.lifecycle.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.taskCaps.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.taskCaps.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskMaxSteps">
+                        {t('admin.taskCaps.maxSteps.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskMaxSteps"
+                        name="taskMaxSteps"
+                        type="number"
+                        min={1}
+                        max={1000}
+                        defaultValue={taskCaps?.maxSteps ?? 25}
+                        aria-invalid={allErrors.taskMaxSteps ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxSteps.hint')}</FieldDescription>
+                      {allErrors.taskMaxSteps && <FieldError>{allErrors.taskMaxSteps}</FieldError>}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskMaxSeconds">
+                        {t('admin.taskCaps.maxSeconds.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskMaxSeconds"
+                        name="taskMaxSeconds"
+                        type="number"
+                        min={60}
+                        max={604800}
+                        defaultValue={taskCaps?.maxSeconds ?? 14400}
+                        aria-invalid={allErrors.taskMaxSeconds ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxSeconds.hint')}</FieldDescription>
+                      {allErrors.taskMaxSeconds && (
+                        <FieldError>{allErrors.taskMaxSeconds}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskStepMaxAttempts">
+                        {t('admin.taskCaps.maxAttempts.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskStepMaxAttempts"
+                        name="taskStepMaxAttempts"
+                        type="number"
+                        min={1}
+                        max={20}
+                        defaultValue={taskCaps?.maxStepAttempts ?? 3}
+                        aria-invalid={allErrors.taskStepMaxAttempts ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxAttempts.hint')}</FieldDescription>
+                      {allErrors.taskStepMaxAttempts && (
+                        <FieldError>{allErrors.taskStepMaxAttempts}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskMaxCostUsd">
+                        {t('admin.taskCaps.maxCostUsd.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskMaxCostUsd"
+                        name="taskMaxCostUsd"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="—"
+                        defaultValue={taskCaps?.maxCostUsd ?? ''}
+                        aria-invalid={allErrors.taskMaxCostUsd ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxCostUsd.hint')}</FieldDescription>
+                      {allErrors.taskMaxCostUsd && (
+                        <FieldError>{allErrors.taskMaxCostUsd}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskConcurrencyDefault">
+                        {t('admin.taskCaps.concurrencyDefault.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskConcurrencyDefault"
+                        name="taskConcurrencyDefault"
+                        type="number"
+                        min={1}
+                        max={50}
+                        step={1}
+                        placeholder="—"
+                        defaultValue={taskCaps?.concurrencyDefault ?? ''}
+                        aria-invalid={allErrors.taskConcurrencyDefault ? 'true' : 'false'}
+                      />
+                      <FieldDescription>
+                        {t('admin.taskCaps.concurrencyDefault.hint')}
+                      </FieldDescription>
+                      {allErrors.taskConcurrencyDefault && (
+                        <FieldError>{allErrors.taskConcurrencyDefault}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.taskCaps.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.retentionOptions.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+            const optionsText = (retentionOptions?.options ?? []).length
+              ? (retentionOptions.options ?? [])
+                  .map((option) => (option === null ? 'forever' : String(option)))
+                  .join(', ')
+              : '30, 90, 365, forever'
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.retentionOptions.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="retentionOptionsText">
+                        {t('admin.retentionOptions.optionsText.label')}
+                      </FieldLabel>
+                      <Input
+                        id="retentionOptionsText"
+                        name="optionsText"
+                        type="text"
+                        dir="ltr"
+                        defaultValue={optionsText}
+                        aria-invalid={allErrors.optionsText ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.optionsText
+                            ? 'retentionOptionsText-error'
+                            : 'retentionOptionsText-hint'
+                        }
+                      />
+                      <FieldDescription id="retentionOptionsText-hint">
+                        {t('admin.retentionOptions.optionsText.hint')}
+                      </FieldDescription>
+                      {allErrors.optionsText && (
+                        <FieldError id="retentionOptionsText-error">
+                          {allErrors.optionsText}
+                        </FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="retentionDefaultDays">
+                        {t('admin.retentionOptions.defaultDays.label')}
+                      </FieldLabel>
+                      <Input
+                        id="retentionDefaultDays"
+                        name="defaultDays"
+                        type="number"
+                        min={1}
+                        max={3650}
+                        defaultValue={retentionOptions?.defaultDays ?? 365}
+                        aria-invalid={allErrors.defaultDays ? 'true' : 'false'}
+                        aria-describedby={
+                          allErrors.defaultDays
+                            ? 'retentionDefaultDays-error'
+                            : 'retentionDefaultDays-hint'
+                        }
+                      />
+                      <FieldDescription id="retentionDefaultDays-hint">
+                        {t('admin.retentionOptions.defaultDays.hint')}
+                      </FieldDescription>
+                      {allErrors.defaultDays && (
+                        <FieldError id="retentionDefaultDays-error">
+                          {allErrors.defaultDays}
+                        </FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-medium">
+                        {t('admin.retentionOptions.dataExport.label')}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {t('admin.retentionOptions.dataExport.hint')}
+                      </span>
+                    </span>
+                    <Switch
+                      checked={dataExportEnabled ?? true}
+                      aria-label={t('admin.retentionOptions.dataExport.label')}
+                      onCheckedChange={(checked) => {
+                        router.patch(urlFor('admin.instance.dataExport.update'), {
+                          enabled: checked,
+                        })
+                      }}
+                    />
+                  </GroupedListRow>
+                </GroupedList>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.retentionOptions.save')}
                   </Button>
                 </div>
               </div>

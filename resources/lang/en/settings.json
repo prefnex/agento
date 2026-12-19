@@ -7,7 +7,87 @@
     "assistant": "Assistant",
     "appearance": "Appearance",
     "approvals": "Approvals",
-    "secrets": "Secrets"
+    "secrets": "Secrets",
+    "channels": "Channels",
+    "privacy": "Privacy & data",
+    "system": "System status"
+  },
+  "system": {
+    "title": "System status",
+    "description": "Whether the instance's core infrastructure is running — this page is read-only; each fix happens on its own page.",
+    "fix": "Fix",
+    "status": {
+      "ok": "OK",
+      "missing": "Missing",
+      "misconfigured": "Needs setup",
+      "unknown": "Unknown"
+    },
+    "toast": {
+      "message": "{count} system problem(s) need attention — open System status and fix them before users hit them.",
+      "action": "System status"
+    },
+    "checks": {
+      "unknownDetail": "We could not verify this check right now.",
+      "postgres_vector": {
+        "label": "pgvector extension",
+        "ok": "The vector extension is created in this database.",
+        "notCreated": "The vector extension is available on the server but not created in this database — run CREATE EXTENSION vector as a superuser so memory features (semantic search) work.",
+        "missing": "pgvector is not present on the server at all — install the extension package on PostgreSQL first, then CREATE EXTENSION vector."
+      },
+      "postgres_citext": {
+        "label": "citext extension",
+        "ok": "The citext extension is created in this database.",
+        "notCreated": "The citext extension is available on the server but not created in this database — run CREATE EXTENSION citext as a superuser.",
+        "missing": "The citext extension is not present on the server at all — install the extension package on PostgreSQL first, then CREATE EXTENSION citext."
+      },
+      "redis": {
+        "label": "Redis",
+        "ok": "Redis answers connections.",
+        "unreachable": "Redis is not answering — start Redis and check the REDIS_* settings."
+      },
+      "queues": {
+        "label": "Queues & workers",
+        "ok": "Queues respond and are being consumed ({waiting} job(s) waiting).",
+        "unreachable": "Queues are not responding — Redis is likely down or misconfigured.",
+        "stale": "{waiting} job(s) have been waiting over 5 minutes with nothing consuming them — likely no workers are running; start the worker process."
+      },
+      "masterKey": {
+        "label": "Master key",
+        "ok": "The master key is configured and readable from the key provider.",
+        "unconfigured": "The master key is not configured — set KEY_PROVIDER and MASTER_KEY/MASTER_KEY_PATH on the server."
+      },
+      "aiProvider": {
+        "label": "AI provider (chat)",
+        "ok": "You have {count} ready chat provider(s).",
+        "missing": "No ready chat provider yet — link a provider and enable a chat model on it."
+      },
+      "telegram": {
+        "label": "Telegram bot",
+        "ok": "The Telegram bot token is configured.",
+        "unconfigured": "The Telegram bot token is not configured — set it in channel settings."
+      },
+      "mail": {
+        "label": "Mail (SMTP)",
+        "ok": "Mail is configured and ready to send.",
+        "unconfigured": "Mail is not configured — set up mail so system emails can be delivered."
+      },
+      "embedding_model": {
+        "label": "Embedding model",
+        "ok": "An embedding model (1024 dimensions) is enabled and ready ({count} provider(s)).",
+        "missing": "No embedding model is enabled yet — enable an embedding-capable model with 1024 dimensions so the assistant can remember semantically."
+      },
+      "disk": {
+        "label": "Disk space",
+        "ok": "The disk has {freePercent}% free (minimum {warnPercent}%).",
+        "low": "The disk is almost full: only {freePercent}% free (minimum {warnPercent}%) — free up space.",
+        "unknown": "We could not read the disk space."
+      },
+      "storage_backends": {
+        "label": "Storage backends",
+        "ok": "At least one storage backend is active.",
+        "missing": "No active storage backend — add one on the Storage backends page so uploads work."
+      }
+    }
   },
   "approvals": {
     "title": "Approvals",
@@ -97,6 +177,12 @@
       "reduceMotion": "Reduce motion",
       "reduceMotionHint": "Animations are turned off."
     },
+    "quiet": {
+      "title": "Quiet hours for notifications",
+      "hint": "Non-urgent task notifications wait until quiet hours end (your timezone). Empty uses the default 23:00–07:00.",
+      "start": "Quiet hours start",
+      "end": "Quiet hours end"
+    },
     "errors": {
       "choiceNotAllowed": "That appearance choice is not available."
     }
@@ -114,6 +200,23 @@
     },
     "reauthPrompt": "For your security, confirm your password before changing it.",
     "reauthButton": "Confirm password",
+    "vaultKey": {
+      "title": "Vault key",
+      "description": "Your vault key encrypts your files and secrets. You can download a copy any time, or replace it if it may have leaked.",
+      "export": "Download my key",
+      "rotate": "Replace my key",
+      "rotating": "Replacing your key… {done} of {total} items updated.",
+      "rotateTitle": "Replace your vault key?",
+      "rotateBody": "A new key is minted and everything the old key protected is re-encrypted under it in the background: your saved secrets and your files' keys. Your files themselves stay as they are unless you choose the option below. This cannot be undone.",
+      "reencryptFiles": "Also re-encrypt my files",
+      "reencryptFilesHint": "Only needed if your key leaked together with copies of your files. Every file is re-encrypted under a fresh key; this can take a while for large vaults.",
+      "cancel": "Cancel",
+      "rotateConfirm": "Replace key",
+      "rotationStarted": "Key replacement started. Your secrets and file keys are being re-encrypted in the background.",
+      "rotationAlreadyRunning": "Your key is already being replaced.",
+      "rotationResumed": "Key replacement was resumed and continues in the background.",
+      "rotationInProgress": "Your vault key is being replaced. Try exporting again once it finishes."
+    },
     "twoFactorRequired": "Two-factor authentication is required for your account. Set it up to continue.",
     "twoFactorMandatory": "Two-factor authentication is required for your account and cannot be turned off.",
     "twoFactorNotEnabled": "Two-factor authentication is not enabled for this account.",
@@ -226,29 +329,6 @@
       "submit": "Request email change",
       "submitting": "Sending…",
       "hint": "We will email a confirmation link to the new address and a warning to your current address."
-    },
-    "telegram": {
-      "title": "Telegram",
-      "hint": "Link your Telegram account so you can talk to your assistant from the bot.",
-      "link": "Link Telegram",
-      "linking": "Generating code…",
-      "codeLabel": "Your linking code",
-      "codeHint": "Send this to the bot:",
-      "codeHintWithBot": "Send this to {bot}:",
-      "openBot": "Open the bot",
-      "expiresIn": "Expires in {time}",
-      "expired": "This code has expired.",
-      "regenerate": "Generate a new code",
-      "refresh": "I've linked it — refresh",
-      "linked": "Linked",
-      "linkedOn": "Linked on {date}",
-      "unknownName": "Telegram account",
-      "unlink": "Unlink",
-      "unlinkTitle": "Unlink Telegram?",
-      "unlinkBody": "Messages from this Telegram account will no longer reach your assistant.",
-      "unlinkConfirm": "Unlink",
-      "cancel": "Cancel",
-      "unlinked": "Telegram account unlinked."
     }
   },
   "profile": {
@@ -301,6 +381,92 @@
     "errors": {
       "notFound": "Secret not found.",
       "invalid": "Those secret details are not valid."
+    }
+  },
+  "channels": {
+    "title": "Channels",
+    "description": "Link messaging channels to your account so you can talk to your assistant from them, and unlink any time.",
+    "kinds": {
+      "telegram": "Telegram"
+    },
+    "telegram": {
+      "title": "Telegram",
+      "hint": "Link your Telegram account so you can talk to your assistant from the bot.",
+      "link": "Link Telegram",
+      "linking": "Generating code…",
+      "codeLabel": "Your linking code",
+      "codeHint": "Send this to the bot:",
+      "codeHintWithBot": "Send this to {bot}:",
+      "openBot": "Open the bot",
+      "expiresIn": "Expires in {time}",
+      "expired": "This code has expired.",
+      "regenerate": "Generate a new code",
+      "refresh": "I've linked it — refresh",
+      "linked": "Linked",
+      "linkedOn": "Linked on {date}",
+      "unknownName": "Telegram account",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Telegram?",
+      "unlinkBody": "Messages from this Telegram account will no longer reach your assistant.",
+      "unlinkConfirm": "Unlink",
+      "cancel": "Cancel",
+      "unlinked": "Telegram account unlinked."
+    }
+  },
+  "privacy": {
+    "title": "Privacy & data",
+    "description": "Your data stays yours: it is never sold, shared, or used to train models. These settings control what is saved here and how long it is kept.",
+    "autoMemory": {
+      "label": "Auto-save to memory",
+      "hint": "When on, the assistant may save useful facts from your chats to memory automatically."
+    },
+    "import": {
+      "label": "Import your memory from another AI",
+      "hint": "Paste an answer from another assistant and review what gets saved."
+    },
+    "retention": {
+      "label": "Keep messages for",
+      "forever": "Forever",
+      "days": "{days} days",
+      "defaultHint": "Default: {choice}",
+      "invalidChoice": "That retention choice is not available.",
+      "saved": "Message retention updated."
+    },
+    "vaultKey": {
+      "label": "Vault key",
+      "hint": "Export or rotate the key that encrypts your vault files.",
+      "action": "Manage vault key"
+    },
+    "export": {
+      "label": "Export your data",
+      "hint": "A JSON archive of your profile, memories, conversations, tasks and activity. Vault file contents and secret values are not included — vault files have their own download, secrets stay metadata-only.",
+      "request": "Request export",
+      "pending": "Preparing your export…",
+      "ready": "Your export is ready.",
+      "download": "Download export",
+      "requestedAt": "Requested {date}",
+      "unavailable": "Export is turned off on this instance for now.",
+      "vaultLink": "Download your vault files",
+      "errors": {
+        "notFound": "That export is not available.",
+        "unavailable": "Data export is not available on this instance right now."
+      }
+    },
+    "forget": {
+      "label": "Forget something",
+      "hint": "Erase specific memories, conversations or files — you review exactly what goes first."
+    },
+    "erase": {
+      "label": "Erase everything",
+      "hint": "Erases all your memories, messages, files and derived data. Your account and sign-in stay.",
+      "action": "Erase everything…",
+      "word": "erase",
+      "dialogTitle": "Erase everything?",
+      "dialogBody": "Type {word} to continue. You will then confirm your password, and review exactly what will be erased before anything is deleted.",
+      "placeholder": "Type {word}",
+      "confirm": "Continue",
+      "cancel": "Cancel",
+      "invalidWord": "Type the confirmation word exactly as shown to continue."
     }
   }
 }

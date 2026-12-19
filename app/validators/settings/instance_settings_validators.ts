@@ -14,8 +14,91 @@ export const securitySettingsValidator = vine.create({
   requireTwoFactorForAdmins: vine.boolean().optional(),
 })
 
+/**
+ * K047 retention-options editor: the stored shape validated by
+ * `RetentionOptionsSettingsService.save` (≤6 entries, 1..3650 days
+ * or null for forever). Duplicates and the default-in-list rule are
+ * domain checks in the service.
+ */
+export const retentionOptionsValidator = vine.create({
+  options: vine
+    .array(vine.unionOfTypes([vine.number().withoutDecimals().min(1).max(3650), vine.null()]))
+    .minLength(1)
+    .maxLength(6),
+  defaultDays: vine.number().withoutDecimals().min(1).max(3650).nullable(),
+})
+
+/**
+ * Request shape for the retention-options editor form: the admin
+ * types the day values comma-separated (`30, 90, 365, forever`);
+ * the controller parses tokens and the service re-validates the
+ * stored shape strictly.
+ */
+export const retentionOptionsFormValidator = vine.create({
+  optionsText: vine.string().trim().minLength(1).maxLength(200),
+  defaultDays: vine.number().withoutDecimals().min(1).max(3650).nullable().optional(),
+})
+
+/** K047-R2: the data-export availability toggle (admin). */
+export const dataExportAvailabilityValidator = vine.create({
+  enabled: vine.boolean(),
+})
+
 export const lifecycleSettingsValidator = vine.create({
   closureGraceDays: vine.number().withoutDecimals().min(1).max(365),
+})
+
+/**
+ * Per-task caps (K052-R4, TSK-15/TSK-09): bounds mirror the read-side
+ * fallbacks in TaskPlanningService.resolveTaskCaps — values outside
+ * these ranges are refused here rather than silently defaulted.
+ */
+const emptyOrCostRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return
+    }
+    const cost = Number(value.trim())
+    if (!Number.isFinite(cost) || cost < 0) {
+      field.report('The cost cap must be zero or more', 'emptyOrCost', field)
+    }
+  },
+  { name: 'emptyOrCost' }
+)
+
+const emptyOrConcurrencyRule = vine.createRule(
+  (value, _options, field) => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      return
+    }
+    const limit = Number(value.trim())
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      field.report('The concurrency default must be between 1 and 50', 'emptyOrConcurrency', field)
+    }
+  },
+  { name: 'emptyOrConcurrency' }
+)
+
+export const taskCapsValidator = vine.create({
+  taskMaxSteps: vine.number().withoutDecimals().min(1).max(1000),
+  taskMaxSeconds: vine.number().withoutDecimals().min(60).max(604800),
+  taskStepMaxAttempts: vine.number().withoutDecimals().min(1).max(20),
+  // K053-R12: optional caps arrive as form strings (empty = unset),
+  // transformed to a number or null for `saveCaps`.
+  taskMaxCostUsd: vine
+    .string()
+    .trim()
+    .maxLength(32)
+    .use(emptyOrCostRule())
+    .optional()
+    .transform((value) => (value ? Number(value) : null)),
+  taskConcurrencyDefault: vine
+    .string()
+    .trim()
+    .maxLength(8)
+    .use(emptyOrConcurrencyRule())
+    .optional()
+    .transform((value) => (value ? Number(value) : null)),
 })
 
 export const testMailValidator = vine.create({

@@ -311,14 +311,17 @@ test.group('AI model catalog service (K037)', (group) => {
       priority: 9,
       costInputPerMtok: '1.25',
       costCachePerMtok: null,
-      embeddingDims: 1536,
+      // K043/VEC-32: enabled embedding models must stay at the fixed
+      // 1024 width (dims != 1024 with the embedding capability is
+      // rejected — covered in tests/unit/memory/memory_store.spec.ts).
+      embeddingDims: 1024,
       enabled: true,
     })
 
     assert.equal(updated.priceTier, '3')
     assert.equal(updated.priority, 9)
     assert.equal(Number(updated.costInputPerMtok), 1.25)
-    assert.equal(updated.embeddingDims, 1536)
+    assert.equal(updated.embeddingDims, 1024)
     assert.isTrue(updated.enabled)
   })
 

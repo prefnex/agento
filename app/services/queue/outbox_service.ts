@@ -14,6 +14,16 @@ import OutboxRepository from '#repositories/queue/outbox_repository'
 export interface OutboxEnqueueOptions {
   delay?: number
   attempts?: number
+  /**
+   * Stable BullMQ job id forwarded at enqueue time instead of the
+   * outbox row id: lets a later caller inspect/remove the queued job
+   * by id (e.g. re-enqueueing a failed vault key rotation, K048-R1)
+   * and dedupes a re-enqueued extraction for the same run at the
+   * queue level (`memory-extract-<runId>`, K044). Persisted into
+   * the stored payload like attempts/delay above so a reconciler
+   * retry enqueues under the same id.
+   */
+  jobId?: string
 }
 
 /** Reads payload-carried enqueue options back out of a stored outbox row. */
@@ -25,6 +35,7 @@ function enqueueOptionsFromPayload(payload: unknown): OutboxEnqueueOptions {
   return {
     attempts: typeof record.attempts === 'number' ? record.attempts : undefined,
     delay: typeof record.delayMs === 'number' ? record.delayMs : undefined,
+    jobId: typeof record.jobId === 'string' && record.jobId.length > 0 ? record.jobId : undefined,
   }
 }
 
@@ -34,7 +45,7 @@ function withEnqueueOptions(payload: unknown, options: OutboxEnqueueOptions): un
     typeof payload !== 'object' ||
     payload === null ||
     Array.isArray(payload) ||
-    (options.attempts === undefined && options.delay === undefined)
+    (options.attempts === undefined && options.delay === undefined && options.jobId === undefined)
   ) {
     return payload
   }
@@ -42,6 +53,7 @@ function withEnqueueOptions(payload: unknown, options: OutboxEnqueueOptions): un
     ...(payload as Record<string, unknown>),
     ...(options.attempts !== undefined ? { attempts: options.attempts } : {}),
     ...(options.delay !== undefined ? { delayMs: options.delay } : {}),
+    ...(options.jobId !== undefined ? { jobId: options.jobId } : {}),
   }
 }
 
@@ -79,7 +91,7 @@ export default class OutboxService {
     trx.after('commit', async () => {
       try {
         await queue.enqueue(jobName, row.payload, {
-          jobId: row.id,
+          jobId: enqueueOptions.jobId ?? row.id,
           version: row.payloadVersion,
           delay: enqueueOptions.delay,
           attempts: enqueueOptions.attempts,
@@ -112,7 +124,7 @@ export default class OutboxService {
       try {
         const carried = enqueueOptionsFromPayload(row.payload)
         await queue.enqueue(row.jobName, row.payload, {
-          jobId: row.id,
+          jobId: carried.jobId ?? row.id,
           version: row.payloadVersion,
           attempts: carried.attempts,
           delay: carried.delay,

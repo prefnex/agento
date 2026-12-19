@@ -14,6 +14,18 @@ export default class InstanceSettingRepository {
     return InstanceSetting.query({ client: trx }).where('key', key).first()
   }
 
+  async deleteByKey(key: string, trx?: TransactionClientContract): Promise<boolean> {
+    const existing = await this.findByKey(key, trx)
+    if (!existing) {
+      return false
+    }
+    if (trx) {
+      existing.useTransaction(trx)
+    }
+    await existing.delete()
+    return true
+  }
+
   async upsert(
     input: UpsertInstanceSettingInput,
     trx?: TransactionClientContract

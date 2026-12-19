@@ -25,6 +25,80 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'feed.index': { paramsTuple?: []; params?: {} }
+    'feed.save': { paramsTuple?: []; params?: {} }
+    'feed.refresh': { paramsTuple?: []; params?: {} }
+    'feed.setStatus': { paramsTuple?: []; params?: {} }
+    'feed.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.goals.store': { paramsTuple?: []; params?: {} }
+    'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.requestApproval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.index': { paramsTuple?: []; params?: {} }
+    'schedule.reminders.store': { paramsTuple?: []; params?: {} }
+    'schedule.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.digest.save': { paramsTuple?: []; params?: {} }
+    'schedule.suggestions.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.suggestions.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.importShow': { paramsTuple?: []; params?: {} }
+    'memory.importStore': { paramsTuple?: []; params?: {} }
+    'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.dismissPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.index': { paramsTuple?: []; params?: {} }
+    'vault.files.store': { paramsTuple?: []; params?: {} }
+    'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.trash': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.store': { paramsTuple?: []; params?: {} }
+    'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.locations.store': { paramsTuple?: []; params?: {} }
+    'vault.locations.default': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.locations.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.understandRetry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
+    'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
+    'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
+    'admin.goalCategories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetTopic': { paramsTuple?: []; params?: {} }
+    'privacy.forgetConversation': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetFile': { paramsTuple?: []; params?: {} }
+    'privacy.forgetEverything': { paramsTuple?: []; params?: {} }
+    'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetConfirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
@@ -34,6 +108,7 @@ export type ScannedRoutes = {
     'settings.account.pause': { paramsTuple?: []; params?: {} }
     'settings.account.resume': { paramsTuple?: []; params?: {} }
     'settings.account.close': { paramsTuple?: []; params?: {} }
+    'settings.channels.show': { paramsTuple?: []; params?: {} }
     'settings.channels.telegram.linkCode': { paramsTuple?: []; params?: {} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
@@ -51,6 +126,8 @@ export type ScannedRoutes = {
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.export': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.rotate': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
@@ -62,6 +139,14 @@ export type ScannedRoutes = {
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.retentionOptions.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.dataExport.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.taskCaps.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.show': { paramsTuple?: []; params?: {} }
+    'admin.channels.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.clear': { paramsTuple?: []; params?: {} }
+    'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
@@ -73,6 +158,12 @@ export type ScannedRoutes = {
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.autoMemory.update': { paramsTuple?: []; params?: {} }
+    'settings.privacy.retention.update': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.request': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.download': { paramsTuple?: []; params?: {} }
+    'settings.privacy.eraseEverything': { paramsTuple?: []; params?: {} }
     'approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -102,16 +193,36 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.index': { paramsTuple?: []; params?: {} }
+    'feed.index': { paramsTuple?: []; params?: {} }
+    'schedule.index': { paramsTuple?: []; params?: {} }
+    'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.importShow': { paramsTuple?: []; params?: {} }
+    'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.index': { paramsTuple?: []; params?: {} }
+    'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
+    'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'settings.channels.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.export': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'admin.channels.show': { paramsTuple?: []; params?: {} }
+    'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
     'settings.secrets.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.download': { paramsTuple?: []; params?: {} }
     'approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
@@ -130,16 +241,36 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.index': { paramsTuple?: []; params?: {} }
+    'feed.index': { paramsTuple?: []; params?: {} }
+    'schedule.index': { paramsTuple?: []; params?: {} }
+    'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.importShow': { paramsTuple?: []; params?: {} }
+    'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.index': { paramsTuple?: []; params?: {} }
+    'vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.downloadAll.consume': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
+    'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'settings.channels.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.export': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'admin.channels.show': { paramsTuple?: []; params?: {} }
+    'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
     'settings.secrets.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.download': { paramsTuple?: []; params?: {} }
     'approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
@@ -155,6 +286,48 @@ export type ScannedRoutes = {
     'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'feed.save': { paramsTuple?: []; params?: {} }
+    'feed.refresh': { paramsTuple?: []; params?: {} }
+    'feed.setStatus': { paramsTuple?: []; params?: {} }
+    'feed.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.goals.store': { paramsTuple?: []; params?: {} }
+    'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.requestApproval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.store': { paramsTuple?: []; params?: {} }
+    'schedule.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.digest.save': { paramsTuple?: []; params?: {} }
+    'schedule.suggestions.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.suggestions.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.importStore': { paramsTuple?: []; params?: {} }
+    'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.store': { paramsTuple?: []; params?: {} }
+    'vault.files.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.store': { paramsTuple?: []; params?: {} }
+    'vault.locations.store': { paramsTuple?: []; params?: {} }
+    'vault.locations.default': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.locations.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.understandRetry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.downloadAll.store': { paramsTuple?: []; params?: {} }
+    'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
+    'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetTopic': { paramsTuple?: []; params?: {} }
+    'privacy.forgetConversation': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetFile': { paramsTuple?: []; params?: {} }
+    'privacy.forgetEverything': { paramsTuple?: []; params?: {} }
+    'privacy.forgetConfirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
@@ -172,11 +345,16 @@ export type ScannedRoutes = {
     'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
     'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.rotate': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.clear': { paramsTuple?: []; params?: {} }
     'settings.approvals.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
+    'settings.privacy.export.request': { paramsTuple?: []; params?: {} }
+    'settings.privacy.eraseEverything': { paramsTuple?: []; params?: {} }
     'approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
@@ -184,6 +362,19 @@ export type ScannedRoutes = {
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
+    'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'schedule.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.confirmPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.rename': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.deepSearch.update': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.goalCategories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.account.update': { paramsTuple?: []; params?: {} }
     'admin.instance.general.update': { paramsTuple?: []; params?: {} }
     'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
@@ -191,9 +382,15 @@ export type ScannedRoutes = {
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.retentionOptions.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.dataExport.update': { paramsTuple?: []; params?: {} }
+    'admin.instance.taskCaps.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.update': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.update': { paramsTuple?: []; params?: {} }
     'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.privacy.autoMemory.update': { paramsTuple?: []; params?: {} }
+    'settings.privacy.retention.update': { paramsTuple?: []; params?: {} }
     'admin.appearance.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.defaults.update': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -201,6 +398,11 @@ export type ScannedRoutes = {
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
   DELETE: {
+    'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.dismissPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.files.trash': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

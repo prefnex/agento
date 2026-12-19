@@ -36,6 +36,9 @@ export interface UserAppearancePatch {
   themePreset?: string | null
   reduceTransparency?: boolean
   reduceMotion?: boolean
+  /** BG-03 quiet-hours window; null clears back to the default. */
+  quietStart?: string | null
+  quietEnd?: string | null
 }
 
 export interface UserAppearanceState {
@@ -45,6 +48,8 @@ export interface UserAppearanceState {
     themePreset: string | null
     reduceTransparency: boolean
     reduceMotion: boolean
+    quietStart: string | null
+    quietEnd: string | null
   } | null
   instance: InstanceThemeSettings
 }
@@ -88,6 +93,181 @@ export default class ThemeService {
     return this.themeSettings.getSettings(trx)
   }
 
+  /** Whether a preferences row exists at all (K046 everything preview). */
+  async hasUserPreferences(userId: string): Promise<boolean> {
+    return (await this.userPreferenceRepository.findByUserId(userId)) !== null
+  }
+
+  /** Users with a finite retention pick (K046 purge job input). */
+  async listRetentionSettings(): Promise<Array<{ userId: string; retentionDays: number }>> {
+    return this.userPreferenceRepository.listWithRetention()
+  }
+
+  /**
+   * Tx-joining preferences reset (K046 everything scope): the row is
+   * deleted so instance defaults re-apply on next read. Returns
+   * whether a row existed.
+   */
+  async resetPreferencesInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    return this.userPreferenceRepository.deleteForUser(userId, trx)
+  }
+
+  /** ENC-42 deep-file-search opt-in; the column default is off (K051). */
+  async isDeepFileSearchEnabled(userId: string, trx?: TransactionClientContract): Promise<boolean> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId, trx)
+    return preference?.deepFileSearch ?? false
+  }
+
+  /**
+   * Tx-joining deep-search write (K051): the vault module owns the
+   * flip transaction (preference + chunk cleanup/backfill enqueue),
+   * this module owns the row — same split as the K046 reset seam.
+   */
+  async setDeepFileSearchInTransaction(
+    userId: string,
+    enabled: boolean,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await this.userPreferenceRepository.upsertDeepFileSearch(userId, enabled, trx)
+  }
+
+  /** PRV-02 auto-save preference; the column default is on (true). */
+  async isAutoMemoryEnabled(userId: string): Promise<boolean> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    return preference?.autoMemory ?? true
+  }
+
+  /**
+   * Flips the one auto-save preference both surfaces share (the memory
+   * dashboard switch now, the settings privacy section with K047):
+   * a single update path through the appearance-owned preferences row.
+   */
+  async setAutoMemory(actor: Actor, enabled: boolean): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.userPreferenceRepository.upsertAppearance(
+        actor.userId,
+        { autoMemory: enabled },
+        trx
+      )
+      await this.activityService.append(
+        actor,
+        {
+          action: 'user_preferences.auto_memory_updated',
+          service: 'appearance',
+          decisionSource: 'user',
+          result: 'success',
+          params: { autoMemory: enabled },
+        },
+        trx
+      )
+    })
+  }
+
+  /**
+   * BG-03 quiet-hours window as stored ("HH:MM" local strings or
+   * nulls): nulls mean the product default applies at read time in
+   * the notification service, never a stored guess.
+   */
+  async getQuietHours(
+    userId: string
+  ): Promise<{ quietStart: string | null; quietEnd: string | null }> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    // Postgres `time` columns read back as HH:MM:SS; normalize to
+    // the HH:MM the inputs and the quiet-hours math use.
+    return {
+      quietStart: preference?.quietStart ? preference.quietStart.slice(0, 5) : null,
+      quietEnd: preference?.quietEnd ? preference.quietEnd.slice(0, 5) : null,
+    }
+  }
+
+  /** Persists the BG-03 window (validated "HH:MM" by the caller). */
+  async setQuietHours(
+    actor: Actor,
+    quietStart: string | null,
+    quietEnd: string | null
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.userPreferenceRepository.upsertAppearance(
+        actor.userId,
+        { quietStart, quietEnd },
+        trx
+      )
+      await this.activityService.append(
+        actor,
+        {
+          action: 'user_preferences.quiet_hours_updated',
+          service: 'appearance',
+          decisionSource: 'user',
+          result: 'success',
+          params: { quietStart: quietStart ?? 'default', quietEnd: quietEnd ?? 'default' },
+        },
+        trx
+      )
+    })
+  }
+
+  /** PRV-07 retention pick (K047 settings): the stored
+   * `message_retention_days`, or null when unset/forever. The
+   * settings section layers the instance default on top for display.
+   */
+  async getRetentionDays(userId: string): Promise<number | null> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    return preference?.messageRetentionDays ?? null
+  }
+
+  /**
+   * Persists the PRV-07 pick (validated against the instance options
+   * list by the caller): one update path through the preferences row,
+   * with the content-free activity entry beside it.
+   */
+  async setRetentionDays(actor: Actor, retentionDays: number | null): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.userPreferenceRepository.upsertAppearance(
+        actor.userId,
+        { messageRetentionDays: retentionDays },
+        trx
+      )
+      await this.activityService.append(
+        actor,
+        {
+          action: 'user_preferences.message_retention_updated',
+          service: 'appearance',
+          decisionSource: 'user',
+          result: 'success',
+          params: { retentionDays: retentionDays ?? 'forever' },
+        },
+        trx
+      )
+    })
+  }
+
+  /** Plain preferences snapshot for the K047 data export (no secrets here). */
+  async getPreferencesSnapshot(userId: string): Promise<Record<string, unknown>> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    if (!preference) {
+      return {}
+    }
+    return {
+      autoMemory: preference.autoMemory,
+      messageRetentionDays: preference.messageRetentionDays,
+      defaultAskLevel: preference.defaultAskLevel,
+      themeMode: preference.themeMode,
+      themeAccent: preference.themeAccent,
+      themePreset: preference.themePreset,
+      reduceTransparency: preference.reduceTransparency,
+      reduceMotion: preference.reduceMotion,
+      voiceReplies: preference.voiceReplies,
+      reminderSuggestions: preference.reminderSuggestions,
+      quietStart: preference.quietStart,
+      quietEnd: preference.quietEnd,
+      webAccess: preference.webAccess,
+      aiSignature: preference.aiSignature,
+    }
+  }
+
   /**
    * APR-25 ask level (K040 read path): `always` asks before every
    * tool run, `sensitive` (the default) only before sensitive ones.
@@ -100,6 +280,19 @@ export default class ThemeService {
   ): Promise<'sensitive' | 'always'> {
     const preference = await this.userPreferenceRepository.findByUserId(userId, trx)
     return preference?.defaultAskLevel === 'always' ? 'always' : 'sensitive'
+  }
+
+  /**
+   * SCH-04 suggestion toggle (K056): the in-chat recurrence
+   * suggestion surface exists only while this preference is on.
+   * No preference row reads as the migration default (on).
+   */
+  async reminderSuggestionsEnabled(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId, trx)
+    return preference?.reminderSuggestions !== false
   }
 
   async saveInstanceTheme(
@@ -123,6 +316,8 @@ export default class ThemeService {
             themePreset: preference.themePreset as PresetName | null,
             reduceTransparency: preference.reduceTransparency,
             reduceMotion: preference.reduceMotion,
+            quietStart: preference.quietStart,
+            quietEnd: preference.quietEnd,
           }
         : null,
       instance,
@@ -225,6 +420,12 @@ export default class ThemeService {
     if (validated.reduceMotion !== undefined) {
       data.reduceMotion = validated.reduceMotion
     }
+    if (validated.quietStart !== undefined) {
+      data.quietStart = validated.quietStart
+    }
+    if (validated.quietEnd !== undefined) {
+      data.quietEnd = validated.quietEnd
+    }
 
     const params: Record<string, string | number | boolean> = {}
     if (data.themeMode !== undefined) {
@@ -241,6 +442,12 @@ export default class ThemeService {
     }
     if (data.reduceMotion !== undefined) {
       params.reduceMotion = data.reduceMotion
+    }
+    if (data.quietStart !== undefined) {
+      params.quietStart = data.quietStart ?? 'default'
+    }
+    if (data.quietEnd !== undefined) {
+      params.quietEnd = data.quietEnd ?? 'default'
     }
 
     const write = async (client: TransactionClientContract) => {

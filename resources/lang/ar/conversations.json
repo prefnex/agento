@@ -19,11 +19,35 @@
     "card": {
       "approval": "موافقة",
       "task": "مهمة",
+      "reminder": "تذكير",
+      "reminderOpen": "افتح التذكير",
+      "reminderCancel": "إلغاء التذكير",
+      "reminderSnooze": "أجّل ساعة",
+      "reminderSnoozedUntil": "متأجل لحد {time}",
       "placeholder": "عنصر مرفق",
       "viewApprovals": "عرض الموافقات",
-      "status": "الحالة: {status}"
+      "status": "الحالة: {status}",
+      "memoryConfirm": "معلومة حساسة",
+      "memoryConfirmSave": "احفظها",
+      "memoryConfirmDismiss": "متحفظهاش",
+      "memoryConfirmed": "اتحفظت",
+      "forgetConfirm": "معاينة النسيان",
+      "forgetConfirmAction": "اه، انساها",
+      "forgetConfirmCancel": "خليها",
+      "forgetConversation": "انسى الدردشة دي",
+      "forgetApplied": "اتنسيت",
+      "forgetMore": "…و{count} كمان",
+      "forgetViewAll": "شوف القايمة كلها",
+      "suggestion": "اقتراح",
+      "suggestionAccept": "أيوه، ظبطه",
+      "suggestionDismiss": "لا، شكراً",
+      "suggestionAccepted": "اتظبط",
+      "suggestionDismissed": "اتقفل"
     },
+    "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",
     "status": {
+      "active": "نشط",
+      "done": "خلص",
       "pending": "في الانتظار",
       "approved": "تمت الموافقة",
       "rejected": "تم الرفض",
@@ -37,7 +61,9 @@
       "paused": "موقوفة مؤقتًا",
       "completed": "اكتملت",
       "failed": "فشلت",
-      "cancelled": "ملغاة"
+      "cancelled": "ملغاة",
+      "applied": "اتنسيت",
+      "purged": "اتمسح نهائياً"
     }
   }
 }

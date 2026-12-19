@@ -24,6 +24,15 @@ import AccountSettingsTransformer, {
   type AccountSettingsData,
   type AccountSettingsResource,
 } from '#transformers/settings/account_settings_transformer'
+import ChannelSettingsTransformer, {
+  type ChannelSettingsData,
+} from '#transformers/channels/channel_settings_transformer'
+import TelegramConfigService from '#services/channels/telegram_config_service'
+import SystemHealthService from '#services/system/system_health_service'
+import AdminPolicy from '#policies/admin_policy'
+import SystemSettingsTransformer, {
+  type SystemSettingsData,
+} from '#transformers/system/system_settings_transformer'
 import SecuritySettingsTransformer, {
   type SecuritySettingsData,
 } from '#transformers/settings/security_settings_transformer'
@@ -33,6 +42,12 @@ import StandingApprovalsTransformer, {
 } from '#transformers/approvals/standing_approvals_transformer'
 import ModelCatalogService from '#services/ai/model_catalog_service'
 import UserSecretService from '#services/secrets/user_secret_service'
+import VaultKeyService from '#services/keys/vault_key_service'
+import RetentionOptionsSettingsService from '#services/settings/retention_options_settings_service'
+import DataExportService from '#services/privacy/data_export_service'
+import PrivacySettingsTransformer, {
+  type PrivacySettingsData,
+} from '#transformers/privacy/privacy_settings_transformer'
 import UserSecretsTransformer, {
   type UserSecretsData,
 } from '#transformers/secrets/user_secrets_transformer'
@@ -64,6 +79,11 @@ export type SettingsData = {
   appearance: UserAppearanceData
   approvals: StandingApprovalsData
   secrets: UserSecretsData
+  channels: ChannelSettingsData
+  /** K059: live system checks — instance_admin only, `null` otherwise. */
+  system: SystemSettingsData | null
+  /** K047: auto-save pref, retention pick + options, export state. */
+  privacy: PrivacySettingsData
 }
 
 /**
@@ -109,7 +129,12 @@ export default class SettingsDataService {
     private channelLinks: ChannelLinkService,
     private approvals: ApprovalService,
     private secrets: UserSecretService,
-    private modelCatalog: ModelCatalogService
+    private modelCatalog: ModelCatalogService,
+    private telegramConfig: TelegramConfigService,
+    private systemHealth: SystemHealthService,
+    private vaultKeys: VaultKeyService,
+    private retentionOptionsSettings: RetentionOptionsSettingsService,
+    private dataExport: DataExportService
   ) {}
 
   async accountData(
@@ -118,27 +143,6 @@ export default class SettingsDataService {
     precomputedPasskeys?: PasskeyList
   ) {
     const passkeyRows = precomputedPasskeys ?? (await this.passkeys.listForUser(user.id))
-
-    // K035: the freshly generated link code rides one render through the
-    // session flash; only its hash is stored server-side. Flashed values
-    // live in `flashMessages` (the same store the Inertia middleware
-    // reads `success`/`error` from), with `get()` as a fallback for
-    // session doubles that only implement the values store.
-    const linkFlash: unknown =
-      session?.flashMessages?.get('telegramLinkCode') ?? session?.get('telegramLinkCode')
-    let telegramLinkCode: { code: string; expiresAt: string } | null = null
-    if (
-      linkFlash !== null &&
-      typeof linkFlash === 'object' &&
-      'code' in linkFlash &&
-      'expiresAt' in linkFlash &&
-      typeof linkFlash.code === 'string' &&
-      typeof linkFlash.expiresAt === 'string'
-    ) {
-      telegramLinkCode = { code: linkFlash.code, expiresAt: linkFlash.expiresAt }
-    }
-
-    const telegramIdentity = await this.channelLinks.getLinkedIdentityForUser(user.id)
 
     return new AccountSettingsTransformer({
       timezones: SUPPORTED_TIMEZONES,
@@ -149,15 +153,6 @@ export default class SettingsDataService {
       status: user.status as AccountSettingsResource['status'],
       pausedUntil: user.pausedUntil?.toISO() ?? null,
       closureGraceDays: await this.lifecycleSettings.getClosureGraceDays(),
-      telegramIdentity: telegramIdentity
-        ? {
-            id: telegramIdentity.id,
-            displayName: telegramIdentity.displayName,
-            linkedAt: telegramIdentity.linkedAt,
-          }
-        : null,
-      telegramBotUsername: this.channelLinks.getBotUsername(),
-      telegramLinkCode,
     }).toObject()
   }
 
@@ -192,6 +187,7 @@ export default class SettingsDataService {
 
     const sessionDeviceId = session?.get('deviceId')
     const deviceRows = await this.devices.listActiveForUser(user.id)
+    const vaultStatus = await this.vaultKeys.rotationStatus(user.id)
 
     return new SecuritySettingsTransformer({
       reauthFresh: this.reauth.isFresh(session?.get('reauthenticatedAt')),
@@ -207,6 +203,12 @@ export default class SettingsDataService {
           typeof sessionDeviceId === 'string' ? sessionDeviceId : null
         ).toObject()
       ),
+      vaultKey: {
+        rotationState: vaultStatus.state,
+        rotationDone: vaultStatus.done,
+        rotationTotal: vaultStatus.total,
+        hasVaultFiles: vaultStatus.hasVaultFiles,
+      },
     }).toObject()
   }
 
@@ -251,6 +253,92 @@ export default class SettingsDataService {
   async approvalsData(user: SettingsDataUser) {
     const standingApprovals = await this.approvals.listStandingApprovals(user.id)
     return new StandingApprovalsTransformer({ standingApprovals }).toObject()
+  }
+
+  /**
+   * K060: the owner's linked channels + Telegram link flow (moved out
+   * of the account section, K035 service/endpoints unchanged), for the
+   * seventh shell section. The bot username resolves through
+   * `TelegramConfigService` (dashboard-cached value → env).
+   */
+  async channelsData(user: SettingsDataUser, session?: SettingsSessionReader) {
+    // K035: the freshly generated link code rides one render through the
+    // session flash; only its hash is stored server-side. Flashed values
+    // live in `flashMessages` (the same store the Inertia middleware
+    // reads `success`/`error` from), with `get()` as a fallback for
+    // session doubles that only implement the values store.
+    const linkFlash: unknown =
+      session?.flashMessages?.get('telegramLinkCode') ?? session?.get('telegramLinkCode')
+    let telegramLinkCode: { code: string; expiresAt: string } | null = null
+    if (
+      linkFlash !== null &&
+      typeof linkFlash === 'object' &&
+      'code' in linkFlash &&
+      'expiresAt' in linkFlash &&
+      typeof linkFlash.code === 'string' &&
+      typeof linkFlash.expiresAt === 'string'
+    ) {
+      telegramLinkCode = { code: linkFlash.code, expiresAt: linkFlash.expiresAt }
+    }
+
+    const summaries = await this.channelLinks.listLinkedIdentitiesForUser(user.id)
+    const linkedIdentities = summaries.map((identity) => ({
+      id: identity.id,
+      channel: identity.channel,
+      displayName: identity.displayName,
+      linkedAt: identity.linkedAt,
+    }))
+    const telegramIdentity =
+      linkedIdentities.find((identity) => identity.channel === 'telegram') ?? null
+
+    return new ChannelSettingsTransformer({
+      linkedIdentities,
+      telegramIdentity,
+      telegramBotUsername: await this.telegramConfig.getBotUsername(),
+      telegramLinkCode,
+    }).toObject()
+  }
+
+  /**
+   * K059: the instance admin's live prerequisite checks (SCL-02/04/09/10).
+   * Super-admin only: every other role gets `null` so the shell never
+   * lists the section and no check runs for them.
+   */
+  async systemData(user: SettingsDataUser) {
+    // K059-R3: the exact AdminPolicy.manageInstance predicate (role +
+    // active status), one place — same gate as the deep link and the
+    // `systemProblems` prop.
+    if (!new AdminPolicy().manageInstance(user)) {
+      return null
+    }
+    const checks = await this.systemHealth.runChecks()
+    return new SystemSettingsTransformer({ checks }).toObject()
+  }
+
+  /**
+   * K047: the Privacy & data section (screens §3.12) — the shared
+   * PRV-02 auto-save switch, the user's stored PRV-07 retention
+   * pick (null = forever/unset in the K046 storage semantics), the
+   * instance-configured options + default, and the export state.
+   */
+  async privacyData(user: SettingsDataUser) {
+    const [autoMemory, storedRetentionDays, retentionSettings, exportStatus, exportAvailable] =
+      await Promise.all([
+        this.themeService.isAutoMemoryEnabled(user.id),
+        this.themeService.getRetentionDays(user.id),
+        this.retentionOptionsSettings.getSettings(),
+        this.dataExport.exportStatus({ userId: user.id, via: 'dashboard' }),
+        this.retentionOptionsSettings.getDataExportEnabled(),
+      ])
+    // K047-R3: unset accounts are governed by the instance default.
+    const retentionDays = storedRetentionDays ?? retentionSettings.defaultDays
+    return new PrivacySettingsTransformer({
+      autoMemory,
+      retentionDays,
+      retentionOptions: retentionSettings.options,
+      retentionDefaultDays: retentionSettings.defaultDays,
+      export: { ...exportStatus, available: exportAvailable },
+    }).toObject()
   }
 
   /**

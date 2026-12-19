@@ -7,6 +7,20 @@ import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
+import {
+  FindVaultFilesTool,
+  ReadVaultFileTool,
+  SaveAttachmentToVaultTool,
+  SendVaultFileTool,
+  resolveVaultFileToolDepsFromContainer,
+} from '#agent/tools/vault_file_tools'
+import { createTaskTools, resolveTaskToolDepsFromContainer } from '#agent/tools/task_tools'
+import {
+  createReminderTools,
+  resolveReminderToolDepsFromContainer,
+} from '#agent/tools/reminder_tools'
+import { createMonitorTools, resolveMonitorToolDepsFromContainer } from '#agent/tools/monitor_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -42,6 +56,35 @@ export default class AiServiceProvider {
     // registry tool modules register into at composition time. K039
     // ships zero production tools — external-service tools land with
     // R38 and register here; tests swap in their own instance.
-    this.app.container.singleton(AssistantToolRegistry, () => new AssistantToolRegistry())
+    this.app.container.singleton(AssistantToolRegistry, () => {
+      const registry = new AssistantToolRegistry()
+      // K046: the production `forget` tool (FGT-02) — deps resolve
+      // lazily from the container at call time, so registering it
+      // here never pulls the erasure graph into provider boot.
+      registry.register(new ForgetTool(resolveForgetToolDepsFromContainer))
+      // K051 vault file tools: describe-to-find search + bounded read
+      // (non-sensitive reads of the user's own files) and the
+      // approval-gated save of a temp chat attachment into the vault.
+      registry.register(new FindVaultFilesTool(resolveVaultFileToolDepsFromContainer))
+      registry.register(new ReadVaultFileTool(resolveVaultFileToolDepsFromContainer))
+      registry.register(new SaveAttachmentToVaultTool(resolveVaultFileToolDepsFromContainer))
+      registry.register(new SendVaultFileTool(resolveVaultFileToolDepsFromContainer))
+      // K052: goals + task planning tools (TSK-14/03/04/05/08/10/15) —
+      // deps resolve lazily from the container at call time.
+      for (const tool of createTaskTools(resolveTaskToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K055: reminder tools (SCH-01/02/03) — deps resolve lazily
+      // from the container at call time.
+      for (const tool of createReminderTools(resolveReminderToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K057: monitor tools (MON-01/03) — deps resolve lazily from
+      // the container at call time.
+      for (const tool of createMonitorTools(resolveMonitorToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      return registry
+    })
   }
 }

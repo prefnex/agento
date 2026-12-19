@@ -51,7 +51,7 @@ export interface OutboundIdentity {
 
 export type OutboundSendKind = Extract<
   OutboundJobKind,
-  'link_result' | 'reply' | 'notification' | 'security_notice'
+  'link_result' | 'reply' | 'notification' | 'reminder' | 'monitor_expiry' | 'security_notice'
 >
 
 export interface SendOptions {
@@ -180,6 +180,19 @@ export default class OutboundDeliveryService {
     private store: OutboundStateStore,
     private identities: ChannelIdentityRepository
   ) {}
+
+  /** Owner identity count (K046 everything preview). */
+  async countIdentitiesForUser(userId: string): Promise<number> {
+    return this.identities.countForUser(userId)
+  }
+
+  /** Tx-joining wipe of every linked identity (K046 everything scope). */
+  async deleteAllIdentitiesInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.identities.deleteAllForUser(userId, trx)
+  }
 
   /**
    * Resolves one of the user's channel identities to its delivery
@@ -318,7 +331,10 @@ export default class OutboundDeliveryService {
     assertValidButtons(options.buttons)
     const kind: OutboundSendKind = options.kind ?? 'reply'
 
-    if (kind === 'notification' && !identity.notificationsEnabled) {
+    if (
+      (kind === 'notification' || kind === 'reminder' || kind === 'monitor_expiry') &&
+      !identity.notificationsEnabled
+    ) {
       logger.use('app').warn(
         {
           identityId: identity.id,

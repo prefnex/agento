@@ -28,6 +28,23 @@ import { ApprovalDispatchGuard } from '#contracts/approval_dispatch_guard'
  */
 export const ASSISTANT_RESUME_JOB_NAME = 'assistant.turn.resume'
 export const APPROVAL_EXPIRY_JOB_NAME = 'approval.expire_pending'
+/**
+ * K053 background-task dispatch job name (enqueued by name through
+ * the outbox for planner tasks; the definition lives in
+ * `app/jobs/tasks/`). Kept as a string for the same cycle reason as
+ * the resume job above.
+ */
+export const TASK_DISPATCH_JOB_NAME = 'task.dispatch'
+
+/**
+ * Deterministic BullMQ job id for one task's dispatch wake-up
+ * (K053-R1): the 3-part colon form BullMQ's job-id rules accept
+ * (`task:dispatch:<uuid>`), so the sweeper can ask the queue for
+ * live state by id.
+ */
+export function taskDispatchJobId(taskId: string): string {
+  return `task:dispatch:${taskId}`
+}
 
 /** Unanswered approvals expire after 24h (TSK-11, database.md §6). */
 export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000
@@ -54,6 +71,9 @@ export const REFUSED_APPROVAL_ACTION_TYPES: Record<string, true> = {
  * changes): every occurrence needs its own explicit approval.
  */
 export const NON_PREAPPROVABLE_ACTION_TYPES: Record<string, true> = {
+  // K056/SCH-05: every scheduled third-party send is approved
+  // exactly, at schedule time — never pre-approved as a series.
+  scheduled_message: true,
   financial_commitment: true,
   legal_commitment: true,
   subscription: true,
@@ -698,13 +718,30 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       }
 
       // Approve/reject hand the parked task to the resume job (AG-04);
-      // the outbox row commits with the decision (DAC-22).
-      await this.outbox.add(
+      // the outbox row commits with the decision (DAC-22). Planner
+      // tasks (K053) resume through the background dispatch job —
+      // the turn resume owns interactive runs only.
+      const decidedTask = await this.conversations.findTaskForUser(
         actor.userId,
-        ASSISTANT_RESUME_JOB_NAME,
-        { taskId: approval.taskId, approvalId },
+        approval.taskId,
         trx
       )
+      if (decidedTask && isPlainRecord(decidedTask.plan) && decidedTask.plan.source === 'planner') {
+        await this.outbox.add(
+          actor.userId,
+          TASK_DISPATCH_JOB_NAME,
+          { taskId: approval.taskId },
+          trx,
+          { jobId: taskDispatchJobId(approval.taskId) }
+        )
+      } else {
+        await this.outbox.add(
+          actor.userId,
+          ASSISTANT_RESUME_JOB_NAME,
+          { taskId: approval.taskId, approvalId },
+          trx
+        )
+      }
       return { outcome: 'decided' as const, status: toStatus, approvalId }
     })
   }
@@ -718,16 +755,19 @@ export default class ApprovalService extends ApprovalDispatchGuard {
   async withdraw(
     actor: Actor,
     approvalId: string,
-    options: { channelIdentityId?: string | null } = {}
+    options: { channelIdentityId?: string | null; trx?: TransactionClientContract } = {}
   ): Promise<DecideResult> {
-    const approval = await this.approvals.findApprovalForUser(actor.userId, approvalId)
+    const approval = await this.approvals.findApprovalForUser(actor.userId, approvalId, options.trx)
     if (!approval) {
       throw new ApprovalNotFoundException()
     }
     const recipient = await this.recipients.findRecipientById(actor.userId)
     const locale = recipient?.locale ?? 'en'
     const via = actor.via === 'channel' ? 'channel' : 'dashboard'
-    return db.transaction(async (trx) => {
+    // K056-R5: callers holding a row lock (third-party edit swap)
+    // pass their transaction so the withdrawal lands atomically
+    // with the snapshot swap instead of in a side transaction.
+    const runWithdraw = async (trx: TransactionClientContract): Promise<DecideResult> => {
       const won = await this.approvals.transitionApproval(
         actor.userId,
         approvalId,
@@ -761,14 +801,37 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         trx
       )
       await this.closeSiblingDeliveries(actor.userId, approval, 'withdrawn', via, locale, trx)
-      await this.outbox.add(
+      const withdrawnTask = await this.conversations.findTaskForUser(
         actor.userId,
-        ASSISTANT_RESUME_JOB_NAME,
-        { taskId: approval.taskId, approvalId },
+        approval.taskId,
         trx
       )
+      if (
+        withdrawnTask &&
+        isPlainRecord(withdrawnTask.plan) &&
+        withdrawnTask.plan.source === 'planner'
+      ) {
+        await this.outbox.add(
+          actor.userId,
+          TASK_DISPATCH_JOB_NAME,
+          { taskId: approval.taskId },
+          trx,
+          { jobId: taskDispatchJobId(approval.taskId) }
+        )
+      } else {
+        await this.outbox.add(
+          actor.userId,
+          ASSISTANT_RESUME_JOB_NAME,
+          { taskId: approval.taskId, approvalId },
+          trx
+        )
+      }
       return { outcome: 'decided' as const, status: 'withdrawn', approvalId }
-    })
+    }
+    if (options.trx) {
+      return runWithdraw(options.trx)
+    }
+    return db.transaction(runWithdraw)
   }
 
   /**
@@ -809,12 +872,31 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           trx
         )
         await this.closeSiblingDeliveries(pending.userId, pending, 'expired', null, locale, trx)
-        await this.outbox.add(
+        const expiredTask = await this.conversations.findTaskForUser(
           pending.userId,
-          ASSISTANT_RESUME_JOB_NAME,
-          { taskId: pending.taskId, approvalId: pending.id },
+          pending.taskId,
           trx
         )
+        if (
+          expiredTask &&
+          isPlainRecord(expiredTask.plan) &&
+          expiredTask.plan.source === 'planner'
+        ) {
+          await this.outbox.add(
+            pending.userId,
+            TASK_DISPATCH_JOB_NAME,
+            { taskId: pending.taskId },
+            trx,
+            { jobId: taskDispatchJobId(pending.taskId) }
+          )
+        } else {
+          await this.outbox.add(
+            pending.userId,
+            ASSISTANT_RESUME_JOB_NAME,
+            { taskId: pending.taskId, approvalId: pending.id },
+            trx
+          )
+        }
         return true
       })
       if (won) {
@@ -824,7 +906,75 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     return flipped
   }
 
+  /** Every approval attached to one step (K053 runner reads). */
+  async listApprovalsForStep(userId: string, taskId: string, stepId: string): Promise<Approval[]> {
+    return this.approvals.listForTaskStep(userId, taskId, stepId)
+  }
+
   /** Instance-level approval read for job-internal resume paths. */
+  /** Owner approval count (K046 FGT-07 note, everything scope). */
+  async countApprovalsForUser(userId: string): Promise<number> {
+    return this.approvals.countForUser(userId)
+  }
+
+  /** Pending owner approvals (K057 morning-digest approvals section). */
+  async countPendingApprovalsForUser(userId: string): Promise<number> {
+    return this.approvals.countPendingForUser(userId)
+  }
+
+  /** Approvals attached to the given tasks (K046 FGT-07 note). */
+  async countApprovalsForTasks(userId: string, taskIds: string[]): Promise<number> {
+    return this.approvals.countForTasks(userId, taskIds)
+  }
+
+  /** Per-task approval counts (K052 dashboard inspector): taskId → count. */
+  async countApprovalsPerTask(userId: string, taskIds: string[]): Promise<Record<string, number>> {
+    const rows = await this.approvals.countForTasksGrouped(userId, taskIds)
+    return Object.fromEntries(rows.map((row) => [row.taskId, row.count]))
+  }
+
+  /** Approval id+actionType attached to the given tasks (K046 preview items). */
+  async listApprovalsForTasks(
+    userId: string,
+    taskIds: string[]
+  ): Promise<Array<{ id: string; actionType: string }>> {
+    return this.approvals.listForTasks(userId, taskIds)
+  }
+
+  /**
+   * K047 export: every approval of the owner as plain rows, payloads
+   * included (the user's own action payloads). The payload hash is
+   * an integrity digest, not user data — excluded.
+   */
+  async listApprovalsForUserExport(userId: string) {
+    const rows = await this.approvals.listExportForUser(userId)
+    return rows.map((row) => ({
+      id: row.id,
+      taskId: row.taskId,
+      taskStepId: row.taskStepId,
+      standingApprovalId: row.standingApprovalId,
+      actionType: row.actionType,
+      payload: row.payload,
+      targetAccount: row.targetAccount,
+      recipient: row.recipient,
+      amountMinor: row.amountMinor,
+      currency: row.currency,
+      reversible: row.reversible,
+      status: row.status,
+      decidedVia: row.decidedVia,
+      decidedChannelIdentityId: row.decidedChannelIdentityId,
+      decidedAt: row.decidedAt?.toISO() ?? null,
+      expiresAt: row.expiresAt?.toISO() ?? null,
+      createdAt: row.createdAt?.toISO() ?? null,
+      updatedAt: row.updatedAt?.toISO() ?? null,
+    }))
+  }
+
+  /** Every approval id+actionType of the owner (K046 everything preview). */
+  async listApprovalsForUser(userId: string): Promise<Array<{ id: string; actionType: string }>> {
+    return this.approvals.listForUser(userId)
+  }
+
   async findApprovalById(approvalId: string): Promise<Approval | null> {
     return this.approvals.findApprovalById(approvalId)
   }
@@ -1083,13 +1233,26 @@ export default class ApprovalService extends ApprovalDispatchGuard {
   }
 
   private displayFromApproval(approval: Approval): ApprovalDisplay {
-    return {
+    const display: ApprovalDisplay = {
       where: approval.targetAccount,
       to: approval.recipient,
       amountMinor: approval.amountMinor !== null ? Number(approval.amountMinor) : null,
       currency: approval.currency,
       reversible: approval.reversible,
     }
+    if (normalizeActionType(approval.actionType) === 'scheduled_message') {
+      // K056-R1: later copies (late-landing, edit successor) render
+      // the same body/time detail from the stored payload.
+      const payload = isPlainRecord(approval.payload) ? approval.payload : {}
+      const fireAt = typeof payload.fireAt === 'string' ? payload.fireAt : null
+      const when = fireAt ? DateTime.fromISO(fireAt) : null
+      display.whatParams = {
+        body: typeof payload.body === 'string' ? payload.body : '',
+        when: when && when.isValid ? when.toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY) : '',
+        recurrence: typeof payload.recurrence === 'string' ? payload.recurrence : '',
+      }
+    }
+    return display
   }
 
   /**
@@ -1153,6 +1316,24 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     }
     if (input.display.amountMinor !== null && input.display.amountMinor !== undefined) {
       lines.push(`${this.t(locale, 'amountLabel')}: ${this.amountText(locale, input.display)}`)
+    }
+    if (normalizeActionType(input.actionType) === 'scheduled_message') {
+      // K056-R1 (APR-13/15): the owner approves the EXACT future
+      // send — body verbatim, localized fire time in the owner's
+      // timezone, and the recurrence label when recurring. The
+      // caller formats `when`/`recurrence` into whatParams (the
+      // scheduling service owns the timezone); displayFromApproval
+      // re-derives them from the stored payload for later copies.
+      const params = input.display.whatParams ?? {}
+      if (params.body) {
+        lines.push(`${this.t(locale, 'scheduledBodyLabel')}: ${params.body}`)
+      }
+      if (params.when) {
+        lines.push(`${this.t(locale, 'scheduledWhenLabel')}: ${params.when}`)
+      }
+      if (params.recurrence) {
+        lines.push(`${this.t(locale, 'scheduledRecurrenceLabel')}: ${params.recurrence}`)
+      }
     }
     lines.push(
       `${this.t(locale, 'reversibleLabel')}: ${this.t(

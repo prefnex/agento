@@ -1,0 +1,175 @@
+{
+  "title": "التذكيرات",
+  "subtitle": "تذكيرات مرة واحدة ومتكررة بتحددها بكلامك.",
+  "new": "تذكير جديد",
+  "empty": "مفيش تذكيرات لسه. اطلبني في الشات، زي «فكرني بكرة الساعة 5».",
+  "fields": {
+    "body": "نص التذكير",
+    "bodyPlaceholder": "أفكرك بإيه؟",
+    "fireAt": "التاريخ والوقت",
+    "recurrence": "التكرار (RRULE)",
+    "time": "الوقت",
+    "weekday": "يوم الأسبوع",
+    "modeOneShot": "مرة واحدة",
+    "modeRecurring": "متكرر",
+    "kind": "لمين؟",
+    "recipientChannel": "قناة المستلم",
+    "recipientChannelPlaceholder": "telegram",
+    "recipientExternalId": "معرّف المستلم",
+    "recipientExternalIdPlaceholder": "معرّف الهوية المرتبطة على القناة دي"
+  },
+  "presets": {
+    "label": "نموذج جاهز",
+    "daily": "كل يوم",
+    "weekly": "كل أسبوع",
+    "monthly": "كل شهر في اليوم ده",
+    "monthlyOrdinal": "شهري في {ordinal} {weekday}",
+    "custom": "قاعدة مخصصة"
+  },
+  "actions": {
+    "edit": "عدّل",
+    "cancel": "إلغاء التذكير",
+    "snooze1h": "أجّل ساعة",
+    "snooze1d": "أجّل يوم",
+    "save": "حفظ",
+    "create": "اعمل التذكير",
+    "menu": "إجراءات التذكير"
+  },
+  "dialog": {
+    "createTitle": "تذكير جديد",
+    "editTitle": "عدّل التذكير",
+    "description": "اختار وقت أو نمط تكرار. قواعد التكرار بصيغة RRULE، والنماذج الجاهزة بتملاها لك."
+  },
+  "status": {
+    "active": "نشط",
+    "done": "خلص",
+    "cancelled": "ملغي"
+  },
+  "recurrence": {
+    "oneShot": "مرة واحدة",
+    "daily": "كل يوم",
+    "weekly": "كل أسبوع",
+    "weeklyOn": "كل أسبوع يوم {days}",
+    "monthly": "كل شهر",
+    "monthlyOrdinal": "كل {ordinal} {weekday} في الشهر",
+    "yearly": "كل سنة",
+    "hourly": "كل ساعة",
+    "custom": "جدول مخصص"
+  },
+  "weekday": {
+    "mo": "الاثنين",
+    "tu": "الثلاثاء",
+    "we": "الأربعاء",
+    "th": "الخميس",
+    "fr": "الجمعة",
+    "sa": "السبت",
+    "su": "الأحد"
+  },
+  "ordinal": {
+    "1": "أول",
+    "2": "تاني",
+    "3": "تالت",
+    "4": "رابع",
+    "5": "خامس",
+    "-1": "آخر",
+    "-2": "قبل الأخير"
+  },
+  "channel": {
+    "web": "اللوحة",
+    "telegram": "تيليجرام"
+  },
+  "saved": "اتحفظ التذكير.",
+  "snoozedUntil": "متأجل لحد {time}",
+  "card": {
+    "createdMessage": "اتحدد التذكير.",
+    "snooze1h": "أجّل ساعة",
+    "cancel": "إلغاء"
+  },
+  "callback": {
+    "snoozed": "اتأجل ساعة.",
+    "cancelled": "اتلغى التذكير.",
+    "notAvailable": "التذكير ده مش متاح دلوقتي."
+  },
+  "tabs": {
+    "reminders": "التذكيرات",
+    "monitors": "المتابعات",
+    "summaries": "الملخصات"
+  },
+  "monitor": {
+    "empty": "مفيش متابعات لسه. اطلبني في الشات، زي «تابع السعر وقولي لو نزل».",
+    "extend": "مدّد",
+    "stop": "وقّف",
+    "lastValue": "آخر قيمة",
+    "endsAt": "بينتهي {date}",
+    "nextCheck": "الفحص الجاي {time}",
+    "everyMinutes": "كل {minutes} دقيقة",
+    "actionLabel": "عند التحقق",
+    "status": {
+      "active": "نشط",
+      "expired": "انتهى",
+      "stopped": "واقف"
+    },
+    "kind": {
+      "change": "تغيّر",
+      "price": "سعر",
+      "date": "ميعاد",
+      "digest": "ملخص"
+    },
+    "summary": {
+      "date": "يوم {date}، والتنبيه قبلها بـ{days} يوم",
+      "price": "لما يوصل {threshold}",
+      "change": "لما يتغير",
+      "digest": "الملخص الصباحي"
+    },
+    "alert": "تنبيه متابعة: {label} — {value}",
+    "expiryAsk": "المتابعة «{label}» بتنتهي يوم {date}. أكمل؟ مدّدها أو وقّفها من صفحة الجدول أو بكلامك معايا في الشات.",
+    "digestSaved": "اتحفظ الملخص.",
+    "digest": {
+      "title": "ملخصك الصباحي",
+      "none": "مفيش حاجة هنا النهارده.",
+      "pendingApprovals": "{count} موافقة مستنياك.",
+      "sections": {
+        "reminders": "تذكيرات النهارده",
+        "tasks": "مهام مفتوحة",
+        "commitments": "التزامات",
+        "approvals": "الموافقات"
+      }
+    },
+    "callback": {
+      "extended": "اتمددت المتابعة.",
+      "stopped": "وقفت المتابعة.",
+      "notAvailable": "المتابعة دي مش متاحة دلوقتي."
+    },
+    "summaries": {
+      "title": "الملخص الصباحي",
+      "hint": "مقفول افتراضياً. اختار ميعاد والأقسام اللي عايزها.",
+      "time": "ميعاد الملخص",
+      "sections": "الأقسام",
+      "save": "احفظ الملخص"
+    }
+  },
+  "kind": {
+    "self": "ليّا",
+    "third_party": "رسالة مجدولة"
+  },
+  "snoozeRefused": "التذكير ده ما ينفعش يتأجل.",
+  "thirdParty": {
+    "taskTitle": "رسالة مجدولة",
+    "refusedNotice": "الرسالة المجدولة دي ما تبعتتش: موافقتها مبقتش سارية (اترفضت أو انتهت أو اتعدّلت). ما تبعتش حاجة.",
+    "failedNotice": "الرسالة المجدولة دي ما قدرتش توصل للمستلم. ما تبعتش حاجة — عدّلها بمستلم متاح وحاول تاني.",
+    "approvalNote": "الرسايل المجدولة بتطلب موافقتك على المستلم والنص والميعاد بالظبط قبل ما تُبعت."
+  },
+  "suggestion": {
+    "text": "أعمل ده كل مرة؟ {recurrence} — اضغط عشان أظبطه.",
+    "taskText": "أعمل ده مهمة؟ «{title}»",
+    "acceptedReminder": "تمام — اتجدول.",
+    "acceptedTask": "تمام — المهمة اتعملت.",
+    "accept": "أيوه، ظبطه",
+    "dismiss": "لا، شكراً",
+    "acceptFlash": "الاقتراح اتطبق.",
+    "dismissFlash": "الاقتراح اتقفل.",
+    "callbackAccepted": "تمام — اتجدول.",
+    "callbackDismissed": "تمام، مفيش اقتراح.",
+    "callbackNotAvailable": "الاقتراح ده مش متاح دلوقتي."
+  }
+}

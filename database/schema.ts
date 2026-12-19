@@ -90,6 +90,23 @@ export class AiProviderSchema extends BaseModel {
   declare updatedAt: DateTime
 }
 
+export class ApprovalDeliverySchema extends BaseModel {
+  static $columns = ['approvalId', 'channelIdentityId', 'createdAt', 'externalMessageId', 'id', 'userId'] as const
+  $columns = ApprovalDeliverySchema.$columns
+  @column()
+  declare approvalId: string
+  @column()
+  declare channelIdentityId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalMessageId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare userId: string
+}
+
 export class ApprovalSchema extends BaseModel {
   static $columns = ['actionType', 'amountMinor', 'createdAt', 'currency', 'decidedAt', 'decidedChannelIdentityId', 'decidedVia', 'expiresAt', 'id', 'payload', 'payloadHash', 'recipient', 'reversible', 'standingApprovalId', 'status', 'targetAccount', 'taskId', 'taskStepId', 'updatedAt', 'userId'] as const
   $columns = ApprovalSchema.$columns
@@ -135,19 +152,35 @@ export class ApprovalSchema extends BaseModel {
   declare userId: string
 }
 
-export class ApprovalDeliverySchema extends BaseModel {
-  static $columns = ['approvalId', 'channelIdentityId', 'createdAt', 'externalMessageId', 'id', 'userId'] as const
-  $columns = ApprovalDeliverySchema.$columns
+export class AssistantIdeaSchema extends BaseModel {
+  static $columns = ['body', 'category', 'createdAt', 'dedupeHash', 'expiresAt', 'id', 'proposedAction', 'snoozedUntil', 'startedGoalId', 'startedTaskId', 'status', 'title', 'updatedAt', 'userId'] as const
+  $columns = AssistantIdeaSchema.$columns
   @column()
-  declare approvalId: string
+  declare body: string
   @column()
-  declare channelIdentityId: string | null
+  declare category: string
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
-  declare externalMessageId: string | null
+  declare dedupeHash: Buffer
+  @column.dateTime()
+  declare expiresAt: DateTime
   @column({ isPrimary: true })
   declare id: string
+  @column()
+  declare proposedAction: any
+  @column.dateTime()
+  declare snoozedUntil: DateTime | null
+  @column()
+  declare startedGoalId: string | null
+  @column()
+  declare startedTaskId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
   @column()
   declare userId: string
 }
@@ -270,6 +303,127 @@ export class ConversationSchema extends BaseModel {
   declare userId: string
 }
 
+export class DeletionRequestSchema extends BaseModel {
+  static $columns = ['appliedAt', 'createdAt', 'id', 'purgeBefore', 'scope', 'status', 'target', 'userId'] as const
+  $columns = DeletionRequestSchema.$columns
+  @column.dateTime()
+  declare appliedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare purgeBefore: DateTime | null
+  @column()
+  declare scope: string
+  @column()
+  declare status: string
+  @column()
+  declare target: any
+  @column()
+  declare userId: string
+}
+
+export class FeedItemSchema extends BaseModel {
+  static $columns = ['createdAt', 'dedupeHash', 'discussedConversationId', 'fetchedAt', 'id', 'imageUrl', 'publishedAt', 'sourceName', 'sourceUrl', 'summary', 'title', 'updatedAt', 'userId'] as const
+  $columns = FeedItemSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dedupeHash: Buffer
+  @column()
+  declare discussedConversationId: string | null
+  @column.dateTime()
+  declare fetchedAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare imageUrl: string | null
+  @column.dateTime()
+  declare publishedAt: DateTime | null
+  @column()
+  declare sourceName: string
+  @column()
+  declare sourceUrl: string
+  @column()
+  declare summary: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class FeedSchema extends BaseModel {
+  static $columns = ['createdAt', 'lastRefreshedAt', 'nextRefreshAt', 'prompt', 'refreshEvery', 'sources', 'status', 'updatedAt', 'userId'] as const
+  $columns = FeedSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare lastRefreshedAt: DateTime | null
+  @column.dateTime()
+  declare nextRefreshAt: DateTime | null
+  @column()
+  declare prompt: string
+  @column()
+  declare refreshEvery: string
+  @column()
+  declare sources: any
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column({ isPrimary: true })
+  declare userId: string
+}
+
+export class GoalCategorySchema extends BaseModel {
+  static $columns = ['createdAt', 'enabled', 'icon', 'id', 'key', 'label', 'sortOrder', 'updatedAt'] as const
+  $columns = GoalCategorySchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column()
+  declare icon: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare key: string
+  @column()
+  declare label: any
+  @column()
+  declare sortOrder: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class GoalSchema extends BaseModel {
+  static $columns = ['categoryId', 'createdAt', 'id', 'nextReportAt', 'progressPercent', 'reportEvery', 'status', 'title', 'updatedAt', 'userId'] as const
+  $columns = GoalSchema.$columns
+  @column()
+  declare categoryId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare nextReportAt: DateTime | null
+  @column()
+  declare progressPercent: number
+  @column()
+  declare reportEvery: string
+  @column()
+  declare status: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class InstanceSettingSchema extends BaseModel {
   static $columns = ['key', 'secretValueEncrypted', 'updatedAt', 'value'] as const
   $columns = InstanceSettingSchema.$columns
@@ -281,6 +435,69 @@ export class InstanceSettingSchema extends BaseModel {
   declare updatedAt: DateTime
   @column()
   declare value: any
+}
+
+export class MemorySchema extends BaseModel {
+  static $columns = ['confirmedAt', 'content', 'contentTsv', 'createdAt', 'id', 'sensitive', 'source', 'sourceConnectionId', 'sourceMessageId', 'type', 'updatedAt', 'userId'] as const
+  $columns = MemorySchema.$columns
+  @column.dateTime()
+  declare confirmedAt: DateTime | null
+  @column()
+  declare content: string
+  @column()
+  declare contentTsv: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare sensitive: boolean
+  @column()
+  declare source: string
+  @column()
+  declare sourceConnectionId: string | null
+  @column()
+  declare sourceMessageId: string | null
+  @column()
+  declare type: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class MemoryEmbeddingSchema extends BaseModel {
+  static $columns = ['createdAt', 'embedding', 'memoryId', 'model', 'userId'] as const
+  $columns = MemoryEmbeddingSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare embedding: any
+  @column({ isPrimary: true })
+  declare memoryId: string
+  @column()
+  declare model: string
+  @column()
+  declare userId: string
+}
+
+export class MemoryImportSchema extends BaseModel {
+  static $columns = ['candidates', 'createdAt', 'expiresAt', 'id', 'savedCount', 'status', 'userId'] as const
+  $columns = MemoryImportSchema.$columns
+  @column()
+  declare candidates: any
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare savedCount: number
+  @column()
+  declare status: string
+  @column()
+  declare userId: string
 }
 
 export class MessageDedupeKeySchema extends BaseModel {
@@ -325,6 +542,66 @@ export class MessageSchema extends BaseModel {
   declare inputType: string
   @column()
   declare role: string
+  @column()
+  declare userId: string
+}
+
+export class MonitorSchema extends BaseModel {
+  static $columns = ['checkEvery', 'condition', 'connectionId', 'createdAt', 'endsAt', 'expiryAskedAt', 'id', 'kind', 'lastStateHash', 'lastStateText', 'nextCheckAt', 'standingApprovalId', 'status', 'targetUrl', 'updatedAt', 'userId'] as const
+  $columns = MonitorSchema.$columns
+  @column()
+  declare checkEvery: string
+  @column()
+  declare condition: any
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare endsAt: DateTime | null
+  @column.dateTime()
+  declare expiryAskedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastStateHash: Buffer | null
+  @column()
+  declare lastStateText: string | null
+  @column.dateTime()
+  declare nextCheckAt: DateTime | null
+  @column()
+  declare standingApprovalId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare targetUrl: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class NotificationSchema extends BaseModel {
+  static $columns = ['createdAt', 'deliverAfter', 'deliveredAt', 'groupKey', 'id', 'kind', 'payload', 'urgent', 'userId'] as const
+  $columns = NotificationSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deliverAfter: DateTime
+  @column.dateTime()
+  declare deliveredAt: DateTime | null
+  @column()
+  declare groupKey: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare payload: any
+  @column()
+  declare urgent: boolean
   @column()
   declare userId: string
 }
@@ -384,6 +661,37 @@ export class RecoveryCodeSchema extends BaseModel {
   declare userId: string
 }
 
+export class ReminderSchema extends BaseModel {
+  static $columns = ['approvalId', 'body', 'conversationId', 'createdAt', 'id', 'kind', 'nextFireAt', 'recurrence', 'snoozedUntil', 'status', 'timezone', 'updatedAt', 'userId'] as const
+  $columns = ReminderSchema.$columns
+  @column()
+  declare approvalId: string | null
+  @column()
+  declare body: string
+  @column()
+  declare conversationId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column.dateTime()
+  declare nextFireAt: DateTime | null
+  @column()
+  declare recurrence: string | null
+  @column.dateTime()
+  declare snoozedUntil: DateTime | null
+  @column()
+  declare status: string
+  @column()
+  declare timezone: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class StandingApprovalSchema extends BaseModel {
   static $columns = ['actionType', 'amountCapMinor', 'constraints', 'counterparty', 'createdAt', 'currency', 'expiresAt', 'id', 'revokedAt', 'updatedAt', 'userId'] as const
   $columns = StandingApprovalSchema.$columns
@@ -411,6 +719,56 @@ export class StandingApprovalSchema extends BaseModel {
   declare userId: string
 }
 
+export class StorageBackendSchema extends BaseModel {
+  static $columns = ['capacityBytes', 'configEncrypted', 'createdAt', 'id', 'kind', 'name', 'status', 'updatedAt', 'weight'] as const
+  $columns = StorageBackendSchema.$columns
+  @column()
+  declare capacityBytes: bigint | number | null
+  @column()
+  declare configEncrypted: Buffer
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare name: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare weight: number
+}
+
+export class StorageLocationSchema extends BaseModel {
+  static $columns = ['connectionId', 'createdAt', 'id', 'isDefault', 'kind', 'label', 'secretAccessId', 'secretRefreshId', 'status', 'updatedAt', 'userId'] as const
+  $columns = StorageLocationSchema.$columns
+  @column()
+  declare connectionId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare isDefault: boolean
+  @column()
+  declare kind: string
+  @column()
+  declare label: string | null
+  @column()
+  declare secretAccessId: string | null
+  @column()
+  declare secretRefreshId: string | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class TaskStepKeySchema extends BaseModel {
   static $columns = ['createdAt', 'idempotencyKey', 'taskId', 'taskStepId', 'userId'] as const
   $columns = TaskStepKeySchema.$columns
@@ -427,7 +785,7 @@ export class TaskStepKeySchema extends BaseModel {
 }
 
 export class TaskStepSchema extends BaseModel {
-  static $columns = ['attempt', 'connectionId', 'createdAt', 'error', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
+  static $columns = ['attempt', 'connectionId', 'createdAt', 'dependsOn', 'error', 'executingAt', 'id', 'idempotencyKey', 'input', 'kind', 'output', 'sensitive', 'seq', 'status', 'taskId', 'toolName', 'userId'] as const
   $columns = TaskStepSchema.$columns
   @column()
   declare attempt: number
@@ -436,7 +794,11 @@ export class TaskStepSchema extends BaseModel {
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
+  declare dependsOn: any | null
+  @column()
   declare error: string | null
+  @column.dateTime()
+  declare executingAt: DateTime | null
   @column({ isPrimary: true })
   declare id: string
   @column()
@@ -583,12 +945,14 @@ export class UserKeySchema extends BaseModel {
 }
 
 export class UserPreferenceSchema extends BaseModel {
-  static $columns = ['aiSignature', 'autoMemory', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
+  static $columns = ['aiSignature', 'autoMemory', 'deepFileSearch', 'defaultAskLevel', 'messageRetentionDays', 'quietEnd', 'quietStart', 'reduceMotion', 'reduceTransparency', 'reminderSuggestions', 'require2FaOverride', 'themeAccent', 'themeMode', 'themePreset', 'updatedAt', 'userId', 'voiceReplies', 'webAccess'] as const
   $columns = UserPreferenceSchema.$columns
   @column()
   declare aiSignature: boolean
   @column()
   declare autoMemory: boolean
+  @column()
+  declare deepFileSearch: boolean
   @column()
   declare defaultAskLevel: string
   @column()
@@ -698,4 +1062,110 @@ export class UserSchema extends BaseModel {
   declare timezone: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class VaultFileEmbeddingSchema extends BaseModel {
+  static $columns = ['chunkIndex', 'embedding', 'fileId', 'model', 'userId'] as const
+  $columns = VaultFileEmbeddingSchema.$columns
+  @column()
+  declare chunkIndex: number
+  @column()
+  declare embedding: any
+  @column({ isPrimary: true })
+  declare fileId: string
+  @column()
+  declare model: string
+  @column()
+  declare userId: string
+}
+
+export class VaultFileSchema extends BaseModel {
+  static $columns = ['backendId', 'createdAt', 'deletedAt', 'draftExpiresAt', 'folderId', 'id', 'locationId', 'mediaKind', 'mimeType', 'name', 'origin', 'sizeBytes', 'status', 'storageKey', 'summaryEncrypted', 'understandingStatus', 'updatedAt', 'userId', 'userKeyId', 'wrappedFileKey'] as const
+  $columns = VaultFileSchema.$columns
+  @column()
+  declare backendId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+  @column.dateTime()
+  declare draftExpiresAt: DateTime | null
+  @column()
+  declare folderId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare locationId: string | null
+  @column()
+  declare mediaKind: string | null
+  @column()
+  declare mimeType: string
+  @column()
+  declare name: string
+  @column()
+  declare origin: string
+  @column()
+  declare sizeBytes: bigint | number
+  @column()
+  declare status: string
+  @column()
+  declare storageKey: string
+  @column()
+  declare summaryEncrypted: Buffer | null
+  @column()
+  declare understandingStatus: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+  @column()
+  declare userKeyId: string
+  @column()
+  declare wrappedFileKey: Buffer
+}
+
+export class VaultFolderSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'name', 'parentId', 'updatedAt', 'userId'] as const
+  $columns = VaultFolderSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare parentId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class VaultTransferSchema extends BaseModel {
+  static $columns = ['createdAt', 'disconnectLocationId', 'error', 'fileId', 'filesDone', 'filesTotal', 'fromLocationId', 'id', 'status', 'toLocationId', 'updatedAt', 'userId'] as const
+  $columns = VaultTransferSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare disconnectLocationId: string | null
+  @column()
+  declare error: string | null
+  @column()
+  declare fileId: string | null
+  @column()
+  declare filesDone: number
+  @column()
+  declare filesTotal: number
+  @column()
+  declare fromLocationId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare status: string
+  @column()
+  declare toLocationId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
 }

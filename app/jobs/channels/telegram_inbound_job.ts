@@ -3,11 +3,18 @@ import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import { defineJob } from '#jobs/define_job'
+import ReminderService from '#services/schedule/reminder_service'
+import MonitorService from '#services/monitoring/monitor_service'
+import SuggestionService from '#services/schedule/suggestion_service'
 import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import OutboxService from '#services/queue/outbox_service'
 import ApprovalService from '#services/approvals/approval_service'
+import MemoryService from '#services/memory/memory_service'
+import ErasureService from '#services/privacy/erasure_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import { ChannelSender } from '#contracts/channel_sender'
+import { CHAT_ATTACHMENT_EXTRACT_JOB_NAME } from '#services/vault/file_understanding_service'
+import ConversationService from '#services/conversations/conversation_service'
 
 /**
  * The outbox job written in the same transaction as an ingested Telegram
@@ -78,6 +85,57 @@ export const telegramInboundJob = defineJob({
               'Telegram callback from an unlinked sender ignored'
             )
           answerText = await approvals.callbackAnswerText(data.userId)
+        } else if (data.callbackData?.startsWith('forget_confirm:')) {
+          // K046: erasure confirm/cancel buttons decide the linked
+          // owner's pending deletion request; foreign ids answer
+          // "not available" inside the erasure service.
+          const erasures = await app.container.make(ErasureService)
+          const result = await erasures.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
+        } else if (
+          data.callbackData?.startsWith('reminder_snooze:') ||
+          data.callbackData?.startsWith('reminder_cancel:')
+        ) {
+          // K055: snooze/cancel buttons on a fired reminder decide
+          // as the linked owner; foreign ids answer "not available"
+          // inside the reminder service (existence hiding, K040).
+          const reminders = await app.container.make(ReminderService)
+          const result = await reminders.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
+        } else if (
+          data.callbackData?.startsWith('monitor_extend:') ||
+          data.callbackData?.startsWith('monitor_stop:') ||
+          data.callbackData?.startsWith('suggestion_go:') ||
+          data.callbackData?.startsWith('suggestion_no:')
+        ) {
+          // K057/K056: monitor expiry-ask buttons and suggestion buttons decide
+          // as the linked owner; foreign ids answer "not available" inside the
+          // owning service (existence hiding, K055).
+          const service = data.callbackData?.startsWith('monitor_')
+            ? await app.container.make(MonitorService)
+            : await app.container.make(SuggestionService)
+          const result = await service.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
+        } else if (data.callbackData?.startsWith('memory_confirm:')) {
+          // K044: sensitive-memory confirmation buttons decide a
+          // pending memory as the linked owner; foreign ids answer
+          // "not available" inside the memory service (existence
+          // hiding, same pattern as K040 approval callbacks).
+          const memories = await app.container.make(MemoryService)
+          const result = await memories.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
         } else {
           const result = await approvals.handleChannelCallback({
             userId: identity.userId,
@@ -123,7 +181,30 @@ export const telegramInboundJob = defineJob({
     // the outbox in its own transaction so it cannot be lost between
     // here and the queue (QL-20).
     const outbox = await app.container.make(OutboxService)
+    const fileRef = data.kind === 'file' ? data.fileRef : undefined
+    const isFile = fileRef !== undefined && data.messageId !== undefined
     await db.transaction(async (trx) => {
+      // K051 FIL-20/R4/R6: file updates enqueue the cpu extraction
+      // leg immediately (summary lands on the message row via the
+      // background leg); the turn dispatch keeps the normal burst
+      // debounce — the run loop waits (bounded) for attachment
+      // readiness instead of a fixed dispatch delay.
+      if (isFile && fileRef) {
+        await outbox.add(
+          data.userId,
+          CHAT_ATTACHMENT_EXTRACT_JOB_NAME,
+          {
+            userId: data.userId,
+            messageId: data.messageId as string,
+            fileId: fileRef.fileId,
+            ...(fileRef.fileName ? { fileName: fileRef.fileName } : {}),
+            ...(fileRef.mimeType ? { mimeType: fileRef.mimeType } : {}),
+            ...(fileRef.fileSize !== undefined ? { fileSize: fileRef.fileSize } : {}),
+          },
+          trx,
+          { attempts: 2, jobId: `chat-extract-${data.messageId}` }
+        )
+      }
       await outbox.add(
         data.userId,
         assistantTurnJob.name,
@@ -136,5 +217,29 @@ export const telegramInboundJob = defineJob({
         { delay: BURST_DEBOUNCE_MS }
       )
     })
+
+    // K051 R6: show typing while the attachment is understood — the
+    // bounded readiness wait in the run loop happens behind it.
+    if (isFile) {
+      try {
+        const conversations = await app.container.make(ConversationService)
+        const outbound = await app.container.make(OutboundDeliveryService)
+        const conversation = await conversations.getConversationForUser(
+          data.userId,
+          data.conversationId
+        )
+        if (conversation.channelIdentityId) {
+          const identity = await outbound.findOutboundIdentityById(
+            data.userId,
+            conversation.channelIdentityId
+          )
+          if (identity) {
+            await outbound.sendTyping(identity)
+          }
+        }
+      } catch {
+        // Typing is decoration; never fail ingest for it.
+      }
+    }
   },
 })

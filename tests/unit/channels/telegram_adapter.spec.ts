@@ -72,6 +72,63 @@ test.group('Telegram adapter with-bot path', () => {
     assert.equal(received[0].text, 'hello via bot')
   })
 
+  test('K060: a resolver-supplied bot gets its middleware attached on first use', async ({
+    assert,
+  }) => {
+    const received: UnifiedInboundMessage[] = []
+    const adapter = new TelegramAdapter(
+      async () => makeBot(),
+      async (message) => {
+        received.push(message)
+      }
+    )
+
+    await adapter.handleUpdate(textUpdate)
+
+    assert.equal(received.length, 1)
+    assert.equal(received[0].externalMessageId, '501')
+    assert.equal(received[0].text, 'hello via bot')
+  })
+
+  test('R2: stopPolling stops the bot startPolling started, even after resolution swaps bots', async ({
+    assert,
+  }) => {
+    const makePollingBot = () => {
+      const state = { started: false, stopped: false }
+      const bot = {
+        start: async () => {
+          state.started = true
+        },
+        stop: async () => {
+          state.stopped = true
+        },
+        isRunning: () => state.started && !state.stopped,
+        use: () => undefined,
+        catch: () => undefined,
+      } as unknown as Bot
+      return { bot, state }
+    }
+
+    const first = makePollingBot()
+    const second = makePollingBot()
+    let current: Bot | null = first.bot
+    const adapter = new TelegramAdapter(
+      async () => current,
+      async () => undefined
+    )
+
+    await adapter.startPolling()
+    assert.isTrue(first.state.started)
+
+    // Dashboard token change: later resolutions now yield the new bot.
+    current = second.bot
+    await adapter.initBotInfo()
+
+    await adapter.stopPolling()
+    assert.isTrue(first.state.stopped)
+    assert.isFalse(second.state.stopped)
+  })
+
   test('a successful handler resolves and receives the normalized update', async ({ assert }) => {
     const received: UnifiedInboundMessage[] = []
     const adapter = new TelegramAdapter(makeBot(), async (message) => {

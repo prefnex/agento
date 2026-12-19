@@ -29,6 +29,28 @@ export interface QueuePayload {
 const QUEUE_READY_TIMEOUT_MS = 1000
 const QUEUE_UNAVAILABLE_WINDOW_MS = 1000
 
+/**
+ * BullMQ rejects custom job ids containing ':' (its own separator)
+ * unless the id splits into exactly 3 parts — and a caller-supplied
+ * poisoned id would otherwise throw on EVERY enqueue, wedging the
+ * outbox reconciler on the same row forever (K044-R1). Defense in
+ * depth: an id BullMQ would reject is dropped (BullMQ mints its own)
+ * with a keyed warn, never thrown. Valid ids pass through unchanged.
+ */
+export function sanitizeBullJobId(jobId: string | undefined): string | undefined {
+  if (jobId === undefined) {
+    return undefined
+  }
+  if (jobId.includes(':') && jobId.split(':').length !== 3) {
+    logger.warn(
+      { reason: 'bullmq_job_id_sanitized' },
+      'Dropped a custom BullMQ job id that BullMQ would reject'
+    )
+    return undefined
+  }
+  return jobId
+}
+
 export interface EnqueueOptions {
   /**
    * Forwarded to BullMQ as the job id. A later task uses it to dedupe
@@ -40,6 +62,12 @@ export interface EnqueueOptions {
   backoff?: BackoffOptions
   /** Forwarded to BullMQ: hold the job back this many milliseconds. */
   delay?: number
+  /**
+   * Forwarded to BullMQ: drop the job from Redis once it completes, so
+   * a custom `jobId` does not stay burned forever (K061-R1). Without
+   * it, a repeat enqueue under the same id silently no-ops.
+   */
+  removeOnComplete?: boolean
 }
 
 /**
@@ -221,16 +249,73 @@ export default class BullmqQueue {
     const queue = this.getQueue(definition.queue)
     await this.waitForQueueReady(queue)
 
+    // K053-R1: deterministic job ids (task.dispatch:<taskId>) are
+    // reused across wake-ups; a retained completed/failed job would
+    // swallow the re-enqueue (BullMQ dedupes on job id), so finished
+    // jobs are removed first (K048-R1 precedent).
+    const sanitizedJobId = sanitizeBullJobId(options.jobId)
+    if (sanitizedJobId) {
+      const existing = await queue.getJob(sanitizedJobId)
+      if (existing && existing.name === jobName) {
+        const state = await existing.getState()
+        if (state === 'completed' || state === 'failed') {
+          await existing.remove()
+        }
+      }
+    }
+
     return queue.add(
       jobName,
       { v: options.version ?? definition.version, data: payload },
       {
-        jobId: options.jobId,
+        jobId: sanitizeBullJobId(options.jobId),
         attempts: options.attempts ?? this.config.defaultJobOptions.attempts,
         backoff: withChannelRetryStrategy(options.backoff ?? this.config.defaultJobOptions.backoff),
         delay: options.delay,
+        removeOnComplete: options.removeOnComplete,
       }
     )
+  }
+
+  /**
+   * The BullMQ state of one job by its enqueue-time job id (`waiting`,
+   * `active`, `completed`, `failed`, …), or `undefined` when no job with
+   * that id exists for the definition. Used by the vault key rotation
+   * resume path (K048-R1) to tell a queued drain from a finished one.
+   */
+  async getJobState(jobName: string, jobId: string): Promise<string | undefined> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+    const job = await queue.getJob(jobId)
+    if (!job || job.name !== jobName) {
+      return undefined
+    }
+    return job.getState()
+  }
+
+  /**
+   * Removes one job by its enqueue-time job id. Returns false when no
+   * matching job exists. Callers remove only finished (completed/failed)
+   * jobs before re-adding under the same stable id (K048-R1): BullMQ
+   * dedupes on job id, so a kept finished job would swallow the retry.
+   */
+  async removeJob(jobName: string, jobId: string): Promise<boolean> {
+    const definition = this.definitions.get(jobName)
+    if (!definition) {
+      throw new Error(`Unknown job "${jobName}": no definition is registered for it`)
+    }
+    const queue = this.getQueue(definition.queue)
+    await this.waitForQueueReady(queue)
+    const job = await queue.getJob(jobId)
+    if (!job || job.name !== jobName) {
+      return false
+    }
+    await job.remove()
+    return true
   }
 
   /**

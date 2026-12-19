@@ -24,6 +24,12 @@ export interface NewTaskRecord {
   title?: string | null
   /** Turn bookkeeping (trigger/through message ids), stored as the plan. */
   plan?: Record<string, unknown> | null
+  /** K052 planned tasks: the goal this task advances, when any. */
+  goalId?: string | null
+  /** K052 planned tasks: initial status (turn tasks default `running`). */
+  status?: TaskStatus
+  /** K052 planned tasks: turn tasks stamp `now()`; planned ones pass null. */
+  startedAt?: DateTime | null
 }
 
 export interface NewStepRecord {
@@ -39,6 +45,10 @@ export interface NewStepRecord {
   idempotencyKey?: string | null
   attempt?: number
   error?: string | null
+  /** Step UUIDs this step depends on; null = sequential default (K053). */
+  dependsOn?: string[] | null
+  /** Planner indexes mapped to step UUIDs by the doorway after insert (K052/K053). */
+  dependsOnIndexes?: number[]
 }
 
 export interface StepPatch {
@@ -47,6 +57,8 @@ export interface StepPatch {
   output?: Record<string, unknown> | null
   error?: string | null
   attempt?: number
+  /** Claim stamp for the executing transition (K053-R2); null clears it. */
+  executingAt?: DateTime | null
 }
 
 /**
@@ -64,19 +76,24 @@ export interface StepPatch {
  * of the conversation.
  */
 export default class RunRepository {
-  /** Creates the turn's task in `running` (its creation mints the fence). */
+  /**
+   * Creates a task row. Turn tasks (K039) default to `running` with
+   * `startedAt` stamped — their creation mints the fence. K052
+   * planned tasks pass their initial status (`queued`/`waiting_input`),
+   * an optional goal link, and `startedAt: null` (K053 stamps it).
+   */
   createTask(record: NewTaskRecord, trx?: TransactionClientContract): Promise<Task> {
     return Task.create(
       {
         userId: record.userId,
         conversationId: record.conversationId,
-        goalId: null,
+        goalId: record.goalId ?? null,
         title: record.title ?? null,
-        status: 'running',
+        status: record.status ?? 'running',
         pausedReason: null,
         plan: record.plan ?? null,
         unitsSpent: '0',
-        startedAt: DateTime.now(),
+        startedAt: record.startedAt !== undefined ? record.startedAt : DateTime.now(),
         finishedAt: null,
       },
       { client: trx }
@@ -107,7 +124,13 @@ export default class RunRepository {
     return updated > 0
   }
 
-  /** The conversation's newest task (the fencing head), if any. */
+  /**
+   * The conversation's newest TURN task (the fencing head), if any.
+   * K052-R1: planner-created rows (`plan.source = 'planner'`) are
+   * excluded — `create_task` inserts a newer row mid-turn, and
+   * counting it would fence the live turn (reply dropped, turn task
+   * stuck running). Planned tasks never mint fences or watermarks.
+   */
   findLatestTaskForConversation(
     userId: string,
     conversationId: string,
@@ -116,6 +139,7 @@ export default class RunRepository {
     return Task.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
+      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()
@@ -136,6 +160,7 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .whereIn('status', [...TURN_CONSUMING_STATUSES])
+      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()
@@ -216,9 +241,169 @@ export default class RunRepository {
         idempotencyKey: record.idempotencyKey ?? null,
         attempt: record.attempt ?? 1,
         error: record.error ?? null,
+        dependsOn: record.dependsOn ?? null,
       },
       { client: trx }
     )
+  }
+
+  /**
+   * Instance-level task read for job entry points that know the task
+   * id but not yet its owner (K053 dispatch/reconciler): the caller
+   * resolves the owner from the row and owner-scopes every later
+   * write through it.
+   */
+  findTaskById(taskId: string, trx?: TransactionClientContract): Promise<Task | null> {
+    return Task.query({ client: trx }).where('id', taskId).first()
+  }
+
+  /**
+   * Planner tasks in the given states across all users, oldest first
+   * (K053 promotion sweeper/reconciler): turn bookkeeping rows never
+   * enter the background-task queues.
+   */
+  listPlannerTasksByStatuses(
+    statuses: readonly TaskStatus[],
+    limit = 100,
+    trx?: TransactionClientContract
+  ): Promise<Task[]> {
+    return Task.query({ client: trx })
+      .whereRaw(`plan->>'source' = 'planner'`)
+      .whereIn('status', [...statuses])
+      .orderBy('createdAt', 'asc')
+      .limit(limit)
+  }
+
+  /** Running planner tasks of one owner (the BG-04 concurrency count). */
+  async countRunningPlannerTasksForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    const [row] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereRaw(`plan->>'source' = 'planner'`)
+      .where('status', 'running')
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /**
+   * Stamps `started_at` once (K053 first dispatch): a conditional
+   * update so a racing re-dispatch never rewrites the start time
+   * the TSK-15 wall-clock cap measures from.
+   */
+  async stampTaskStarted(
+    userId: string,
+    taskId: string,
+    at: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [updated] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .whereNull('startedAt')
+      .update({ startedAt: at.toJSDate() })
+    return updated > 0
+  }
+
+  /** Rewrites one step's dependency UUIDs (K052 plan persistence). */
+  async updateStepDependsOn(
+    userId: string,
+    stepId: string,
+    dependsOn: string[] | null,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', stepId)
+      // Query-builder updates do not JSON-encode PG arrays for jsonb.
+      .update({ dependsOn: dependsOn ? JSON.stringify(dependsOn) : null })
+  }
+
+  /**
+   * Skips every still-open step of a task (K053 cancel, TSK-08):
+   * pending steps are marked `skipped`; started steps are never
+   * rewritten.
+   */
+  async skipPendingStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .where('status', 'pending')
+      .update({ status: 'skipped', output: { reason: 'task_cancelled' } })
+  }
+
+  /** Owner task count (K046 everything-scope external-actions note). */
+  async countTasksForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Owner tasks inside the given conversations (K046 FGT-07 note). */
+  async countTasksForConversations(
+    userId: string,
+    conversationIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    if (conversationIds.length === 0) {
+      return 0
+    }
+    const [row] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Task ids inside the given conversations (K046 approval counting). */
+  async listTaskIdsForConversations(
+    userId: string,
+    conversationIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<string[]> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .select('id')
+    return rows.map((row) => row.id)
+  }
+
+  /** Task id+title inside the given conversations (K046 preview items). */
+  async listTasksForConversations(
+    userId: string,
+    conversationIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; title: string | null }>> {
+    if (conversationIds.length === 0) {
+      return []
+    }
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('conversationId', conversationIds)
+      .select('id', 'title')
+      .orderBy('createdAt', 'asc')
+    return rows.map((row) => ({ id: row.id, title: row.title }))
+  }
+
+  /** Every task id+title of the owner (K046 everything preview items). */
+  async listAllTasksForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; title: string | null }>> {
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .select('id', 'title')
+      .orderBy('createdAt', 'asc')
+    return rows.map((row) => ({ id: row.id, title: row.title }))
   }
 
   /** One task of the owner by id (K040 resume reads), or null. */
@@ -285,6 +470,101 @@ export default class RunRepository {
       step.useTransaction(trx)
     }
     await step.save()
+  }
+
+  /** Every task row of the owner (K047 export; caller maps plain). */
+  listExportTasksForUser(userId: string): Promise<Task[]> {
+    return Task.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
+  /** One page of a task's steps in `seq` order (K047-R10 export streaming). */
+  findStepsPageForTask(
+    userId: string,
+    taskId: string,
+    offset: number,
+    limit: number
+  ): Promise<TaskStep[]> {
+    return TaskStep.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .orderBy('seq', 'asc')
+      .offset(offset)
+      .limit(limit)
+      .exec()
+  }
+
+  /**
+   * Every task of the owner in the given states, newest first.
+   * Dashboard-only (K052-R2): planner rows only — per-turn
+   * bookkeeping tasks (null titles, turn plan shape) never leak
+   * into the tasks dashboard. Turn reads elsewhere are unchanged.
+   */
+  listTasksForUserByStatuses(
+    userId: string,
+    statuses: readonly TaskStatus[],
+    trx?: TransactionClientContract
+  ): Promise<Task[]> {
+    return Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereRaw(`plan->>'source' = 'planner'`)
+      .whereIn('status', [...statuses])
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+  }
+
+  /** Linked-task counts per goal (K052 goals tab), in request order. */
+  async countTasksForGoals(
+    userId: string,
+    goalIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Array<{ goalId: string; count: number }>> {
+    if (goalIds.length === 0) {
+      return []
+    }
+    const rows = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('goalId', goalIds)
+      .groupBy('goalId')
+      .count('* as total')
+      .select('goalId')
+    return rows.map((row) => ({
+      goalId: row.goalId as string,
+      count: Number(row.$extras.total ?? 0),
+    }))
+  }
+
+  /** Rewrites a task's title (K052 update_task); resolves whether a row changed. */
+  async updateTaskTitle(
+    userId: string,
+    taskId: string,
+    title: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const [updated] = await Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .update({ title })
+    return updated > 0
+  }
+
+  /**
+   * Deletes a task's still-`pending` steps (K052 re-plan): a queued /
+   * `waiting_input` task has executed nothing, so its plan is replaced
+   * wholesale; started steps are never deleted.
+   */
+  async deletePendingStepsForTask(
+    userId: string,
+    taskId: string,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .where('status', 'pending')
+      .delete()
   }
 
   /** All steps of one task in `seq` order (the run record). */

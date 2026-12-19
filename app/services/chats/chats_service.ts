@@ -11,6 +11,15 @@ import type { ChatSummaryResource } from '#transformers/chats/chat_summary_trans
 import type { ChatConversationResource } from '#transformers/chats/chat_conversation_transformer'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_exception'
+import MemoryService from '#services/memory/memory_service'
+import ErasureService from '#services/privacy/erasure_service'
+import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
+import ReminderService, {
+  effectiveFireAt,
+  recurrenceLabel,
+} from '#services/schedule/reminder_service'
+import ReminderNotFoundException from '#exceptions/schedule/reminder_not_found_exception'
+import UserRecipientService from '#services/account/user_recipient_service'
 
 /** History page size (K038 default): the service fetches one extra row
  * to know whether an older page exists without a second query. */
@@ -55,9 +64,14 @@ export interface ChatHistoryPage {
 /**
  * The stored card stub, reduced to what may leave the server: a string
  * `type` and, when present, a string `id`. Every other stored field is
- * dropped — state is always re-read live (K042).
+ * dropped — state is always re-read live (K042). One exception
+ * (K055-R2): a reminder fire stub's `occurrenceAt` rides along as a
+ * snooze-routing HINT only — it never resolves card state and the
+ * snooze endpoint re-validates it against the live row.
  */
-export function chatCardStub(card: unknown): { type: string; id: string | null } | null {
+export function chatCardStub(
+  card: unknown
+): { type: string; id: string | null; occurrenceAt: string | null } | null {
   if (typeof card !== 'object' || card === null || Array.isArray(card)) {
     return null
   }
@@ -68,10 +82,18 @@ export function chatCardStub(card: unknown): { type: string; id: string | null }
   return {
     type: record.type,
     id: typeof record.id === 'string' && record.id.trim().length > 0 ? record.id : null,
+    occurrenceAt:
+      typeof record.occurrenceAt === 'string' && record.occurrenceAt.length <= 40
+        ? record.occurrenceAt
+        : null,
   }
 }
 
-function unresolvedCard(stub: { type: string; id: string | null }): ChatCardResource {
+function unresolvedCard(stub: {
+  type: string
+  id: string | null
+  occurrenceAt?: string | null
+}): ChatCardResource {
   return {
     type: stub.type,
     id: stub.id,
@@ -101,7 +123,11 @@ export default class ChatsService {
   constructor(
     private conversations: ConversationService,
     private approvals: ApprovalService,
-    private channelLinks: ChannelLinkService
+    private channelLinks: ChannelLinkService,
+    private memories: MemoryService,
+    private erasures: ErasureService,
+    private reminders: ReminderService,
+    private recipients: UserRecipientService
   ) {}
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
@@ -224,7 +250,7 @@ export default class ChatsService {
       role: message.role,
       content: message.content,
       createdAt: message.createdAt?.toISO() ?? null,
-      card: await this.resolveCard(userId, message.card),
+      card: await this.resolveCard(userId, message.card, message.id),
     }
   }
 
@@ -235,7 +261,11 @@ export default class ChatsService {
    * `findTaskForUser`. Unknown types stay placeholders — the stored
    * payload beyond type+id is never trusted or rendered.
    */
-  private async resolveCard(userId: string, card: unknown): Promise<ChatCardResource | null> {
+  private async resolveCard(
+    userId: string,
+    card: unknown,
+    messageId?: string
+  ): Promise<ChatCardResource | null> {
     const stub = chatCardStub(card)
     if (!stub) {
       return null
@@ -244,6 +274,27 @@ export default class ChatsService {
       try {
         const approval = await this.approvals.getApprovalForUser(userId, stub.id)
         const data = new ApprovalTransformer(approval).toObject()
+        // K056-R1: a scheduled-message approval shows the exact
+        // body (the free-text `title` slot), the approved fire
+        // instant and its recurrence label on the web card too.
+        let title: string | null = null
+        let nextFireAt: string | null = null
+        let scheduledRecurrenceLabel: string | null = null
+        if (data.actionType === 'scheduled_message') {
+          const payload = data.payload
+          if (typeof payload === 'object' && payload !== null && !Array.isArray(payload)) {
+            const record = payload as Record<string, unknown>
+            title = typeof record.body === 'string' ? record.body : null
+            nextFireAt = typeof record.fireAt === 'string' ? record.fireAt : null
+            if (typeof record.recurrence === 'string') {
+              const recipient = await this.recipients.findRecipientById(userId)
+              scheduledRecurrenceLabel = recurrenceLabel(
+                recipient?.locale ?? 'en',
+                record.recurrence
+              )
+            }
+          }
+        }
         return {
           type: 'approval',
           id: data.id,
@@ -253,7 +304,9 @@ export default class ChatsService {
           recipient: data.recipient,
           amountMinor: data.amountMinor,
           currency: data.currency,
-          title: null,
+          title,
+          nextFireAt,
+          recurrenceLabel: scheduledRecurrenceLabel,
         }
       } catch (error) {
         if (error instanceof ApprovalNotFoundException) {
@@ -271,6 +324,126 @@ export default class ChatsService {
           title: task.title,
         }
       }
+    }
+    if (stub.type === 'memory_confirm' && stub.id) {
+      // K044: the pending memory's content rides the `title` field
+      // (the card contract's free-text slot) and `status` carries
+      // pending/confirmed so the client renders buttons only while
+      // the save still awaits a decision. Foreign/dismissed ids
+      // stay unresolved placeholders (existence hiding).
+      try {
+        const memory = await this.memories.getForUser(userId, stub.id)
+        return {
+          ...unresolvedCard(stub),
+          status: memory.confirmedAt ? 'confirmed' : 'pending',
+          title: memory.content,
+        }
+      } catch (error) {
+        if (error instanceof MemoryNotFoundException) {
+          return unresolvedCard(stub)
+        }
+        throw error
+      }
+    }
+    if (stub.type === 'forget_confirm' && stub.id) {
+      // K046: the card resolves LIVE from its deletion_requests proof
+      // row — `status` carries pending/applied/purged and `title` the
+      // localized scope+counts summary, so the client renders
+      // Confirm/Cancel only while pending. Foreign/gone ids stay
+      // unresolved placeholders (existence hiding).
+      try {
+        const state = await this.erasures.getCardState(userId, stub.id)
+        if (!state) {
+          return unresolvedCard(stub)
+        }
+        return {
+          ...unresolvedCard(stub),
+          status: state.status,
+          title: state.title,
+          items: state.items,
+          overflowCount: state.overflowCount,
+        }
+      } catch {
+        return unresolvedCard(stub)
+      }
+    }
+    if (stub.type === 'reminder' && stub.id) {
+      // K055: the reminder card resolves LIVE from its row —
+      // status, body (the free-text `title` slot), effective next
+      // fire (snooze-aware) and the localized recurrence label, so
+      // the chat card's snooze/cancel buttons always act on the
+      // current schedule. Foreign/gone ids stay unresolved
+      // placeholders (existence hiding).
+      try {
+        const reminder = await this.reminders.getForUser(userId, stub.id)
+        const recipient = await this.recipients.findRecipientById(userId)
+        const effective = effectiveFireAt(reminder)
+        return {
+          ...unresolvedCard(stub),
+          status: reminder.status,
+          title: reminder.body,
+          nextFireAt: effective ? effective.toISO() : null,
+          recurrence: reminder.recurrence,
+          recurrenceLabel: recurrenceLabel(recipient?.locale ?? 'en', reminder.recurrence),
+          snoozedUntil: reminder.snoozedUntil?.toISO() ?? null,
+          occurrenceAt: stub.occurrenceAt ?? null,
+          kind: reminder.kind,
+        }
+      } catch (error) {
+        if (error instanceof ReminderNotFoundException) {
+          return unresolvedCard(stub)
+        }
+        throw error
+      }
+    }
+    if (stub.type === 'suggestion') {
+      // K056/SCH-06: the suggestion card resolves from its own
+      // stored draft (validated shape only): status drives the
+      // accept/dismiss buttons, `title` carries the reminder body
+      // or task title, and `id` carries the MESSAGE id the tap
+      // routes act on. A malformed draft stays a placeholder.
+      const record = card as Record<string, unknown>
+      const rawAction = record.action
+      if (
+        messageId &&
+        typeof record === 'object' &&
+        record !== null &&
+        typeof rawAction === 'object' &&
+        rawAction !== null &&
+        !Array.isArray(rawAction)
+      ) {
+        const action = rawAction as Record<string, unknown>
+        const draft = action.draft
+        if (
+          (action.kind === 'reminder' || action.kind === 'task') &&
+          typeof draft === 'object' &&
+          draft !== null &&
+          !Array.isArray(draft)
+        ) {
+          const draftRecord = draft as Record<string, unknown>
+          const title =
+            typeof draftRecord.title === 'string'
+              ? draftRecord.title
+              : typeof draftRecord.body === 'string'
+                ? draftRecord.body
+                : null
+          const recipient =
+            typeof draftRecord.recurrence === 'string'
+              ? await this.recipients.findRecipientById(userId)
+              : null
+          return {
+            ...unresolvedCard(stub),
+            id: messageId,
+            status: typeof record.status === 'string' ? record.status : 'pending',
+            title,
+            recurrenceLabel:
+              typeof draftRecord.recurrence === 'string'
+                ? recurrenceLabel(recipient?.locale ?? 'en', draftRecord.recurrence)
+                : null,
+          }
+        }
+      }
+      return unresolvedCard(stub)
     }
     return unresolvedCard(stub)
   }

@@ -54,6 +54,110 @@ export interface ApprovalDecisionPatch {
  * loser writes nothing.
  */
 export default class ApprovalRepository {
+  /** Owner approval count (K046 FGT-07 external-actions note). */
+  async countForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Pending owner approvals (K057 digest section): decided rows never count. */
+  async countPendingForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('status', 'pending')
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Approvals attached to the given tasks (K046 FGT-07 note). */
+  async countForTasks(
+    userId: string,
+    taskIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    if (taskIds.length === 0) {
+      return 0
+    }
+    const [row] = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('taskId', taskIds)
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+  /** Per-task approval counts for the given tasks (K052 dashboard inspector). */
+  async countForTasksGrouped(
+    userId: string,
+    taskIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Array<{ taskId: string; count: number }>> {
+    if (taskIds.length === 0) {
+      return []
+    }
+    const rows = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('taskId', taskIds)
+      .groupBy('taskId')
+      .count('* as total')
+      .select('taskId')
+    return rows.map((row) => ({
+      taskId: row.taskId as string,
+      count: Number(row.$extras.total ?? 0),
+    }))
+  }
+
+  /** Approval id+actionType attached to the given tasks (K046 preview items). */
+  async listForTasks(
+    userId: string,
+    taskIds: string[],
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; actionType: string }>> {
+    if (taskIds.length === 0) {
+      return []
+    }
+    const rows = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('taskId', taskIds)
+      .select('id', 'actionType')
+      .orderBy('createdAt', 'asc')
+    return rows.map((row) => ({ id: row.id, actionType: row.actionType }))
+  }
+
+  /** Every approval id+actionType of the owner (K046 everything preview). */
+  async listForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<Array<{ id: string; actionType: string }>> {
+    const rows = await Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .select('id', 'actionType')
+      .orderBy('createdAt', 'asc')
+    return rows.map((row) => ({ id: row.id, actionType: row.actionType }))
+  }
+
+  /** Every approval attached to one step, newest last (K053 runner reads). */
+  listForTaskStep(
+    userId: string,
+    taskId: string,
+    taskStepId: string,
+    trx?: TransactionClientContract
+  ): Promise<Approval[]> {
+    return Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .where('taskStepId', taskStepId)
+      .orderBy('createdAt', 'asc')
+  }
+
+  /** Every approval row of the owner (K047 export; payloads included). */
+  listExportForUser(userId: string): Promise<Approval[]> {
+    return Approval.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
   createApproval(record: NewApprovalRecord, trx?: TransactionClientContract): Promise<Approval> {
     return Approval.create(
       {

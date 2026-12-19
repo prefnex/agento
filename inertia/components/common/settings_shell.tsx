@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { Head, usePage } from '@inertiajs/react'
-import { BadgeCheck, Bot, KeyRound, LogOut, Palette, Shield, User, X } from 'lucide-react'
+import {
+  Activity,
+  BadgeCheck,
+  Bot,
+  KeyRound,
+  LogOut,
+  Palette,
+  Send,
+  Shield,
+  ShieldCheck,
+  User,
+  X,
+} from 'lucide-react'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import { Avatar } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
@@ -12,12 +24,23 @@ import AssistantSettings from '~/pages/settings/assistant'
 import AppearanceSettings from '~/pages/settings/appearance'
 import ApprovalsSettings from '~/pages/settings/approvals'
 import SecretsSettings from '~/pages/settings/secrets'
+import ChannelsSettings from '~/pages/settings/channels'
+import SystemSettings from '~/pages/settings/system'
+import PrivacySettings from '~/pages/settings/privacy'
 import { useTranslation } from '~/hooks/use_translation'
 import { cn } from '~/lib/utils'
 import type { Data } from '@generated/data'
 
 export type SettingsSection =
-  'account' | 'security' | 'assistant' | 'appearance' | 'approvals' | 'secrets'
+  | 'account'
+  | 'security'
+  | 'assistant'
+  | 'appearance'
+  | 'approvals'
+  | 'secrets'
+  | 'channels'
+  | 'privacy'
+  | 'system'
 
 const SETTINGS_SECTIONS: SettingsSection[] = [
   'account',
@@ -26,6 +49,9 @@ const SETTINGS_SECTIONS: SettingsSection[] = [
   'appearance',
   'approvals',
   'secrets',
+  'channels',
+  'privacy',
+  'system',
 ]
 
 export function settingsSectionFromProps(
@@ -61,6 +87,9 @@ const TITLE_KEYS: Record<SettingsSection, string> = {
   appearance: 'settings.appearance.title',
   approvals: 'settings.approvals.title',
   secrets: 'settings.secrets.title',
+  channels: 'settings.channels.title',
+  privacy: 'settings.privacy.title',
+  system: 'settings.system.title',
 }
 
 const NAV_ITEMS: Array<{
@@ -74,6 +103,9 @@ const NAV_ITEMS: Array<{
   { section: 'appearance', labelKey: 'settings.nav.appearance', icon: Palette },
   { section: 'approvals', labelKey: 'settings.nav.approvals', icon: BadgeCheck },
   { section: 'secrets', labelKey: 'settings.nav.secrets', icon: KeyRound },
+  { section: 'channels', labelKey: 'settings.nav.channels', icon: Send },
+  { section: 'privacy', labelKey: 'settings.nav.privacy', icon: ShieldCheck },
+  { section: 'system', labelKey: 'settings.nav.system', icon: Activity },
 ]
 
 interface SettingsShellProps {
@@ -111,6 +143,12 @@ export default function SettingsShell({
     <ApprovalsSettings {...(sectionData as unknown as Data.Approvals.StandingApprovals)} />
   ) : section === 'secrets' ? (
     <SecretsSettings {...(sectionData as unknown as Data.Secrets.UserSecrets)} />
+  ) : section === 'channels' ? (
+    <ChannelsSettings {...(sectionData as unknown as Data.Channels.ChannelSettings)} />
+  ) : section === 'privacy' ? (
+    <PrivacySettings {...(sectionData as unknown as Data.Privacy.PrivacySettings)} />
+  ) : section === 'system' ? (
+    <SystemSettings {...(sectionData as unknown as Data.System.SystemSettings)} />
   ) : (
     <AppearanceSettings {...(sectionData as unknown as Data.Appearance.UserAppearance)} />
   )
@@ -141,7 +179,12 @@ export default function SettingsShell({
       </div>
 
       <nav aria-label={t('settings.title')} className="flex flex-row gap-1 md:flex-col">
-        {NAV_ITEMS.map(({ section: itemSection, labelKey, icon: Icon }) => (
+        {NAV_ITEMS.filter(
+          // K059: the System section exists only for instance admins —
+          // the server sends its data (`settingsData.system`) only to
+          // them, and the nav follows that signal.
+          (item) => item.section !== 'system' || Boolean(page.props.settingsData?.system)
+        ).map(({ section: itemSection, labelKey, icon: Icon }) => (
           <button
             key={itemSection}
             type="button"

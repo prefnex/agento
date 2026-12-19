@@ -7,6 +7,7 @@ import PageHeader from '~/components/common/page_header'
 import Segmented from '~/components/common/segmented'
 import Swatch, { type AccentPreset } from '~/components/common/swatch'
 import { Switch } from '~/components/ui/switch'
+import { Input } from '~/components/ui/input'
 import { useTranslation } from '~/hooks/use_translation'
 import {
   applyThemePreview,
@@ -23,6 +24,8 @@ type AppearancePatch = {
   themePreset?: string | null
   reduceTransparency?: boolean
   reduceMotion?: boolean
+  quietStart?: string | null
+  quietEnd?: string | null
 }
 
 const PRESET_ACCENTS: AccentPreset[] = [
@@ -56,6 +59,8 @@ export default function AppearanceSettings({
   const [reduceMotion, setReduceMotion] = useState(() =>
     appearance.hasPreference ? appearance.reduceMotion : prefersReducedMotion()
   )
+  const [quietStart, setQuietStart] = useState(appearance.quietStart ?? '')
+  const [quietEnd, setQuietEnd] = useState(appearance.quietEnd ?? '')
 
   const pendingRef = useRef<AppearancePatch>({})
   const timerRef = useRef<number | null>(null)
@@ -147,6 +152,16 @@ export default function AppearanceSettings({
     setReduceMotion(next)
     preview(mode, accent, preset, reduceTransparency, next)
     queueSave({ reduceMotion: next })
+  }
+
+  const onQuietStartChange = (next: string) => {
+    setQuietStart(next)
+    queueSave({ quietStart: next || null })
+  }
+
+  const onQuietEndChange = (next: string) => {
+    setQuietEnd(next)
+    queueSave({ quietEnd: next || null })
   }
 
   const allowedAccents = PRESET_ACCENTS.filter((name) => allow.accents.includes(name))
@@ -277,6 +292,36 @@ export default function AppearanceSettings({
               checked={reduceMotion}
               onCheckedChange={onReduceMotionChange}
               aria-label={t('settings.appearance.accessibility.reduceMotion')}
+            />
+          </GroupedListRow>
+        </GroupedList>
+
+        <GroupedList title={t('settings.appearance.quiet.title')}>
+          <GroupedListRow>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">{t('settings.appearance.quiet.start')}</span>
+              <span className="text-sm text-muted-foreground">
+                {t('settings.appearance.quiet.hint')}
+              </span>
+            </div>
+            <Input
+              type="time"
+              value={quietStart}
+              onChange={(event) => onQuietStartChange(event.target.value)}
+              aria-label={t('settings.appearance.quiet.start')}
+              className="w-36"
+            />
+          </GroupedListRow>
+          <GroupedListRow>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">{t('settings.appearance.quiet.end')}</span>
+            </div>
+            <Input
+              type="time"
+              value={quietEnd}
+              onChange={(event) => onQuietEndChange(event.target.value)}
+              aria-label={t('settings.appearance.quiet.end')}
+              className="w-36"
             />
           </GroupedListRow>
         </GroupedList>

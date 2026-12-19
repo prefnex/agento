@@ -3,11 +3,11 @@ import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import i18nManager from '@adonisjs/i18n/services/main'
-import env from '#start/env'
 import { ChannelAdapter, type UnifiedInboundMessage } from '#contracts/channel_adapter'
 import type ChannelIdentity from '#models/channel_identity'
 import ChannelIdentityRepository from '#repositories/channels/channel_identity_repository'
 import ChannelLinkService from '#services/channels/channel_link_service'
+import TelegramConfigService from '#services/channels/telegram_config_service'
 import ChannelMessageService from '#services/conversations/channel_message_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import SecretTextDetector from '#services/secrets/secret_text_detector'
@@ -71,7 +71,8 @@ export default class TelegramIngestService {
     private linkService: ChannelLinkService,
     private detector: SecretTextDetector,
     private outbound: OutboundDeliveryService,
-    private recipients: UserRecipientService
+    private recipients: UserRecipientService,
+    private telegramConfig: TelegramConfigService
   ) {}
 
   /**
@@ -83,7 +84,7 @@ export default class TelegramIngestService {
    * answer 500 and Telegram redelivers within its 24h window (CH-13).
    */
   async handleWebhook(update: unknown, secretHeader: string | undefined): Promise<void> {
-    this.verifySecretToken(secretHeader)
+    await this.verifySecretToken(secretHeader)
     const adapter = await app.container.make(ChannelAdapter)
     await adapter.handleUpdate(update)
   }
@@ -276,8 +277,8 @@ export default class TelegramIngestService {
     }
   }
 
-  private verifySecretToken(secretHeader: string | undefined): void {
-    const configured = env.get('TELEGRAM_WEBHOOK_SECRET')?.release()
+  private async verifySecretToken(secretHeader: string | undefined): Promise<void> {
+    const configured = await this.telegramConfig.getWebhookSecret()
     if (!configured) {
       throw new WebhookNotConfiguredException()
     }

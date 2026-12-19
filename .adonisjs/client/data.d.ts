@@ -15,16 +15,34 @@ import type AppearanceAdminAppearanceTransformer from '#transformers/appearance/
 import type AppearanceUserAppearanceTransformer from '#transformers/appearance/user_appearance_transformer'
 import type ApprovalsApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type ApprovalsStandingApprovalsTransformer from '#transformers/approvals/standing_approvals_transformer'
+import type ChannelsAdminTelegramSettingsTransformer from '#transformers/channels/admin_telegram_settings_transformer'
+import type ChannelsChannelSettingsTransformer from '#transformers/channels/channel_settings_transformer'
 import type ChatsChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import type ChatsChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import type ChatsChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
+import type FeedFeedItemTransformer from '#transformers/feed/feed_item_transformer'
+import type FeedFeedTransformer from '#transformers/feed/feed_transformer'
+import type MemoryMemoryImportTransformer from '#transformers/memory/memory_import_transformer'
+import type MemoryMemoryTransformer from '#transformers/memory/memory_transformer'
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
+import type PrivacyErasurePreviewTransformer from '#transformers/privacy/erasure_preview_transformer'
+import type PrivacyPrivacySettingsTransformer from '#transformers/privacy/privacy_settings_transformer'
+import type ScheduleMonitorTransformer from '#transformers/schedule/monitor_transformer'
+import type ScheduleReminderTransformer from '#transformers/schedule/reminder_transformer'
 import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secrets_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
+import type SystemSystemSettingsTransformer from '#transformers/system/system_settings_transformer'
+import type TasksGoalCategoryTransformer from '#transformers/tasks/goal_category_transformer'
+import type TasksGoalTransformer from '#transformers/tasks/goal_transformer'
+import type TasksIdeaTransformer from '#transformers/tasks/idea_transformer'
+import type TasksTaskTransformer from '#transformers/tasks/task_transformer'
 import type UserTransformer from '#transformers/user_transformer'
+import type VaultStorageBackendTransformer from '#transformers/vault/storage_backend_transformer'
+import type VaultVaultFileTransformer from '#transformers/vault/vault_file_transformer'
+import type VaultVaultFolderTransformer from '#transformers/vault/vault_folder_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
 export namespace Data {
@@ -72,6 +90,16 @@ export namespace Data {
       export type Variants = InferVariants<ApprovalsStandingApprovalsTransformer>
     }
   }
+  export namespace Channels {
+    export type AdminTelegramSettings = InferData<ChannelsAdminTelegramSettingsTransformer>
+    export namespace AdminTelegramSettings {
+      export type Variants = InferVariants<ChannelsAdminTelegramSettingsTransformer>
+    }
+    export type ChannelSettings = InferData<ChannelsChannelSettingsTransformer>
+    export namespace ChannelSettings {
+      export type Variants = InferVariants<ChannelsChannelSettingsTransformer>
+    }
+  }
   export namespace Chats {
     export type ChatConversation = InferData<ChatsChatConversationTransformer>
     export namespace ChatConversation {
@@ -86,6 +114,26 @@ export namespace Data {
       export type Variants = InferVariants<ChatsChatSummaryTransformer>
     }
   }
+  export namespace Feed {
+    export type FeedItem = InferData<FeedFeedItemTransformer>
+    export namespace FeedItem {
+      export type Variants = InferVariants<FeedFeedItemTransformer>
+    }
+    export type Feed = InferData<FeedFeedTransformer>
+    export namespace Feed {
+      export type Variants = InferVariants<FeedFeedTransformer>
+    }
+  }
+  export namespace Memory {
+    export type MemoryImport = InferData<MemoryMemoryImportTransformer>
+    export namespace MemoryImport {
+      export type Variants = InferVariants<MemoryMemoryImportTransformer>
+    }
+    export type Memory = InferData<MemoryMemoryTransformer>
+    export namespace Memory {
+      export type Variants = InferVariants<MemoryMemoryTransformer>
+    }
+  }
   export namespace Personalization {
     export type AssistantProfile = InferData<PersonalizationAssistantProfileTransformer>
     export namespace AssistantProfile {
@@ -94,6 +142,26 @@ export namespace Data {
     export type AssistantSummary = InferData<PersonalizationAssistantSummaryTransformer>
     export namespace AssistantSummary {
       export type Variants = InferVariants<PersonalizationAssistantSummaryTransformer>
+    }
+  }
+  export namespace Privacy {
+    export type ErasurePreview = InferData<PrivacyErasurePreviewTransformer>
+    export namespace ErasurePreview {
+      export type Variants = InferVariants<PrivacyErasurePreviewTransformer>
+    }
+    export type PrivacySettings = InferData<PrivacyPrivacySettingsTransformer>
+    export namespace PrivacySettings {
+      export type Variants = InferVariants<PrivacyPrivacySettingsTransformer>
+    }
+  }
+  export namespace Schedule {
+    export type Monitor = InferData<ScheduleMonitorTransformer>
+    export namespace Monitor {
+      export type Variants = InferVariants<ScheduleMonitorTransformer>
+    }
+    export type Reminder = InferData<ScheduleReminderTransformer>
+    export namespace Reminder {
+      export type Variants = InferVariants<ScheduleReminderTransformer>
     }
   }
   export namespace Secrets {
@@ -116,9 +184,47 @@ export namespace Data {
       export type Variants = InferVariants<SettingsSecuritySettingsTransformer>
     }
   }
+  export namespace System {
+    export type SystemSettings = InferData<SystemSystemSettingsTransformer>
+    export namespace SystemSettings {
+      export type Variants = InferVariants<SystemSystemSettingsTransformer>
+    }
+  }
+  export namespace Tasks {
+    export type GoalCategory = InferData<TasksGoalCategoryTransformer>
+    export namespace GoalCategory {
+      export type Variants = InferVariants<TasksGoalCategoryTransformer>
+    }
+    export type Goal = InferData<TasksGoalTransformer>
+    export namespace Goal {
+      export type Variants = InferVariants<TasksGoalTransformer>
+    }
+    export type Idea = InferData<TasksIdeaTransformer>
+    export namespace Idea {
+      export type Variants = InferVariants<TasksIdeaTransformer>
+    }
+    export type Task = InferData<TasksTaskTransformer>
+    export namespace Task {
+      export type Variants = InferVariants<TasksTaskTransformer>
+    }
+  }
   export type User = InferData<UserTransformer>
   export namespace User {
     export type Variants = InferVariants<UserTransformer>
+  }
+  export namespace Vault {
+    export type StorageBackend = InferData<VaultStorageBackendTransformer>
+    export namespace StorageBackend {
+      export type Variants = InferVariants<VaultStorageBackendTransformer>
+    }
+    export type VaultFile = InferData<VaultVaultFileTransformer>
+    export namespace VaultFile {
+      export type Variants = InferVariants<VaultVaultFileTransformer>
+    }
+    export type VaultFolder = InferData<VaultVaultFolderTransformer>
+    export namespace VaultFolder {
+      export type Variants = InferVariants<VaultVaultFolderTransformer>
+    }
   }
   export type SharedProps = InferSharedProps<InertiaMiddleware>
   export type FlashMessages = InferFlashData<InertiaMiddleware>

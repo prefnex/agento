@@ -8,16 +8,35 @@ test.group('Chats read presenter (K042)', () => {
     assert.deepEqual(chatCardStub({ type: 'approval', id: 'a-1', status: 'approved' }), {
       type: 'approval',
       id: 'a-1',
+      occurrenceAt: null,
     })
     assert.deepEqual(chatCardStub({ type: 'task', id: 't-1', title: 'stored copy' }), {
       type: 'task',
       id: 't-1',
+      occurrenceAt: null,
     })
     // Suggestion stubs carry an action instead of an id (SCH-06).
     assert.deepEqual(chatCardStub({ type: 'suggestion', action: 'remind' }), {
       type: 'suggestion',
       id: null,
+      occurrenceAt: null,
     })
+    // K055-R2: a reminder fire stub's occurrenceAt survives as a
+    // snooze-routing hint; every other stored field still drops.
+    assert.deepEqual(
+      chatCardStub({
+        type: 'reminder',
+        id: 'r-1',
+        status: 'done',
+        title: 'stored copy',
+        occurrenceAt: '2026-12-20T07:00:00.000Z',
+      }),
+      {
+        type: 'reminder',
+        id: 'r-1',
+        occurrenceAt: '2026-12-20T07:00:00.000Z',
+      }
+    )
   })
 
   test('chatCardStub rejects non-stubs and malformed type/id values', async ({ assert }) => {
@@ -30,10 +49,23 @@ test.group('Chats read presenter (K042)', () => {
     assert.deepEqual(chatCardStub({ type: 'approval', id: 42 }), {
       type: 'approval',
       id: null,
+      occurrenceAt: null,
     })
     assert.deepEqual(chatCardStub({ type: 'approval', id: ' ' }), {
       type: 'approval',
       id: null,
+      occurrenceAt: null,
+    })
+    // Malformed occurrence hints drop to null (never trusted).
+    assert.deepEqual(chatCardStub({ type: 'reminder', id: 'r-1', occurrenceAt: 42 }), {
+      type: 'reminder',
+      id: 'r-1',
+      occurrenceAt: null,
+    })
+    assert.deepEqual(chatCardStub({ type: 'reminder', id: 'r-1', occurrenceAt: 'x'.repeat(41) }), {
+      type: 'reminder',
+      id: 'r-1',
+      occurrenceAt: null,
     })
   })
 

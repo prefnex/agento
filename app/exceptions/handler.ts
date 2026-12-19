@@ -29,9 +29,22 @@ import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exceptio
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import EmbeddingDimsMismatchException from '#exceptions/ai/embedding_dims_mismatch_exception'
+import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
+import MemoryImportNotFoundException from '#exceptions/memory/memory_import_not_found_exception'
+import MemoryImportClassificationException from '#exceptions/memory/memory_import_classification_exception'
+import MemoryImportTooLargeException from '#exceptions/memory/memory_import_too_large_exception'
+import MemoryImportEmptySelectionException from '#exceptions/memory/memory_import_empty_selection_exception'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
+import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
+import InvalidErasureRequestException from '#exceptions/privacy/invalid_erasure_request_exception'
+import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
+import DataExportNotFoundException from '#exceptions/privacy/data_export_not_found_exception'
+import InvalidRetentionOptionsException from '#exceptions/privacy/invalid_retention_options_exception'
+import InvalidRetentionChoiceException from '#exceptions/privacy/invalid_retention_choice_exception'
+import DataExportUnavailableException from '#exceptions/privacy/data_export_unavailable_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -69,6 +82,15 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'MAIL_NOT_CONFIGURED',
     'ACCOUNT_NOT_CLOSED',
     'ACCOUNT_CLOSURE_EXPIRED',
+    'AI_EMBEDDING_DIMS_MISMATCH',
+    'MEMORY_NOT_FOUND',
+    'ERASURE_NOT_FOUND',
+    'INVALID_ERASURE_REQUEST',
+    'INVALID_ERASE_CONFIRMATION',
+    'DATA_EXPORT_NOT_FOUND',
+    'INVALID_RETENTION_OPTIONS',
+    'INVALID_RETENTION_CHOICE',
+    'DATA_EXPORT_UNAVAILABLE',
     'ASSISTANT_PRESET_NOT_FOUND',
     'INVALID_ASSISTANT_PRESET',
     'CUSTOM_DESCRIPTION_NOT_ALLOWED',
@@ -432,6 +454,196 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
         return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof EmbeddingDimsMismatchException) {
+      const message = this.translated(
+        ctx,
+        'admin.aiProviders.errors.embeddingDims',
+        'An embedding model must use exactly 1024 dimensions.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof MemoryImportNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K045): foreign, already-finalized,
+      // and expired imports render the localized not-found page.
+      const message = this.translated(
+        ctx,
+        'memory.import.errors.notFound',
+        'This import was not found or has expired.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (
+      error instanceof MemoryImportClassificationException ||
+      error instanceof MemoryImportTooLargeException ||
+      error instanceof MemoryImportEmptySelectionException
+    ) {
+      // Clean localized failure back to the paste/review step (K045);
+      // nothing was persisted — the classifier/validator/guard rejected
+      // before a row or a claim.
+      const message = this.translated(
+        ctx,
+        error instanceof MemoryImportTooLargeException
+          ? 'memory.import.errors.tooLarge'
+          : error instanceof MemoryImportEmptySelectionException
+            ? 'memory.import.errors.emptySelection'
+            : 'memory.import.errors.classification',
+        error instanceof MemoryImportTooLargeException
+          ? 'That text is too large to import.'
+          : error instanceof MemoryImportEmptySelectionException
+            ? 'Choose at least one item to save.'
+            : "That text could not be read. Paste the other assistant's answer and try again."
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof MemoryNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K043): a foreign memory id renders
+      // the localized not-found page, never a permission leak.
+      const message = this.translated(ctx, 'memory.errors.notFound', 'The memory was not found.')
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof ErasureNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K046): a foreign erasure request
+      // renders the localized not-found page, never a permission leak.
+      const message = this.translated(
+        ctx,
+        'privacy.errors.notFound',
+        'The erasure request was not found.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof InvalidErasureRequestException) {
+      const message = this.translated(
+        ctx,
+        'privacy.errors.invalidRequest',
+        'The erasure request is invalid.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidEraseConfirmationException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.erase.invalidWord',
+        'Type the confirmation word exactly as shown to continue.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof DataExportNotFoundException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.export.errors.notFound',
+        'That export is not available.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof InvalidRetentionChoiceException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.retention.invalidChoice',
+        'That retention choice is not available.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof DataExportUnavailableException) {
+      const message = this.translated(
+        ctx,
+        'settings.privacy.export.errors.unavailable',
+        'Data export is not available on this instance right now.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidRetentionOptionsException) {
+      const message = this.translated(
+        ctx,
+        'admin.retentionOptions.errors.invalid',
+        'Those retention options are invalid.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
       }
 
       ctx.session?.flash('error', message)

@@ -7,14 +7,20 @@
     "instanceSettings": "Instance settings",
     "assistantPresets": "Assistant presets",
     "appearance": "Appearance",
-    "aiProviders": "AI providers"
+    "aiProviders": "AI providers",
+    "channels": "Channels",
+    "storageBackends": "Storage backends",
+    "goalCategories": "Goal categories"
   },
   "breadcrumb": {
     "admin": "Admin",
     "instance": "Instance settings",
     "assistantPresets": "Assistant presets",
     "appearance": "Appearance",
-    "aiProviders": "AI providers"
+    "aiProviders": "AI providers",
+    "channels": "Channels",
+    "storageBackends": "Storage backends",
+    "goalCategories": "Goal categories"
   },
   "assistantPresets": {
     "title": "Assistant presets",
@@ -189,6 +195,25 @@
     },
     "save": "Save lifecycle settings"
   },
+  "retentionOptions": {
+    "title": "Message retention options",
+    "optionsText": {
+      "label": "Available retention choices (days)",
+      "hint": "Comma-separated day values (1–3650), up to 6 choices; write forever for keep-forever. Duplicates are not allowed."
+    },
+    "defaultDays": {
+      "label": "Default choice (days)",
+      "hint": "Applied to accounts that haven't picked yet; must be one of the choices above."
+    },
+    "save": "Save retention options",
+    "dataExport": {
+      "label": "Allow users to export their data",
+      "hint": "When off, users cannot request a new export; exports already prepared can still be downloaded."
+    },
+    "errors": {
+      "invalid": "Those retention options are invalid — check for duplicates, values outside 1–3650, or a default that is not one of the choices."
+    }
+  },
   "legal": {
     "title": "Legal & age",
     "minimumAge": {
@@ -347,7 +372,140 @@
       "modelNotFound": "The AI model was not found.",
       "fetchFailed": "The provider model list could not be fetched. Check the provider key and try again.",
       "requestRejected": "The provider rejected the request.",
-      "unavailable": "No AI model is currently available."
+      "unavailable": "No AI model is currently available.",
+      "embeddingDims": "An embedding model must use exactly 1024 dimensions."
     }
+  },
+  "channels": {
+    "title": "Channels",
+    "subtitle": "Configure the Telegram bot for this instance. Saving takes effect immediately, without a restart.",
+    "save": "Save",
+    "saving": "Saving…",
+    "status": {
+      "title": "Status",
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "notSet": "Not set",
+      "sourceDashboard": "saved in the dashboard",
+      "sourceEnv": "from the server environment",
+      "connection": "Connection test",
+      "connectionOk": "Last test succeeded",
+      "connectionFailed": "Last test failed",
+      "connectionUntested": "Not tested yet"
+    },
+    "botToken": {
+      "label": "Bot token",
+      "hint": "From BotFather. Leave blank to keep the current value."
+    },
+    "webhookSecret": {
+      "label": "Webhook secret",
+      "hint": "Must match the secret token registered with Telegram. Leave blank to keep the current value.",
+      "generate": "Generate a new secret"
+    },
+    "webhookUrl": {
+      "label": "Webhook URL",
+      "hint": "Register this URL with Telegram together with the webhook secret above.",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "test": {
+      "title": "Test connection",
+      "tokenLabel": "Bot token (optional)",
+      "hint": "Tests the saved token — or the one above, if you typed a new one and have not saved yet. The test token is never stored.",
+      "button": "Test connection",
+      "testing": "Testing…",
+      "success": "Connected as @{bot}.",
+      "errors": {
+        "notConfigured": "No bot token is configured yet. Save a token first.",
+        "invalidToken": "Telegram rejected this token. Check it and try again.",
+        "network": "Could not reach Telegram. Check the server connection and try again."
+      }
+    },
+    "clear": {
+      "title": "Use the environment values",
+      "hint": "Remove the dashboard values and fall back to the TELEGRAM_BOT_TOKEN / TELEGRAM_WEBHOOK_SECRET environment variables. This takes effect immediately.",
+      "button": "Clear dashboard values",
+      "confirmTitle": "Clear dashboard values?",
+      "confirmBody": "The saved bot token and webhook secret will be removed and the environment values will be used instead. The saved values cannot be recovered.",
+      "cancel": "Cancel",
+      "confirm": "Clear values"
+    }
+  },
+  "storageBackends": {
+    "title": "Storage backends",
+    "subtitle": "The physical places encrypted vault files are stored on. Connection details are encrypted and never shown after saving.",
+    "saved": "Storage backend saved.",
+    "name": "Name",
+    "kind": "Kind",
+    "status": "Status",
+    "weight": "Weight",
+    "capacity": "Capacity (bytes, empty = unlimited)",
+    "used": "Used now",
+    "add": "Add a storage backend",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "kinds": {
+      "local": "Local disk",
+      "s3": "S3 / S3-compatible"
+    },
+    "statuses": {
+      "active": "Active",
+      "read_only": "Read-only",
+      "draining": "Draining"
+    },
+    "config": {
+      "localLocation": "Disk path (empty = a per-backend folder under the default storage folder)",
+      "region": "Region",
+      "bucket": "Bucket",
+      "endpoint": "Endpoint (optional)",
+      "accessKeyId": "Access key",
+      "secretAccessKey": "Secret key (empty = keep current)",
+      "forcePathStyle": "Force path-style",
+      "supportsACL": "Supports ACLs"
+    },
+    "limits": {
+      "title": "Vault limits",
+      "maxFileSize": "Max file size (bytes)",
+      "managedQuota": "Managed quota (bytes)",
+      "hint": "Empty = default. Quota counts available, non-trashed files."
+    }
+  },
+  "taskCaps": {
+    "title": "Task limits",
+    "maxSteps": {
+      "label": "Max steps per task",
+      "hint": "Plans with more steps than this are refused at creation (TSK-15). Default 25."
+    },
+    "maxSeconds": {
+      "label": "Max seconds per task",
+      "hint": "Wall-clock budget a planned task may run before it stops and reports. Default 14400 (4 hours)."
+    },
+    "maxAttempts": {
+      "label": "Max attempts per step",
+      "hint": "How many times a failed step is retried before the task stops and reports (TSK-09). Default 3."
+    },
+    "maxCostUsd": {
+      "label": "Max cost per task (USD)",
+      "hint": "Recorded provider cost at which a running task pauses (TSK-15). Empty = no cost cap."
+    },
+    "concurrencyDefault": {
+      "label": "Default concurrent tasks per user",
+      "hint": "How many planned tasks may run at once for one user (BG-04). 1–50; empty = no instance default."
+    },
+    "save": "Save task limits"
+  },
+  "goalCategories": {
+    "title": "Goal categories",
+    "subtitle": "The ready categories a goal starts from (TSK-14). Disabled categories are not offered for new goals; existing goals keep theirs.",
+    "key": "Key",
+    "labelAr": "Label (Arabic)",
+    "labelEn": "Label (English)",
+    "icon": "Icon (lucide name)",
+    "sortOrder": "Order",
+    "enabled": "Enabled",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel"
   }
 }

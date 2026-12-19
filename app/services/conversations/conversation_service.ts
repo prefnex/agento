@@ -11,15 +11,31 @@ import ConversationRepository, {
 import MessageRepository, {
   type MessageCursor,
 } from '#repositories/conversations/message_repository'
-import RunRepository from '#repositories/conversations/run_repository'
+import RunRepository, {
+  type NewStepRecord,
+  type NewTaskRecord,
+} from '#repositories/conversations/run_repository'
 import type Task from '#models/task'
+import type TaskStep from '#models/task_step'
+import type { PausedReason, TaskStatus } from '#models/task'
+import type { TaskStepKind, TaskStepStatus } from '#models/task_step'
+
 import type { Actor } from '#services/actor'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import SecretTextDetector from '#services/secrets/secret_text_detector'
 
-export type { ConversationKind, MessageCursor }
+export type { Conversation, ConversationKind, MessageCursor }
+
+/**
+ * Task/step vocabulary re-exported for sibling modules (K052): the
+ * conversations module owns the task models (ARC-31), so planning
+ * code speaks in these types instead of importing the models.
+ */
+export type { PausedReason, TaskStatus, TaskStepKind, TaskStepStatus }
+export type { Task, TaskStep }
+export { TASK_STATUSES } from '#models/task'
 
 export type MessageRole = 'user' | 'assistant' | 'system'
 export type MessageInputType = 'text' | 'voice' | 'file'
@@ -106,8 +122,22 @@ function validateCard(
   }
   if (card.type.trim() === 'suggestion') {
     // SCH-06 suggestion stub: `{ type: 'suggestion', action }`, id optional.
-    if (typeof card.action !== 'string' || card.action.trim().length === 0) {
+    // K056: the live shape is `{ action: { kind, draft }, status }` —
+    // the accept path re-validates the draft before creating
+    // anything; the legacy string action stays a readable stub.
+    if (isPlainRecord(card.action)) {
+      const kind = card.action.kind
+      if (kind !== 'reminder' && kind !== 'task') {
+        throw new InvalidMessageException('card.action.kind must be reminder or task.')
+      }
+      if (!isPlainRecord(card.action.draft)) {
+        throw new InvalidMessageException('card.action.draft must be a record.')
+      }
+    } else if (typeof card.action !== 'string' || card.action.trim().length === 0) {
       throw new InvalidMessageException('card.action must be a non-empty string.')
+    }
+    if (card.status !== undefined && card.status !== null && typeof card.status !== 'string') {
+      throw new InvalidMessageException('card.status must be a string when present.')
     }
     if (
       card.id !== undefined &&
@@ -249,6 +279,135 @@ export default class ConversationService {
       throw new ConversationNotFoundException()
     }
     return conversation
+  }
+
+  /**
+   * One of the owner's messages by id (K044 extraction reads its
+   * turn pair through here), or null for foreign/unknown ids.
+   */
+  async findMessageForUser(userId: string, messageId: string): Promise<Message | null> {
+    return this.messages.findByIdForUser(userId, messageId)
+  }
+
+  /**
+   * K056 SCH-06: replaces one own message's card stub in place
+   * (suggestion accept/dismiss stamps) — the schedule module
+   * reaches message rows only via this service (ARC-31).
+   */
+  async updateMessageCard(
+    userId: string,
+    messageId: string,
+    card: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (trx) {
+      return this.messages.updateCard(userId, messageId, card, trx)
+    }
+    return db.transaction(async (client) =>
+      this.messages.updateCard(userId, messageId, card, client)
+    )
+  }
+
+  /**
+   * K056 SCH-06: recent suggestion-card messages of one own
+   * conversation (the per-conversation dismissal memory).
+   */
+  /**
+   * K056-R3: conditional card stamp — lands only while the stored
+   * card still carries `expectedStatus` (claim-first suggestion
+   * accept/dismiss). Resolves whether the claim was won.
+   */
+  async updateMessageCardWhereStatus(
+    userId: string,
+    messageId: string,
+    expectedStatus: string,
+    card: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (trx) {
+      return this.messages.updateCardWhereStatus(userId, messageId, expectedStatus, card, trx)
+    }
+    return db.transaction(async (client) =>
+      this.messages.updateCardWhereStatus(userId, messageId, expectedStatus, card, client)
+    )
+  }
+
+  async findSuggestionCardsForConversation(
+    userId: string,
+    conversationId: string,
+    limit = 50,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    return this.messages.findSuggestionCardsForConversation(userId, conversationId, limit, trx)
+  }
+
+  /**
+   * K051 FIL-20: the chat-attachment worker records the understood
+   * summary onto the ingest-time stub through here (the vault module
+   * reaches message rows only via this service, ARC-31). Joins the
+   * caller's transaction when one is given.
+   */
+  async updateMessageAttachmentSummary(
+    userId: string,
+    messageId: string,
+    summary: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (trx) {
+      return this.messages.updateAttachmentSummary(userId, messageId, summary, trx)
+    }
+    return db.transaction(async (client) =>
+      this.messages.updateAttachmentSummary(userId, messageId, summary, client)
+    )
+  }
+
+  /**
+   * K044 extraction claim on a run row: returns the claim step id
+   * for `runId`, or null when a previous delivery already processed
+   * the run. The marker is a purpose-keyed step on the K039 run row
+   * (no new table); the conversations module owns the run-row shape,
+   * so the memory module reaches it through here (ARC-31).
+   */
+  async claimMemoryExtractionRun(userId: string, runId: string): Promise<string | null> {
+    return db.transaction(async (trx) => {
+      const steps = await this.runRepository.findStepsForTask(userId, runId, trx)
+      const own = steps.filter(
+        (step) => isPlainRecord(step.input) && step.input.purpose === 'memory_extraction'
+      )
+      const processed = own.find(
+        (step) => isPlainRecord(step.output) && step.output.status === 'processed'
+      )
+      if (processed) {
+        return null
+      }
+      const existing = own[0]
+      if (existing) {
+        return existing.id
+      }
+      const step = await this.runRepository.appendStep(
+        {
+          userId,
+          taskId: runId,
+          kind: 'model',
+          input: { purpose: 'memory_extraction' },
+          output: null,
+          status: 'executing',
+        },
+        trx
+      )
+      return step.id
+    })
+  }
+
+  /** Marks a claimed extraction step processed with its counts (K044). */
+  async markMemoryExtractionProcessed(
+    userId: string,
+    stepId: string,
+    output: Record<string, unknown>
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.runRepository.updateStep(userId, stepId, { status: 'succeeded', output }, trx)
+    })
   }
 
   /** Conversations for listing (K042): main first, then recent activity. */
@@ -435,5 +594,429 @@ export default class ConversationService {
   async getContextMessages(userId: string, options: ContextMessagesOptions): Promise<Message[]> {
     const limit = requireContextLimit(options.limit)
     return this.messages.findContextMessages(userId, limit)
+  }
+
+  // --- K046 erasure / purge primitives (owner-scoped, tx-joining) ---
+
+  /** Plain message summaries of one conversation (K046 preview). */
+  async listConversationMessages(
+    userId: string,
+    conversationId: string
+  ): Promise<Array<{ id: string; role: string; content: string | null; createdAt: string }>> {
+    await this.getConversationForUser(userId, conversationId)
+    const rows = await this.messages.findAllForConversation(userId, conversationId)
+    return rows.map((row) => ({
+      id: row.id,
+      role: row.role,
+      content: row.content,
+      createdAt: row.createdAt?.toISO() ?? row.createdAt.toString(),
+    }))
+  }
+
+  /** Id + conversation of every message the user owns (K046 everything). */
+  async listAllMessageIdsForUser(
+    userId: string
+  ): Promise<Array<{ id: string; conversationId: string }>> {
+    return this.messages.findIdsForUser(userId)
+  }
+
+  async countDedupeKeysForUser(userId: string): Promise<number> {
+    return this.messages.countDedupeKeysForUser(userId)
+  }
+
+  /** Tx-joining bulk delete of messages + their dedupe keys (K046). */
+  async deleteMessagesInTransaction(
+    userId: string,
+    messageIds: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    await this.messages.deleteDedupeByMessageIdsForUser(userId, messageIds, trx)
+    return this.messages.deleteByIdsForUser(userId, messageIds, trx)
+  }
+
+  /** Tx-joining wipe of every dedupe key of the owner (K046 everything). */
+  async deleteAllDedupeKeysInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.messages.deleteAllDedupeKeysForUser(userId, trx)
+  }
+
+  /** Tx-joining bulk delete of conversations + their dedupe keys (K046). */
+  async deleteConversationsInTransaction(
+    userId: string,
+    conversationIds: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    await this.messages.deleteDedupeByConversationIdsForUser(userId, conversationIds, trx)
+    return this.conversations.deleteByIdsForUser(userId, conversationIds, trx)
+  }
+
+  /**
+   * Retention purge for one user (K046/PRV-07): chunks of 1000 messages
+   * past the DB-clock cutoff, each chunk + its dedupe keys in one
+   * transaction. Memories built from purged messages remain (the
+   * source link is unconsulted — database.md §3).
+   */
+  async purgeExpiredMessagesForUser(userId: string, retentionDays: number): Promise<number> {
+    let total = 0
+    for (;;) {
+      const deleted = await db.transaction(async (trx) => {
+        const chunk = await this.messages.findOldMessageIdsForUser(userId, retentionDays, 1000, trx)
+        if (chunk.length === 0) {
+          return 0
+        }
+        const ids = chunk.map((row) => row.id)
+        await this.messages.deleteDedupeByMessageIdsForUser(userId, ids, trx)
+        return this.messages.deleteByIdsForUser(userId, ids, trx)
+      })
+      total += deleted
+      if (deleted === 0) {
+        return total
+      }
+    }
+  }
+
+  /** Temporary conversations idle past 24h by the DB clock (K046 sweeper, SO-50). */
+  async listAbandonedTemporaryConversations(): Promise<Array<{ id: string; userId: string }>> {
+    const rows = await this.conversations.findAbandonedTemporary()
+    return rows.map((row) => ({ id: row.id, userId: row.userId }))
+  }
+
+  /** Task id+title inside the given conversations (K046 preview items). */
+  async listTasksForConversations(
+    userId: string,
+    conversationIds: string[]
+  ): Promise<Array<{ id: string; title: string | null }>> {
+    return this.runRepository.listTasksForConversations(userId, conversationIds)
+  }
+
+  /** Every task id+title of the owner (K046 everything preview items). */
+  async listAllTasksForUser(userId: string): Promise<Array<{ id: string; title: string | null }>> {
+    return this.runRepository.listAllTasksForUser(userId)
+  }
+
+  /**
+   * End one temporary conversation (K046/PRV-03): its messages, dedupe
+   * keys, and the conversation row itself are purged in one
+   * transaction. Foreign ids 404.
+   */
+  async purgeTemporaryConversation(userId: string, conversationId: string): Promise<number> {
+    return db.transaction(async (trx) => {
+      const conversation = await this.conversations.findByIdForUser(userId, conversationId, trx)
+      if (!conversation || conversation.kind !== 'temporary') {
+        throw new ConversationNotFoundException()
+      }
+      const messages = await this.messages.findAllForConversation(userId, conversationId, trx)
+      const ids = messages.map((row) => row.id)
+      await this.messages.deleteDedupeByMessageIdsForUser(userId, ids, trx)
+      await this.messages.deleteDedupeByConversationIdsForUser(userId, [conversationId], trx)
+      await this.messages.deleteByIdsForUser(userId, ids, trx)
+      await this.conversations.deleteByIdsForUser(userId, [conversationId], trx)
+      return ids.length
+    })
+  }
+
+  /** Owner task count (K046 FGT-07 note for the everything scope). */
+  async countTasksForUser(userId: string): Promise<number> {
+    return this.runRepository.countTasksForUser(userId)
+  }
+
+  /**
+   * K047-R10 data export reads: conversations/tasks headers here,
+   * messages and steps in chunks (the export service streams the
+   * archive section by section without materializing it whole).
+   * Plain JSON-safe rows; nothing secret-shaped lives here.
+   */
+  async listExportConversations(userId: string) {
+    const conversations = await this.listConversations(userId)
+    return conversations.map((conversation) => ({
+      id: conversation.id,
+      kind: conversation.kind,
+      title: conversation.title,
+      channelIdentityId: conversation.channelIdentityId,
+      createdAt: conversation.createdAt?.toISO() ?? null,
+      lastMessageAt: conversation.lastMessageAt?.toISO() ?? null,
+    }))
+  }
+
+  /** One keyset page of a conversation's messages for the export stream. */
+  async listExportMessagesChunk(
+    userId: string,
+    conversationId: string,
+    cursor: MessageCursor | null,
+    limit: number
+  ): Promise<{ messages: Array<Record<string, unknown>>; nextCursor: MessageCursor | null }> {
+    const rows = await this.messages.findAfterCursor(userId, conversationId, cursor, limit)
+    const messages = rows.map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      inputType: message.inputType,
+      channel: message.channel,
+      externalMessageId: message.externalMessageId,
+      card: message.card,
+      attachmentSummary: message.attachmentSummary,
+      createdAt: message.createdAt?.toISO() ?? null,
+    }))
+    const last = rows[rows.length - 1]
+    return {
+      messages,
+      nextCursor: last ? { createdAt: last.createdAt, id: last.id } : null,
+    }
+  }
+
+  /** Every task header (steps stream separately, K047-R10). */
+  async listExportTasks(userId: string) {
+    const tasks = await this.runRepository.listExportTasksForUser(userId)
+    return tasks.map((task) => ({
+      id: task.id,
+      conversationId: task.conversationId,
+      goalId: task.goalId,
+      title: task.title,
+      status: task.status,
+      plan: task.plan,
+      pausedReason: task.pausedReason,
+      unitsSpent: task.unitsSpent,
+      startedAt: task.startedAt?.toISO() ?? null,
+      finishedAt: task.finishedAt?.toISO() ?? null,
+      createdAt: task.createdAt?.toISO() ?? null,
+      updatedAt: task.updatedAt?.toISO() ?? null,
+    }))
+  }
+
+  /** One offset page of a task's steps for the export stream. */
+  async listExportStepsChunk(
+    userId: string,
+    taskId: string,
+    offset: number,
+    limit: number
+  ): Promise<Array<Record<string, unknown>>> {
+    const steps = await this.runRepository.findStepsPageForTask(userId, taskId, offset, limit)
+    return steps.map((step) => ({
+      id: step.id,
+      seq: step.seq,
+      kind: step.kind,
+      status: step.status,
+      toolName: step.toolName,
+      connectionId: step.connectionId,
+      input: step.input,
+      output: step.output,
+      error: step.error,
+      sensitive: step.sensitive,
+      attempt: step.attempt,
+      idempotencyKey: step.idempotencyKey,
+      createdAt: step.createdAt?.toISO() ?? null,
+    }))
+  }
+
+  /** Task ids inside the given conversations (K046 approval counting). */
+  async listTaskIdsForConversations(userId: string, conversationIds: string[]): Promise<string[]> {
+    return this.runRepository.listTaskIdsForConversations(userId, conversationIds)
+  }
+
+  // -- K052 planned-task doorway -------------------------------------
+  // Planned tasks (the tasks module's planner) persist through here:
+  // the conversations module owns the `tasks`/`task_steps` rows
+  // (ARC-31), so the planning service never touches the run
+  // repository or the models directly.
+
+  /** Instance-level task read for the K053 runner/reconciler (job entry points). */
+  async findTaskById(taskId: string, trx?: TransactionClientContract): Promise<Task | null> {
+    return this.runRepository.findTaskById(taskId, trx)
+  }
+
+  /** Planner tasks in the given states across all users (K053 sweeps). */
+  async listPlannerTasksByStatuses(statuses: readonly TaskStatus[], limit = 100): Promise<Task[]> {
+    return this.runRepository.listPlannerTasksByStatuses(statuses, limit)
+  }
+
+  /** Running planner-task count of the owner (BG-04 concurrency). */
+  async countRunningPlannerTasks(userId: string, trx?: TransactionClientContract): Promise<number> {
+    return this.runRepository.countRunningPlannerTasksForUser(userId, trx)
+  }
+
+  /** Stamps `started_at` once (K053 first dispatch); resolves whether it stamped. */
+  async stampTaskStarted(
+    userId: string,
+    taskId: string,
+    at: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.stampTaskStarted(userId, taskId, at, trx)
+  }
+
+  /** Rewrites one step's dependency UUIDs inside the caller's transaction. */
+  async updateStepDependsOn(
+    userId: string,
+    stepId: string,
+    dependsOn: string[] | null,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.updateStepDependsOn(userId, stepId, dependsOn, trx)
+  }
+
+  /** Skips every still-pending step of a task (K053 cancel). */
+  async skipPendingStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.skipPendingStepsForTask(userId, taskId, trx)
+  }
+
+  /** One owned step by id (K053 runner reads), or null. */
+  async findStepForUser(
+    userId: string,
+    stepId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep | null> {
+    return this.runRepository.findStepByIdForUser(userId, stepId, trx)
+  }
+
+  /** Conditional step transition (K053 runner claims/outcomes, DAC-33). */
+  async transitionStep(
+    userId: string,
+    stepId: string,
+    from: readonly TaskStepStatus[],
+    patch: Parameters<RunRepository['transitionStep']>[3],
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.transitionStep(userId, stepId, from, patch, trx)
+  }
+
+  /** Updates one step row's outcome (K053 runner). */
+  async updateStep(
+    userId: string,
+    stepId: string,
+    patch: Parameters<RunRepository['transitionStep']>[3],
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.updateStep(userId, stepId, patch, trx)
+  }
+
+  /** All steps of one owned task in `seq` order (K052 inspector). */
+  async findStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep[]> {
+    return this.runRepository.findStepsForTask(userId, taskId, trx)
+  }
+
+  /** Every owned task in the given states, newest first (K052 dashboard). */
+  async listTasksForUserByStatuses(
+    userId: string,
+    statuses: readonly TaskStatus[]
+  ): Promise<Task[]> {
+    return this.runRepository.listTasksForUserByStatuses(userId, statuses)
+  }
+
+  /** Linked-task counts per goal id (K052 goals tab): goalId → count. */
+  async countTasksForGoals(userId: string, goalIds: string[]): Promise<Record<string, number>> {
+    const rows = await this.runRepository.countTasksForGoals(userId, goalIds)
+    return Object.fromEntries(rows.map((row) => [row.goalId, row.count]))
+  }
+
+  /**
+   * Persist one planned task plus its ordered steps in the caller's
+   * transaction (K052): the row carries the planner plan verbatim in
+   * `plan`; steps land sequentially (`seq` 1..n). Starts no execution
+   * — K053's runner owns that.
+   */
+  async createPlannedTask(
+    record: NewTaskRecord & { status: TaskStatus },
+    steps: Array<Omit<NewStepRecord, 'userId' | 'taskId'>>,
+    trx: TransactionClientContract
+  ): Promise<Task> {
+    const task = await this.runRepository.createTask(record, trx)
+    const created = []
+    for (const step of steps) {
+      created.push(
+        await this.runRepository.appendStep(
+          { ...step, userId: record.userId, taskId: task.id },
+          trx
+        )
+      )
+    }
+    await this.persistStepDependencies(record.userId, created, steps, trx)
+    return task
+  }
+
+  /**
+   * Maps planner dependency indexes to the inserted steps' UUIDs and
+   * stores them on `depends_on` (K053): steps written without
+   * indexes keep `null` (the sequential default).
+   */
+  private async persistStepDependencies(
+    userId: string,
+    created: TaskStep[],
+    steps: Array<Omit<NewStepRecord, 'userId' | 'taskId'>>,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    for (const [index, step] of steps.entries()) {
+      if (!step.dependsOnIndexes) {
+        continue
+      }
+      const dependsOn = step.dependsOnIndexes
+        .map((dep) => created[dep]?.id)
+        .filter((id): id is string => typeof id === 'string')
+      await this.runRepository.updateStepDependsOn(userId, created[index].id, dependsOn, trx)
+    }
+  }
+
+  /**
+   * Replace a not-yet-started task's steps (K052 re-plan): pending
+   * steps are deleted and the new plan's steps appended inside the
+   * caller's transaction. Executed steps are never touched.
+   */
+  async replacePlannedSteps(
+    userId: string,
+    taskId: string,
+    steps: Array<Omit<NewStepRecord, 'userId' | 'taskId'>>,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.deletePendingStepsForTask(userId, taskId, trx)
+    const created = []
+    for (const step of steps) {
+      created.push(await this.runRepository.appendStep({ ...step, userId, taskId }, trx))
+    }
+    await this.persistStepDependencies(userId, created, steps, trx)
+  }
+
+  /** Rewrite one task's plan jsonb (K052 re-plan); resolves whether a row changed. */
+  async updateTaskPlan(
+    userId: string,
+    taskId: string,
+    plan: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.updateTaskPlan(userId, taskId, plan, trx)
+  }
+
+  /** Rewrite one task's title (K052 update_task); resolves whether a row changed. */
+  async updateTaskTitle(
+    userId: string,
+    taskId: string,
+    title: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.updateTaskTitle(userId, taskId, title, trx)
+  }
+
+  /**
+   * Conditional status transition (K052 pause/resume/cancel, DAC-33):
+   * updates only while the task is still in one of `from`; resolves
+   * whether the row changed so a lost race reports `false`.
+   */
+  async transitionTaskStatus(
+    userId: string,
+    taskId: string,
+    from: readonly TaskStatus[],
+    to: TaskStatus,
+    patch: { pausedReason?: PausedReason | null; finishedAt?: DateTime | null } = {},
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.transitionTask(userId, taskId, from, to, patch, trx)
   }
 }

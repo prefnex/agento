@@ -83,4 +83,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Bot username for the Settings deep link (`t.me/<name>?start=<code>`);
   // optional, the page falls back to generic instructions without it.
   TELEGRAM_BOT_USERNAME: Env.schema.string.optional(),
+
+  // Google OAuth client for Drive location token refresh (K050,
+  // FS-03). Instance config, optional: without it a Drive location
+  // still works on a fresh access token but cannot refresh (typed
+  // StorageAuthExpired). The per-user tokens themselves are
+  // oauth user secrets (K041), never env values.
+  GOOGLE_OAUTH_CLIENT_ID: Env.schema.string.optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: Env.schema.secret.optional(),
 })

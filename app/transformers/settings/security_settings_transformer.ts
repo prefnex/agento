@@ -7,6 +7,18 @@ export type TwoFactorSetupDisplay = {
   manualSecret: string
 }
 
+/**
+ * Vault key lifecycle status (K048): rotation progress derived from
+ * row counts, plus whether vault files exist for this user (gates the
+ * ENC-21 re-encryption choice). Counts only — never key material.
+ */
+export type VaultKeyStatusData = {
+  rotationState: 'idle' | 'rotating'
+  rotationDone: number
+  rotationTotal: number
+  hasVaultFiles: boolean
+}
+
 export interface SecuritySettingsResource {
   reauthFresh: boolean
   twoFactorEnabled: boolean
@@ -16,6 +28,7 @@ export interface SecuritySettingsResource {
   twoFactorRecoveryCodes: string[] | null
   passkeys: PasskeyData[]
   devices: UserDeviceData[]
+  vaultKey: VaultKeyStatusData
 }
 
 export type SecuritySettingsData = {
@@ -28,6 +41,7 @@ export type SecuritySettingsData = {
   passkeys: PasskeyData[]
   hasPasskeys: boolean
   devices: UserDeviceData[]
+  vaultKey: VaultKeyStatusData
 }
 
 /**
@@ -47,6 +61,7 @@ export default class SecuritySettingsTransformer extends BaseTransformer<Securit
       passkeys: this.resource.passkeys.map((passkey) => ({ ...passkey })),
       hasPasskeys: this.resource.passkeys.length > 0,
       devices: this.resource.devices.map((device) => ({ ...device })),
+      vaultKey: { ...this.resource.vaultKey },
     }
   }
 }

@@ -14,7 +14,10 @@ import {
   emailVerificationResendLimiter,
   passwordResetLimiter,
   reauthLimiter,
+  telegramTestLimiter,
   twoFactorLimiter,
+  vaultKeyLimiter,
+  vaultUploadLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
@@ -99,6 +102,358 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .get('/tasks', [controllers.tasks.Tasks, 'index'])
+      .as('tasks.index')
+      .use(middleware.requireTerms())
+    router
+      .get('/tasks/ideas', [controllers.tasks.Ideas, 'index'])
+      .as('tasks.ideas.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/refresh', [controllers.tasks.Ideas, 'refresh'])
+      .as('tasks.ideas.refresh')
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/:id/start', [controllers.tasks.Ideas, 'start'])
+      .as('tasks.ideas.start')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/:id/dismiss', [controllers.tasks.Ideas, 'dismiss'])
+      .as('tasks.ideas.dismiss')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/ideas/:id/snooze', [controllers.tasks.Ideas, 'snooze'])
+      .as('tasks.ideas.snooze')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/feed', [controllers.feed.Feed, 'index'])
+      .as('feed.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed', [controllers.feed.Feed, 'save'])
+      .as('feed.save')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed/refresh', [controllers.feed.Feed, 'refresh'])
+      .as('feed.refresh')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed/status', [controllers.feed.Feed, 'setStatus'])
+      .as('feed.setStatus')
+      .use(middleware.requireTerms())
+    router
+      .post('/feed/items/:id/discuss', [controllers.feed.Feed, 'discuss'])
+      .as('feed.discuss')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/goals', [controllers.tasks.Tasks, 'storeGoal'])
+      .as('tasks.goals.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/tasks/goals/:id', [controllers.tasks.Tasks, 'updateGoal'])
+      .as('tasks.goals.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/pause', [controllers.tasks.Tasks, 'pause'])
+      .as('tasks.pause')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/resume', [controllers.tasks.Tasks, 'resume'])
+      .as('tasks.resume')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/request-approval', [controllers.tasks.Tasks, 'requestApproval'])
+      .as('tasks.requestApproval')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/cancel', [controllers.tasks.Tasks, 'cancel'])
+      .as('tasks.cancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/schedule', [controllers.schedule.Schedule, 'index'])
+      .as('schedule.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/reminders', [controllers.schedule.Schedule, 'storeReminder'])
+      .as('schedule.reminders.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/schedule/reminders/:id', [controllers.schedule.Schedule, 'updateReminder'])
+      .as('schedule.reminders.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/reminders/:id/cancel', [controllers.schedule.Schedule, 'cancelReminder'])
+      .as('schedule.reminders.cancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/reminders/:id/snooze', [controllers.schedule.Schedule, 'snoozeReminder'])
+      .as('schedule.reminders.snooze')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/monitors/:id/stop', [controllers.schedule.Schedule, 'stopMonitor'])
+      .as('schedule.monitors.stop')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/monitors/:id/extend', [controllers.schedule.Schedule, 'extendMonitor'])
+      .as('schedule.monitors.extend')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/digest', [controllers.schedule.Schedule, 'saveDigest'])
+      .as('schedule.digest.save')
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/suggestions/:id/accept', [controllers.schedule.Schedule, 'acceptSuggestion'])
+      .as('schedule.suggestions.accept')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/suggestions/:id/dismiss', [
+        controllers.schedule.Schedule,
+        'dismissSuggestion',
+      ])
+      .as('schedule.suggestions.dismiss')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/memory', [controllers.memory.Memory, 'index'])
+      .as('memory.index')
+      .use(middleware.requireTerms())
+    router
+      .get('/memory/import', [controllers.memory.Memory, 'showImport'])
+      .as('memory.importShow')
+      .use(middleware.requireTerms())
+    router
+      .post('/memory/import', [controllers.memory.Memory, 'storeImport'])
+      .as('memory.importStore')
+      .use(middleware.requireTerms())
+    router
+      .get('/memory/import/:id', [controllers.memory.Memory, 'showImportReview'])
+      .as('memory.importReview')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/memory/import/:id/select', [controllers.memory.Memory, 'selectImport'])
+      .as('memory.importSelect')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/memory/import/:id', [controllers.memory.Memory, 'cancelImport'])
+      .as('memory.importCancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/memory/auto-memory', [controllers.memory.Memory, 'updateAutoMemory'])
+      .as('memory.autoMemory')
+      .use(middleware.requireTerms())
+    router
+      .patch('/memory/pending/:id/confirm', [controllers.memory.Memory, 'confirmPending'])
+      .as('memory.confirmPending')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/memory/pending/:id', [controllers.memory.Memory, 'dismissPending'])
+      .as('memory.dismissPending')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/memory/:id', [controllers.memory.Memory, 'update'])
+      .as('memory.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/memory/:id', [controllers.memory.Memory, 'destroy'])
+      .as('memory.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/vault', [controllers.vault.Vault, 'index'])
+      .as('vault.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files', [controllers.vault.Vault, 'upload'])
+      .as('vault.files.store')
+      .use(middleware.requireTerms())
+      .use(middleware.vaultBodyParser())
+      .use(vaultUploadLimiter)
+    router
+      .get('/vault/files/:id/download', [controllers.vault.Vault, 'download'])
+      .as('vault.files.download')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/vault/files/:id/preview', [controllers.vault.Vault, 'preview'])
+      .as('vault.files.preview')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/files/:id', [controllers.vault.Vault, 'renameFile'])
+      .as('vault.files.rename')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/files/:id/move', [controllers.vault.Vault, 'moveFile'])
+      .as('vault.files.move')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/vault/files/:id', [controllers.vault.Vault, 'trashFile'])
+      .as('vault.files.trash')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files/:id/restore', [controllers.vault.Vault, 'restoreFile'])
+      .as('vault.files.restore')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/folders', [controllers.vault.Vault, 'storeFolder'])
+      .as('vault.folders.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/folders/:id', [controllers.vault.Vault, 'renameFolder'])
+      .as('vault.folders.rename')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/folders/:id/move', [controllers.vault.Vault, 'moveFolder'])
+      .as('vault.folders.move')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/vault/folders/:id', [controllers.vault.Vault, 'destroyFolder'])
+      .as('vault.folders.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/locations', [controllers.vault.Vault, 'storeLocation'])
+      .as('vault.locations.store')
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/locations/:id/default', [controllers.vault.Vault, 'setDefaultLocation'])
+      .as('vault.locations.default')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/locations/:id/disconnect', [controllers.vault.Vault, 'disconnectLocation'])
+      .as('vault.locations.disconnect')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files/:id/transfer', [controllers.vault.Vault, 'transferFile'])
+      .as('vault.files.transfer')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/transfers/:id/resume', [controllers.vault.Vault, 'resumeTransfer'])
+      .as('vault.transfers.resume')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/files/:id/understand-retry', [controllers.vault.Vault, 'retryUnderstanding'])
+      .as('vault.files.understandRetry')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/deep-search', [controllers.vault.Vault, 'updateDeepSearch'])
+      .as('vault.deepSearch.update')
+      .use(middleware.requireTerms())
+    router
+      .post('/vault/download-all', [controllers.vault.Vault, 'requestDownloadAll'])
+      .as('vault.downloadAll.store')
+      .use(middleware.requireTerms())
+    router
+      .get('/vault/download-all/:token', [controllers.vault.Vault, 'consumeDownloadAll'])
+      .as('vault.downloadAll.consume')
+      .use(middleware.requireTerms())
+    router
+      .post('/admin/vault/support-open', [controllers.vault.SupportOpen, 'store'])
+      .as('vault.supportOpen.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/storage-backends', [controllers.admin.StorageBackends, 'show'])
+      .as('admin.storageBackends.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/storage-backends/limits', [controllers.admin.StorageBackends, 'updateLimits'])
+      .as('admin.storageBackends.limits.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/storage-backends', [controllers.admin.StorageBackends, 'store'])
+      .as('admin.storageBackends.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/storage-backends/:id', [controllers.admin.StorageBackends, 'update'])
+      .as('admin.storageBackends.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/goal-categories', [controllers.admin.GoalCategories, 'show'])
+      .as('admin.goalCategories.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/goal-categories/:id', [controllers.admin.GoalCategories, 'update'])
+      .as('admin.goalCategories.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/memory/:id/forget', [controllers.privacy.Erasure, 'forgetItem'])
+      .as('privacy.forgetItem')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/topic', [controllers.privacy.Erasure, 'forgetTopic'])
+      .as('privacy.forgetTopic')
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/conversation/:id', [controllers.privacy.Erasure, 'forgetConversation'])
+      .as('privacy.forgetConversation')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/file', [controllers.privacy.Erasure, 'forgetFile'])
+      .as('privacy.forgetFile')
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/everything', [controllers.privacy.Erasure, 'forgetEverything'])
+      .as('privacy.forgetEverything')
+      .use(middleware.requireTerms())
+    router
+      .get('/privacy/forget/:id', [controllers.privacy.Erasure, 'showPreview'])
+      .as('privacy.forgetPreview')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/:id/confirm', [controllers.privacy.Erasure, 'confirm'])
+      .as('privacy.forgetConfirm')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/:id/cancel', [controllers.privacy.Erasure, 'cancel'])
+      .as('privacy.forgetCancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
       .as('terms.accept.show')
     router
@@ -128,6 +483,10 @@ router
     router
       .post('/settings/account/close', [controllers.account.AccountLifecycle, 'close'])
       .as('settings.account.close')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/channels', [controllers.settings.ChannelSettings, 'show'])
+      .as('settings.channels.show')
       .use(middleware.requireTerms())
     router
       .post('/settings/channels/telegram/link-code', [
@@ -219,6 +578,22 @@ router
       .as('settings.security.devices.revokeOthers')
       .use(middleware.requireTerms())
     router
+      .get('/settings/security/vault-key/export', [
+        controllers.settings.VaultKeySettings,
+        'exportBundle',
+      ])
+      .as('settings.security.vaultKey.export')
+      .use(middleware.requireTerms())
+      .use(vaultKeyLimiter)
+    router
+      .post('/settings/security/vault-key/rotate', [
+        controllers.settings.VaultKeySettings,
+        'rotate',
+      ])
+      .as('settings.security.vaultKey.rotate')
+      .use(middleware.requireTerms())
+      .use(vaultKeyLimiter)
+    router
       .post('/settings/reauth/passkey/options', [controllers.account.Passkey, 'reauthOptions'])
       .as('settings.reauth.passkey.options')
       .use(middleware.requireTerms())
@@ -273,6 +648,52 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
+      .patch('/admin/instance/retention-options', [
+        controllers.admin.InstanceSettings,
+        'updateRetentionOptions',
+      ])
+      .as('admin.instance.retentionOptions.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/data-export', [
+        controllers.admin.InstanceSettings,
+        'updateDataExport',
+      ])
+      .as('admin.instance.dataExport.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/task-caps', [controllers.admin.InstanceSettings, 'updateTaskCaps'])
+      .as('admin.instance.taskCaps.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/channels', [controllers.admin.ChannelsSettings, 'show'])
+      .as('admin.channels.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/channels', [controllers.admin.ChannelsSettings, 'update'])
+      .as('admin.channels.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/channels/test', [controllers.admin.ChannelsSettings, 'test'])
+      .as('admin.channels.test')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+      .use(telegramTestLimiter)
+    router
+      .post('/admin/channels/clear', [controllers.admin.ChannelsSettings, 'clear'])
+      .as('admin.channels.clear')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/settings/system', [controllers.settings.SystemSettings, 'show'])
+      .as('settings.system.show')
+      .use(middleware.requireTerms())
+    router
       .get('/settings/assistant', [controllers.settings.AssistantSettings, 'show'])
       .as('settings.assistant.show')
       .use(middleware.requireTerms())
@@ -315,6 +736,42 @@ router
     router
       .delete('/settings/secrets/:id', [controllers.settings.SecretsSettings, 'destroy'])
       .as('settings.secrets.destroy')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/privacy', [controllers.settings.PrivacySettings, 'show'])
+      .as('settings.privacy.show')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/privacy/auto-memory', [
+        controllers.settings.PrivacySettings,
+        'updateAutoMemory',
+      ])
+      .as('settings.privacy.autoMemory.update')
+      .use(middleware.requireTerms())
+    router
+      .patch('/settings/privacy/retention', [
+        controllers.settings.PrivacySettings,
+        'updateRetention',
+      ])
+      .as('settings.privacy.retention.update')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/privacy/export', [controllers.settings.PrivacySettings, 'requestExport'])
+      .as('settings.privacy.export.request')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/privacy/export/download', [
+        controllers.settings.PrivacySettings,
+        'downloadExport',
+      ])
+      .as('settings.privacy.export.download')
+      .use(middleware.requireTerms())
+    router
+      .post('/settings/privacy/erase-everything', [
+        controllers.settings.PrivacySettings,
+        'eraseEverything',
+      ])
+      .as('settings.privacy.eraseEverything')
       .use(middleware.requireTerms())
     router
       .get('/approvals/:id', [controllers.approvals.Approvals, 'show'])

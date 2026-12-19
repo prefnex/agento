@@ -65,6 +65,22 @@ export default class ChannelIdentityRepository {
       .orderBy('linkedAt', 'asc')
   }
 
+  /** Every linked identity of the owner (K046 everything scope). */
+  async countForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await ChannelIdentity.query(trx ? { client: trx } : undefined)
+      .withScopes((scopes) => scopes.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Bulk-delete every identity of the owner (K046 everything scope). */
+  async deleteAllForUser(userId: string, trx: TransactionClientContract): Promise<number> {
+    const [deleted] = await ChannelIdentity.query({ client: trx })
+      .withScopes((scopes) => scopes.forUser(userId))
+      .delete()
+    return deleted
+  }
+
   async deleteById(id: string, trx: TransactionClientContract): Promise<void> {
     await ChannelIdentity.query({ client: trx }).where('id', id).delete()
   }

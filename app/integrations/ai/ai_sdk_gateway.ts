@@ -15,7 +15,7 @@ import AiGateway, {
   type AiToolCall,
   type AiByokResolver,
 } from '#contracts/ai_gateway'
-import { AI_PROVIDER_API_HOSTS } from '#contracts/ai_gateway'
+import { AI_PROVIDER_API_HOSTS, AI_SDK_EMBEDDING_SUPPORT } from '#contracts/ai_gateway'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type AiModelRepository from '#repositories/ai/ai_model_repository'
@@ -27,7 +27,6 @@ import type { AiCapability } from '#models/ai_model'
 import type { UsageKind } from '#models/usage_record'
 import { computeProviderCostUsd } from '#integrations/ai/provider_cost'
 import {
-  AI_SDK_EMBEDDING_SUPPORT,
   createAiSdkCaller,
   UnsupportedAiSdkProviderError,
   type AiSdkCaller,

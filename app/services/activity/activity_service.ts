@@ -7,7 +7,7 @@ import type { Actor } from '#services/actor'
 
 export type ActivityAction = `${string}.${string}`
 
-export type ActivityDecisionSource = 'direct' | 'standing' | 'automatic' | 'user'
+export type ActivityDecisionSource = 'direct' | 'standing' | 'automatic' | 'user' | 'instance_admin'
 
 export type ActivityResult = 'success' | 'failed' | 'rejected' | 'expired'
 
@@ -32,6 +32,24 @@ export default class ActivityService {
   /** Whether an entry for `action` was already recorded for this user since `since`. */
   async hasRecentEntry(userId: string, action: ActivityAction, since: DateTime): Promise<boolean> {
     return this.activityLogRepository.hasRecentAction(userId, action, since)
+  }
+
+  /** The owner's own rows as plain JSON-safe entries (K047 export). */
+  async listForUser(userId: string) {
+    const rows = await this.activityLogRepository.listForUser(userId)
+    return rows.map((row) => ({
+      id: row.id,
+      occurredAt: row.occurredAt?.toISO() ?? null,
+      action: row.action,
+      service: row.service,
+      accountLabel: row.accountLabel,
+      counterparty: row.counterparty,
+      decisionSource: row.decisionSource,
+      result: row.result,
+      params: row.params,
+      approvalId: row.approvalId,
+      taskId: row.taskId,
+    }))
   }
 
   async append(

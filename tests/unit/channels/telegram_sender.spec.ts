@@ -115,6 +115,33 @@ test.group('Telegram sender (K036)', () => {
     assert.lengthOf(calls, 0)
   })
 
+  test('K060: a resolver bot that appears after construction is used (dashboard token, no restart)', async ({
+    assert,
+  }) => {
+    const calls: RecordedApiCall[] = []
+    let bot: Bot<Context> | null = null
+    const sender = new TelegramSender(async () => bot)
+
+    // No token yet: not_configured, exactly like the env-only boot.
+    let caught: unknown
+    try {
+      await sender.sendText('777', 'hello')
+    } catch (error) {
+      caught = error
+    }
+    assert.instanceOf(caught, PermanentChannelError)
+    assert.equal((caught as PermanentChannelError).reason, 'not_configured')
+
+    // The dashboard token lands: the same sender instance now sends.
+    bot = fakeBot(calls)
+    const result = await sender.sendText('777', 'hello after save')
+    assert.equal(result.externalMessageId, '4242')
+    assert.deepEqual(
+      calls.map((call) => call.method),
+      ['sendMessage']
+    )
+  })
+
   test('without a bot token every send is a permanent not_configured failure', async ({
     assert,
   }) => {

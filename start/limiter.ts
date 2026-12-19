@@ -104,6 +104,42 @@ export const webhookLimiter = limiter.define('webhook', (ctx) => {
 })
 
 /**
+ * Telegram connection tests: 10 per minute per account (IAM-21). Each
+ * test calls the Telegram API, so it is rate-limited like the other
+ * outbound-call endpoints (K060).
+ */
+export const telegramTestLimiter = limiter.define('telegram_test', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 minute')
+    .usingKey(`telegram_test:${authenticatedUserId(ctx)}`)
+})
+
+/**
+ * Vault key export and rotation (K048, IAM-21): 10 per hour per account.
+ * Export hands out the raw user key, so it stays tightly bounded even
+ * for an authenticated session.
+ */
+export const vaultKeyLimiter = limiter.define('vault_key', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 hour')
+    .usingKey(`vault_key:${authenticatedUserId(ctx)}`)
+})
+
+/**
+ * Vault uploads (K049, IAM-21): 30 per minute per account. The
+ * per-file size cap and quota are enforced by the vault service
+ * before anything streams to a backend (VLT-07).
+ */
+export const vaultUploadLimiter = limiter.define('vault_upload', (ctx) => {
+  return limiter
+    .allowRequests(30)
+    .every('1 minute')
+    .usingKey(`vault_upload:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Assistant messages: 30 per minute per account (falling back to IP for
  * signed-out previews) (IAM-21).
  */

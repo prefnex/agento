@@ -1,0 +1,136 @@
+{
+  "title": "المهام والأهداف",
+  "subtitle": "المهام اللي المساعد خططها ليك في الخلفية، والأهداف اللي بتتقدم بيها.",
+  "tabs": {
+    "running": "شغالة",
+    "waiting": "مستنية",
+    "done": "خلصت",
+    "goals": "الأهداف"
+  },
+  "status": {
+    "queued": "في الانتظار",
+    "running": "شغالة",
+    "waiting_approval": "مستنية موافقة",
+    "waiting_input": "مستنية معلومة",
+    "paused": "متوقفة",
+    "completed": "خلصت",
+    "failed": "فشلت",
+    "cancelled": "اتلغت"
+  },
+  "stepStatus": {
+    "pending": "مستنية",
+    "executing": "بتتنفذ",
+    "succeeded": "اتعملت",
+    "failed": "فشلت",
+    "unknown": "نتيجتها مش معروفة",
+    "skipped": "اتخطّت"
+  },
+  "empty": {
+    "running": "مفيش حاجة شغالة دلوقتي.",
+    "waiting": "مفيش حاجة مستنية.",
+    "done": "لسه مفيش حاجة خلصت.",
+    "goals": "لسه مفيش أهداف. ابدأ هدف تحت."
+  },
+  "currentStep": "الخطوة الحالية",
+  "noCurrentStep": "—",
+  "toolsLabel": "الخدمات المستخدمة",
+  "plan": {
+    "title": "الخطة",
+    "empty": "مفيش خطوات متسجلة."
+  },
+  "timeline": {
+    "title": "الخط الزمني",
+    "created": "اتعملت",
+    "started": "بدأت",
+    "finished": "خلصت"
+  },
+  "result": {
+    "title": "النتيجة",
+    "empty": "لسه مفيش نتيجة."
+  },
+  "approvals": {
+    "title": "الموافقات المرتبطة",
+    "count": "{count} موافقة"
+  },
+  "actions": {
+    "saved": "اتحفظت.",
+    "pause": "وقّف",
+    "resume": "كمّل",
+    "cancel": "ألغي",
+    "cancelNote": "الإلغاء ما بيرجعش خطوة اتنفذت.",
+    "details": "التفاصيل",
+    "close": "اقفل",
+    "requestApproval": "اطلب الموافقة تاني",
+    "requestApprovalSaved": "اتطلبت الموافقة تاني."
+  },
+  "goals": {
+    "saved": "الهدف اتحفظ.",
+    "new": "هدف جديد",
+    "pickCategory": "الأول اختار فئة",
+    "title": "اسم الهدف",
+    "titlePlaceholder": "نفسك توصل لإيه؟",
+    "create": "اعمل الهدف",
+    "cancel": "إلغاء",
+    "progress": "التقدم",
+    "tasks": "المهام المرتبطة",
+    "lastUpdate": "آخر تحديث",
+    "nextReport": "التقرير الجاي",
+    "archive": "أرشف",
+    "markDone": "علّم إنه خلص",
+    "reportProgress": "بلّغ عن تقدم",
+    "percent": "النسبة (0–100)",
+    "save": "احفظ",
+    "uncategorized": "من غير فئة",
+    "status": {
+      "active": "شغال",
+      "done": "خلص",
+      "archived": "متأرشف"
+    }
+  },
+  "planReview": {
+    "heading": "الخطة: {title}",
+    "assumption": "افترضت: {text}",
+    "inputNeeded": "محتاج معلومة واحدة كمان قبل ما أبدأ — رد هنا وأنا أكمل.",
+    "confirm": "رد بالتأكيد وأنا أبدأ؛ الخطة الكاملة في صفحة المهام."
+  },
+  "ideas": {
+    "title": "الأفكار",
+    "subtitle": "اقتراحات من المساعد، مبنية على اللي يعرفه عنك. مفيش حاجة بتتنفذ غير لما تدوس ابدأ.",
+    "empty": "لسه مفيش أفكار. المساعد هيقترح حاجات هنا لما يشوف حاجة تستاهل.",
+    "start": "ابدأ",
+    "dismiss": "اشيلها",
+    "snoozeTomorrow": "أجّلها لبكرة",
+    "snoozeWeek": "أجّلها ٧ أيام",
+    "refresh": "حدّث الأفكار",
+    "started": "بدأت. هتلاقيها في صفحة المهام.",
+    "dismissed": "اتشالت.",
+    "snoozed": "اتأجلت.",
+    "refreshQueued": "بدوّر على أفكار جديدة…",
+    "refreshRateLimited": "الأفكار بتتحدث مرة واحدة كل ساعة بالكتير.",
+    "unavailable": "الفكرة دي ما ينفعش تبدأ دلوقتي."
+  },
+  "runner": {
+    "completed": "المهمة خلصت: {title}",
+    "failed": "المهمة فشلت: {title}\nالسبب: {reason}",
+    "budgetPaused": "المهمة وقفت عند حدها: {title}\nالسبب: {reason}",
+    "waitingInput": "المهمة محتاجة تفاصيل: {title}",
+    "unknownPaused": "المهمة وقفت — النتيجة مش معروفة: {title}\nممكن الخطوة تكون اتعملت فعلًا؛ اتأكد قبل ما تكمل.",
+    "resourcePaused": "المهمة وقفت — مورد مش متاح: {title}\nالسبب: {reason}",
+    "options": "الاختيارات: كمّل أو ألغي من صفحة المهام{extra}",
+    "optionsApproval": "؛ اطلب الموافقة تاني من صفحة المهام",
+    "goalReport": "تحديث هدف: {title} — {percent}٪",
+    "reason": {
+      "step_failed": "خطوة فشلت بعد كل محاولاتها",
+      "approval_expired": "الموافقة انتهت قبل ما حد يرد عليها",
+      "approval_rejected": "الموافقة اترفضت",
+      "step_skipped": "خطوة اتخطّت",
+      "max_steps": "وصلت لحد عدد الخطوات",
+      "max_seconds": "وصلت لحد الوقت",
+      "max_cost": "وصلت لحد التكلفة",
+      "file": "ملف مطلوب مش متاح",
+      "connection": "اتصال مطلوب مش متاح",
+      "unknown": "النتيجة مش معروفة",
+      "unknown_outcome": "النتيجة مش معروفة"
+    }
+  }
+}

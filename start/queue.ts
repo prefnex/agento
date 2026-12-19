@@ -11,6 +11,39 @@ import { sendOutboundJob } from '#jobs/channels/send_outbound_job'
 import { assistantTurnJob } from '#jobs/conversations/assistant_turn_job'
 import { assistantResumeJob } from '#jobs/conversations/assistant_resume_job'
 import { expireApprovalsJob } from '#jobs/approvals/expire_approvals_job'
+import { reembedJob } from '#jobs/memory/reembed_job'
+import { sweepEmbeddingDriftJob } from '#jobs/maintenance/sweep_embedding_drift_job'
+import { rotateVaultKeyJob } from '#jobs/vault/rotate_vault_key_job'
+import { memoryExtractionJob } from '#jobs/memory/memory_extraction_job'
+import { sweepExpiredMemoryImportsJob } from '#jobs/maintenance/sweep_expired_memory_imports_job'
+import { purgeExpiredVaultJob } from '#jobs/vault/purge_expired_job'
+import { reconcileVaultOrphansJob } from '#jobs/vault/reconcile_orphans_job'
+import { downloadAllVaultJob } from '#jobs/vault/download_all_job'
+import { retentionPurgeJob } from '#jobs/privacy/retention_purge_job'
+import { temporaryPurgeJob } from '#jobs/privacy/temporary_purge_job'
+import { deletionExpiryJob } from '#jobs/privacy/deletion_expiry_job'
+import { transferVaultJob } from '#jobs/vault/transfer_job'
+import { sweepExternalDeletionsJob } from '#jobs/vault/external_deletion_sweep_job'
+import { dataExportJob, sweepExportsJob } from '#jobs/privacy/data_export_job'
+import {
+  chatAttachmentExtractJob,
+  chatAttachmentUnderstandingJob,
+  deepSearchBackfillJob,
+  fileUnderstandingJob,
+  vaultFileExtractJob,
+} from '#jobs/vault/file_understanding_job'
+import { sweepChatTempJob } from '#jobs/vault/sweep_chat_temp_job'
+import { dailyIdeasSweepJob, generateIdeasForUserJob } from '#jobs/tasks/ideas_generation_job'
+import { taskDispatchJob } from '#jobs/tasks/task_dispatch_job'
+import { taskSweeperJob } from '#jobs/tasks/task_sweeper_job'
+import { taskNotificationDeliverJob } from '#jobs/tasks/notification_delivery_job'
+import { reminderFireJob } from '#jobs/schedule/reminder_fire_job'
+import { reminderReconcileJob } from '#jobs/schedule/reminder_reconcile_job'
+import { monitorCheckJob } from '#jobs/monitoring/monitor_check_job'
+import { monitorReconcileJob } from '#jobs/monitoring/monitor_reconcile_job'
+import { feedRefreshJob } from '#jobs/feed/feed_refresh_job'
+import { feedReconcileJob } from '#jobs/feed/feed_reconcile_job'
+import { feedPurgeJob } from '#jobs/feed/feed_purge_job'
 
 /**
  * Registry of the application's background jobs.
@@ -36,6 +69,39 @@ export const jobDefinitions: JobDefinition[] = [
   assistantTurnJob,
   assistantResumeJob,
   expireApprovalsJob,
+  reembedJob,
+  sweepEmbeddingDriftJob,
+  rotateVaultKeyJob,
+  memoryExtractionJob,
+  sweepExpiredMemoryImportsJob,
+  purgeExpiredVaultJob,
+  reconcileVaultOrphansJob,
+  downloadAllVaultJob,
+  retentionPurgeJob,
+  temporaryPurgeJob,
+  deletionExpiryJob,
+  transferVaultJob,
+  sweepExternalDeletionsJob,
+  dataExportJob,
+  sweepExportsJob,
+  vaultFileExtractJob,
+  fileUnderstandingJob,
+  chatAttachmentExtractJob,
+  chatAttachmentUnderstandingJob,
+  deepSearchBackfillJob,
+  sweepChatTempJob,
+  generateIdeasForUserJob,
+  dailyIdeasSweepJob,
+  taskDispatchJob,
+  taskSweeperJob,
+  taskNotificationDeliverJob,
+  reminderFireJob,
+  reminderReconcileJob,
+  monitorCheckJob,
+  monitorReconcileJob,
+  feedRefreshJob,
+  feedReconcileJob,
+  feedPurgeJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -47,6 +113,22 @@ try {
   await queue.schedule(refreshDbipJob.name, 30 * DAY_MS)
   await queue.schedule(resumeExpiredPausesJob.name, 5 * 60 * 1000)
   await queue.schedule(expireApprovalsJob.name, 5 * 60 * 1000)
+  await queue.schedule(sweepEmbeddingDriftJob.name, DAY_MS)
+  await queue.schedule(sweepExpiredMemoryImportsJob.name, 60 * 60 * 1000)
+  await queue.schedule(purgeExpiredVaultJob.name, DAY_MS)
+  await queue.schedule(reconcileVaultOrphansJob.name, DAY_MS)
+  await queue.schedule(retentionPurgeJob.name, DAY_MS)
+  await queue.schedule(temporaryPurgeJob.name, 60 * 60 * 1000)
+  await queue.schedule(deletionExpiryJob.name, DAY_MS)
+  await queue.schedule(sweepExternalDeletionsJob.name, DAY_MS)
+  await queue.schedule(sweepExportsJob.name, 60 * 60 * 1000)
+  await queue.schedule(sweepChatTempJob.name, 60 * 60 * 1000)
+  await queue.schedule(dailyIdeasSweepJob.name, DAY_MS)
+  await queue.schedule(taskSweeperJob.name, 60 * 1000)
+  await queue.schedule(reminderReconcileJob.name, 60 * 1000)
+  await queue.schedule(monitorReconcileJob.name, 60 * 1000)
+  await queue.schedule(feedReconcileJob.name, 60 * 1000)
+  await queue.schedule(feedPurgeJob.name, DAY_MS)
 } catch (error) {
   logger.warn(
     { err: error },

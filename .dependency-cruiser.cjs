@@ -268,6 +268,42 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-goal',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/goal.ts is owned by the tasks module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!tasks/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/goal\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-assistant-idea',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/assistant_idea.ts is owned by the tasks module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!tasks/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/assistant_idea\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-goal-category',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/goal_category.ts is owned by the tasks module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!tasks/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/goal_category\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-approval',
       severity: 'error',
       comment:
@@ -345,7 +381,7 @@ module.exports = {
       comment:
         'ARC-31: app/models/user_secret.ts is owned by the secrets module; add a rule per new model as modules are added.',
       from: {
-        path: '^app/[^/]+/(?!secrets/)[^/]+/',
+        path: '^app/[^/]+/(?!(secrets|keys)/)[^/]+/',
       },
       to: {
         path: '^app/models/user_secret\\.ts$',
@@ -357,10 +393,130 @@ module.exports = {
       comment:
         'ARC-31: app/models/user_key.ts is owned by the secrets module; add a rule per new model as modules are added.',
       from: {
-        path: '^app/[^/]+/(?!secrets/)[^/]+/',
+        path: '^app/[^/]+/(?!(secrets|keys)/)[^/]+/',
       },
       to: {
         path: '^app/models/user_key\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-memory',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/memory.ts is owned by the memory module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!memory/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/memory\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-memory-embedding',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/memory_embedding.ts is owned by the memory module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!memory/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/memory_embedding\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-file',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_file.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_file\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-folder',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_folder.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_folder\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-file-embedding',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_file_embedding.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_file_embedding\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-transfer',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_transfer.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_transfer\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-storage-backend',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/storage_backend.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/storage_backend\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-storage-location',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/storage_location.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/storage_location\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-feed',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/feed.ts is owned by the feed module (K058).',
+      from: {
+        path: '^app/[^/]+/(?!feed/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/feed\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-feed-item',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/feed_item.ts is owned by the feed module (K058).',
+      from: {
+        path: '^app/[^/]+/(?!feed/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/feed_item\\.ts$',
       },
     },
     {

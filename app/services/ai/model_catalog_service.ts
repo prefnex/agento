@@ -1,7 +1,11 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
-import AiGateway, { decryptAiProviderKey, encryptAiProviderKey } from '#contracts/ai_gateway'
+import AiGateway, {
+  AI_SDK_EMBEDDING_SUPPORT,
+  decryptAiProviderKey,
+  encryptAiProviderKey,
+} from '#contracts/ai_gateway'
 import AiModelRepository, { type UpdateAiModelData } from '#repositories/ai/ai_model_repository'
 import AiProviderRepository, {
   type CreateAiProviderData,
@@ -15,6 +19,7 @@ import AiProviderNotFoundException from '#exceptions/ai/ai_provider_not_found_ex
 import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exception'
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import EmbeddingDimsMismatchException from '#exceptions/ai/embedding_dims_mismatch_exception'
 
 export interface ProviderWithModels {
   provider: AiProvider
@@ -255,6 +260,55 @@ export default class ModelCatalogService {
     })
   }
 
+  /**
+   * The model that may serve embeddings (VEC-31/32): the first enabled
+   * candidate in resolution order (price tier asc, priority desc) whose
+   * width is the fixed 1024 AND whose provider can actually serve
+   * embeddings through the gateway (AI_SDK_EMBEDDING_SUPPORT — an
+   * Anthropic embedding model resolves to null here, not a call-time
+   * failure; K043-R3 single eligibility source of truth) AND whose
+   * provider carries a stored instance key (K061-R5: the gateway
+   * pool's provider-key arm returns null without one, so a keyless
+   * candidate would resolve here but never serve). Null when no such
+   * model exists — callers degrade (keyword-only recall) instead of
+   * embedding at a wrong width.
+   *
+   * Known limitation (K061-R5): candidacy is system-key based. If the
+   * gateway ends up serving a user's BYOK model instead of this system
+   * candidate, that user's rows land under the BYOK model key and the
+   * drift sweep keeps seeing drift for them (re-enqueueing re-embed
+   * jobs that re-embed under the served model again). BYOK-aware
+   * candidacy is deliberately out of scope here.
+   */
+  async resolveEmbeddingCandidate(): Promise<{
+    id: string
+    modelKey: string
+    providerId: string
+  } | null> {
+    const providers = await this.providerRepository.listAll()
+    const providersById = new Map(providers.map((provider) => [provider.id, provider]))
+    const candidates = await this.modelRepository.resolveCandidates('embedding', providersById)
+    const candidate = candidates.find(
+      (entry) =>
+        entry.model.embeddingDims === 1024 &&
+        AI_SDK_EMBEDDING_SUPPORT[entry.provider.sdkProvider] === true &&
+        entry.provider.apiKeyEncrypted !== null
+    )
+    return candidate
+      ? {
+          id: candidate.model.id,
+          modelKey: candidate.model.modelKey,
+          providerId: candidate.provider.id,
+        }
+      : null
+  }
+
+  /** Catalog model key by row id (the gateway serves ids, VEC-33 records keys). */
+  async findModelKey(modelId: string): Promise<string | null> {
+    const model = await this.modelRepository.findById(modelId)
+    return model?.modelKey ?? null
+  }
+
   async updateModel(actor: Actor, modelId: string, input: UpdateModelInput): Promise<AiModel> {
     // R9b defense in depth: the Vine validator enforces this at the HTTP
     // edge; the service refuses a capability-less model regardless.
@@ -262,6 +316,19 @@ export default class ModelCatalogService {
       throw new AiRequestRejectedException()
     }
     return db.transaction(async (trx) => {
+      // VEC-32: a model enabled for embeddings must produce exactly the
+      // fixed 1024 width the vector store holds — enabling the capability
+      // (or widening/narrowing the dims of an enabled embedding model)
+      // at any other width is rejected before anything is written.
+      const existing = await this.modelRepository.findById(modelId, trx)
+      if (existing) {
+        const capabilities = input.capabilities ?? existing.capabilities
+        const enabled = input.enabled ?? existing.enabled
+        const embeddingDims = input.embeddingDims ?? existing.embeddingDims
+        if (enabled && capabilities.includes('embedding') && embeddingDims !== 1024) {
+          throw new EmbeddingDimsMismatchException()
+        }
+      }
       const model = await this.modelRepository.update(modelId, input, trx)
       if (!model) {
         throw new AiModelNotFoundException()
