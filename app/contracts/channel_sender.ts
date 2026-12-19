@@ -1,0 +1,164 @@
+import type { OutboundButton } from '#contracts/channel_adapter'
+
+export type { OutboundButton }
+
+/** Hard bounds for outbound buttons (Telegram platform limits). */
+export const MAX_OUTBOUND_BUTTONS = 8
+export const MAX_BUTTON_LABEL_CHARS = 64
+export const MAX_CALLBACK_DATA_BYTES = 64
+
+/**
+ * Validates outbound buttons against the channel limits, returning a
+ * machine-readable reason code or `null` when valid: at most
+ * {@link MAX_OUTBOUND_BUTTONS} buttons, labels 1–64 chars, and exactly
+ * one action per button — `callbackData` (1–64 **bytes**, Telegram's
+ * limit) xor `url`. Shared by the delivery service (typed error to the
+ * caller at enqueue) and the outbound job (permanent dead-letter for
+ * legacy payloads that bypassed the service).
+ */
+export function validateOutboundButtons(
+  buttons: readonly OutboundButton[] | undefined
+): string | null {
+  if (buttons === undefined) {
+    return null
+  }
+  if (buttons.length > MAX_OUTBOUND_BUTTONS) {
+    return 'too_many_buttons'
+  }
+  for (const button of buttons) {
+    if (button.label.trim().length === 0 || button.label.length > MAX_BUTTON_LABEL_CHARS) {
+      return 'invalid_button_label'
+    }
+    const hasCallback = button.callbackData !== undefined
+    const hasUrl = button.url !== undefined
+    if (hasCallback && hasUrl) {
+      return 'ambiguous_button_action'
+    }
+    if (!hasCallback && !hasUrl) {
+      return 'missing_button_action'
+    }
+    if (hasCallback) {
+      const bytes = Buffer.byteLength(button.callbackData as string, 'utf8')
+      if (bytes < 1 || bytes > MAX_CALLBACK_DATA_BYTES) {
+        return 'invalid_callback_data'
+      }
+    }
+    if (hasUrl && (button.url as string).trim().length === 0) {
+      return 'invalid_button_url'
+    }
+  }
+  return null
+}
+
+/**
+ * Splits message text into `limit`-bounded chunks on code-point
+ * boundaries (never mid-surrogate-pair). Telegram counts UTF-16 code
+ * units toward its 4096 limit, so chunk sizes budget by code units
+ * (`codePoint.length` is 1 or 2) — a 4096-unit text stays one chunk,
+ * 4097 becomes `[4096, 1]`.
+ */
+export function splitMessageText(text: string, limit = 4096): string[] {
+  if (text.length === 0) {
+    return []
+  }
+  const chunks: string[] = []
+  let current = ''
+  let currentUnits = 0
+  for (const codePoint of text) {
+    const units = codePoint.length
+    if (currentUnits > 0 && currentUnits + units > limit) {
+      chunks.push(current)
+      current = ''
+      currentUnits = 0
+    }
+    current += codePoint
+    currentUnits += units
+  }
+  if (current.length > 0) {
+    chunks.push(current)
+  }
+  return chunks
+}
+
+/**
+ * A transient channel delivery failure: the send may succeed on a later
+ * attempt. `retryAfterMs` carries the channel's flood-control hint
+ * (Telegram `429` `retry_after`, QL-30) so the job layer delays the retry
+ * instead of hot-looping; `code` is the numeric channel error code when
+ * the channel provided one. Carries no message text and no secrets.
+ */
+export class TransientChannelError extends Error {
+  readonly retryAfterMs?: number
+  readonly code?: number
+
+  constructor(options: { retryAfterMs?: number; code?: number } = {}) {
+    super('Transient channel delivery error')
+    this.name = 'TransientChannelError'
+    this.retryAfterMs = options.retryAfterMs
+    this.code = options.code
+  }
+}
+
+/**
+ * A permanent channel delivery failure: retrying the same send cannot
+ * succeed (bot blocked `403`, chat not found `400`, unsupported channel).
+ * The job layer dead-letters the send instead of retrying it. `code` is
+ * the numeric channel error code when provided; `reason` is a short
+ * machine-readable tag, never user content.
+ */
+export class PermanentChannelError extends Error {
+  readonly code?: number
+  readonly reason?: string
+
+  constructor(options: { code?: number; reason?: string } = {}) {
+    super('Permanent channel delivery error')
+    this.name = 'PermanentChannelError'
+    this.code = options.code
+    this.reason = options.reason
+  }
+}
+
+export interface SendTextOptions {
+  buttons?: readonly OutboundButton[]
+  /** External id of the message being replied to, when known. */
+  replyToExternalId?: string
+}
+
+export interface EditTextOptions {
+  buttons?: readonly OutboundButton[]
+}
+
+export interface SendTextResult {
+  externalMessageId: string
+}
+
+/**
+ * The outbound half of a channel adapter (CH-02, CH-04): renders one
+ * unified outbound message onto its channel. This abstract class is the
+ * container token: providers bind it to the channel's implementation
+ * (ARC-21), and tests swap in a fake — no test ever talks to a channel.
+ *
+ * Errors are classified by the implementation into
+ * {@link TransientChannelError} (retry later, honoring `retryAfterMs`)
+ * and {@link PermanentChannelError} (dead-letter); the job layer maps
+ * them onto BullMQ attempts.
+ */
+export abstract class ChannelSender {
+  /** Sends a new text message; resolves with the channel's message id. */
+  abstract sendText(
+    externalChatId: string,
+    text: string,
+    options?: SendTextOptions
+  ): Promise<SendTextResult>
+  /** Replaces the text (and optionally buttons) of a sent message. */
+  abstract editText(
+    externalChatId: string,
+    externalMessageId: string,
+    text: string,
+    options?: EditTextOptions
+  ): Promise<void>
+  /** Shows the channel's "typing…" indicator in the chat (QL-41). */
+  abstract sendTyping(externalChatId: string): Promise<void>
+  /** Deletes a previously sent message, where the channel allows it. */
+  abstract deleteMessage(externalChatId: string, externalMessageId: string): Promise<void>
+}

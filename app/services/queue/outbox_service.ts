@@ -6,6 +6,45 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import queueConfig from '#config/queue'
 import OutboxRepository from '#repositories/queue/outbox_repository'
 
+/** Per-enqueue BullMQ options forwarded through the outbox (e.g. the
+ * outbound queue's delay/attempts, QL-30). Persisted into the stored
+ * payload at `add` time (`attempts`/`delayMs` keys, stripped by the
+ * job's Vine validator) so a reconciler retry enqueues with the same
+ * options instead of silently falling back to queue defaults. */
+export interface OutboxEnqueueOptions {
+  delay?: number
+  attempts?: number
+}
+
+/** Reads payload-carried enqueue options back out of a stored outbox row. */
+function enqueueOptionsFromPayload(payload: unknown): OutboxEnqueueOptions {
+  if (typeof payload !== 'object' || payload === null) {
+    return {}
+  }
+  const record = payload as Record<string, unknown>
+  return {
+    attempts: typeof record.attempts === 'number' ? record.attempts : undefined,
+    delay: typeof record.delayMs === 'number' ? record.delayMs : undefined,
+  }
+}
+
+/** Merges enqueue options into a validated payload for durable storage. */
+function withEnqueueOptions(payload: unknown, options: OutboxEnqueueOptions): unknown {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    Array.isArray(payload) ||
+    (options.attempts === undefined && options.delay === undefined)
+  ) {
+    return payload
+  }
+  return {
+    ...(payload as Record<string, unknown>),
+    ...(options.attempts !== undefined ? { attempts: options.attempts } : {}),
+    ...(options.delay !== undefined ? { delayMs: options.delay } : {}),
+  }
+}
+
 @inject()
 export default class OutboxService {
   constructor(private outboxRepository: OutboxRepository) {}
@@ -14,7 +53,8 @@ export default class OutboxService {
     userId: string | null,
     jobName: string,
     payload: unknown,
-    trx: TransactionClientContract
+    trx: TransactionClientContract,
+    enqueueOptions: OutboxEnqueueOptions = {}
   ): Promise<string> {
     const queue = await app.container.make('queue')
 
@@ -30,7 +70,7 @@ export default class OutboxService {
         userId,
         jobName,
         queue: definition.queue,
-        payload: validatedPayload,
+        payload: withEnqueueOptions(validatedPayload, enqueueOptions),
         payloadVersion: definition.version,
       },
       trx
@@ -41,6 +81,8 @@ export default class OutboxService {
         await queue.enqueue(jobName, row.payload, {
           jobId: row.id,
           version: row.payloadVersion,
+          delay: enqueueOptions.delay,
+          attempts: enqueueOptions.attempts,
         })
         await this.outboxRepository.deleteById(row.id)
       } catch (error) {
@@ -68,9 +110,12 @@ export default class OutboxService {
     let enqueued = 0
     for (const row of rows) {
       try {
+        const carried = enqueueOptionsFromPayload(row.payload)
         await queue.enqueue(row.jobName, row.payload, {
           jobId: row.id,
           version: row.payloadVersion,
+          attempts: carried.attempts,
+          delay: carried.delay,
         })
         await this.outboxRepository.deleteById(row.id)
         enqueued++

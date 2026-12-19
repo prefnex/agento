@@ -78,15 +78,24 @@ const queueConfig = {
 
   queues: {
     interactive: { concurrency: 20 },
-    outbound: { concurrency: 10 },
+    // QL-30: Telegram allows ~30 messages/second for the whole bot; the
+    // outbound worker's limiter enforces that ceiling centrally (BullMQ
+    // limiters are global across workers). Per-chat pacing (≥1s between
+    // sends) rides the Redis-backed outbound state store instead.
+    outbound: { concurrency: 10, limiter: { max: 30, duration: 1000 } },
     scheduled: { concurrency: 10 },
     background: { concurrency: 5 },
     cpu: { concurrency: 1 },
     exec: { concurrency: 2 },
     maintenance: { concurrency: 1 },
-  } satisfies Record<QueueName, { concurrency: number }>,
+  } satisfies Record<
+    QueueName,
+    { concurrency: number; limiter?: { max: number; duration: number } }
+  >,
 }
 
-export type QueueConfig = typeof queueConfig
+export type QueueConfig = Omit<typeof queueConfig, 'queues'> & {
+  queues: Record<QueueName, { concurrency: number; limiter?: { max: number; duration: number } }>
+}
 
 export default queueConfig

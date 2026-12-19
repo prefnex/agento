@@ -39,6 +39,36 @@ export interface UnifiedInboundMessage {
 }
 
 /**
+ * One inline button on an outbound message (CH-02). Exactly one action
+ * applies: `callbackData` (the payload sent back when pressed) or `url`
+ * (the website fallback of CH-03 as a button). Labels are producer
+ * content — localized by the producer (T103), never by the transport.
+ */
+export interface OutboundButton {
+  label: string
+  callbackData?: string
+  url?: string
+}
+
+/**
+ * The unified outbound shape every channel adapter renders (CH-02):
+ * the assistant side produces these and never knows which channel a
+ * message lands on. A feature the channel cannot render degrades to
+ * `linkFallback` — a website link to the same thing (CH-03).
+ */
+export interface OutboundMessage {
+  kind: 'text' | 'edit' | 'typing' | 'delete'
+  externalChatId: string
+  text?: string
+  /** The sent message to edit/delete, for `edit` and `delete` kinds. */
+  externalMessageId?: string
+  /** External id of the message being replied to. */
+  replyToExternalId?: string
+  buttons?: readonly OutboundButton[]
+  linkFallback?: string
+}
+
+/**
  * One channel adapter (CH-04): turns raw channel updates into
  * {@link UnifiedInboundMessage}s and hands them to the ingest service.
  * This abstract class is the container token: providers bind it to the
