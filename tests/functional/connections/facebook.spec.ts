@@ -104,6 +104,7 @@ interface RecordedCall {
 class FakeFacebookClient extends FacebookClient {
   calls: RecordedCall[] = []
   fail190Once = false
+  publishErrors: FacebookClientError[] = []
   pages: FacebookPageInfo[] = [
     { id: 'page-1', name: 'Main Page' },
     { id: 'page-2', name: 'Second Page' },
@@ -175,6 +176,10 @@ class FakeFacebookClient extends FacebookClient {
       pageId: input.pageId,
       postId: input.postId ?? null,
     })
+    const failure = this.publishErrors.shift()
+    if (failure) {
+      throw failure
+    }
     return { id: input.postId ?? `${input.pageId}_post-new` }
   }
 
@@ -252,6 +257,7 @@ async function makeHarness(): Promise<Harness> {
   const approvals = new ApprovalRepository()
   const schedules = new FacebookPostScheduleService(
     connections,
+    credentials,
     facebook,
     await app.container.make(OutboxService),
     await app.container.make(ApprovalService),
@@ -373,7 +379,7 @@ async function createScheduleApproval(
   harness: Harness,
   user: User,
   payload: Record<string, unknown>,
-  status: 'approved' | 'expired' = 'approved'
+  status: 'approved' | 'expired' | 'withdrawn' = 'approved'
 ): Promise<string> {
   const task = await anchorTask(user)
   const approval = await harness.approvals.createApproval({
@@ -688,6 +694,7 @@ test.group('Facebook connector (K066)', (group) => {
     )) as { outcome: string; jobId: string }
     assert.equal(scheduled.outcome, 'scheduled')
     assert.isString(scheduled.jobId)
+    assert.match(scheduled.jobId, /^facebook:scheduled:/, 'deterministic job id from approval (R3)')
     assert.lengthOf(
       harness.facebook.calls.filter((call) => call.method === 'publishPost'),
       0,
@@ -842,5 +849,359 @@ test.group('Facebook connector (K066)', (group) => {
     ])
     assert.isFalse(facebook?.definition.supportsRefresh)
     void harness
+  })
+
+  test('R1: no-reference schedule fires when the job page is the sole page; refuses ambiguous with two pages', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-noref@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+    harness.facebook.pages = [{ id: 'page-1', name: 'Main Page' }]
+
+    const job = scheduledPayload(user, connection.id, { body: 'No-ref launch' })
+    await createScheduleApproval(harness, user, {
+      body: job.body,
+      publishAt: job.publishAt,
+      connectionId: job.connectionId,
+    })
+    assert.equal(await harness.schedules.fire(job), 'published')
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      1
+    )
+
+    // Two pages now: a no-reference approval can no longer bind.
+    harness.facebook.pages = [
+      { id: 'page-1', name: 'Main Page' },
+      { id: 'page-2', name: 'Second Page' },
+    ]
+    const ambiguousJob = scheduledPayload(user, connection.id, { body: 'Ambiguous launch' })
+    await createScheduleApproval(harness, user, {
+      body: ambiguousJob.body,
+      publishAt: ambiguousJob.publishAt,
+      connectionId: ambiguousJob.connectionId,
+    })
+    assert.equal(await harness.schedules.fire(ambiguousJob), 'refused')
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      1,
+      'ambiguous no-ref fire publishes nothing'
+    )
+    const rows = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'facebook.schedule_post')
+      .where('result', 'failed')
+    assert.isTrue(rows.some((row) => row.params.outcome === 'ambiguous_page'))
+  })
+
+  test('R2: page identity binds from the approval — tampered job pageId, renamed ref, cross-connection all refuse', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-bind@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const job = scheduledPayload(user, connection.id)
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: job.body,
+      publishAt: job.publishAt,
+      connectionId: job.connectionId,
+    })
+    // Job page tampered away from the approved page.
+    assert.equal(await harness.schedules.fire({ ...job, pageId: 'page-2' }), 'refused')
+
+    // Cross-connection approval: payload names another connection.
+    const crossJob = scheduledPayload(user, connection.id, { body: 'Cross connection' })
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: crossJob.body,
+      publishAt: crossJob.publishAt,
+      connectionId: '00000000-0000-7000-8000-000000000099',
+    })
+    assert.equal(await harness.schedules.fire(crossJob), 'refused')
+
+    // Ref-only approval whose Page was renamed since approval.
+    const refJob = scheduledPayload(user, connection.id, {
+      body: 'Ref launch',
+      pageRef: 'Main Page',
+    })
+    await createScheduleApproval(harness, user, {
+      pageRef: 'Main Page',
+      body: refJob.body,
+      publishAt: refJob.publishAt,
+      connectionId: refJob.connectionId,
+    })
+    harness.facebook.pages = [
+      { id: 'page-1', name: 'Renamed Page' },
+      { id: 'page-2', name: 'Second Page' },
+    ]
+    assert.equal(await harness.schedules.fire(refJob), 'refused')
+
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      0,
+      'binding mismatches never publish'
+    )
+  })
+
+  test('R3: duplicate fire (sequential and concurrent) publishes exactly once', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-idem@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const job = scheduledPayload(user, connection.id)
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: job.body,
+      publishAt: job.publishAt,
+      connectionId: job.connectionId,
+    })
+    assert.equal(await harness.schedules.fire(job), 'published')
+    assert.equal(
+      await harness.schedules.fire(job),
+      'refused',
+      'sequential redelivery loses the claim'
+    )
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      1
+    )
+
+    const concurrentJob = scheduledPayload(user, connection.id, { body: 'Concurrent launch' })
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: concurrentJob.body,
+      publishAt: concurrentJob.publishAt,
+      connectionId: concurrentJob.connectionId,
+    })
+    const outcomes = await Promise.all([
+      harness.schedules.fire(concurrentJob),
+      harness.schedules.fire(concurrentJob),
+    ])
+    assert.deepEqual([...outcomes].sort(), ['published', 'refused'])
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      2,
+      'concurrent duplicate fires publish exactly once more'
+    )
+  })
+
+  test('R4: rate-limited fire releases the claim and retries to one publish; lost response stays unknown with no re-POST', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-retry@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const job = scheduledPayload(user, connection.id)
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: job.body,
+      publishAt: job.publishAt,
+      connectionId: job.connectionId,
+    })
+    harness.facebook.publishErrors = [new FacebookClientError(400, 613, null)]
+    let thrown: unknown = null
+    try {
+      await harness.schedules.fire(job)
+    } catch (error) {
+      thrown = error
+    }
+    assert.instanceOf(thrown, FacebookClientError)
+    assert.equal((thrown as FacebookClientError).code, 'FACEBOOK_RATE_LIMITED')
+    // Claim released → the job retry can fire and publish once.
+    assert.equal(await harness.schedules.fire(job), 'published')
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      2,
+      'one refused attempt + one accepted publish'
+    )
+
+    const lostJob = scheduledPayload(user, connection.id, { body: 'Lost response launch' })
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: lostJob.body,
+      publishAt: lostJob.publishAt,
+      connectionId: lostJob.connectionId,
+    })
+    harness.facebook.publishErrors = [
+      new FacebookClientError(0, null, null, { indeterminate: true }),
+    ]
+    assert.equal(await harness.schedules.fire(lostJob), 'refused')
+    assert.equal(await harness.schedules.fire(lostJob), 'refused', 'claim stays consumed')
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      3,
+      'no blind second publish after a lost response'
+    )
+    const failedScheduleRows = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'facebook.schedule_post')
+      .where('result', 'failed')
+    const unknownRows = failedScheduleRows.filter((row) => row.params.outcome === 'outcome_unknown')
+    assert.lengthOf(unknownRows, 1)
+
+    // Tool spine: indeterminate publish throws typed, single POST.
+    harness.facebook.publishErrors = [
+      new FacebookClientError(0, null, null, { indeterminate: true }),
+    ]
+    let toolError: unknown = null
+    try {
+      await new FacebookPublishPostTool(harness.resolveDeps).execute(ctxFor(user), {
+        pageId: 'page-1',
+        body: 'Direct publish',
+        connectionId: connection.id,
+      })
+    } catch (error) {
+      toolError = error
+    }
+    assert.instanceOf(toolError, FacebookClientError)
+    assert.equal((toolError as FacebookClientError).code, 'FACEBOOK_OUTCOME_UNKNOWN')
+    assert.isTrue((toolError as FacebookClientError).indeterminate)
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      4,
+      'spine never blind-retries an indeterminate publish'
+    )
+  })
+
+  test('R5: disabled connector and withdrawn approval refuse at fire with nothing published', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-cancel@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const withdrawnJob = scheduledPayload(user, connection.id, { body: 'Withdrawn launch' })
+    await createScheduleApproval(
+      harness,
+      user,
+      {
+        pageId: 'page-1',
+        body: withdrawnJob.body,
+        publishAt: withdrawnJob.publishAt,
+        connectionId: withdrawnJob.connectionId,
+      },
+      'withdrawn'
+    )
+    assert.equal(await harness.schedules.fire(withdrawnJob), 'refused')
+
+    const disabledJob = scheduledPayload(user, connection.id, { body: 'Disabled launch' })
+    await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: disabledJob.body,
+      publishAt: disabledJob.publishAt,
+      connectionId: disabledJob.connectionId,
+    })
+    await harness.credentials.setEnabled({ userId: user.id, via: 'admin' }, 'facebook', false)
+    assert.equal(await harness.schedules.fire(disabledJob), 'refused')
+
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      0
+    )
+    const rows = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'facebook.schedule_post')
+      .where('result', 'failed')
+    assert.isTrue(rows.some((row) => row.params.outcome === 'connector_disabled'))
+  })
+
+  test('R6: reconciler re-enqueues a due approved post whose job vanished, then it fires exactly once', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-reconcile@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const publishAt = new Date(Date.now() + 30_000).toISOString()
+    const approvalId = await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: 'Rebuilt launch',
+      publishAt,
+      connectionId: connection.id,
+    })
+
+    const enqueued = await harness.schedules.reconcileSchedules()
+    assert.equal(enqueued, 1)
+    const queueRaw = await app.container.make('queue')
+    const queue = queueRaw as unknown as {
+      getJobState(name: string, id: string): Promise<string | undefined>
+    }
+    const state = await queue.getJobState(
+      'facebook.scheduled_post',
+      `facebook:scheduled:${approvalId}`
+    )
+    assert.isDefined(state, 'deterministic job rebuilt by the sweep')
+    assert.equal(await harness.schedules.reconcileSchedules(), 0, 'second sweep dedupes')
+
+    const approval = await Approval.findOrFail(approvalId)
+    const fired = await harness.schedules.fire({
+      userId: user.id,
+      connectionId: connection.id,
+      pageId: 'page-1',
+      pageRef: 'page-1',
+      body: 'Rebuilt launch',
+      publishAt,
+      approvalId,
+      approvalDecidedAt: approval.decidedAt?.toISO() ?? null,
+      approvalExpiresAt: approval.expiresAt?.toISO() ?? null,
+    })
+    assert.equal(fired, 'published')
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      1
+    )
+    assert.equal(
+      await harness.schedules.reconcileSchedules(),
+      0,
+      'claimed approval never re-enqueues'
+    )
+  })
+
+  test('R7: approval-side hash tamper (payload mutated, stale hash) refuses at fire', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k066-hashtamper@test.local')
+    await configureFacebook(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    const job = scheduledPayload(user, connection.id)
+    const approvalId = await createScheduleApproval(harness, user, {
+      pageId: 'page-1',
+      body: job.body,
+      publishAt: job.publishAt,
+      connectionId: job.connectionId,
+    })
+    // Mutate the stored payload WITHOUT updating payloadHash.
+    await Approval.query()
+      .where('id', approvalId)
+      .update({ payload: { pageId: 'page-1', body: 'Forged body', publishAt: job.publishAt } })
+
+    // Even a job carrying the forged body cannot pass the hash check.
+    assert.equal(await harness.schedules.fire({ ...job, body: 'Forged body' }), 'refused')
+    assert.equal(await harness.schedules.fire(job), 'refused')
+    assert.lengthOf(
+      harness.facebook.calls.filter((call) => call.method === 'publishPost'),
+      0
+    )
   })
 })

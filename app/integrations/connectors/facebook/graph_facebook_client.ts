@@ -34,6 +34,8 @@ import {
  * `scheduled_publish_time` use.
  */
 const GRAPH_API_BASE = 'https://graph.facebook.com/v22.0'
+/** Bounded /me/accounts pagination (K066-R9). */
+const ACCOUNT_PAGE_LIMIT = 5
 const INSIGHTS_POSTS_LIMIT = 10
 const MESSAGE_EXCERPT_CHARS = 500
 
@@ -138,7 +140,18 @@ export default class GraphFacebookClient extends FacebookClient {
     }
     const query = params.toString()
     const url = `${this.apiBase}${path}${query ? `?${query}` : ''}`
-    const response = await this.fetchFn(url, { method: init.method ?? 'GET', headers, body })
+    let response: FacebookFetchResponseLike
+    try {
+      response = await this.fetchFn(url, { method: init.method ?? 'GET', headers, body })
+    } catch {
+      // K066-R4: a transport failure mid-POST is indeterminate —
+      // Graph may have accepted the write; never blind-retry.
+      // GET failures are safe to retry (503-classified).
+      if ((init.method ?? 'GET') === 'POST') {
+        throw new FacebookClientError(0, null, null, { indeterminate: true })
+      }
+      throw new FacebookClientError(503, null, null, { forceCode: 'FACEBOOK_API_ERROR' })
+    }
     if (response.status < 200 || response.status >= 300) {
       let graphCode: number | null = null
       let graphSubcode: number | null = null
@@ -157,32 +170,61 @@ export default class GraphFacebookClient extends FacebookClient {
     return (await response.json()) as T
   }
 
-  /** Internal: page rows WITH tokens — never leaves this module. */
+  /**
+   * Internal: page rows WITH tokens — never leaves this module.
+   * K066-R9: follows `paging.cursors.after` cursors, bounded to
+   * ACCOUNT_PAGE_LIMIT pages so a pathological account shape
+   * cannot loop forever.
+   */
   private async listAccountPages(auth: FacebookClientAuth): Promise<GraphAccount[]> {
-    const data = await this.request<{ data?: GraphAccount[] }>('/me/accounts', {
-      params: {
+    const pages: GraphAccount[] = []
+    let after: string | null = null
+    for (let pageIndex = 0; pageIndex < ACCOUNT_PAGE_LIMIT; pageIndex++) {
+      const params: Record<string, string> = {
         fields: 'id,name,access_token',
         access_token: auth.accessToken,
         limit: '100',
-      },
-    })
-    return data.data ?? []
+      }
+      if (after) {
+        params.after = after
+      }
+      const data = await this.request<{
+        data?: GraphAccount[]
+        paging?: { cursors?: { after?: string | null } | null } | null
+      }>('/me/accounts', { params })
+      pages.push(...(data.data ?? []))
+      after = data.paging?.cursors?.after ?? null
+      if (!after) {
+        break
+      }
+    }
+    return pages
   }
 
   /** Resolves the page access token for `pageId` (execution-time only). */
   private async pageTokenFor(auth: FacebookClientAuth, pageId: string): Promise<string> {
     const pages = await this.listAccountPages(auth)
     const page = pages.find((entry) => entry.id === pageId)
-    if (!page?.access_token) {
+    if (!page) {
       throw new FacebookClientError(404, 803, null)
+    }
+    if (!page.access_token) {
+      // K066-R9: the Page exists but carries no usable token.
+      throw new FacebookClientError(400, null, null, { forceCode: 'FACEBOOK_PAGE_NO_TOKEN' })
     }
     return page.access_token
   }
 
   async listPages(input: { auth: FacebookClientAuth }): Promise<FacebookPageInfo[]> {
     const pages = await this.listAccountPages(input.auth)
+    // K066-R9: tokenless pages are excluded from resolvable
+    // candidates (direct id requests surface FACEBOOK_PAGE_NO_TOKEN
+    // at the client layer instead).
     return pages
-      .filter((page) => typeof page.id === 'string' && page.id.length > 0)
+      .filter(
+        (page) =>
+          typeof page.id === 'string' && page.id.length > 0 && typeof page.access_token === 'string'
+      )
       .map((page) => ({ id: page.id as string, name: page.name ?? '' }))
   }
 
@@ -259,6 +301,11 @@ export default class GraphFacebookClient extends FacebookClient {
     link?: string | null
     postId?: string | null
   }): Promise<{ id: string }> {
+    // K066-R10: a draft id and fresh content are mutually
+    // exclusive — refuse typed instead of silently ignoring one.
+    if (input.postId && (input.body || input.link)) {
+      throw new FacebookClientError(422, null, null, { forceCode: 'FACEBOOK_INVALID_INPUT' })
+    }
     const pageToken = await this.pageTokenFor(input.auth, input.pageId)
     if (input.postId) {
       const published = await this.request<{ id?: string }>(

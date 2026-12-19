@@ -38,6 +38,10 @@ class FakeGraph {
   calls: RecordedCall[] = []
   quotaNext = false
   expiredNext = false
+  paginate = false
+  paginateForever = false
+  rawNext: { status: number; body: unknown } | null = null
+  throwOnNextPost = false
 
   fetch = async (url: string, init: FacebookFetchInitLike = {}) => {
     const method = init.method ?? 'GET'
@@ -52,6 +56,15 @@ class FakeGraph {
     const token = parsed.searchParams.get('access_token') ?? bodyParams.access_token ?? null
     const path = parsed.pathname.replace('/v22.0', '')
 
+    if (this.throwOnNextPost && method === 'POST') {
+      this.throwOnNextPost = false
+      throw new Error('socket hang up')
+    }
+    if (this.rawNext) {
+      const raw = this.rawNext
+      this.rawNext = null
+      return jsonResponse(raw.status, raw.body)
+    }
     if (this.quotaNext) {
       this.quotaNext = false
       return jsonResponse(400, { error: { message: 'rate', code: 613 } })
@@ -65,11 +78,26 @@ class FakeGraph {
       if (token !== 'user-token-1') {
         return jsonResponse(401, { error: { message: 'bad token', code: 190 } })
       }
+      if (this.paginateForever) {
+        return jsonResponse(200, {
+          data: [{ id: 'page-1', name: 'Main Page', access_token: 'page-token-1' }],
+          paging: { cursors: { after: 'cursor-forever' } },
+        })
+      }
+      if (this.paginate && parsed.searchParams.get('after') === 'cursor-1') {
+        return jsonResponse(200, {
+          data: [
+            { id: 'page-3', name: 'Third Page', access_token: 'page-token-3' },
+            { id: 'page-4', name: 'Tokenless Page', access_token: null },
+          ],
+        })
+      }
       return jsonResponse(200, {
         data: [
           { id: 'page-1', name: 'Main Page', access_token: 'page-token-1' },
           { id: 'page-2', name: 'Second Page', access_token: 'page-token-2' },
         ],
+        ...(this.paginate ? { paging: { cursors: { after: 'cursor-1' } } } : {}),
       })
     }
     if (path === '/page-1' && method === 'GET') {
@@ -246,5 +274,93 @@ test.group('GraphFacebookClient (K066)', () => {
     }
     assert.instanceOf(unknownPage, FacebookClientError)
     assert.equal((unknownPage as FacebookClientError).status, 404)
+  })
+
+  test('R8/R10/R4: permission codes typed non-retryable, unparseable 429 retryable, postId+body invalid, lost response indeterminate', async ({
+    assert,
+  }) => {
+    const fake = new FakeGraph()
+    const client = makeClient(fake)
+
+    fake.rawNext = { status: 403, body: { error: { message: 'perm', code: 200 } } }
+    let permission: unknown = null
+    try {
+      await client.listPages({ auth: AUTH })
+    } catch (error) {
+      permission = error
+    }
+    assert.instanceOf(permission, FacebookClientError)
+    assert.equal((permission as FacebookClientError).code, 'FACEBOOK_PERMISSION_DENIED')
+    assert.isFalse((permission as FacebookClientError).retryable)
+
+    fake.rawNext = { status: 429, body: {} }
+    let rateLimited: unknown = null
+    try {
+      await client.listPages({ auth: AUTH })
+    } catch (error) {
+      rateLimited = error
+    }
+    assert.instanceOf(rateLimited, FacebookClientError)
+    assert.equal((rateLimited as FacebookClientError).code, 'FACEBOOK_RATE_LIMITED')
+    assert.isTrue((rateLimited as FacebookClientError).retryable)
+
+    let invalid: unknown = null
+    try {
+      await client.publishPost({
+        auth: AUTH,
+        pageId: 'page-1',
+        postId: 'page-1_post-1',
+        body: 'ignored?',
+      })
+    } catch (error) {
+      invalid = error
+    }
+    assert.instanceOf(invalid, FacebookClientError)
+    assert.equal((invalid as FacebookClientError).code, 'FACEBOOK_INVALID_INPUT')
+
+    fake.throwOnNextPost = true
+    let lost: unknown = null
+    try {
+      await client.publishPost({ auth: AUTH, pageId: 'page-1', body: 'Launch' })
+    } catch (error) {
+      lost = error
+    }
+    assert.instanceOf(lost, FacebookClientError)
+    assert.equal((lost as FacebookClientError).code, 'FACEBOOK_OUTCOME_UNKNOWN')
+    assert.isTrue((lost as FacebookClientError).indeterminate)
+    assert.isFalse((lost as FacebookClientError).retryable)
+  })
+
+  test('R9: accounts pagination follows cursors bounded; tokenless pages excluded and typed on direct request', async ({
+    assert,
+  }) => {
+    const fake = new FakeGraph()
+    fake.paginate = true
+    const client = makeClient(fake)
+    const pages = await client.listPages({ auth: AUTH })
+    assert.deepEqual(
+      pages.map((page) => page.id),
+      ['page-1', 'page-2', 'page-3'],
+      'cursor-followed, tokenless page-4 excluded from candidates'
+    )
+
+    let noToken: unknown = null
+    try {
+      await client.getPageInsights({ auth: AUTH, pageId: 'page-4' })
+    } catch (error) {
+      noToken = error
+    }
+    assert.instanceOf(noToken, FacebookClientError)
+    assert.equal((noToken as FacebookClientError).code, 'FACEBOOK_PAGE_NO_TOKEN')
+
+    const forever = new FakeGraph()
+    forever.paginateForever = true
+    const bounded = makeClient(forever)
+    await bounded.listPages({ auth: AUTH })
+    assert.lengthOf(
+      forever.calls.filter((call) => call.url.includes('/me/accounts')),
+      5,
+      'pagination stops at the bound'
+    )
   })
 })

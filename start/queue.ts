@@ -39,6 +39,7 @@ import { taskSweeperJob } from '#jobs/tasks/task_sweeper_job'
 import { taskNotificationDeliverJob } from '#jobs/tasks/notification_delivery_job'
 import { reminderFireJob } from '#jobs/schedule/reminder_fire_job'
 import { facebookScheduledPostJob } from '#jobs/connections/facebook_scheduled_post_job'
+import { facebookScheduleReconcileJob } from '#jobs/connections/facebook_schedule_reconcile_job'
 import { reminderReconcileJob } from '#jobs/schedule/reminder_reconcile_job'
 import { monitorCheckJob } from '#jobs/monitoring/monitor_check_job'
 import { monitorReconcileJob } from '#jobs/monitoring/monitor_reconcile_job'
@@ -99,6 +100,7 @@ export const jobDefinitions: JobDefinition[] = [
   taskNotificationDeliverJob,
   reminderFireJob,
   facebookScheduledPostJob,
+  facebookScheduleReconcileJob,
   reminderReconcileJob,
   monitorCheckJob,
   monitorReconcileJob,
@@ -137,6 +139,7 @@ try {
   await queue.schedule(taskSweeperJob.name, 60 * 1000)
   await queue.schedule(reminderReconcileJob.name, 60 * 1000)
   await queue.schedule(monitorReconcileJob.name, 60 * 1000)
+  await queue.schedule(facebookScheduleReconcileJob.name, 60 * 1000)
   await queue.schedule(feedReconcileJob.name, 60 * 1000)
   await queue.schedule(feedPurgeJob.name, DAY_MS)
 } catch (error) {

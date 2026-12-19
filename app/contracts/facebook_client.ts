@@ -26,33 +26,72 @@
  * tokens or provider payloads (SCR-05).
  */
 export class FacebookClientError extends Error {
-  readonly code: 'FACEBOOK_API_ERROR' | 'FACEBOOK_RATE_LIMITED' | 'FACEBOOK_TOKEN_EXPIRED'
+  readonly code:
+    | 'FACEBOOK_API_ERROR'
+    | 'FACEBOOK_RATE_LIMITED'
+    | 'FACEBOOK_TOKEN_EXPIRED'
+    | 'FACEBOOK_PERMISSION_DENIED'
+    | 'FACEBOOK_PAGE_NO_TOKEN'
+    | 'FACEBOOK_INVALID_INPUT'
+    | 'FACEBOOK_OUTCOME_UNKNOWN'
   readonly status: number
   readonly graphCode: number | null
   readonly graphSubcode: number | null
-  /** Retryable transient failures: rate limits and 5xx. */
+  /** Retryable transient failures: rate limits, unparseable 429, and 5xx. */
   readonly retryable: boolean
+  /**
+   * K066-R4: the request may have been accepted by Graph but the
+   * response was lost (transport failure mid-POST). Retrying blind
+   * could double-publish — callers must treat this as indeterminate
+   * and never re-POST.
+   */
+  readonly indeterminate: boolean
 
-  constructor(status: number, graphCode: number | null, graphSubcode: number | null) {
-    const rateLimited = graphCode === 4 || graphCode === 17 || graphCode === 32 || graphCode === 613
+  constructor(
+    status: number,
+    graphCode: number | null,
+    graphSubcode: number | null,
+    options: { indeterminate?: boolean; forceCode?: FacebookClientError['code'] } = {}
+  ) {
+    // K066-R8: unparseable HTTP 429 (no Graph code) is still a
+    // rate limit; codes 200/10 are permission errors (terminal).
+    const rateLimited =
+      status === 429 || graphCode === 4 || graphCode === 17 || graphCode === 32 || graphCode === 613
     const tokenExpired = graphCode === 190 || graphCode === 463 || graphCode === 467
+    const permissionDenied = graphCode === 200 || graphCode === 10
+    const indeterminate = options.indeterminate === true
     super(
-      rateLimited
-        ? 'Facebook rate limit reached; try again later.'
-        : tokenExpired
-          ? 'The Facebook connection token has expired.'
-          : `Facebook Graph API error (status ${status}${graphCode !== null ? `, code ${graphCode}` : ''}).`
+      indeterminate
+        ? 'The Facebook request outcome is unknown; it may already have been accepted.'
+        : rateLimited
+          ? 'Facebook rate limit reached; try again later.'
+          : tokenExpired
+            ? 'The Facebook connection token has expired.'
+            : permissionDenied
+              ? 'Facebook refused this action for lack of permission.'
+              : options.forceCode === 'FACEBOOK_PAGE_NO_TOKEN'
+                ? 'This Facebook Page has no usable access token.'
+                : options.forceCode === 'FACEBOOK_INVALID_INPUT'
+                  ? 'The Facebook request was invalid.'
+                  : `Facebook Graph API error (status ${status}${graphCode !== null ? `, code ${graphCode}` : ''}).`
     )
     this.name = 'FacebookClientError'
-    this.code = rateLimited
-      ? 'FACEBOOK_RATE_LIMITED'
-      : tokenExpired
-        ? 'FACEBOOK_TOKEN_EXPIRED'
-        : 'FACEBOOK_API_ERROR'
+    this.code =
+      options.forceCode ??
+      (indeterminate
+        ? 'FACEBOOK_OUTCOME_UNKNOWN'
+        : rateLimited
+          ? 'FACEBOOK_RATE_LIMITED'
+          : tokenExpired
+            ? 'FACEBOOK_TOKEN_EXPIRED'
+            : permissionDenied
+              ? 'FACEBOOK_PERMISSION_DENIED'
+              : 'FACEBOOK_API_ERROR')
     this.status = status
     this.graphCode = graphCode
     this.graphSubcode = graphSubcode
-    this.retryable = rateLimited || status >= 500
+    this.retryable = !indeterminate && (rateLimited || status >= 500)
+    this.indeterminate = indeterminate
   }
 }
 

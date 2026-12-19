@@ -4,6 +4,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { AssistantTool, AssistantToolContext } from '#contracts/assistant_tool'
 import {
   FacebookClient,
+  FacebookClientError,
   type FacebookClientAuth,
   type FacebookPageInfo,
 } from '#contracts/facebook_client'
@@ -280,7 +281,12 @@ abstract class FacebookTool implements AssistantTool {
         }
         result = await call(await deps.connections.forceRefreshAccessToken(actor, connection.id))
       }
-      await record('success')
+      // K066-R11: the schedule service owns its single activity
+      // line (written inside its enqueue transaction); the spine
+      // appends only failures for facebook_schedule_post.
+      if (this.name !== 'facebook_schedule_post') {
+        await record('success')
+      }
       return result
     } catch (error) {
       const outcome =
@@ -288,7 +294,9 @@ abstract class FacebookTool implements AssistantTool {
           ? error.gateCode
           : error instanceof InvalidConnectionRequestException
             ? error.reason
-            : 'error'
+            : error instanceof FacebookClientError
+              ? error.code
+              : 'error'
       await record('failed', outcome)
       throw error
     }
