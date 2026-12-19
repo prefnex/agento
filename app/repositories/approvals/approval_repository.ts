@@ -150,6 +150,82 @@ export default class ApprovalRepository {
       .orderBy('createdAt', 'asc')
   }
 
+  /** K066: approved approvals of one action type for the owner, newest first (fire-time re-verification). */
+  listApprovedByActionForUser(
+    userId: string,
+    actionType: string,
+    trx?: TransactionClientContract
+  ): Promise<Approval[]> {
+    return Approval.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('actionType', actionType)
+      .where('status', 'approved')
+      .orderBy('createdAt', 'desc')
+      .exec()
+  }
+
+  /** K066-R6: every approved approval of one action type across owners (reconciler sweep). */
+  listApprovedByAction(actionType: string, trx?: TransactionClientContract): Promise<Approval[]> {
+    return Approval.query({ client: trx })
+      .where('actionType', actionType)
+      .where('status', 'approved')
+      .orderBy('createdAt', 'asc')
+      .exec()
+  }
+
+  /**
+   * K066-R3 idempotent-fire claim: a conditional update stamping
+   * BOTH decided_at and expires_at to the claim instant — the
+   * equality pair is the consumed marker (natural values never
+   * coincide: decision time vs window end are distinct events).
+   * Fires only when the row still carries the expected stamps and
+   * is still approved; exactly one concurrent caller wins.
+   */
+  async claimScheduleApproval(
+    approvalId: string,
+    expectedDecidedAt: DateTime | null,
+    expectedExpiresAt: DateTime | null,
+    claimTime: DateTime,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const query = Approval.query({ client: trx })
+      .where('id', approvalId)
+      .where('status', 'approved')
+    if (expectedDecidedAt) {
+      query.where('decidedAt', expectedDecidedAt.toJSDate())
+    } else {
+      query.whereNull('decidedAt')
+    }
+    if (expectedExpiresAt) {
+      query.where('expiresAt', expectedExpiresAt.toJSDate())
+    } else {
+      query.whereNull('expiresAt')
+    }
+    const [updated] = await query.update({ decidedAt: claimTime, expiresAt: claimTime })
+    return updated === 1
+  }
+
+  /**
+   * K066-R4 claim release: restores the pre-claim stamps, only
+   * while the row still carries this claim's stamp pair (a
+   * consumed claim is never silently resurrected).
+   */
+  async releaseScheduleApproval(
+    approvalId: string,
+    claimTime: DateTime,
+    decidedAt: DateTime | null,
+    expiresAt: DateTime | null,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const query = Approval.query({ client: trx })
+      .where('id', approvalId)
+      .where('status', 'approved')
+      .where('decidedAt', claimTime.toJSDate())
+      .where('expiresAt', claimTime.toJSDate())
+    const [updated] = await query.update({ decidedAt, expiresAt })
+    return updated === 1
+  }
+
   /** Every approval row of the owner (K047 export; payloads included). */
   listExportForUser(userId: string): Promise<Approval[]> {
     return Approval.query()

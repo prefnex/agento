@@ -11,6 +11,8 @@ import { DriveClient } from '#contracts/drive_client'
 import GoogleDriveClient from '#integrations/connectors/google_drive/google_drive_client'
 import { NotionClient } from '#contracts/notion_client'
 import NotionApiClient from '#integrations/connectors/notion/notion_api_client'
+import { FacebookClient } from '#contracts/facebook_client'
+import GraphFacebookClient from '#integrations/connectors/facebook/graph_facebook_client'
 
 /**
  * Binds the connector framework contracts (K062, ARC-21): the static
@@ -37,5 +39,9 @@ export default class ConnectionsProvider {
     // K067: the Notion SDK client behind the NotionClient contract;
     // per-connection workspace-token auth arrives with each call.
     this.app.container.singleton(NotionClient, () => new NotionApiClient())
+    // K066: the Graph API client behind the FacebookClient contract;
+    // per-connection user auth arrives with each call (K062 tokens),
+    // page tokens resolve inside the client at execution.
+    this.app.container.singleton(FacebookClient, () => new GraphFacebookClient())
   }
 }

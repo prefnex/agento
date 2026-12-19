@@ -28,6 +28,10 @@ import {
 import { createGmailTools, resolveGmailToolDepsFromContainer } from '#agent/tools/gmail_tools'
 import { createDriveTools, resolveDriveToolDepsFromContainer } from '#agent/tools/drive_tools'
 import { createNotionTools, resolveNotionToolDepsFromContainer } from '#agent/tools/notion_tools'
+import {
+  createFacebookTools,
+  resolveFacebookToolDepsFromContainer,
+} from '#agent/tools/facebook_tools'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import {
   createCalendarTools,
@@ -134,6 +138,15 @@ export default class AiServiceProvider {
       // unregister + fail-closed pattern as Gmail above.
       const notionEnabled = await connectorCredentials.isEnabled('notion').catch(() => false)
       for (const tool of createNotionTools(resolveNotionToolDepsFromContainer, notionEnabled)) {
+        registry.register(tool)
+      }
+      // K066: Facebook tools (INT-32) — same INT-09 boot-time
+      // unregister + fail-closed pattern as Gmail/Drive above.
+      const facebookEnabled = await connectorCredentials.isEnabled('facebook').catch(() => false)
+      for (const tool of createFacebookTools(
+        resolveFacebookToolDepsFromContainer,
+        facebookEnabled
+      )) {
         registry.register(tool)
       }
       return registry

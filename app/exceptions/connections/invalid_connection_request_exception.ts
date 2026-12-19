@@ -18,6 +18,10 @@ export type InvalidConnectionReason =
   | 'calendar_not_found'
   | 'invalid_time_shape'
   | 'missing_parent'
+  | 'ambiguous_page'
+  | 'page_not_found'
+  | 'invalid_publish_time'
+  | 'no_post_content'
 
 const MESSAGES: Record<InvalidConnectionReason, string> = {
   unknown_connector: 'Unknown connector.',
@@ -38,6 +42,10 @@ const MESSAGES: Record<InvalidConnectionReason, string> = {
   invalid_time_shape:
     'Event times must be date-only (all-day) or offset-bearing date-times, consistently for start and end.',
   missing_parent: 'A parent page or database id is required to create a page.',
+  ambiguous_page: 'More than one Facebook Page matches that name; use its page id.',
+  page_not_found: 'No Facebook Page matches that reference.',
+  invalid_publish_time: 'The publish time must be a future date and time.',
+  no_post_content: 'A post needs either a prepared draft id or body text.',
 }
 
 /**

@@ -145,7 +145,11 @@
         "drive_update_file": "edit a Drive file",
         "drive_share_file": "share a Drive file",
         "drive_delete_file": "move a Drive file to trash",
-        "notion_archive_page": "archive a Notion page"
+        "notion_archive_page": "archive a Notion page",
+        "facebook_publish_post": "publish a Facebook post",
+        "facebook_reply_comment": "reply to a Facebook comment",
+        "facebook_delete_post": "delete a Facebook post",
+        "facebook_schedule_post": "schedule a Facebook post"
       }
     }
   },
