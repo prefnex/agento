@@ -18,9 +18,11 @@
  * generic API error. Messages never carry tokens.
  */
 export class DriveClientError extends Error {
-  readonly code: 'DRIVE_API_ERROR' | 'DRIVE_QUOTA_EXCEEDED'
+  readonly code: 'DRIVE_API_ERROR' | 'DRIVE_QUOTA_EXCEEDED' | 'DRIVE_RESUMABLE_INCOMPLETE'
   readonly status: number
   readonly reason: string | null
+  /** Retryable transient failures: quota backoff and resumable 308s. */
+  readonly retryable: boolean
 
   constructor(status: number, reason: string | null) {
     const quota =
@@ -28,15 +30,26 @@ export class DriveClientError extends Error {
       reason === 'rateLimitExceeded' ||
       reason === 'userRateLimitExceeded' ||
       reason === 'quotaExceeded'
+    // K065-R6: a 308 on the final resumable PUT means the session
+    // did not complete — typed separately so callers can retry the
+    // upload instead of treating it as a generic API failure.
+    const incomplete = status === 308
     super(
       quota
         ? 'Google Drive quota exceeded; try again later.'
-        : `Google Drive API error (status ${status}${reason ? `, ${reason}` : ''}).`
+        : incomplete
+          ? 'Google Drive resumable upload did not complete (308 Resume Incomplete).'
+          : `Google Drive API error (status ${status}${reason ? `, ${reason}` : ''}).`
     )
     this.name = 'DriveClientError'
-    this.code = quota ? 'DRIVE_QUOTA_EXCEEDED' : 'DRIVE_API_ERROR'
+    this.code = quota
+      ? 'DRIVE_QUOTA_EXCEEDED'
+      : incomplete
+        ? 'DRIVE_RESUMABLE_INCOMPLETE'
+        : 'DRIVE_API_ERROR'
     this.status = status
     this.reason = reason
+    this.retryable = quota || incomplete || status >= 500
   }
 }
 
@@ -117,10 +130,4 @@ export abstract class DriveClient {
     type: string
     emailAddress?: string | null
   }): Promise<DrivePermissionInfo>
-
-  abstract deletePermission(input: {
-    auth: DriveClientAuth
-    fileId: string
-    permissionId: string
-  }): Promise<void>
 }

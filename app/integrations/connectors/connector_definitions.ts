@@ -80,6 +80,18 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     // delete the user's pre-existing files, which INT-34 covers —
     // and only at write level, when the user opts in. The detail
     // sheet states this reach via `scopeNoteKey`.
+    //
+    // K065-R4 refinement considered and rejected: splitting
+    // `create` onto `drive.file` alone (edit/share/delete on full
+    // `drive`) cannot be expressed cleanly by the K062 mechanism —
+    // `grantedPermissionsFor` grants a permission only when EVERY
+    // scope in its `permissionScopes` list appears verbatim in the
+    // provider-granted set, but Google returns only the `drive`
+    // URI (not `drive.file`) once full access is granted, so a
+    // `drive.file`-mapped create would silently lose its grant on
+    // the common full-access upgrade path. All write permissions
+    // therefore ride the single full-`drive` write scope, which
+    // the scopeNote states plainly to the user.
     readScopes: [`${GOOGLE_AUTH}/userinfo.email`, `${GOOGLE_AUTH}/drive.readonly`],
     writeScopes: [`${GOOGLE_AUTH}/drive`],
     readPermissions: ['read'],

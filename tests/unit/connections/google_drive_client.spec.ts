@@ -27,6 +27,7 @@ interface Session {
   fileId: string | null
   total: number
   done: boolean
+  contentType: string | null
 }
 
 function jsonResponse(
@@ -109,6 +110,9 @@ class ProtocolFakeDrive {
   calls: Array<{ method: string; url: string }> = []
   downloads = 0
   quotaNext = false
+  foreignLocation = false
+  incompleteNext = false
+  cancelCalled = false
   private counter = 0
 
   seed(file: FakeFile): void {
@@ -140,8 +144,22 @@ class ProtocolFakeDrive {
       }
       const metadata = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
       const sessionId = `session-${++this.counter}`
-      this.sessions.set(sessionId, { metadata, fileId: null, total, done: false })
-      return jsonResponse(200, {}, { location: `https://upload.test/${sessionId}` })
+      this.sessions.set(sessionId, {
+        metadata,
+        fileId: null,
+        total,
+        done: false,
+        contentType: headers['x-upload-content-type'] ?? null,
+      })
+      return jsonResponse(
+        200,
+        {},
+        {
+          location: this.foreignLocation
+            ? 'https://evil.example/session'
+            : `https://upload.test/${sessionId}`,
+        }
+      )
     }
     if (path.startsWith('/upload/drive/v3/files/') && method === 'POST') {
       if (parsed.searchParams.get('uploadType') !== 'resumable') {
@@ -154,10 +172,28 @@ class ProtocolFakeDrive {
       const total = Number(headers['x-upload-content-length'] ?? -1)
       const metadata = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
       const sessionId = `session-${++this.counter}`
-      this.sessions.set(sessionId, { metadata, fileId, total, done: false })
-      return jsonResponse(200, {}, { location: `https://upload.test/${sessionId}` })
+      this.sessions.set(sessionId, {
+        metadata,
+        fileId,
+        total,
+        done: false,
+        contentType: headers['x-upload-content-type'] ?? null,
+      })
+      return jsonResponse(
+        200,
+        {},
+        {
+          location: this.foreignLocation
+            ? 'https://evil.example/session'
+            : `https://upload.test/${sessionId}`,
+        }
+      )
     }
     if (url.startsWith('https://upload.test/') && method === 'PUT') {
+      if (this.incompleteNext) {
+        this.incompleteNext = false
+        return jsonResponse(308, {}, { range: 'bytes=0-3' })
+      }
       const sessionId = url.replace('https://upload.test/', '')
       const session = this.sessions.get(sessionId)
       if (!session || session.done) {
@@ -250,17 +286,28 @@ class ProtocolFakeDrive {
             ) as ArrayBuffer,
           body: {
             getReader: () => {
-              const chunks = [bytes.slice(0, 10), bytes.slice(10)].filter((c) => c.length > 0)
+              // Irregular chunk sizes (K065-R1): the bounded reader
+              // must cap mid-stream across odd boundaries.
+              const sizes = [10, 1, 65537, 3, 262144, 99991]
+              const chunks: Uint8Array[] = []
+              let offset = 0
+              let step = 0
+              while (offset < bytes.length) {
+                const size = sizes[step++ % sizes.length]
+                chunks.push(bytes.slice(offset, offset + size))
+                offset += size
+              }
               let index = 0
               return {
                 read: async () => {
                   if (index >= chunks.length) {
                     return { done: true }
                   }
-                  // Two chunks, so the bounded reader exercises accumulation.
                   return { done: false, value: chunks[index++] }
                 },
-                cancel: async () => {},
+                cancel: async () => {
+                  this.cancelCalled = true
+                },
               }
             },
           },
@@ -303,14 +350,6 @@ class ProtocolFakeDrive {
         this.permissions.set(fileId, list)
         return jsonResponse(200, created)
       }
-      if (method === 'DELETE' && permMatch[2]) {
-        const permId = decodeURIComponent(permMatch[2])
-        this.permissions.set(
-          fileId,
-          list.filter((perm) => perm.id !== permId)
-        )
-        return jsonResponse(204, {})
-      }
     }
 
     return jsonResponse(404, { error: { errors: [{ reason: 'unknownRoute' }] } })
@@ -320,7 +359,12 @@ class ProtocolFakeDrive {
 const AUTH = { accessToken: 'token-1' }
 
 function makeClient(fake: ProtocolFakeDrive): GoogleDriveClient {
-  return new GoogleDriveClient(fake.fetch)
+  // Upload base on the fake's origin so session Locations validate.
+  return new GoogleDriveClient(
+    fake.fetch,
+    'https://www.googleapis.com/drive/v3',
+    'https://upload.test/upload/drive/v3'
+  )
 }
 
 function seedText(fake: ProtocolFakeDrive): void {
@@ -425,7 +469,7 @@ test.group('GoogleDriveClient (K065)', () => {
     assert.isTrue(big.truncated)
   })
 
-  test('trash + permissions: PATCH trashed, share create/list/delete', async ({ assert }) => {
+  test('trash + permissions: PATCH trashed, share create/list', async ({ assert }) => {
     const fake = new ProtocolFakeDrive()
     seedText(fake)
     const client = makeClient(fake)
@@ -443,8 +487,107 @@ test.group('GoogleDriveClient (K065)', () => {
     assert.equal(created.emailAddress, 'bob@example.com')
     const listed = await client.listPermissions({ auth: AUTH, fileId: 'f-text' })
     assert.lengthOf(listed, 1)
-    await client.deletePermission({ auth: AUTH, fileId: 'f-text', permissionId: created.id })
-    assert.lengthOf(await client.listPermissions({ auth: AUTH, fileId: 'f-text' }), 0)
+  })
+
+  test('R1: download crossing the 1MiB cap in odd chunks truncates without throwing and cancels', async ({
+    assert,
+  }) => {
+    const fake = new ProtocolFakeDrive()
+    fake.seed({
+      id: 'f-huge',
+      name: 'huge.txt',
+      mimeType: 'text/plain',
+      bytes: new TextEncoder().encode('y'.repeat(1500 * 1024)),
+      parents: [],
+      trashed: false,
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+    })
+    const client = makeClient(fake)
+    const excerpt = await client.readTextExcerpt({ auth: AUTH, id: 'f-huge' })
+    assert.isTrue(excerpt.truncated)
+    assert.equal(excerpt.text?.length, 3000)
+    assert.isTrue(fake.cancelCalled, 'reader cancelled at the cap')
+  })
+
+  test('R3: foreign session Location is refused typed and no PUT is sent', async ({ assert }) => {
+    const fake = new ProtocolFakeDrive()
+    fake.foreignLocation = true
+    const client = makeClient(fake)
+    let caught: unknown = null
+    try {
+      await client.createFile({
+        auth: AUTH,
+        name: 'new.txt',
+        mimeType: 'text/plain',
+        content: 'fresh content',
+      })
+    } catch (error) {
+      caught = error
+    }
+    assert.instanceOf(caught, DriveClientError)
+    assert.equal((caught as DriveClientError).reason, 'foreignUploadSession')
+    assert.lengthOf(
+      fake.calls.filter((call) => call.method === 'PUT'),
+      0,
+      'token never sent to a foreign origin'
+    )
+  })
+
+  test('R6: a 308 on the final PUT surfaces typed DRIVE_RESUMABLE_INCOMPLETE (retryable)', async ({
+    assert,
+  }) => {
+    const fake = new ProtocolFakeDrive()
+    fake.incompleteNext = true
+    const client = makeClient(fake)
+    let caught: unknown = null
+    try {
+      await client.createFile({
+        auth: AUTH,
+        name: 'new.txt',
+        mimeType: 'text/plain',
+        content: 'fresh content',
+      })
+    } catch (error) {
+      caught = error
+    }
+    assert.instanceOf(caught, DriveClientError)
+    assert.equal((caught as DriveClientError).code, 'DRIVE_RESUMABLE_INCOMPLETE')
+    assert.isTrue((caught as DriveClientError).retryable)
+  })
+
+  test('R6: update without mimeType preserves the existing file mime in upload headers', async ({
+    assert,
+  }) => {
+    const fake = new ProtocolFakeDrive()
+    seedText(fake)
+    const client = makeClient(fake)
+    await client.updateFileContent({ auth: AUTH, id: 'f-text', content: 'replaced' })
+    const session = [...fake.sessions.values()][0]
+    assert.equal(session.contentType, 'text/plain', 'not application/octet-stream')
+  })
+
+  test('R8: >5MiB upload is rejected before any session POST', async ({ assert }) => {
+    const fake = new ProtocolFakeDrive()
+    const client = makeClient(fake)
+    let caught: unknown = null
+    try {
+      await client.createFile({
+        auth: AUTH,
+        name: 'huge.txt',
+        mimeType: 'text/plain',
+        content: 'x'.repeat(5 * 1024 * 1024 + 1),
+      })
+    } catch (error) {
+      caught = error
+    }
+    assert.instanceOf(caught, DriveClientError)
+    assert.equal((caught as DriveClientError).status, 413)
+    assert.lengthOf(fake.sessions, 0, 'no session initiated')
+    assert.lengthOf(
+      fake.calls.filter((call) => call.method === 'POST'),
+      0,
+      'rejected before any session request'
+    )
   })
 
   test('errors: quota typed, 401 surfaces, wrong token refused by protocol', async ({ assert }) => {

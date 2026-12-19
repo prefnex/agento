@@ -77,15 +77,18 @@ export default class ConnectorToolGate {
         permission,
         input.resource ?? null
       )
-      // K065: with no specific resource named, a resource-scoped
-      // grant (INT-14 folder grants) passes this COARSE gate —
+      // K065-R2: with no specific resource named, a resource-scoped
+      // grant passes this COARSE gate for google_drive ONLY —
       // connection usable + some grant for the permission. The
-      // connector tool enforces the exact subtree at execution
-      // (it needs provider ancestry lookups the gate cannot do),
-      // and refuses typed when the target is outside the scope.
+      // Drive tools enforce the exact INT-14 folder subtree at
+      // execution (they need provider ancestry lookups the gate
+      // cannot do) and refuse typed outside the scope. Every other
+      // connector still refuses here: a resource-only grant never
+      // opens the coarse gate for them.
       const scopedGranted =
         !granted &&
         !input.resource &&
+        connection.connector === 'google_drive' &&
         (await this.permissions.hasAnyResourcePermission(input.userId, connection.id, permission))
       if (!granted && !scopedGranted) {
         const definition = this.registry.get(connection.connector)

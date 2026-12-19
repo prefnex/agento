@@ -208,6 +208,9 @@ abstract class DriveTool implements AssistantTool {
     const actor = actorFor(ctx)
     const gatedId = ctx.gatedConnectionId ?? null
     let resolvedConnection: DriveConnectionRef | null = null
+    // K065-R8: creates have no file id in args — the success line
+    // carries the NEW file id from the result shape instead.
+    let resultFileId: string | null = null
     const record = async (result: 'success' | 'failed', outcome?: string) => {
       try {
         await db.transaction(async (trx) => {
@@ -229,7 +232,11 @@ abstract class DriveTool implements AssistantTool {
                         args.connectionId) as string,
                     }
                   : {}),
-                ...(typeof args.id === 'string' && args.id ? { fileId: args.id } : {}),
+                ...(typeof args.id === 'string' && args.id
+                  ? { fileId: args.id }
+                  : resultFileId
+                    ? { fileId: resultFileId }
+                    : {}),
                 ...(outcome ? { outcome } : {}),
               },
             },
@@ -302,6 +309,16 @@ abstract class DriveTool implements AssistantTool {
           throw error
         }
         result = await call(await deps.connections.forceRefreshAccessToken(actor, connection.id))
+      }
+      if (result && typeof result === 'object') {
+        if ('file' in result) {
+          const file = result.file as { id?: unknown } | null
+          if (file && typeof file.id === 'string') {
+            resultFileId = file.id
+          }
+        } else if ('id' in result && typeof result.id === 'string') {
+          resultFileId = result.id
+        }
       }
       await record('success')
       return result

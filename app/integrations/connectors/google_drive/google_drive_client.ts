@@ -37,6 +37,16 @@ import {
  * precedent). This connector never re-encrypts or persists user
  * files (K050 vault adapter is a separate concern) — bytes pass
  * through and are dropped.
+ *
+ * K065-R9 SDK deviation: this client deliberately does NOT use the
+ * `googleapis` SDK for uploads. Installed googleapis (191) issues
+ * `files.create` with media as a multipart/related request only —
+ * it cannot run the resumable-session protocol (session POST →
+ * Location → chunked PUTs answering 308 until a final 200/201)
+ * that K050 proved against the documented Drive v3 behavior. The
+ * hand-rolled transport here follows that protocol exactly; the
+ * session `Location` is validated (https + upload origin) before
+ * any token-bearing PUT is sent to it (K065-R3).
  */
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3'
 const UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3'
@@ -292,7 +302,15 @@ export default class GoogleDriveClient extends DriveClient {
     if (input.mimeType) {
       metadata.mimeType = input.mimeType
     }
-    const updated = await this.upload(input.auth, input.id, metadata, input.content, input.mimeType)
+    // K065-R6: without an explicit mime type, preserve the file's
+    // existing one in the upload headers instead of degrading the
+    // content type to application/octet-stream.
+    let mimeType = input.mimeType ?? null
+    if (!mimeType) {
+      const existing = await this.getFile({ auth: input.auth, id: input.id })
+      mimeType = existing.mimeType || null
+    }
+    const updated = await this.upload(input.auth, input.id, metadata, input.content, mimeType)
     return summaryOf(updated)
   }
 
@@ -301,6 +319,15 @@ export default class GoogleDriveClient extends DriveClient {
    * JSON metadata, then PUT the full content in one final chunk
    * with an exact Content-Range. Only a 200/201 on that final PUT
    * completes the file.
+   *
+   * K065-R6 single-chunk deviation: the tool surface caps content
+   * at 50k chars and this client rejects anything over
+   * MAX_UPLOAD_BYTES before any session POST, so the whole body
+   * already lives in memory and one final PUT is the entire
+   * resumable session — no spooling or chunk slicing needed. A
+   * 308 answer (session unexpectedly incomplete) surfaces as the
+   * typed retryable DRIVE_RESUMABLE_INCOMPLETE error, never a
+   * silent success.
    */
   private async upload(
     auth: DriveClientAuth,
@@ -330,10 +357,14 @@ export default class GoogleDriveClient extends DriveClient {
     if (!location) {
       throw new DriveClientError(session.status, 'missingUploadSession')
     }
+    // K065-R3: never send the access token to a foreign session
+    // URL — the Location must be https on the configured upload
+    // origin, or the session is refused before any PUT.
+    const sessionUrl = validatedSessionUrl(location, this.uploadBase)
     const range = bytes.length === 0 ? 'bytes */0' : `bytes 0-${bytes.length - 1}/${bytes.length}`
     const done = await this.request(
       auth,
-      location,
+      sessionUrl,
       {
         method: 'PUT',
         headers: {
@@ -398,19 +429,27 @@ export default class GoogleDriveClient extends DriveClient {
     )
     return permissionOf(data)
   }
+}
 
-  async deletePermission(input: {
-    auth: DriveClientAuth
-    fileId: string
-    permissionId: string
-  }): Promise<void> {
-    await this.request(
-      input.auth,
-      `${this.apiBase}/files/${encodeURIComponent(input.fileId)}/permissions/${encodeURIComponent(input.permissionId)}`,
-      { method: 'DELETE' },
-      [200, 204]
-    )
+/**
+ * K065-R3: validates a resumable session Location before the
+ * token-bearing PUT — must parse, be https, and share the
+ * configured upload origin. Anything else is a typed refusal and
+ * no request is sent to the foreign URL.
+ */
+function validatedSessionUrl(location: string, uploadBase: string): string {
+  let parsed: URL
+  let expected: URL
+  try {
+    parsed = new URL(location)
+    expected = new URL(uploadBase)
+  } catch {
+    throw new DriveClientError(502, 'invalidUploadSession')
   }
+  if (parsed.protocol !== 'https:' || parsed.origin !== expected.origin) {
+    throw new DriveClientError(502, 'foreignUploadSession')
+  }
+  return parsed.toString()
 }
 
 /**
@@ -448,6 +487,9 @@ async function readBounded(
         const keep = Math.max(0, maxBytes - total)
         if (keep > 0) {
           chunks.push(value.slice(0, keep))
+          // K065-R1: account the KEPT bytes so concatBytes' known
+          // total matches the chunks actually buffered.
+          total += keep
         }
         truncated = true
         await reader.cancel()

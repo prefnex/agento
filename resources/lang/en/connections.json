@@ -71,7 +71,7 @@
     },
     "google_drive": {
       "name": "Google Drive",
-      "scopeNote": "A read link can search and read your files. Raising access grants full Drive access — including files you already had — so the assistant can create, edit, share, and delete files. Editing, sharing, and deleting always ask you first."
+      "scopeNote": "A read link can search and read your files. Raising access grants full Drive access — including files you already had — so the assistant can create, edit, share, and delete files, all under that one full-access grant. Editing, sharing, and deleting always ask you first."
     },
     "facebook": {
       "name": "Facebook"

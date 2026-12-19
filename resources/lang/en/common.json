@@ -144,7 +144,7 @@
         "payment": "make a payment",
         "drive_update_file": "edit a Drive file",
         "drive_share_file": "share a Drive file",
-        "drive_delete_file": "delete a Drive file"
+        "drive_delete_file": "move a Drive file to trash"
       }
     }
   },

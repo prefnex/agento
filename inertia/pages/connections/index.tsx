@@ -152,6 +152,11 @@ export default function Connections({ available, connections }: PageProps) {
                             {connector.tools.join(', ')}
                           </span>
                         ) : null}
+                        {connector.scopeNoteKey ? (
+                          <span className="text-xs text-muted-foreground">
+                            {t(connector.scopeNoteKey)}
+                          </span>
+                        ) : null}
                         {connector.configured ? (
                           <Link
                             route="connections.oauth.start"

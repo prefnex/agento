@@ -331,22 +331,6 @@ class FakeDriveClient extends DriveClient {
     this.permissionsByFile.set(input.fileId, list)
     return permission
   }
-
-  async deletePermission(input: {
-    auth: DriveClientAuth
-    fileId: string
-    permissionId: string
-  }): Promise<void> {
-    await this.maybe401('deletePermission', input.auth.accessToken, {
-      fileId: input.fileId,
-      permissionId: input.permissionId,
-    })
-    const list = this.permissionsByFile.get(input.fileId) ?? []
-    this.permissionsByFile.set(
-      input.fileId,
-      list.filter((perm) => perm.id !== input.permissionId)
-    )
-  }
 }
 
 interface Harness {
@@ -716,6 +700,16 @@ test.group('Google Drive connector (K065)', (group) => {
     assert.deepEqual(drive?.definition.writeScopes, [DRIVE_FULL])
     assert.deepEqual(drive?.definition.readPermissions, ['read'])
     assert.deepEqual(drive?.definition.writePermissions, ['create', 'edit', 'share', 'delete'])
+    // K065-R4: fallback mapping — every write permission rides the
+    // single full-drive scope (see connector_definitions comment);
+    // read stays on drive.readonly.
+    assert.deepEqual(drive?.definition.permissionScopes, {
+      read: [DRIVE_READONLY],
+      create: [DRIVE_FULL],
+      edit: [DRIVE_FULL],
+      share: [DRIVE_FULL],
+      delete: [DRIVE_FULL],
+    })
     assert.deepEqual(drive?.definition.tools, [
       'drive_search',
       'drive_read',
@@ -867,5 +861,238 @@ test.group('Google Drive connector (K065)', (group) => {
     assert.equal(listed.outcome, 'listed')
     assert.lengthOf(harness.transport.refreshCalls, 1)
     assert.equal(harness.drive.calls[harness.drive.calls.length - 1].authToken, 'refreshed-access')
+  })
+
+  test('R8 ancestry edges fail closed: depth>20, parent cycle, and 404 ancestor', async () => {
+    const harness = await makeHarness()
+    const user = await createUser('k065-ancestry@test.local')
+    await configureDrive(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await harness.connections.revokePermission(actorFor(user), connection.id, 'read', null)
+    await harness.connections.grantPermission(actorFor(user), connection.id, 'read', 'folder-in')
+    const read = new DriveReadTool(harness.resolveDeps)
+
+    // Deep chain: root grant is 25 levels above the file — the
+    // bounded walk (20) fails closed instead of granting.
+    let parent = 'folder-in'
+    for (let depth = 0; depth < 25; depth++) {
+      const id = `deep-${depth}`
+      harness.drive.seed({
+        id,
+        name: id,
+        mimeType: 'application/vnd.google-apps.folder',
+        size: null,
+        parents: [parent],
+        modifiedTime: '2026-12-19T00:00:00.000Z',
+        trashed: false,
+        webViewLink: null,
+        text: null,
+      })
+      parent = id
+    }
+    harness.drive.seed({
+      id: 'deep-file',
+      name: 'deep.txt',
+      mimeType: 'text/plain',
+      size: 4,
+      parents: [parent],
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+      trashed: false,
+      webViewLink: null,
+      text: 'deep',
+    })
+    await expectGate(
+      () => read.execute(ctxFor(user), { id: 'deep-file', connectionId: connection.id }),
+      'permission_denied',
+      'read'
+    )
+
+    // Parent cycle: bounded walk terminates and refuses.
+    harness.drive.seed({
+      id: 'cycle-a',
+      name: 'cycle-a.txt',
+      mimeType: 'text/plain',
+      size: 4,
+      parents: ['cycle-b'],
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+      trashed: false,
+      webViewLink: null,
+      text: 'cycle',
+    })
+    harness.drive.seed({
+      id: 'cycle-b',
+      name: 'cycle-b',
+      mimeType: 'application/vnd.google-apps.folder',
+      size: null,
+      parents: ['cycle-a'],
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+      trashed: false,
+      webViewLink: null,
+      text: null,
+    })
+    await expectGate(
+      () => read.execute(ctxFor(user), { id: 'cycle-a', connectionId: connection.id }),
+      'permission_denied',
+      'read'
+    )
+
+    // 404 ancestor: dead end, typed refusal (never a scope pass).
+    harness.drive.seed({
+      id: 'ghost-file',
+      name: 'ghost.txt',
+      mimeType: 'text/plain',
+      size: 5,
+      parents: ['ghost-folder'],
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+      trashed: false,
+      webViewLink: null,
+      text: 'ghost',
+    })
+    await expectGate(
+      () => read.execute(ctxFor(user), { id: 'ghost-file', connectionId: connection.id }),
+      'permission_denied',
+      'read'
+    )
+  })
+
+  test('R8: scoped-outside refusals for update/share/delete/list_permissions/create reach no mutating call', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k065-scoped-write@test.local')
+    await configureDrive(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+    for (const permission of ['create', 'edit', 'share', 'delete']) {
+      await harness.connections.revokePermission(actorFor(user), connection.id, permission, null)
+      await harness.connections.grantPermission(
+        actorFor(user),
+        connection.id,
+        permission,
+        'folder-in'
+      )
+    }
+
+    await expectGate(
+      () =>
+        new DriveUpdateFileTool(harness.resolveDeps).execute(ctxFor(user), {
+          id: 'file-out',
+          content: 'nope',
+          connectionId: connection.id,
+        }),
+      'permission_denied',
+      'edit'
+    )
+    await expectGate(
+      () =>
+        new DriveShareFileTool(harness.resolveDeps).execute(ctxFor(user), {
+          id: 'file-out',
+          emailAddress: 'bob@example.com',
+          connectionId: connection.id,
+        }),
+      'permission_denied',
+      'share'
+    )
+    await expectGate(
+      () =>
+        new DriveDeleteFileTool(harness.resolveDeps).execute(ctxFor(user), {
+          id: 'file-out',
+          connectionId: connection.id,
+        }),
+      'permission_denied',
+      'delete'
+    )
+    await expectGate(
+      () =>
+        new DriveCreateFileTool(harness.resolveDeps).execute(ctxFor(user), {
+          name: 'Nope.txt',
+          content: 'nope',
+          parentFolderId: 'folder-out',
+          connectionId: connection.id,
+        }),
+      'permission_denied',
+      'create'
+    )
+    assert.lengthOf(
+      harness.drive.calls.filter((call) =>
+        ['updateFileContent', 'createPermission', 'trashFile', 'createFile'].includes(call.method)
+      ),
+      0,
+      'no mutating API call outside the granted folders'
+    )
+
+    // list_permissions is read-scoped.
+    await harness.connections.revokePermission(actorFor(user), connection.id, 'read', null)
+    await harness.connections.grantPermission(actorFor(user), connection.id, 'read', 'folder-in')
+    await expectGate(
+      () =>
+        new DriveListPermissionsTool(harness.resolveDeps).execute(ctxFor(user), {
+          id: 'file-out',
+          connectionId: connection.id,
+        }),
+      'permission_denied',
+      'read'
+    )
+    assert.lengthOf(
+      harness.drive.calls.filter((call) => call.method === 'listPermissions'),
+      0
+    )
+  })
+
+  test('R8: native/shortcut files are metadata-only on read; empty-content create works and logs the new file id', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k065-native@test.local')
+    await configureDrive(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+
+    harness.drive.seed({
+      id: 'shortcut-1',
+      name: 'A shortcut',
+      mimeType: 'application/vnd.google-apps.shortcut',
+      size: null,
+      parents: ['folder-in'],
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+      trashed: false,
+      webViewLink: null,
+      text: null,
+    })
+    harness.drive.seed({
+      id: 'doc-1',
+      name: 'A doc',
+      mimeType: 'application/vnd.google-apps.document',
+      size: null,
+      parents: ['folder-in'],
+      modifiedTime: '2026-12-19T00:00:00.000Z',
+      trashed: false,
+      webViewLink: null,
+      text: null,
+    })
+    const read = new DriveReadTool(harness.resolveDeps)
+    for (const id of ['shortcut-1', 'doc-1']) {
+      const result = (await read.execute(ctxFor(user), {
+        id,
+        connectionId: connection.id,
+      })) as { textExcerpt: string | null; file: DriveFileSummary }
+      assert.isNull(result.textExcerpt, `${id} returns metadata only`)
+      assert.equal(result.file.id, id)
+    }
+
+    const created = (await new DriveCreateFileTool(harness.resolveDeps).execute(ctxFor(user), {
+      name: 'Empty.txt',
+      content: '',
+      connectionId: connection.id,
+    })) as { outcome: string; file: DriveFileSummary }
+    assert.equal(created.outcome, 'created')
+    assert.equal(created.file.size, 0)
+
+    const rows = await ActivityLog.query()
+      .where('user_id', user.id)
+      .where('action', 'drive.create_file')
+      .where('result', 'success')
+    assert.lengthOf(rows, 1)
+    assert.equal(rows[0].params.fileId, created.file.id, 'create activity carries the new file id')
   })
 })
