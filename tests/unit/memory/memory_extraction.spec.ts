@@ -9,6 +9,7 @@ import AiProvider from '#models/ai_provider'
 import ChannelIdentity from '#models/channel_identity'
 import type Message from '#models/message'
 import AiGateway, {
+  encryptAiProviderKey,
   type AiEmbedInput,
   type AiEmbedResult,
   type AiGenerateTextInput,
@@ -104,7 +105,7 @@ async function setupGateway(cleanup: Cleanup): Promise<FakeExtractionGateway> {
   const provider = await AiProvider.create({
     name: 'Extraction Fake Provider',
     sdkProvider: 'openai',
-    apiKeyEncrypted: null,
+    apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
     enabled: true,
   })
   const model = await AiModel.create({

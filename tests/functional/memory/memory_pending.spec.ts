@@ -4,7 +4,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
-import AiGateway from '#contracts/ai_gateway'
+import AiGateway, { encryptAiProviderKey } from '#contracts/ai_gateway'
 import MemoryService from '#services/memory/memory_service'
 import DeviceService from '#services/account/device_service'
 import { FakeEmbeddingGateway } from '../../unit/memory/fake_embedding_gateway.ts'
@@ -25,7 +25,7 @@ async function setupEmbeddingModel(cleanup: Cleanup): Promise<void> {
   const provider = await AiProvider.create({
     name: 'Pending Fake Provider',
     sdkProvider: 'openai',
-    apiKeyEncrypted: null,
+    apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
     enabled: true,
   })
   const model = await AiModel.create({
