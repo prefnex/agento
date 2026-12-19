@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 import i18nManager from '@adonisjs/i18n/services/main'
@@ -12,7 +13,7 @@ import ActivityService, {
   type ActivityDecisionSource,
 } from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
-import EmbeddingService from '#services/memory/embedding_service'
+import EmbeddingService, { type EmbeddedText } from '#services/memory/embedding_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
 
@@ -136,46 +137,73 @@ export default class MemoryService {
           'Memory saved without an embedding; keyword recall still applies'
         )
     }
-    return db.transaction(async (trx) => {
-      const memory = await this.memoryRepository.create(
+    return db.transaction(async (trx) => this.insertMemory(actor, input, embedded, trx))
+  }
+
+  /**
+   * Transaction-joining create (K045-R4): inserts the memory row, its
+   * vector row, and the `memory.created` activity entry inside the
+   * CALLER's transaction, through the exact same inner path as
+   * {@link create} so the two can never drift. The caller computes
+   * `embedded` BEFORE opening its transaction (no external call
+   * inside a transaction, DAC-22) and passes it in; null/omitted
+   * saves unembedded, exactly like a missing embedding model in
+   * {@link create}.
+   */
+  async createInTransaction(
+    actor: Actor,
+    trx: TransactionClientContract,
+    input: CreateMemoryInput,
+    embedded: EmbeddedText | null = null
+  ): Promise<MemoryResource> {
+    return this.insertMemory(actor, input, embedded, trx)
+  }
+
+  /** The one insert path shared by create() and createInTransaction(). */
+  private async insertMemory(
+    actor: Actor,
+    input: CreateMemoryInput,
+    embedded: EmbeddedText | null,
+    trx: TransactionClientContract
+  ): Promise<MemoryResource> {
+    const memory = await this.memoryRepository.create(
+      {
+        userId: actor.userId,
+        type: input.type,
+        content: input.content,
+        sensitive: input.sensitive ?? false,
+        source: input.source,
+        sourceMessageId: input.sourceMessageId ?? null,
+        sourceConnectionId: input.sourceConnectionId ?? null,
+        confirmedAt: input.confirmed === false ? null : DateTime.now(),
+      },
+      trx
+    )
+    if (embedded) {
+      await this.vectorStore.store(
         {
-          userId: actor.userId,
-          type: input.type,
-          content: input.content,
-          sensitive: input.sensitive ?? false,
-          source: input.source,
-          sourceMessageId: input.sourceMessageId ?? null,
-          sourceConnectionId: input.sourceConnectionId ?? null,
-          confirmedAt: input.confirmed === false ? null : DateTime.now(),
+          table: VECTOR_TABLE,
+          recordId: memory.id,
+          ownerId: actor.userId,
+          model: embedded.model,
+          vector: embedded.vector,
         },
         trx
       )
-      if (embedded) {
-        await this.vectorStore.store(
-          {
-            table: VECTOR_TABLE,
-            recordId: memory.id,
-            ownerId: actor.userId,
-            model: embedded.model,
-            vector: embedded.vector,
-          },
-          trx
-        )
-      }
-      await this.activityService.append(
-        actor,
-        {
-          action: input.activityAction ?? 'memory.created',
-          service: 'memory',
-          decisionSource: input.decisionSource ?? 'user',
-          result: 'success',
-          // Metadata only — memory content never enters activity params.
-          params: { type: memory.type, source: memory.source, sensitive: memory.sensitive },
-        },
-        trx
-      )
-      return toResource(memory)
-    })
+    }
+    await this.activityService.append(
+      actor,
+      {
+        action: input.activityAction ?? 'memory.created',
+        service: 'memory',
+        decisionSource: input.decisionSource ?? 'user',
+        result: 'success',
+        // Metadata only — memory content never enters activity params.
+        params: { type: memory.type, source: memory.source, sensitive: memory.sensitive },
+      },
+      trx
+    )
+    return toResource(memory)
   }
 
   /** One owned memory; foreign ids 404 (IAM-12). */

@@ -12,6 +12,22 @@ export const updateMemoryValidator = vine.create({
   content: vine.string().trim().minLength(1).maxLength(4000),
 })
 
+/**
+ * The MEM-09 paste (K045): built per request from the instance
+ * `memory_import_max_chars` cap so an oversize paste is rejected with
+ * a localized 422 before any classification call is made.
+ */
+export function createMemoryImportPasteValidator(maxChars: number) {
+  return vine.create({
+    rawText: vine.string().trim().minLength(1).maxLength(maxChars),
+  })
+}
+
+/** The review selection (K045): indexes into the import's candidates. */
+export const memoryImportSelectValidator = vine.create({
+  indexes: vine.array(vine.number().withoutDecimals().min(0)),
+})
+
 /** The PRV-02 auto-save switch: one boolean preference. */
 export const updateAutoMemoryValidator = vine.create({
   autoMemory: vine.boolean(),

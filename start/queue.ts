@@ -15,6 +15,7 @@ import { reembedJob } from '#jobs/memory/reembed_job'
 import { sweepEmbeddingDriftJob } from '#jobs/maintenance/sweep_embedding_drift_job'
 import { rotateVaultKeyJob } from '#jobs/vault/rotate_vault_key_job'
 import { memoryExtractionJob } from '#jobs/memory/memory_extraction_job'
+import { sweepExpiredMemoryImportsJob } from '#jobs/maintenance/sweep_expired_memory_imports_job'
 
 /**
  * Registry of the application's background jobs.
@@ -44,6 +45,7 @@ export const jobDefinitions: JobDefinition[] = [
   sweepEmbeddingDriftJob,
   rotateVaultKeyJob,
   memoryExtractionJob,
+  sweepExpiredMemoryImportsJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -56,6 +58,7 @@ try {
   await queue.schedule(resumeExpiredPausesJob.name, 5 * 60 * 1000)
   await queue.schedule(expireApprovalsJob.name, 5 * 60 * 1000)
   await queue.schedule(sweepEmbeddingDriftJob.name, DAY_MS)
+  await queue.schedule(sweepExpiredMemoryImportsJob.name, 60 * 60 * 1000)
 } catch (error) {
   logger.warn(
     { err: error },

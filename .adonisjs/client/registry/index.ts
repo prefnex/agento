@@ -140,6 +140,36 @@ const routes = {
     tokens: [[0,"memory"]],
     types: placeholder as Registry['memory.index']['types'],
   },
+  'memory.importShow': {
+    methods: ["GET","HEAD"],
+    pattern: '/memory/import',
+    tokens: [[0,"memory"],[0,"import"]],
+    types: placeholder as Registry['memory.importShow']['types'],
+  },
+  'memory.importStore': {
+    methods: ["POST"],
+    pattern: '/memory/import',
+    tokens: [[0,"memory"],[0,"import"]],
+    types: placeholder as Registry['memory.importStore']['types'],
+  },
+  'memory.importReview': {
+    methods: ["GET","HEAD"],
+    pattern: '/memory/import/:id',
+    tokens: [[0,"memory"],[0,"import"],[1,"id"]],
+    types: placeholder as Registry['memory.importReview']['types'],
+  },
+  'memory.importSelect': {
+    methods: ["POST"],
+    pattern: '/memory/import/:id/select',
+    tokens: [[0,"memory"],[0,"import"],[1,"id"],[0,"select"]],
+    types: placeholder as Registry['memory.importSelect']['types'],
+  },
+  'memory.importCancel': {
+    methods: ["DELETE"],
+    pattern: '/memory/import/:id',
+    tokens: [[0,"memory"],[0,"import"],[1,"id"]],
+    types: placeholder as Registry['memory.importCancel']['types'],
+  },
   'memory.autoMemory': {
     methods: ["PATCH"],
     pattern: '/memory/auto-memory',
