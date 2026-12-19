@@ -39,6 +39,12 @@ import InvalidAuthTokenException from '#exceptions/account/invalid_auth_token_ex
 /** Job name registered by `app/jobs/vault/download_all_job.ts`. */
 export const VAULT_DOWNLOAD_ALL_JOB_NAME = 'vault.downloadAll'
 
+/** Job name registered by `app/jobs/vault/file_understanding_job.ts` (K051). */
+export const VAULT_FILE_UNDERSTANDING_JOB_NAME = 'vault.file.understand'
+
+/** CPU extraction leg queued by upload (K051 R4); summary leg follows on background. */
+export const VAULT_FILE_EXTRACT_JOB_NAME = 'vault.file.extract'
+
 /** Instance setting holding the per-file cap (`{ bytes }`, VLT-07). */
 export const VAULT_MAX_FILE_SIZE_SETTING_KEY = 'vault_max_file_size_bytes'
 /** Instance setting holding the managed-quota cap (`{ bytes }`, K049). */
@@ -64,8 +70,19 @@ export interface VaultFileResource {
   sizeBytes: number
   origin: string
   status: string
+  /** K051 FIL-22 pipeline state; the UI shows pending/failed honestly. */
+  understandingStatus: string
   deletedAt: string | null
   createdAt: string
+}
+
+/** Decrypted bytes source for worker consumers (K051 understanding). */
+export interface VaultDecryptedSource {
+  id: string
+  name: string
+  mimeType: string
+  userKeyId: string
+  stream: AsyncIterable<Uint8Array>
 }
 
 export interface VaultFolderResource {
@@ -112,6 +129,7 @@ function toFileResource(file: VaultFile): VaultFileResource {
     sizeBytes: Number(file.sizeBytes),
     origin: file.origin,
     status: file.status,
+    understandingStatus: file.understandingStatus ?? 'pending',
     deletedAt: file.deletedAt ? iso(file.deletedAt) : null,
     createdAt: iso(file.createdAt),
   }
@@ -264,6 +282,18 @@ export default class VaultService {
           },
           trx
         )
+        // K051 FIL-22: understanding rides the same transaction as
+        // the flip (outbox, QL-20) — drafts are understood only once
+        // promoted to a real origin, so they skip the enqueue.
+        if (origin !== 'draft') {
+          await this.outbox.add(
+            actor.userId,
+            VAULT_FILE_EXTRACT_JOB_NAME,
+            { userId: actor.userId, fileId: row.id },
+            trx,
+            { attempts: 2, jobId: `vault-extract-${row.id}` }
+          )
+        }
       }
       return ok
     })
@@ -460,6 +490,23 @@ export default class VaultService {
       )
     })
     return { file: toFileResource(file), stream: await this.decryptStream(file) }
+  }
+
+  /**
+   * Worker decrypt source (K051): owner-scoped decrypted stream for
+   * the understanding pipeline. No activity entry — the job writes
+   * its own understanding completed/failed record; the interactive
+   * download path above keeps its VLT-13 entry.
+   */
+  async decryptStreamForUser(userId: string, fileId: string): Promise<VaultDecryptedSource> {
+    const file = await this.requireAvailableFile(userId, fileId)
+    return {
+      id: file.id,
+      name: file.name,
+      mimeType: file.mimeType,
+      userKeyId: file.userKeyId,
+      stream: await this.decryptStream(file),
+    }
   }
 
   /** Inline image preview (§3.9 sheet): image mime only, no activity. */

@@ -62,4 +62,22 @@ export default class UserPreferenceRepository {
 
     return UserPreference.create({ userId, ...patch }, { client: trx })
   }
+
+  /** ENC-42 deep-file-search opt-in (K051): same upsert discipline. */
+  async upsertDeepFileSearch(
+    userId: string,
+    enabled: boolean,
+    trx?: TransactionClientContract
+  ): Promise<UserPreference> {
+    const existing = await this.findByUserId(userId, trx)
+    if (existing) {
+      existing.merge({ deepFileSearch: enabled })
+      if (trx) {
+        existing.useTransaction(trx)
+      }
+      await existing.save()
+      return existing
+    }
+    return UserPreference.create({ userId, deepFileSearch: enabled }, { client: trx })
+  }
 }

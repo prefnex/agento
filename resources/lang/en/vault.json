@@ -55,7 +55,16 @@
     "size": "Size",
     "addedAt": "Added",
     "kind": "Kind",
-    "close": "Close"
+    "close": "Close",
+    "understandingPending": "Understanding…",
+    "understandingFailed": "Could not understand this file",
+    "understandingRetry": "Try again"
+  },
+  "deepSearch": {
+    "title": "Deep file search",
+    "label": "Search inside file contents",
+    "description": "Off (default): search uses file names and short summaries only. On: the full extracted text of your files is embedded in chunks so search can find content inside files.",
+    "warning": "Chunk embeddings are stored unencrypted (like all vectors) and are deleted again when you turn this off."
   },
   "selected": {
     "count": "{count} selected",

@@ -16,6 +16,13 @@ export interface AssistantToolContext {
   taskId: string
   /** Aborts at the per-tool timeout (AG-18); tools should honor it. */
   signal: AbortSignal
+  /**
+   * K051 R1: ids of THIS turn's file-attachment messages, set by the
+   * runner from the pending burst — tools that act on the current
+   * turn's attachment (save-to-vault) resolve through here and never
+   * accept a model-supplied message id.
+   */
+  attachmentMessageIds?: readonly string[]
 }
 
 export interface AssistantTool {

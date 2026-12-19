@@ -28,6 +28,16 @@ export const vaultUploadValidator = vine.create({
   folderId: vine.string().uuid().optional(),
 })
 
+/** ENC-42 deep-search toggle (K051): checkbox semantics, absent = off. */
+export const updateDeepSearchValidator = vine.create({
+  enabled: vine
+    .enum(['true', 'false', 'on', 'off', '1', '0'])
+    .optional()
+    .transform((value) =>
+      value === undefined ? false : value === 'true' || value === 'on' || value === '1'
+    ),
+})
+
 export const createVaultFolderValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120),
   parentId: vine.string().uuid().nullable().optional(),

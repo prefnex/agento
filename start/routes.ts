@@ -212,6 +212,15 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/vault/files/:id/understand-retry', [controllers.vault.Vault, 'retryUnderstanding'])
+      .as('vault.files.understandRetry')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .patch('/vault/deep-search', [controllers.vault.Vault, 'updateDeepSearch'])
+      .as('vault.deepSearch.update')
+      .use(middleware.requireTerms())
+    router
       .post('/vault/download-all', [controllers.vault.Vault, 'requestDownloadAll'])
       .as('vault.downloadAll.store')
       .use(middleware.requireTerms())
@@ -244,7 +253,7 @@ router
       .as('admin.storageBackends.update')
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
-       .use(middleware.admin())
+      .use(middleware.admin())
     router
       .post('/memory/:id/forget', [controllers.privacy.Erasure, 'forgetItem'])
       .as('privacy.forgetItem')

@@ -15,7 +15,7 @@ import AiGateway from '#contracts/ai_gateway'
 import { isSensitiveTool, toolExecutionKind, type AssistantTool } from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type Message from '#models/message'
-import type Task from '#models/task'
+import Task from '#models/task'
 import type TaskStep from '#models/task_step'
 import MessageRepository, {
   type MessageCursor,
@@ -44,6 +44,7 @@ import ApprovalService, {
 import PasswordSharingRefusedException from '#exceptions/approvals/password_sharing_refused_exception'
 import OutboxService from '#services/queue/outbox_service'
 import { memoryExtractionJob } from '#jobs/memory/memory_extraction_job'
+import FileUnderstandingService from '#services/vault/file_understanding_service'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type { Actor } from '#services/actor'
@@ -119,6 +120,64 @@ class SnapshotQueue implements AsyncIterable<string> {
       await promise
     }
   }
+}
+
+/** K051 R9: the one terminal attachment status shape readiness waits on. */
+const ATTACHMENT_TERMINAL_STATUSES: Record<string, true> = {
+  ready: true,
+  too_large: true,
+  unsupported: true,
+  failed: true,
+}
+
+function attachmentStatus(message: {
+  attachmentSummary?: Record<string, unknown> | null
+}): string | null {
+  const summary = message.attachmentSummary
+  if (!summary || typeof summary !== 'object') {
+    return null
+  }
+  return typeof summary.status === 'string' ? summary.status : null
+}
+
+/**
+ * K051 FIL-20/R9: the one-line context body of a chat attachment,
+ * keyed by the single `attachment_summary.status` shape written by
+ * understanding: ready → `[file: name (mime)] summary`; failed →
+ * summary-unavailable marker; otherwise (pending/not-yet-terminal)
+ * the still-understood marker the bounded readiness wait falls back
+ * to. too_large/unsupported answer in plain replies instead (null
+ * here). Only the short line ever enters a prompt — external data
+ * framing lives in the system prompt (FIL-13).
+ */
+function attachmentSummaryText(message: {
+  inputType?: string
+  attachmentSummary?: Record<string, unknown> | null
+}): string | null {
+  if (message.inputType !== 'file') {
+    return null
+  }
+  const summary = message.attachmentSummary
+  if (!summary || typeof summary !== 'object') {
+    return null
+  }
+  const name = typeof summary.file_name === 'string' ? summary.file_name : 'file'
+  const mime = typeof summary.mime_type === 'string' ? summary.mime_type : ''
+  const label = `[file: ${name}${mime ? ` (${mime})` : ''}]`
+  const status = attachmentStatus(message)
+  if (status === 'ready') {
+    const text = summary.summary
+    return typeof text === 'string' && text.trim() !== '' ? `${label} ${text.trim()}` : null
+  }
+  if (status === 'failed') {
+    return `${label} (summary unavailable)`
+  }
+  if (status === 'too_large' || status === 'unsupported') {
+    return null
+  }
+  // Pending marker only for real ingest stubs (file_id stamped at
+  // ingest); legacy/foreign shapes stay body-less.
+  return typeof summary.file_id === 'string' ? `${label} (still being understood)` : null
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -222,7 +281,8 @@ export default class AssistantRunService {
     private approvals: ApprovalService,
     private theme: ThemeService,
     private memoryRecall: MemoryRecallService,
-    private outbox: OutboxService
+    private outbox: OutboxService,
+    private understanding: FileUnderstandingService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -281,6 +341,17 @@ export default class AssistantRunService {
       return 'noop'
     }
 
+    // K051 R6 bounded readiness: file attachments still being
+    // understood (ingest stubs without a terminal status) get up to
+    // ~10s for the summary leg to land; on timeout the turn proceeds
+    // with the still-understood marker (R9) instead of a fixed
+    // dispatch delay. Real-clock deadline (test fake clocks must
+    // not freeze the wait).
+    pending = await this.waitForAttachmentReadiness(userId, pending)
+    let attachmentMessageIds = pending
+      .filter((message) => message.inputType === 'file')
+      .map((message) => message.id)
+
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     // APR-25: "ask always" parks every tool call for approval, even
@@ -325,10 +396,27 @@ export default class AssistantRunService {
 
     // Voice/file-only bursts get the honest not-yet-supported reply —
     // no model call, but the answer is still a recorded assistant
-    // message (K039 scope: text turns only).
-    const hasText = pending.some(
-      (message) => message.inputType === 'text' && (message.content?.trim() ?? '') !== ''
-    )
+    // message (K039 scope: text turns only). K051 R9: understood
+    // attachments (ready/failed/pending markers) and captions count
+    // as turn bodies; too-large/unsupported files answer with their
+    // own localized plain replies instead of the generic copy.
+    const hasCaptionOrText = pending.some((message) => (message.content?.trim() ?? '') !== '')
+    const plainReason =
+      !hasCaptionOrText && pending.some((m) => attachmentStatus(m) === 'too_large')
+        ? 'file_too_large'
+        : !hasCaptionOrText &&
+            pending.some((m) => attachmentStatus(m) === 'unsupported') &&
+            !pending.some(
+              (m) => attachmentStatus(m) === 'ready' || attachmentStatus(m) === 'failed'
+            )
+          ? 'file_unsupported'
+          : null
+    const hasText =
+      plainReason === null &&
+      pending.some(
+        (message) =>
+          (message.content?.trim() ?? '') !== '' || attachmentSummaryText(message) !== null
+      )
     if (!hasText) {
       try {
         await db.transaction(async (trx) => {
@@ -340,7 +428,7 @@ export default class AssistantRunService {
               kind: 'input',
               status: 'succeeded',
               input: { messageIds: pending.map((message) => message.id) },
-              output: { reason: 'unsupported_media' },
+              output: { reason: plainReason ?? 'unsupported_media' },
             },
             trx
           )
@@ -352,7 +440,14 @@ export default class AssistantRunService {
         }
         throw error
       }
-      const text = this.turnText(locale, 'unsupportedMedia')
+      const text = this.turnText(
+        locale,
+        plainReason === 'file_too_large'
+          ? 'fileTooLarge'
+          : plainReason === 'file_unsupported'
+            ? 'fileUnsupported'
+            : 'unsupportedMedia'
+      )
       return this.finishWithPlainReply({
         userId,
         conversationId,
@@ -380,6 +475,9 @@ export default class AssistantRunService {
     const refreshed = await this.pendingUserMessages(userId, conversationId)
     if (refreshed.length > pending.length) {
       pending = refreshed
+      attachmentMessageIds = pending
+        .filter((message) => message.inputType === 'file')
+        .map((message) => message.id)
       const throughRefreshed = refreshed[refreshed.length - 1]
       try {
         await db.transaction(async (trx) => {
@@ -656,6 +754,7 @@ export default class AssistantRunService {
             taskId: task.id,
             toolTimeoutMs: limits.toolTimeoutMs,
             handle,
+            attachmentMessageIds,
           })
           toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
         }
@@ -899,6 +998,13 @@ export default class AssistantRunService {
       }
       throw error
     }
+
+    await this.cleanupTurnAttachmentTemps(
+      userId,
+      conversationId,
+      taskId,
+      args.userMessageIds ?? null
+    )
 
     if (identity && identity.channel !== 'telegram') {
       await this.outbound
@@ -1326,6 +1432,9 @@ export default class AssistantRunService {
   }): Promise<ToolExecutionResult> {
     const { tool, stepId, payload, userId, conversationId, taskId, handle } = args
 
+    // K051 R1: approved-step execution derives the turn's attachment
+    // ids from the task window (resume path has no pending burst).
+    const attachmentMessageIds = await this.attachmentIdsForTask(userId, conversationId, taskId)
     const fromStatuses = args.allowSkipped
       ? (['pending', 'skipped'] as const)
       : (['pending'] as const)
@@ -1413,7 +1522,10 @@ export default class AssistantRunService {
     }, args.toolTimeoutMs)
     try {
       const raw = await Promise.race([
-        tool.execute({ userId, conversationId, taskId, signal: controller.signal }, validated),
+        tool.execute(
+          { userId, conversationId, taskId, signal: controller.signal, attachmentMessageIds },
+          validated
+        ),
         timeoutPromise,
       ])
       clearTimeout(timer)
@@ -2182,6 +2294,7 @@ export default class AssistantRunService {
             taskId,
             toolTimeoutMs: limits.toolTimeoutMs,
             handle,
+            attachmentMessageIds: await this.attachmentIdsForTask(userId, conversationId, taskId),
           })
           toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
         }
@@ -2363,8 +2476,9 @@ export default class AssistantRunService {
     taskId: string
     toolTimeoutMs: number
     handle: ConversationLockHandle
+    attachmentMessageIds?: readonly string[]
   }): Promise<ToolExecutionResult> {
-    const { tool, call, userId, conversationId, taskId, handle } = args
+    const { tool, call, userId, conversationId, taskId, handle, attachmentMessageIds } = args
 
     // K039-R7 (AG-02): isolated tools fail closed until the T305
     // executor exists — the loop parks them before they ever reach
@@ -2440,7 +2554,10 @@ export default class AssistantRunService {
       }, args.toolTimeoutMs)
       try {
         const raw = await Promise.race([
-          tool.execute({ userId, conversationId, taskId, signal: controller.signal }, validated),
+          tool.execute(
+            { userId, conversationId, taskId, signal: controller.signal, attachmentMessageIds },
+            validated
+          ),
           timeoutPromise,
         ])
         clearTimeout(timer)
@@ -2590,6 +2707,8 @@ export default class AssistantRunService {
       throw error
     }
 
+    await this.cleanupTurnAttachmentTemps(args.userId, args.conversationId, args.taskId)
+
     if (args.identity) {
       await this.outbound
         .send(args.identity, args.text, { kind: 'reply' })
@@ -2620,7 +2739,16 @@ export default class AssistantRunService {
     const folded: string[] = []
     const messages: AiGatewayMessage[] = []
     for (const message of history) {
-      const content = message.content?.trim() ?? ''
+      let content = message.content?.trim() ?? ''
+      // K051 R2: an attachment's status line always rides along —
+      // captioned files get caption AND summary/marker; only the
+      // short line ever enters a prompt, never bytes/full text.
+      if (message.role === 'user' && message.inputType === 'file') {
+        const summaryLine = attachmentSummaryText(message)
+        if (summaryLine !== null) {
+          content = content === '' ? summaryLine : `${content}\n${summaryLine}`
+        }
+      }
       if (content === '') {
         continue
       }
@@ -2629,7 +2757,7 @@ export default class AssistantRunService {
       } else {
         messages.push({
           role: message.role as 'user' | 'assistant',
-          content: message.content as string,
+          content,
         })
       }
     }
@@ -2661,6 +2789,89 @@ export default class AssistantRunService {
       },
       trx
     )
+  }
+
+  /**
+   * K051 R6: bounded (~10s) wait for chat-attachment understanding
+   * to reach a terminal status. Only real ingest stubs (file_id
+   * stamped, non-terminal status) wait; legacy shapes proceed at
+   * once. On timeout the turn proceeds with the pending marker.
+   */
+  private async waitForAttachmentReadiness(userId: string, pending: Message[]): Promise<Message[]> {
+    const isWaiting = (message: Message): boolean =>
+      message.inputType === 'file' &&
+      typeof (message.attachmentSummary as Record<string, unknown> | null)?.file_id === 'string' &&
+      ATTACHMENT_TERMINAL_STATUSES[attachmentStatus(message) ?? ''] !== true
+    if (!pending.some(isWaiting)) {
+      return pending
+    }
+    const deadlineMs = Date.now() + 10_000
+    let current = pending
+    while (Date.now() < deadlineMs) {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      current = await this.pendingUserMessages(userId, pending[0].conversationId)
+      if (!current.some(isWaiting)) {
+        break
+      }
+    }
+    return current
+  }
+
+  /**
+   * K051 R1/R5: attachment ids of one task's burst, derived from
+   * the task window (file messages created at/before task creation
+   * +2s slack). Used by the resume path and post-turn cleanup;
+   * messages arriving later belong to the next turn and are exempt.
+   */
+  private async attachmentIdsForTask(
+    userId: string,
+    conversationId: string,
+    taskId: string
+  ): Promise<string[]> {
+    const task = await Task.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', taskId)
+      .first()
+    if (!task) {
+      return []
+    }
+    const cutoff = task.createdAt.plus({ seconds: 2 }).toJSDate()
+    const history = await this.conversations.getHistory(userId, conversationId, { limit: 200 })
+    return history
+      .filter((message) => message.inputType === 'file' && message.createdAt.toJSDate() <= cutoff)
+      .map((message) => message.id)
+  }
+
+  /**
+   * K051 R5 post-turn cleanup: chat temp bytes + staging for this
+   * turn's attachments die when the turn completes. Best-effort —
+   * the 24h orphan sweeper is the backstop, never the mechanism.
+   */
+  private async cleanupTurnAttachmentTemps(
+    userId: string,
+    conversationId: string,
+    taskId: string,
+    knownIds?: readonly string[] | null
+  ): Promise<void> {
+    try {
+      const ids =
+        knownIds && knownIds.length > 0
+          ? knownIds
+          : await this.attachmentIdsForTask(userId, conversationId, taskId)
+      if (ids.length > 0) {
+        await this.understanding.cleanupChatAttachmentTemp(ids)
+      }
+    } catch (error) {
+      logger.use('app').warn(
+        {
+          conversationId,
+          taskId,
+          reason: 'chat_temp_cleanup_failed',
+          errName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Chat attachment temp cleanup failed; orphan sweeper will retry'
+      )
+    }
   }
 
   /** Pending user messages for this turn (burst merge, QL-12). */

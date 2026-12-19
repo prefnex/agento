@@ -110,6 +110,23 @@ export function toSdkMessages(messages: AiGatewayMessage[]): ModelMessage[] {
       if (part.type === 'text') {
         return { type: 'text' as const, text: part.text }
       }
+      if (part.type === 'image') {
+        // K051 R16: images ride the FilePart shape — the deprecated
+        // ImagePart carries no filename and splits provider support.
+        return {
+          type: 'file' as const,
+          data: Buffer.from(part.data, 'base64'),
+          mediaType: part.mimeType,
+        }
+      }
+      if (part.type === 'file') {
+        return {
+          type: 'file' as const,
+          data: Buffer.from(part.data, 'base64'),
+          mediaType: part.mimeType,
+          ...(part.filename ? { filename: part.filename } : {}),
+        }
+      }
       if (part.type === 'tool-call') {
         return {
           type: 'tool-call' as const,

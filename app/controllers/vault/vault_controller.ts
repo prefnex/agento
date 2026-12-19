@@ -4,6 +4,8 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
+import ThemeService from '#services/appearance/theme_service'
+import FileUnderstandingService from '#services/vault/file_understanding_service'
 import VaultService, { type VaultOpenedFile } from '#services/vault/vault_service'
 import VaultFileTransformer from '#transformers/vault/vault_file_transformer'
 import VaultFolderTransformer from '#transformers/vault/vault_folder_transformer'
@@ -13,6 +15,7 @@ import {
   moveVaultFolderValidator,
   renameVaultFileValidator,
   renameVaultFolderValidator,
+  updateDeepSearchValidator,
   vaultIndexQueryValidator,
   vaultUploadValidator,
 } from '#validators/vault/vault_validators'
@@ -46,7 +49,11 @@ function streamOpened(
  */
 @inject()
 export default class VaultController {
-  constructor(private vault: VaultService) {}
+  constructor(
+    private vault: VaultService,
+    private understanding: FileUnderstandingService,
+    private theme: ThemeService
+  ) {}
 
   async index(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
@@ -83,6 +90,7 @@ export default class VaultController {
       search: query.q ?? null,
       view: trashed ? 'trash' : 'files',
       downloadAll,
+      deepFileSearch: await this.theme.isDeepFileSearchEnabled(actor.userId),
       ...pageMessages(ctx.i18n, 'vault'),
     })
   }
@@ -177,6 +185,26 @@ export default class VaultController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const { token } = await this.vault.requestDownloadAll(actorOf(ctx))
     return ctx.response.redirect(`/vault?downloadAll=${encodeURIComponent(token)}`)
+  }
+
+  /** K051: re-run understanding for one own file (failed state retry). */
+  async retryUnderstanding(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const actor = actorOf(ctx)
+    await this.vault.getFile(actor, ctx.params.id)
+    await this.understanding.enqueueUnderstanding(actor.userId, ctx.params.id)
+    return ctx.response.redirect().back()
+  }
+
+  /** K051 ENC-42: flip the deep-file-search preference. */
+  async updateDeepSearch(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const actor = actorOf(ctx)
+    const payload = await ctx.request.validateUsing(updateDeepSearchValidator)
+    // K051 R3: absent field ⇒ false, explicitly (validator defaults
+    // it; the comparison keeps the contract obvious at the call site).
+    await this.understanding.setDeepFileSearch(actor, payload.enabled === true)
+    return ctx.response.redirect().back()
   }
 
   async consumeDownloadAll(ctx: HttpContext) {

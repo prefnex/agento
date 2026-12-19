@@ -49,6 +49,7 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
+import { Switch } from '~/components/ui/switch'
 import { useTranslation } from '~/hooks/use_translation'
 import { formatDate, formatBytes } from '~/lib/format'
 import { cn } from '~/lib/utils'
@@ -70,6 +71,7 @@ type PageProps = InertiaProps<{
   search: string | null
   view: 'files' | 'trash'
   downloadAll: { token: string; status: 'pending' | 'ready' | 'expired' } | null
+  deepFileSearch: boolean
 }>
 
 const TYPE_TABS = ['all', 'document', 'image', 'video', 'audio', 'other', 'generated'] as const
@@ -294,6 +296,31 @@ export default function VaultIndex(props: PageProps) {
               className="ps-9"
             />
           </div>
+
+          <GroupedList title={t('vault.deepSearch.title')}>
+            <GroupedListRow>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">{t('vault.deepSearch.label')}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t('vault.deepSearch.description')}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {t('vault.deepSearch.warning')}
+                </span>
+              </div>
+              <Switch
+                checked={props.deepFileSearch}
+                onCheckedChange={(checked) =>
+                  router.patch(
+                    urlFor('vault.deepSearch.update'),
+                    { enabled: checked },
+                    { preserveScroll: true }
+                  )
+                }
+                aria-label={t('vault.deepSearch.label')}
+              />
+            </GroupedListRow>
+          </GroupedList>
 
           <nav aria-label={t('vault.folders.title')} className="flex flex-col gap-1">
             <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -575,6 +602,15 @@ export default function VaultIndex(props: PageProps) {
                       <span className="text-xs text-muted-foreground">
                         {formatBytes(file.sizeBytes, locale)}
                       </span>
+                      {file.understandingStatus === 'failed' ? (
+                        <span className="text-xs text-destructive">
+                          {t('vault.file.understandingFailed')}
+                        </span>
+                      ) : file.understandingStatus === 'pending' ? (
+                        <span className="text-xs text-muted-foreground">
+                          {t('vault.file.understandingPending')}
+                        </span>
+                      ) : null}
                     </Card>
                   )
                 })}
@@ -612,6 +648,15 @@ export default function VaultIndex(props: PageProps) {
                           </span>
                         </span>
                       </button>
+                      {file.understandingStatus === 'failed' ? (
+                        <span className="shrink-0 text-xs text-destructive">
+                          {t('vault.file.understandingFailed')}
+                        </span>
+                      ) : file.understandingStatus === 'pending' ? (
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {t('vault.file.understandingPending')}
+                        </span>
+                      ) : null}
                       {file.origin === 'generated' ? (
                         <Sparkles aria-hidden="true" className="size-4 text-muted-foreground" />
                       ) : null}
@@ -668,6 +713,27 @@ export default function VaultIndex(props: PageProps) {
                   </dd>
                 </div>
               </dl>
+              {openFile.understandingStatus === 'failed' ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-destructive">{t('vault.file.understandingFailed')}</p>
+                  <Form
+                    route="vault.files.understandRetry"
+                    routeParams={{ id: openFile.id }}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setOpenFile(null)}
+                  >
+                    <Button type="submit" variant="secondary" size="sm">
+                      <RotateCcw aria-hidden="true" />
+                      {t('vault.file.understandingRetry')}
+                    </Button>
+                  </Form>
+                </div>
+              ) : openFile.understandingStatus === 'pending' ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('vault.file.understandingPending')}
+                </p>
+              ) : null}
               {!trashed ? (
                 <Form
                   key={openFile.id}

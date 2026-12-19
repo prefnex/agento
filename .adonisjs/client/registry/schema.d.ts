@@ -580,6 +580,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['destroyFolder']>>>
     }
   }
+  'vault.files.understandRetry': {
+    methods: ["POST"]
+    pattern: '/vault/files/:id/understand-retry'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['retryUnderstanding']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['retryUnderstanding']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['retryUnderstanding']>>>
+    }
+  }
+  'vault.deepSearch.update': {
+    methods: ["PATCH"]
+    pattern: '/vault/deep-search'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').updateDeepSearchValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').updateDeepSearchValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['updateDeepSearch']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['updateDeepSearch']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['updateDeepSearch']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'vault.downloadAll.store': {
     methods: ["POST"]
     pattern: '/vault/download-all'

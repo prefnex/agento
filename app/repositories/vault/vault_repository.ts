@@ -1,6 +1,10 @@
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
-import VaultFile, { type VaultFileOrigin, type VaultMediaKind } from '#models/vault_file'
+import VaultFile, {
+  type VaultFileOrigin,
+  type VaultUnderstandingStatus,
+  type VaultMediaKind,
+} from '#models/vault_file'
 import VaultFolder from '#models/vault_folder'
 
 export interface CreateVaultFolderData {
@@ -231,6 +235,53 @@ export default class VaultRepository {
       .whereNull('deleted_at')
       .update({ status: 'available', sizeBytes })
     return Number(rows[0] ?? 0) === 1
+  }
+
+  /**
+   * Understanding outcome (K051): the summary ciphertext and the
+   * `pending|ready|failed` marker land together, only on a live
+   * available row — a trashed file mid-understanding loses silently.
+   */
+  async recordUnderstanding(
+    userId: string,
+    id: string,
+    outcome: { status: VaultUnderstandingStatus; summaryEncrypted?: Buffer },
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ id, status: 'available' })
+      .whereNull('deleted_at')
+      .update({
+        understandingStatus: outcome.status,
+        ...(outcome.summaryEncrypted !== undefined
+          ? { summaryEncrypted: outcome.summaryEncrypted }
+          : {}),
+      })
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  /** Every live available file of one user (K051 deep-search backfill). */
+  listAvailableForUser(userId: string, trx?: TransactionClientContract): Promise<VaultFile[]> {
+    return VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ status: 'available' })
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
+  /** Live available rows by id (K051 search candidates). */
+  findLiveFilesByIds(userId: string, ids: readonly string[]): Promise<VaultFile[]> {
+    if (ids.length === 0) {
+      return Promise.resolve([])
+    }
+    return VaultFile.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ status: 'available' })
+      .whereNull('deleted_at')
+      .whereIn('id', [...ids])
+      .exec()
   }
 
   /** Trash (soft delete) — already-trashed loses the race (DAC-33). */

@@ -272,6 +272,18 @@ const routes = {
     tokens: [[0,"vault"],[0,"folders"],[1,"id"]],
     types: placeholder as Registry['vault.folders.destroy']['types'],
   },
+  'vault.files.understandRetry': {
+    methods: ["POST"],
+    pattern: '/vault/files/:id/understand-retry',
+    tokens: [[0,"vault"],[0,"files"],[1,"id"],[0,"understand-retry"]],
+    types: placeholder as Registry['vault.files.understandRetry']['types'],
+  },
+  'vault.deepSearch.update': {
+    methods: ["PATCH"],
+    pattern: '/vault/deep-search',
+    tokens: [[0,"vault"],[0,"deep-search"]],
+    types: placeholder as Registry['vault.deepSearch.update']['types'],
+  },
   'vault.downloadAll.store': {
     methods: ["POST"],
     pattern: '/vault/download-all',

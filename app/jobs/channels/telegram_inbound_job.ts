@@ -10,6 +10,8 @@ import MemoryService from '#services/memory/memory_service'
 import ErasureService from '#services/privacy/erasure_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import { ChannelSender } from '#contracts/channel_sender'
+import { CHAT_ATTACHMENT_EXTRACT_JOB_NAME } from '#services/vault/file_understanding_service'
+import ConversationService from '#services/conversations/conversation_service'
 
 /**
  * The outbox job written in the same transaction as an ingested Telegram
@@ -146,7 +148,30 @@ export const telegramInboundJob = defineJob({
     // the outbox in its own transaction so it cannot be lost between
     // here and the queue (QL-20).
     const outbox = await app.container.make(OutboxService)
+    const fileRef = data.kind === 'file' ? data.fileRef : undefined
+    const isFile = fileRef !== undefined && data.messageId !== undefined
     await db.transaction(async (trx) => {
+      // K051 FIL-20/R4/R6: file updates enqueue the cpu extraction
+      // leg immediately (summary lands on the message row via the
+      // background leg); the turn dispatch keeps the normal burst
+      // debounce — the run loop waits (bounded) for attachment
+      // readiness instead of a fixed dispatch delay.
+      if (isFile && fileRef) {
+        await outbox.add(
+          data.userId,
+          CHAT_ATTACHMENT_EXTRACT_JOB_NAME,
+          {
+            userId: data.userId,
+            messageId: data.messageId as string,
+            fileId: fileRef.fileId,
+            ...(fileRef.fileName ? { fileName: fileRef.fileName } : {}),
+            ...(fileRef.mimeType ? { mimeType: fileRef.mimeType } : {}),
+            ...(fileRef.fileSize !== undefined ? { fileSize: fileRef.fileSize } : {}),
+          },
+          trx,
+          { attempts: 2, jobId: `chat-extract-${data.messageId}` }
+        )
+      }
       await outbox.add(
         data.userId,
         assistantTurnJob.name,
@@ -159,5 +184,29 @@ export const telegramInboundJob = defineJob({
         { delay: BURST_DEBOUNCE_MS }
       )
     })
+
+    // K051 R6: show typing while the attachment is understood — the
+    // bounded readiness wait in the run loop happens behind it.
+    if (isFile) {
+      try {
+        const conversations = await app.container.make(ConversationService)
+        const outbound = await app.container.make(OutboundDeliveryService)
+        const conversation = await conversations.getConversationForUser(
+          data.userId,
+          data.conversationId
+        )
+        if (conversation.channelIdentityId) {
+          const identity = await outbound.findOutboundIdentityById(
+            data.userId,
+            conversation.channelIdentityId
+          )
+          if (identity) {
+            await outbound.sendTyping(identity)
+          }
+        }
+      } catch {
+        // Typing is decoration; never fail ingest for it.
+      }
+    }
   },
 })
