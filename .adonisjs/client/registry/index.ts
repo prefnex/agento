@@ -206,6 +206,36 @@ const routes = {
     tokens: [[0,"tasks"],[1,"id"],[0,"cancel"]],
     types: placeholder as Registry['tasks.cancel']['types'],
   },
+  'schedule.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/schedule',
+    tokens: [[0,"schedule"]],
+    types: placeholder as Registry['schedule.index']['types'],
+  },
+  'schedule.reminders.store': {
+    methods: ["POST"],
+    pattern: '/schedule/reminders',
+    tokens: [[0,"schedule"],[0,"reminders"]],
+    types: placeholder as Registry['schedule.reminders.store']['types'],
+  },
+  'schedule.reminders.update': {
+    methods: ["PATCH"],
+    pattern: '/schedule/reminders/:id',
+    tokens: [[0,"schedule"],[0,"reminders"],[1,"id"]],
+    types: placeholder as Registry['schedule.reminders.update']['types'],
+  },
+  'schedule.reminders.cancel': {
+    methods: ["POST"],
+    pattern: '/schedule/reminders/:id/cancel',
+    tokens: [[0,"schedule"],[0,"reminders"],[1,"id"],[0,"cancel"]],
+    types: placeholder as Registry['schedule.reminders.cancel']['types'],
+  },
+  'schedule.reminders.snooze': {
+    methods: ["POST"],
+    pattern: '/schedule/reminders/:id/snooze',
+    tokens: [[0,"schedule"],[0,"reminders"],[1,"id"],[0,"snooze"]],
+    types: placeholder as Registry['schedule.reminders.snooze']['types'],
+  },
   'memory.index': {
     methods: ["GET","HEAD"],
     pattern: '/memory',

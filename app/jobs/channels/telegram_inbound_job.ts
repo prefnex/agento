@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import { defineJob } from '#jobs/define_job'
+import ReminderService from '#services/schedule/reminder_service'
 import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import OutboxService from '#services/queue/outbox_service'
 import ApprovalService from '#services/approvals/approval_service'
@@ -88,6 +89,19 @@ export const telegramInboundJob = defineJob({
           // "not available" inside the erasure service.
           const erasures = await app.container.make(ErasureService)
           const result = await erasures.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
+        } else if (
+          data.callbackData?.startsWith('reminder_snooze:') ||
+          data.callbackData?.startsWith('reminder_cancel:')
+        ) {
+          // K055: snooze/cancel buttons on a fired reminder decide
+          // as the linked owner; foreign ids answer "not available"
+          // inside the reminder service (existence hiding, K040).
+          const reminders = await app.container.make(ReminderService)
+          const result = await reminders.handleChannelCallback({
             userId: identity.userId,
             callbackData: data.callbackData,
           })

@@ -18,6 +18,7 @@ import ThemeService from '#services/appearance/theme_service'
 import GoalService from '#services/tasks/goal_service'
 import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
 import NotificationService from '#services/tasks/notification_service'
+import ReminderService from '#services/schedule/reminder_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -195,7 +196,8 @@ export default class ErasureService {
     private instanceSettings: InstanceSettingStoreService,
     private goalService: GoalService,
     private assistantIdeas: AssistantIdeasService,
-    private notifications: NotificationService
+    private notifications: NotificationService,
+    private reminders: ReminderService
   ) {}
 
   /**
@@ -794,6 +796,9 @@ export default class ErasureService {
       await this.assistantIdeas.deleteAllForUserInTransaction(userId, trx)
       await this.goalService.deleteAllForUserInTransaction(userId, trx)
       await this.notifications.deleteAllForUserInTransaction(userId, trx)
+      // K055: reminders are user-owned content — erased with
+      // everything (their delayed jobs then skip on the missing row).
+      await this.reminders.deleteAllForUserInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)

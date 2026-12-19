@@ -19,6 +19,11 @@ export interface ChatCardResource {
   /** K046 forget_confirm: capped exact preview set (kind + label). */
   items?: Array<{ kind: string; label: string }>
   overflowCount?: number
+  /** K055 reminder (live-resolved): schedule facts for the card. */
+  nextFireAt?: string | null
+  recurrence?: string | null
+  recurrenceLabel?: string | null
+  snoozedUntil?: string | null
 }
 
 export type ChatCardData = {
@@ -33,6 +38,11 @@ export type ChatCardData = {
   title: string | null
   items?: Array<{ kind: string; label: string }>
   overflowCount?: number
+  /** K055 reminder (live-resolved): schedule facts for the card. */
+  nextFireAt?: string | null
+  recurrence?: string | null
+  recurrenceLabel?: string | null
+  snoozedUntil?: string | null
 }
 
 /** Plain enriched message row produced by the chats read service (K042). */

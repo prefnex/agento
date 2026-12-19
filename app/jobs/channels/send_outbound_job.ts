@@ -29,6 +29,7 @@ export const OUTBOUND_KINDS = [
   'link_result',
   'reply',
   'notification',
+  'reminder',
   'typing',
   'edit',
   'delete',

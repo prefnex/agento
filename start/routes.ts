@@ -158,6 +158,29 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .get('/schedule', [controllers.schedule.Schedule, 'index'])
+      .as('schedule.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/reminders', [controllers.schedule.Schedule, 'storeReminder'])
+      .as('schedule.reminders.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/schedule/reminders/:id', [controllers.schedule.Schedule, 'updateReminder'])
+      .as('schedule.reminders.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/reminders/:id/cancel', [controllers.schedule.Schedule, 'cancelReminder'])
+      .as('schedule.reminders.cancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/schedule/reminders/:id/snooze', [controllers.schedule.Schedule, 'snoozeReminder'])
+      .as('schedule.reminders.snooze')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/memory', [controllers.memory.Memory, 'index'])
       .as('memory.index')
       .use(middleware.requireTerms())

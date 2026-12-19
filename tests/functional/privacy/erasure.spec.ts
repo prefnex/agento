@@ -25,6 +25,7 @@ import MemoryImport from '#models/memory_import'
 import Goal from '#models/goal'
 import AssistantIdea from '#models/assistant_idea'
 import Notification from '#models/notification'
+import Reminder from '#models/reminder'
 import GoalService from '#services/tasks/goal_service'
 import { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
 import AssistantProfile from '#models/assistant_profile'
@@ -723,7 +724,19 @@ test.group('Erasure service + dashboard (K046)', (group) => {
         deliverAfter: DateTime.now(),
         deliveredAt: null,
       })
-      return { goal, task, idea, notification }
+      const reminder = await Reminder.create({
+        userId: owner.id,
+        conversationId: conversation.id,
+        kind: 'self',
+        body: 'Seeded reminder',
+        recurrence: null,
+        timezone: 'UTC',
+        nextFireAt: DateTime.now().plus({ days: 1 }),
+        snoozedUntil: null,
+        approvalId: null,
+        status: 'active',
+      })
+      return { goal, task, idea, notification, reminder }
     }
 
     const mine = await seedPlannerData(user)
@@ -755,7 +768,15 @@ test.group('Erasure service + dashboard (K046)', (group) => {
     assert.isNotNull(await Goal.find(theirs.goal.id), 'other user goal untouched')
     assert.isNotNull(await AssistantIdea.find(theirs.idea.id), 'other user idea untouched')
     assert.isNotNull(await Task.find(theirs.task.id), 'other user task untouched')
-    assert.isNotNull(await Notification.find(theirs.notification.id), 'other user notification untouched')
+    assert.isNotNull(
+      await Notification.find(theirs.notification.id),
+      'other user notification untouched'
+    )
+    assert.isNull(
+      await Reminder.find(mine.reminder.id),
+      'reminders wiped by everything erasure (K055)'
+    )
+    assert.isNotNull(await Reminder.find(theirs.reminder.id), 'other user reminder untouched')
   })
 
   test('foreign ids 404 everywhere (item, preview page, confirm)', async ({

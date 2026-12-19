@@ -16,6 +16,10 @@ import {
   resolveVaultFileToolDepsFromContainer,
 } from '#agent/tools/vault_file_tools'
 import { createTaskTools, resolveTaskToolDepsFromContainer } from '#agent/tools/task_tools'
+import {
+  createReminderTools,
+  resolveReminderToolDepsFromContainer,
+} from '#agent/tools/reminder_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -67,6 +71,11 @@ export default class AiServiceProvider {
       // K052: goals + task planning tools (TSK-14/03/04/05/08/10/15) —
       // deps resolve lazily from the container at call time.
       for (const tool of createTaskTools(resolveTaskToolDepsFromContainer)) {
+        registry.register(tool)
+      }
+      // K055: reminder tools (SCH-01/02/03) — deps resolve lazily
+      // from the container at call time.
+      for (const tool of createReminderTools(resolveReminderToolDepsFromContainer)) {
         registry.register(tool)
       }
       return registry

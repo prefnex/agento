@@ -19,6 +19,11 @@
     "card": {
       "approval": "Approval",
       "task": "Task",
+      "reminder": "Reminder",
+      "reminderOpen": "Open reminder",
+      "reminderCancel": "Cancel reminder",
+      "reminderSnooze": "Snooze 1h",
+      "reminderSnoozedUntil": "Snoozed until {time}",
       "placeholder": "Attached item",
       "viewApprovals": "View approvals",
       "status": "Status: {status}",

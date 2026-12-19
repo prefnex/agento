@@ -1,10 +1,10 @@
 import { Link } from '@adonisjs/inertia/react'
 import { Form } from '@adonisjs/inertia/react'
-import { Paperclip, ShieldCheck, ListChecks, Brain } from 'lucide-react'
+import { Paperclip, ShieldCheck, ListChecks, Brain, Bell } from 'lucide-react'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
-import { formatNumber } from '~/lib/format'
+import { formatDate, formatNumber } from '~/lib/format'
 import type { Data } from '@generated/data'
 
 type ChatCard = NonNullable<Data.Chats.ChatMessage['card']>
@@ -84,6 +84,83 @@ export default function MessageCard({ card }: { card: ChatCard }) {
             {card.title}
           </p>
         ) : null}
+      </div>
+    )
+  }
+
+  if (card.type === 'reminder' && card.id && (card.status || card.title)) {
+    // K055/SCH-07: live-resolved reminder — body, effective fire
+    // time and recurrence; snooze/cancel act on the current
+    // schedule while active, and the open link lands on /schedule.
+    return (
+      <div
+        data-slot="chat-card"
+        data-card-type="reminder"
+        className="mt-3 flex flex-col gap-1.5 rounded-lg border border-border bg-background/60 px-3 py-2"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Bell aria-hidden="true" className="size-4 shrink-0" />
+          <span className="font-medium">{t('conversations.chats.card.reminder')}</span>
+          {card.recurrenceLabel ? <span>{card.recurrenceLabel}</span> : null}
+          {card.status ? <Badge variant="neutral">{statusLabel(card.status)}</Badge> : null}
+        </div>
+        {card.title ? (
+          <p dir="auto" className="break-words">
+            {card.title}
+          </p>
+        ) : null}
+        {card.nextFireAt ? (
+          <p className="text-sm tabular-nums">
+            {formatDate(card.nextFireAt, locale, {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </p>
+        ) : null}
+        {card.snoozedUntil ? (
+          <p className="text-sm text-muted-foreground">
+            {t('conversations.chats.card.reminderSnoozedUntil', {
+              time: formatDate(card.snoozedUntil, locale, {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            })}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link route="schedule.index" className="text-brand underline-offset-4 hover:underline">
+            {t('conversations.chats.card.reminderOpen')}
+          </Link>
+          {card.status === 'active' ? (
+            <>
+              <Form
+                route="schedule.reminders.snooze"
+                routeParams={{ id: card.id }}
+                method="post"
+                options={{ preserveScroll: true }}
+              >
+                <input type="hidden" name="minutes" value={60} />
+                <Button type="submit" size="sm" variant="ghost">
+                  {t('conversations.chats.card.reminderSnooze')}
+                </Button>
+              </Form>
+              <Form
+                route="schedule.reminders.cancel"
+                routeParams={{ id: card.id }}
+                method="post"
+                options={{ preserveScroll: true }}
+              >
+                <Button type="submit" size="sm" variant="ghost">
+                  {t('conversations.chats.card.reminderCancel')}
+                </Button>
+              </Form>
+            </>
+          ) : null}
+        </div>
       </div>
     )
   }
