@@ -104,6 +104,29 @@ router
       .as('memory.index')
       .use(middleware.requireTerms())
     router
+      .get('/memory/import', [controllers.memory.Memory, 'showImport'])
+      .as('memory.importShow')
+      .use(middleware.requireTerms())
+    router
+      .post('/memory/import', [controllers.memory.Memory, 'storeImport'])
+      .as('memory.importStore')
+      .use(middleware.requireTerms())
+    router
+      .get('/memory/import/:id', [controllers.memory.Memory, 'showImportReview'])
+      .as('memory.importReview')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/memory/import/:id/select', [controllers.memory.Memory, 'selectImport'])
+      .as('memory.importSelect')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/memory/import/:id', [controllers.memory.Memory, 'cancelImport'])
+      .as('memory.importCancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .patch('/memory/auto-memory', [controllers.memory.Memory, 'updateAutoMemory'])
       .as('memory.autoMemory')
       .use(middleware.requireTerms())

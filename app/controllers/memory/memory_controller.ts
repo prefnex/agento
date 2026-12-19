@@ -2,10 +2,14 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
 import MemoryService from '#services/memory/memory_service'
+import MemoryImportService from '#services/memory/memory_import_service'
 import ThemeService from '#services/appearance/theme_service'
 import { pageMessages } from '#services/i18n/page_messages'
 import MemoryTransformer from '#transformers/memory/memory_transformer'
+import MemoryImportTransformer from '#transformers/memory/memory_import_transformer'
 import {
+  createMemoryImportPasteValidator,
+  memoryImportSelectValidator,
   memoryIndexQueryValidator,
   updateAutoMemoryValidator,
   updateMemoryValidator,
@@ -23,7 +27,8 @@ import {
 export default class MemoryController {
   constructor(
     private memories: MemoryService,
-    private theme: ThemeService
+    private theme: ThemeService,
+    private imports: MemoryImportService
   ) {}
 
   async index({ auth, bouncer, i18n, inertia, request }: HttpContext) {
@@ -63,6 +68,82 @@ export default class MemoryController {
     const user = auth.getUserOrFail()
     await this.memories.delete({ userId: user.id, via: 'dashboard' }, params.id)
     return response.redirect().back()
+  }
+
+  /**
+   * Import step 1 (K045/MEM-09): the copyable prompt for the other AI
+   * plus the paste box. The prompt template itself is localized
+   * content shipped through the memory page messages.
+   */
+  async showImport({ auth, bouncer, i18n, inertia }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    auth.getUserOrFail()
+    return inertia.render('memory/import', {
+      maxChars: await this.imports.maxPasteChars(),
+      import: null,
+      ...pageMessages(i18n, 'memory'),
+    })
+  }
+
+  /**
+   * Import step 2 (K045): classify the paste in-memory and land on
+   * the review step. The raw text is never stored or echoed back —
+   * only the typed candidates reach the review page.
+   */
+  async storeImport({ auth, bouncer, i18n, request, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    const payload = await request.validateUsing(
+      createMemoryImportPasteValidator(await this.imports.maxPasteChars())
+    )
+    const created = await this.imports.createFromPaste(
+      { userId: user.id, via: 'dashboard' },
+      payload.rawText,
+      i18n.locale
+    )
+    return response.redirect().withQs(false).toRoute('memory.importReview', { id: created.id })
+  }
+
+  /** Import step 3 (K045): the candidate review list (candidates only). */
+  async showImportReview({ auth, bouncer, i18n, inertia, params }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    const review = await this.imports.getForReview(user.id, params.id)
+    return inertia.render('memory/import', {
+      maxChars: await this.imports.maxPasteChars(),
+      import: new MemoryImportTransformer(review).toObject(),
+      ...pageMessages(i18n, 'memory'),
+    })
+  }
+
+  /**
+   * Import step 3 confirm (K045): save exactly the selected candidates
+   * (`source = import`, confirmed — the selection is the MEM-04
+   * consent), then PRG back to the memory list with a success flash
+   * carrying the saved count (never candidate content).
+   */
+  async selectImport({ auth, bouncer, i18n, params, request, response, session }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    const payload = await request.validateUsing(memoryImportSelectValidator)
+    const saved = await this.imports.saveSelected(
+      { userId: user.id, via: 'dashboard' },
+      params.id,
+      payload.indexes
+    )
+    session.flash(
+      'success',
+      `${saved.savedCount} ${i18n.t('memory.import.saved.description')}`.trim()
+    )
+    return response.redirect().withQs(false).toRoute('memory.index')
+  }
+
+  /** Cancel (K045): wipe the candidates, save nothing, back to step 1. */
+  async cancelImport({ auth, bouncer, params, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    await this.imports.cancel({ userId: user.id, via: 'dashboard' }, params.id)
+    return response.redirect().withQs(false).toRoute('memory.importShow')
   }
 
   async updateAutoMemory({ auth, bouncer, request, response }: HttpContext) {

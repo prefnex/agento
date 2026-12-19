@@ -111,6 +111,17 @@ export default function MemoryIndex({ memories, autoMemory, selectedType, search
             }}
           />
         </GroupedListRow>
+        <GroupedListRow>
+          <span className="min-w-0 flex-1 font-medium">{t('memory.import.entry')}</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => router.get('/memory/import')}
+          >
+            {t('memory.import.entryAction')}
+          </Button>
+        </GroupedListRow>
       </GroupedList>
 
       <div className="flex flex-col gap-3">

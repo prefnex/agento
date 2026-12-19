@@ -26,6 +26,11 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.importShow': { paramsTuple?: []; params?: {} }
+    'memory.importStore': { paramsTuple?: []; params?: {} }
+    'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.autoMemory': { paramsTuple?: []; params?: {} }
     'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -113,6 +118,8 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.importShow': { paramsTuple?: []; params?: {} }
+    'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.channels.show': { paramsTuple?: []; params?: {} }
@@ -145,6 +152,8 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.importShow': { paramsTuple?: []; params?: {} }
+    'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.channels.show': { paramsTuple?: []; params?: {} }
@@ -173,6 +182,8 @@ export type ScannedRoutes = {
     'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
+    'memory.importStore': { paramsTuple?: []; params?: {} }
+    'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }
@@ -203,6 +214,17 @@ export type ScannedRoutes = {
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
+  DELETE: {
+    'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
+    'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+  }
   PATCH: {
     'memory.autoMemory': { paramsTuple?: []; params?: {} }
     'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -222,16 +244,6 @@ export type ScannedRoutes = {
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
-  }
-  DELETE: {
-    'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
-    'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

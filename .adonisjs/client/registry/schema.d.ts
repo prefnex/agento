@@ -294,6 +294,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'memory.importShow': {
+    methods: ["GET","HEAD"]
+    pattern: '/memory/import'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['showImport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['showImport']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['showImport']>>>
+    }
+  }
+  'memory.importStore': {
+    methods: ["POST"]
+    pattern: '/memory/import'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').createMemoryImportPasteValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').createMemoryImportPasteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['storeImport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['storeImport']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['storeImport']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'memory.importReview': {
+    methods: ["GET","HEAD"]
+    pattern: '/memory/import/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['showImportReview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['showImportReview']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['showImportReview']>>>
+    }
+  }
+  'memory.importSelect': {
+    methods: ["POST"]
+    pattern: '/memory/import/:id/select'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').memoryImportSelectValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').memoryImportSelectValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['selectImport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['selectImport']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['selectImport']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'memory.importCancel': {
+    methods: ["DELETE"]
+    pattern: '/memory/import/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['cancelImport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['cancelImport']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['cancelImport']>>>
+    }
+  }
   'memory.autoMemory': {
     methods: ["PATCH"]
     pattern: '/memory/auto-memory'

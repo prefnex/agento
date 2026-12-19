@@ -327,6 +327,25 @@ export class MemoryEmbeddingSchema extends BaseModel {
   declare userId: string
 }
 
+export class MemoryImportSchema extends BaseModel {
+  static $columns = ['candidates', 'createdAt', 'expiresAt', 'id', 'savedCount', 'status', 'userId'] as const
+  $columns = MemoryImportSchema.$columns
+  @column()
+  declare candidates: any
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare savedCount: number
+  @column()
+  declare status: string
+  @column()
+  declare userId: string
+}
+
 export class MessageDedupeKeySchema extends BaseModel {
   static $columns = ['channel', 'conversationId', 'createdAt', 'externalChatId', 'externalMessageId', 'messageId', 'userId'] as const
   $columns = MessageDedupeKeySchema.$columns

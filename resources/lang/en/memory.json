@@ -37,6 +37,45 @@
     "cancel": "Keep it"
   },
   "empty": "Nothing saved here yet.",
+  "import": {
+    "entry": "Import your memory from another AI",
+    "entryAction": "Import",
+    "title": "Import memory from another AI",
+    "back": "Back to memory",
+    "step1": {
+      "title": "1. Ask the other AI",
+      "description": "Copy this prompt into the other AI assistant and send it. Then paste its answer below.",
+      "prompt": "List everything you know about me from our conversations so far. Organize what you know into these categories: preferences, facts about me, commitments or appointments, and people in my life. Write each item as one short, complete sentence. Include only things I actually told you or that clearly came up between us — do not guess. Answer in the same language I am writing to you in.",
+      "copy": "Copy prompt",
+      "copied": "Copied"
+    },
+    "step2": {
+      "title": "2. Paste the answer",
+      "label": "The other AI's answer",
+      "placeholder": "Paste the answer here…",
+      "submit": "Read the items",
+      "note": "The text you paste is read once to pick out the items and is never stored. You choose which items to save next."
+    },
+    "step3": {
+      "title": "3. Choose what to save",
+      "description": "Only the items you select are saved. Nothing is saved without your selection.",
+      "sensitive": "Sensitive",
+      "sensitiveNote": "Sensitive items are not selected for you — tick them yourself only if you want them saved.",
+      "save": "Save selected items",
+      "cancel": "Cancel import",
+      "selectedCount": "selected"
+    },
+    "saved": {
+      "title": "Saved",
+      "description": "items were saved to your memory."
+    },
+    "errors": {
+      "notFound": "This import was not found or has expired.",
+      "tooLarge": "That text is too large to import.",
+      "classification": "That text could not be read. Paste the other assistant's answer and try again.",
+      "emptySelection": "Choose at least one item to save."
+    }
+  },
   "errors": {
     "notFound": "The memory was not found."
   }

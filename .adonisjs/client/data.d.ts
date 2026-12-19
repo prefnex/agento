@@ -20,6 +20,7 @@ import type ChannelsChannelSettingsTransformer from '#transformers/channels/chan
 import type ChatsChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import type ChatsChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import type ChatsChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
+import type MemoryMemoryImportTransformer from '#transformers/memory/memory_import_transformer'
 import type MemoryMemoryTransformer from '#transformers/memory/memory_transformer'
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
@@ -101,6 +102,10 @@ export namespace Data {
     }
   }
   export namespace Memory {
+    export type MemoryImport = InferData<MemoryMemoryImportTransformer>
+    export namespace MemoryImport {
+      export type Variants = InferVariants<MemoryMemoryImportTransformer>
+    }
     export type Memory = InferData<MemoryMemoryTransformer>
     export namespace Memory {
       export type Variants = InferVariants<MemoryMemoryTransformer>

@@ -49,6 +49,11 @@ export interface ApiDefinition {
   }
   memory: {
     index: typeof routes['memory.index']
+    importShow: typeof routes['memory.importShow']
+    importStore: typeof routes['memory.importStore']
+    importReview: typeof routes['memory.importReview']
+    importSelect: typeof routes['memory.importSelect']
+    importCancel: typeof routes['memory.importCancel']
     autoMemory: typeof routes['memory.autoMemory']
     update: typeof routes['memory.update']
     destroy: typeof routes['memory.destroy']
