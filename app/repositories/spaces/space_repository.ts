@@ -187,6 +187,34 @@ export default class SpaceRepository {
     return deleted > 0
   }
 
+  /**
+   * Every space of the owner containing one item (K070: a
+   * conversation can be grouped in several spaces, SPC-02), in
+   * the order the conversation was added to each.
+   */
+  async findForUserContainingItem(
+    userId: string,
+    itemType: SpaceItemType,
+    itemId: string,
+    trx?: TransactionClientContract
+  ): Promise<Space[]> {
+    const memberships = await SpaceItem.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ item_type: itemType, item_id: itemId })
+      .orderBy('added_at', 'asc')
+    if (memberships.length === 0) {
+      return []
+    }
+    const spaceIds = [...new Set(memberships.map((membership) => membership.spaceId))]
+    const spaces = await Space.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('id', spaceIds)
+    const byId = new Map(spaces.map((space) => [space.id, space]))
+    return spaceIds
+      .map((spaceId) => byId.get(spaceId))
+      .filter((space): space is Space => space !== undefined)
+  }
+
   /** The space's memberships in the order they were added. */
   listItemsForUser(
     userId: string,

@@ -43,6 +43,7 @@ import PersonalizationService, {
 import UserRecipientService from '#services/account/user_recipient_service'
 import RunLimitSettingsService from '#services/settings/run_limit_settings_service'
 import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
+import SpaceService from '#services/spaces/space_service'
 import ThemeService from '#services/appearance/theme_service'
 import ApprovalService, {
   isRefusedApprovalActionType,
@@ -325,7 +326,8 @@ export default class AssistantRunService {
     private memoryRecall: MemoryRecallService,
     private outbox: OutboxService,
     private understanding: FileUnderstandingService,
-    private execDispatcher: ExecDispatcherService
+    private execDispatcher: ExecDispatcherService,
+    private spaces: SpaceService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -504,7 +506,7 @@ export default class AssistantRunService {
       })
     }
 
-    const systemText = await this.assembleSystemText(userId, locale, recipient, {
+    const systemText = await this.assembleSystemText(userId, locale, recipient, conversationId, {
       kind: conversation.kind,
       queryText: through.content ?? '',
     })
@@ -1074,6 +1076,7 @@ export default class AssistantRunService {
     userId: string,
     locale: string,
     recipient: { timezone: string } | null,
+    conversationId: string,
     recall?: { kind: string; queryText: string | null }
   ): Promise<string> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
@@ -1083,6 +1086,7 @@ export default class AssistantRunService {
     const personaText = this.presetText(persona, locale)
     const styleText = this.presetText(style, locale)
     const memories = recall ? await this.recallMemories(userId, recall) : []
+    const spaceContext = await this.spaceContextLines(userId, conversationId)
     return this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       personaLabel: personaText.label,
@@ -1090,10 +1094,57 @@ export default class AssistantRunService {
       styleLabel: styleText.label,
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
+      spaceContext,
       memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
+  }
+
+  /**
+   * Space descriptor lines for this conversation (K070, SPC-03):
+   * every space containing the conversation contributes its name,
+   * its description verbatim and its item descriptors only
+   * (K070-Q1=A — never bodies or stored summaries), for every
+   * containing space (K070-Q2=A). A lookup failure degrades to no
+   * block — optional context must never break a turn (the memory
+   * recall precedent); space content itself is never logged.
+   */
+  private async spaceContextLines(userId: string, conversationId: string): Promise<string[]> {
+    try {
+      const actor: Actor = { userId, via: 'channel' }
+      const containing = await this.spaces.spacesContainingConversation(userId, conversationId)
+      const lines: string[] = []
+      for (const space of containing) {
+        const descriptors = await this.spaces.descriptorsForSpace(actor, space.id)
+        lines.push(`- ${space.name}${space.description ? `: ${space.description}` : ''}`)
+        for (const descriptor of descriptors) {
+          const parts: string[] = [descriptor.itemType]
+          if (descriptor.status) {
+            parts.push(descriptor.status)
+          }
+          if (!descriptor.available) {
+            parts.push('unavailable')
+          }
+          const when = descriptor.updatedAt ?? descriptor.createdAt
+          if (when) {
+            parts.push(when)
+          }
+          lines.push(`  - ${descriptor.title ?? descriptor.itemId} (${parts.join(', ')})`)
+        }
+      }
+      return lines
+    } catch (error) {
+      logger.use('app').warn(
+        {
+          userId,
+          reason: 'space_context_failed',
+          errName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Space context lookup failed; the turn continues without it'
+      )
+      return []
+    }
   }
 
   /**
@@ -2173,10 +2224,16 @@ export default class AssistantRunService {
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
-    const systemText = await this.assembleSystemText(userId, locale, args.recipient, {
-      kind: args.conversationKind,
-      queryText: null,
-    })
+    const systemText = await this.assembleSystemText(
+      userId,
+      locale,
+      args.recipient,
+      conversationId,
+      {
+        kind: args.conversationKind,
+        queryText: null,
+      }
+    )
     const messages = await this.buildMessages(
       userId,
       conversationId,

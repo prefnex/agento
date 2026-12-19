@@ -414,6 +414,15 @@ export default class SpaceService {
     return this.spaces.listItemsForUser(actor.userId, spaceId)
   }
 
+  /**
+   * Every space of the owner containing one conversation (K070,
+   * SPC-02/03): a conversation may be grouped in several spaces,
+   * and a space chat gets each containing space's context.
+   */
+  async spacesContainingConversation(userId: string, conversationId: string): Promise<Space[]> {
+    return this.spaces.findForUserContainingItem(userId, 'conversation', conversationId)
+  }
+
   /** Metadata descriptors for every item in the space (K070/K071). */
   async descriptorsForSpace(actor: Actor, spaceId: string): Promise<SpaceItemDescriptor[]> {
     const items = await this.listItems(actor, spaceId)
