@@ -11,8 +11,15 @@ import ConversationRepository, {
 import MessageRepository, {
   type MessageCursor,
 } from '#repositories/conversations/message_repository'
-import RunRepository from '#repositories/conversations/run_repository'
+import RunRepository, {
+  type NewStepRecord,
+  type NewTaskRecord,
+} from '#repositories/conversations/run_repository'
 import type Task from '#models/task'
+import type TaskStep from '#models/task_step'
+import type { PausedReason, TaskStatus } from '#models/task'
+import type { TaskStepKind, TaskStepStatus } from '#models/task_step'
+
 import type { Actor } from '#services/actor'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
@@ -20,6 +27,14 @@ import InvalidMessageException from '#exceptions/conversations/invalid_message_e
 import SecretTextDetector from '#services/secrets/secret_text_detector'
 
 export type { ConversationKind, MessageCursor }
+
+/**
+ * Task/step vocabulary re-exported for sibling modules (K052): the
+ * conversations module owns the task models (ARC-31), so planning
+ * code speaks in these types instead of importing the models.
+ */
+export type { PausedReason, TaskStatus, TaskStepKind, TaskStepStatus }
+export { TASK_STATUSES } from '#models/task'
 
 export type MessageRole = 'user' | 'assistant' | 'system'
 export type MessageInputType = 'text' | 'voice' | 'file'
@@ -731,5 +746,105 @@ export default class ConversationService {
   /** Task ids inside the given conversations (K046 approval counting). */
   async listTaskIdsForConversations(userId: string, conversationIds: string[]): Promise<string[]> {
     return this.runRepository.listTaskIdsForConversations(userId, conversationIds)
+  }
+
+  // -- K052 planned-task doorway -------------------------------------
+  // Planned tasks (the tasks module's planner) persist through here:
+  // the conversations module owns the `tasks`/`task_steps` rows
+  // (ARC-31), so the planning service never touches the run
+  // repository or the models directly.
+
+  /** All steps of one owned task in `seq` order (K052 inspector). */
+  async findStepsForTask(
+    userId: string,
+    taskId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep[]> {
+    return this.runRepository.findStepsForTask(userId, taskId, trx)
+  }
+
+  /** Every owned task in the given states, newest first (K052 dashboard). */
+  async listTasksForUserByStatuses(
+    userId: string,
+    statuses: readonly TaskStatus[]
+  ): Promise<Task[]> {
+    return this.runRepository.listTasksForUserByStatuses(userId, statuses)
+  }
+
+  /** Linked-task counts per goal id (K052 goals tab): goalId → count. */
+  async countTasksForGoals(userId: string, goalIds: string[]): Promise<Record<string, number>> {
+    const rows = await this.runRepository.countTasksForGoals(userId, goalIds)
+    return Object.fromEntries(rows.map((row) => [row.goalId, row.count]))
+  }
+
+  /**
+   * Persist one planned task plus its ordered steps in the caller's
+   * transaction (K052): the row carries the planner plan verbatim in
+   * `plan`; steps land sequentially (`seq` 1..n). Starts no execution
+   * — K053's runner owns that.
+   */
+  async createPlannedTask(
+    record: NewTaskRecord & { status: TaskStatus },
+    steps: Array<Omit<NewStepRecord, 'userId' | 'taskId'>>,
+    trx: TransactionClientContract
+  ): Promise<Task> {
+    const task = await this.runRepository.createTask(record, trx)
+    for (const step of steps) {
+      await this.runRepository.appendStep({ ...step, userId: record.userId, taskId: task.id }, trx)
+    }
+    return task
+  }
+
+  /**
+   * Replace a not-yet-started task's steps (K052 re-plan): pending
+   * steps are deleted and the new plan's steps appended inside the
+   * caller's transaction. Executed steps are never touched.
+   */
+  async replacePlannedSteps(
+    userId: string,
+    taskId: string,
+    steps: Array<Omit<NewStepRecord, 'userId' | 'taskId'>>,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await this.runRepository.deletePendingStepsForTask(userId, taskId, trx)
+    for (const step of steps) {
+      await this.runRepository.appendStep({ ...step, userId, taskId }, trx)
+    }
+  }
+
+  /** Rewrite one task's plan jsonb (K052 re-plan); resolves whether a row changed. */
+  async updateTaskPlan(
+    userId: string,
+    taskId: string,
+    plan: Record<string, unknown>,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.updateTaskPlan(userId, taskId, plan, trx)
+  }
+
+  /** Rewrite one task's title (K052 update_task); resolves whether a row changed. */
+  async updateTaskTitle(
+    userId: string,
+    taskId: string,
+    title: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.updateTaskTitle(userId, taskId, title, trx)
+  }
+
+  /**
+   * Conditional status transition (K052 pause/resume/cancel, DAC-33):
+   * updates only while the task is still in one of `from`; resolves
+   * whether the row changed so a lost race reports `false`.
+   */
+  async transitionTaskStatus(
+    userId: string,
+    taskId: string,
+    from: readonly TaskStatus[],
+    to: TaskStatus,
+    patch: { pausedReason?: PausedReason | null; finishedAt?: DateTime | null } = {},
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    return this.runRepository.transitionTask(userId, taskId, from, to, patch, trx)
   }
 }

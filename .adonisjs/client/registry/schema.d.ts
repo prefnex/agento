@@ -281,6 +281,84 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'tasks.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/tasks'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['index']>>>
+    }
+  }
+  'tasks.goals.store': {
+    methods: ["POST"]
+    pattern: '/tasks/goals'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tasks/task_validators').createGoalValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/tasks/task_validators').createGoalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['storeGoal']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['storeGoal']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['storeGoal']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'tasks.goals.update': {
+    methods: ["PATCH"]
+    pattern: '/tasks/goals/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tasks/task_validators').updateGoalValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/tasks/task_validators').updateGoalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['updateGoal']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['updateGoal']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['updateGoal']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'tasks.pause': {
+    methods: ["POST"]
+    pattern: '/tasks/:id/pause'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['pause']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['pause']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['pause']>>>
+    }
+  }
+  'tasks.resume': {
+    methods: ["POST"]
+    pattern: '/tasks/:id/resume'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['resume']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['resume']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['resume']>>>
+    }
+  }
+  'tasks.cancel': {
+    methods: ["POST"]
+    pattern: '/tasks/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['cancel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['cancel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tasks/tasks_controller').default['cancel']>>>
+    }
+  }
   'memory.index': {
     methods: ["GET","HEAD"]
     pattern: '/memory'
@@ -760,6 +838,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['update']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.goalCategories.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/goal-categories'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/goal_categories_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/goal_categories_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/goal_categories_controller').default['show']>>>
+    }
+  }
+  'admin.goalCategories.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/goal-categories/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tasks/task_validators').updateGoalCategoryValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/tasks/task_validators').updateGoalCategoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/goal_categories_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/goal_categories_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/goal_categories_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'privacy.forgetItem': {
@@ -1410,6 +1514,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateDataExport']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateDataExport']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateDataExport']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.instance.taskCaps.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/instance/task-caps'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/settings/instance_settings_validators').taskCapsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/settings/instance_settings_validators').taskCapsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateTaskCaps']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateTaskCaps']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateTaskCaps']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin.channels.show': {

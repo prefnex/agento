@@ -9,7 +9,8 @@
     "appearance": "Appearance",
     "aiProviders": "AI providers",
     "channels": "Channels",
-    "storageBackends": "Storage backends"
+    "storageBackends": "Storage backends",
+    "goalCategories": "Goal categories"
   },
   "breadcrumb": {
     "admin": "Admin",
@@ -18,7 +19,8 @@
     "appearance": "Appearance",
     "aiProviders": "AI providers",
     "channels": "Channels",
-    "storageBackends": "Storage backends"
+    "storageBackends": "Storage backends",
+    "goalCategories": "Goal categories"
   },
   "assistantPresets": {
     "title": "Assistant presets",
@@ -468,5 +470,34 @@
       "managedQuota": "Managed quota (bytes)",
       "hint": "Empty = default. Quota counts available, non-trashed files."
     }
+  },
+  "taskCaps": {
+    "title": "Task limits",
+    "maxSteps": {
+      "label": "Max steps per task",
+      "hint": "Plans with more steps than this are refused at creation (TSK-15). Default 25."
+    },
+    "maxSeconds": {
+      "label": "Max seconds per task",
+      "hint": "Wall-clock budget a planned task may run before it stops and reports. Default 14400 (4 hours)."
+    },
+    "maxAttempts": {
+      "label": "Max attempts per step",
+      "hint": "How many times a failed step is retried before the task stops and reports (TSK-09). Default 3."
+    },
+    "save": "Save task limits"
+  },
+  "goalCategories": {
+    "title": "Goal categories",
+    "subtitle": "The ready categories a goal starts from (TSK-14). Disabled categories are not offered for new goals; existing goals keep theirs.",
+    "key": "Key",
+    "labelAr": "Label (Arabic)",
+    "labelEn": "Label (English)",
+    "icon": "Icon (lucide name)",
+    "sortOrder": "Order",
+    "enabled": "Enabled",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel"
   }
 }

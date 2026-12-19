@@ -47,6 +47,16 @@ export interface ApiDefinition {
     index: typeof routes['chats.index']
     show: typeof routes['chats.show']
   }
+  tasks: {
+    index: typeof routes['tasks.index']
+    goals: {
+      store: typeof routes['tasks.goals.store']
+      update: typeof routes['tasks.goals.update']
+    }
+    pause: typeof routes['tasks.pause']
+    resume: typeof routes['tasks.resume']
+    cancel: typeof routes['tasks.cancel']
+  }
   memory: {
     index: typeof routes['memory.index']
     importShow: typeof routes['memory.importShow']
@@ -107,6 +117,10 @@ export interface ApiDefinition {
       store: typeof routes['admin.storageBackends.store']
       update: typeof routes['admin.storageBackends.update']
     }
+    goalCategories: {
+      show: typeof routes['admin.goalCategories.show']
+      update: typeof routes['admin.goalCategories.update']
+    }
     instance: {
       show: typeof routes['admin.instance.show']
       general: {
@@ -133,6 +147,9 @@ export interface ApiDefinition {
       }
       dataExport: {
         update: typeof routes['admin.instance.dataExport.update']
+      }
+      taskCaps: {
+        update: typeof routes['admin.instance.taskCaps.update']
       }
     }
     channels: {

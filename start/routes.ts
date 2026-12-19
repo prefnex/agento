@@ -102,6 +102,34 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .get('/tasks', [controllers.tasks.Tasks, 'index'])
+      .as('tasks.index')
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/goals', [controllers.tasks.Tasks, 'storeGoal'])
+      .as('tasks.goals.store')
+      .use(middleware.requireTerms())
+    router
+      .patch('/tasks/goals/:id', [controllers.tasks.Tasks, 'updateGoal'])
+      .as('tasks.goals.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/pause', [controllers.tasks.Tasks, 'pause'])
+      .as('tasks.pause')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/resume', [controllers.tasks.Tasks, 'resume'])
+      .as('tasks.resume')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/tasks/:id/cancel', [controllers.tasks.Tasks, 'cancel'])
+      .as('tasks.cancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/memory', [controllers.memory.Memory, 'index'])
       .as('memory.index')
       .use(middleware.requireTerms())
@@ -275,6 +303,17 @@ router
     router
       .patch('/admin/storage-backends/:id', [controllers.admin.StorageBackends, 'update'])
       .as('admin.storageBackends.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/goal-categories', [controllers.admin.GoalCategories, 'show'])
+      .as('admin.goalCategories.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/goal-categories/:id', [controllers.admin.GoalCategories, 'update'])
+      .as('admin.goalCategories.update')
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
@@ -523,6 +562,11 @@ router
         'updateDataExport',
       ])
       .as('admin.instance.dataExport.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/instance/task-caps', [controllers.admin.InstanceSettings, 'updateTaskCaps'])
+      .as('admin.instance.taskCaps.update')
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router

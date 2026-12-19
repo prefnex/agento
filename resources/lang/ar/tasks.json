@@ -1,0 +1,94 @@
+{
+  "title": "المهام والأهداف",
+  "subtitle": "المهام اللي المساعد خططها ليك في الخلفية، والأهداف اللي بتتقدم بيها.",
+  "tabs": {
+    "running": "شغالة",
+    "waiting": "مستنية",
+    "done": "خلصت",
+    "goals": "الأهداف"
+  },
+  "status": {
+    "queued": "في الانتظار",
+    "running": "شغالة",
+    "waiting_approval": "مستنية موافقة",
+    "waiting_input": "مستنية معلومة",
+    "paused": "متوقفة",
+    "completed": "خلصت",
+    "failed": "فشلت",
+    "cancelled": "اتلغت"
+  },
+  "stepStatus": {
+    "pending": "مستنية",
+    "executing": "بتتنفذ",
+    "succeeded": "اتعملت",
+    "failed": "فشلت",
+    "unknown": "نتيجتها مش معروفة",
+    "skipped": "اتخطّت"
+  },
+  "empty": {
+    "running": "مفيش حاجة شغالة دلوقتي.",
+    "waiting": "مفيش حاجة مستنية.",
+    "done": "لسه مفيش حاجة خلصت.",
+    "goals": "لسه مفيش أهداف. ابدأ هدف تحت."
+  },
+  "currentStep": "الخطوة الحالية",
+  "noCurrentStep": "—",
+  "toolsLabel": "الخدمات المستخدمة",
+  "plan": {
+    "title": "الخطة",
+    "empty": "مفيش خطوات متسجلة."
+  },
+  "timeline": {
+    "title": "الخط الزمني",
+    "created": "اتعملت",
+    "started": "بدأت",
+    "finished": "خلصت"
+  },
+  "result": {
+    "title": "النتيجة",
+    "empty": "لسه مفيش نتيجة."
+  },
+  "approvals": {
+    "title": "الموافقات المرتبطة",
+    "count": "{count} موافقة"
+  },
+  "actions": {
+    "saved": "اتحفظت.",
+    "pause": "وقّف",
+    "resume": "كمّل",
+    "cancel": "ألغي",
+    "cancelNote": "الإلغاء ما بيرجعش خطوة اتنفذت.",
+    "details": "التفاصيل",
+    "close": "اقفل"
+  },
+  "goals": {
+    "saved": "الهدف اتحفظ.",
+    "new": "هدف جديد",
+    "pickCategory": "الأول اختار فئة",
+    "title": "اسم الهدف",
+    "titlePlaceholder": "نفسك توصل لإيه؟",
+    "create": "اعمل الهدف",
+    "cancel": "إلغاء",
+    "progress": "التقدم",
+    "tasks": "المهام المرتبطة",
+    "lastUpdate": "آخر تحديث",
+    "nextReport": "التقرير الجاي",
+    "archive": "أرشف",
+    "markDone": "علّم إنه خلص",
+    "reportProgress": "بلّغ عن تقدم",
+    "percent": "النسبة (0–100)",
+    "save": "احفظ",
+    "uncategorized": "من غير فئة",
+    "status": {
+      "active": "شغال",
+      "done": "خلص",
+      "archived": "متأرشف"
+    }
+  },
+  "planReview": {
+    "heading": "الخطة: {title}",
+    "assumption": "افترضت: {text}",
+    "inputNeeded": "محتاج معلومة واحدة كمان قبل ما أبدأ — رد هنا وأنا أكمل.",
+    "confirm": "رد بالتأكيد وأنا أبدأ؛ الخطة الكاملة في صفحة المهام."
+  }
+}

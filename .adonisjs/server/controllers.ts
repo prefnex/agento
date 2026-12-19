@@ -20,6 +20,7 @@ export const controllers = {
     Appearance: () => import('#controllers/admin/appearance_controller'),
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
     ChannelsSettings: () => import('#controllers/admin/channels_settings_controller'),
+    GoalCategories: () => import('#controllers/admin/goal_categories_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
     StorageBackends: () => import('#controllers/admin/storage_backends_controller'),
   },
@@ -56,6 +57,9 @@ export const controllers = {
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
     SystemSettings: () => import('#controllers/settings/system_settings_controller'),
     VaultKeySettings: () => import('#controllers/settings/vault_key_settings_controller'),
+  },
+  tasks: {
+    Tasks: () => import('#controllers/tasks/tasks_controller'),
   },
   vault: {
     SupportOpen: () => import('#controllers/vault/support_open_controller'),

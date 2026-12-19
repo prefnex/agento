@@ -48,6 +48,17 @@ export const lifecycleSettingsValidator = vine.create({
   closureGraceDays: vine.number().withoutDecimals().min(1).max(365),
 })
 
+/**
+ * Per-task caps (K052-R4, TSK-15/TSK-09): bounds mirror the read-side
+ * fallbacks in TaskPlanningService.resolveTaskCaps — values outside
+ * these ranges are refused here rather than silently defaulted.
+ */
+export const taskCapsValidator = vine.create({
+  taskMaxSteps: vine.number().withoutDecimals().min(1).max(1000),
+  taskMaxSeconds: vine.number().withoutDecimals().min(60).max(604800),
+  taskStepMaxAttempts: vine.number().withoutDecimals().min(1).max(20),
+})
+
 export const testMailValidator = vine.create({
   toAddress: vine.string().trim().email().maxLength(254),
 })

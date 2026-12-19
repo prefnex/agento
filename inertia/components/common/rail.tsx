@@ -1,6 +1,13 @@
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { Brain, LayoutDashboard, MessagesSquare, ShieldCheck, Vault } from 'lucide-react'
+import {
+  Brain,
+  LayoutDashboard,
+  ListChecks,
+  MessagesSquare,
+  ShieldCheck,
+  Vault,
+} from 'lucide-react'
 import Logo from '~/components/common/logo'
 import MoreMenu from '~/components/common/more_menu'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
@@ -68,6 +75,15 @@ export default function Rail() {
           className={linkClassName(isActive(url, '/chats'))}
         >
           <MessagesSquare aria-hidden="true" />
+        </Link>
+        <Link
+          route="tasks.index"
+          aria-label={t('common.nav.tasks')}
+          title={t('common.nav.tasks')}
+          aria-current={isActive(url, '/tasks') ? 'page' : undefined}
+          className={linkClassName(isActive(url, '/tasks'))}
+        >
+          <ListChecks aria-hidden="true" />
         </Link>
         <Link
           route="memory.index"

@@ -30,6 +30,7 @@ export default function InstanceSettings({
   mail,
   security,
   lifecycle,
+  taskCaps,
   retentionOptions,
   dataExportEnabled,
 }: Data.Settings.AdminInstanceSettings) {
@@ -258,6 +259,83 @@ export default function InstanceSettings({
                 <div className="flex justify-end">
                   <Button type="submit" disabled={processing} aria-busy={processing}>
                     {t('admin.lifecycle.save')}
+                  </Button>
+                </div>
+              </div>
+            )
+          }}
+        </Form>
+
+        <Form route="admin.instance.taskCaps.update">
+          {({ errors, processing }) => {
+            const allErrors = errors as Record<string, string>
+
+            return (
+              <div className="flex flex-col gap-4">
+                <GroupedList title={t('admin.taskCaps.title')}>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskMaxSteps">
+                        {t('admin.taskCaps.maxSteps.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskMaxSteps"
+                        name="taskMaxSteps"
+                        type="number"
+                        min={1}
+                        max={1000}
+                        defaultValue={taskCaps?.maxSteps ?? 25}
+                        aria-invalid={allErrors.taskMaxSteps ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxSteps.hint')}</FieldDescription>
+                      {allErrors.taskMaxSteps && <FieldError>{allErrors.taskMaxSteps}</FieldError>}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskMaxSeconds">
+                        {t('admin.taskCaps.maxSeconds.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskMaxSeconds"
+                        name="taskMaxSeconds"
+                        type="number"
+                        min={60}
+                        max={604800}
+                        defaultValue={taskCaps?.maxSeconds ?? 14400}
+                        aria-invalid={allErrors.taskMaxSeconds ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxSeconds.hint')}</FieldDescription>
+                      {allErrors.taskMaxSeconds && (
+                        <FieldError>{allErrors.taskMaxSeconds}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                  <GroupedListRow>
+                    <Field>
+                      <FieldLabel htmlFor="taskStepMaxAttempts">
+                        {t('admin.taskCaps.maxAttempts.label')}
+                      </FieldLabel>
+                      <Input
+                        id="taskStepMaxAttempts"
+                        name="taskStepMaxAttempts"
+                        type="number"
+                        min={1}
+                        max={20}
+                        defaultValue={taskCaps?.maxStepAttempts ?? 3}
+                        aria-invalid={allErrors.taskStepMaxAttempts ? 'true' : 'false'}
+                      />
+                      <FieldDescription>{t('admin.taskCaps.maxAttempts.hint')}</FieldDescription>
+                      {allErrors.taskStepMaxAttempts && (
+                        <FieldError>{allErrors.taskStepMaxAttempts}</FieldError>
+                      )}
+                    </Field>
+                  </GroupedListRow>
+                </GroupedList>
+
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={processing} aria-busy={processing}>
+                    {t('admin.taskCaps.save')}
                   </Button>
                 </div>
               </div>

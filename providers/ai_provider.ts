@@ -15,6 +15,7 @@ import {
   SendVaultFileTool,
   resolveVaultFileToolDepsFromContainer,
 } from '#agent/tools/vault_file_tools'
+import { createTaskTools, resolveTaskToolDepsFromContainer } from '#agent/tools/task_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -63,6 +64,11 @@ export default class AiServiceProvider {
       registry.register(new ReadVaultFileTool(resolveVaultFileToolDepsFromContainer))
       registry.register(new SaveAttachmentToVaultTool(resolveVaultFileToolDepsFromContainer))
       registry.register(new SendVaultFileTool(resolveVaultFileToolDepsFromContainer))
+      // K052: goals + task planning tools (TSK-14/03/04/05/08/10/15) —
+      // deps resolve lazily from the container at call time.
+      for (const tool of createTaskTools(resolveTaskToolDepsFromContainer)) {
+        registry.register(tool)
+      }
       return registry
     })
   }

@@ -12,6 +12,7 @@ import RegistrationSettingsService from '#services/settings/registration_setting
 import SecuritySettingsService from '#services/settings/security_settings_service'
 import LifecycleSettingsService from '#services/settings/lifecycle_settings_service'
 import RetentionOptionsSettingsService from '#services/settings/retention_options_settings_service'
+import TaskPlanningService from '#services/tasks/task_planning_service'
 import AdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
 import {
   generalSettingsValidator,
@@ -22,6 +23,7 @@ import {
   dataExportAvailabilityValidator,
   retentionOptionsFormValidator,
   securitySettingsValidator,
+  taskCapsValidator,
   testMailValidator,
 } from '#validators/settings/instance_settings_validators'
 
@@ -36,7 +38,8 @@ export default class InstanceSettingsController {
     private adminExtensions: AdminExtensions,
     private securitySettings: SecuritySettingsService,
     private lifecycleSettings: LifecycleSettingsService,
-    private retentionOptionsSettings: RetentionOptionsSettingsService
+    private retentionOptionsSettings: RetentionOptionsSettingsService,
+    private taskPlanning: TaskPlanningService
   ) {}
 
   private actor(ctx: HttpContext, via: Actor['via']): Actor {
@@ -52,6 +55,7 @@ export default class InstanceSettingsController {
     const lifecycle = await this.lifecycleSettings.getSettings()
     const retentionOptions = await this.retentionOptionsSettings.getSettings()
     const dataExportEnabled = await this.retentionOptionsSettings.getDataExportEnabled()
+    const taskCaps = await this.taskPlanning.getCaps()
     const pages = await this.adminExtensions.pages(actor)
     const extensionPages = pages.map((page) => ({ ...page }))
 
@@ -65,6 +69,7 @@ export default class InstanceSettingsController {
       lifecycle,
       retentionOptions,
       dataExportEnabled,
+      taskCaps,
       extensionPages,
     }).toObject()
 
@@ -124,6 +129,17 @@ export default class InstanceSettingsController {
     await this.retentionOptionsSettings.save(this.actor(ctx, 'admin'), {
       options: options as Array<number | null>,
       defaultDays: payload.defaultDays ?? null,
+    })
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  async updateTaskCaps(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(taskCapsValidator)
+    await this.taskPlanning.saveCaps(this.actor(ctx, 'admin'), {
+      maxSteps: payload.taskMaxSteps,
+      maxSeconds: payload.taskMaxSeconds,
+      maxStepAttempts: payload.taskStepMaxAttempts,
     })
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()
