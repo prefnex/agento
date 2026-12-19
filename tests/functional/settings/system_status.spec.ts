@@ -25,6 +25,7 @@ function stubDeps(overrides: Partial<SystemHealthDeps> = {}): SystemHealthDeps {
     probeQueues: async () => ({ waiting: 0, oldestWaitingAt: null }),
     masterKeyConfigured: async () => true,
     countChatReadyProviders: async () => 1,
+    countEmbeddingReadyProviders: async () => 1,
     telegramConfigured: async () => true,
     mailConfigured: async () => true,
     diskWarnPercent: async () => 10,

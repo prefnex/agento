@@ -1,0 +1,43 @@
+{
+  "title": "Memory",
+  "description": "What the assistant remembers about you. Edit anything that is wrong, or forget it.",
+  "autoSave": {
+    "label": "Save automatically",
+    "description": "When on, the assistant saves things it learns about you while you chat."
+  },
+  "search": {
+    "label": "Search memory",
+    "placeholder": "Search your memory…"
+  },
+  "types": {
+    "all": "All",
+    "preference": "Preferences",
+    "fact": "Facts",
+    "commitment": "Commitments",
+    "person": "People"
+  },
+  "sources": {
+    "chat": "From a chat",
+    "connector": "From a connection",
+    "dashboard": "Added here",
+    "import": "Imported"
+  },
+  "edit": {
+    "action": "Edit",
+    "title": "Correct this memory",
+    "contentLabel": "Memory",
+    "save": "Save correction",
+    "cancel": "Cancel"
+  },
+  "delete": {
+    "action": "Forget",
+    "title": "Forget this memory?",
+    "description": "The assistant will no longer remember this. This cannot be undone.",
+    "confirm": "Forget it",
+    "cancel": "Keep it"
+  },
+  "empty": "Nothing saved here yet.",
+  "errors": {
+    "notFound": "The memory was not found."
+  }
+}

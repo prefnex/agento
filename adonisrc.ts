@@ -62,6 +62,7 @@ export default defineConfig({
     () => import('@adonisjs/inertia/inertia_provider'),
     () => import('@adonisjs/auth/auth_provider'),
     () => import('#providers/api_provider'),
+    () => import('#providers/vector_store_provider'),
     () => import('#providers/queue_provider'),
     () => import('#providers/geoip_provider'),
     () => import('#providers/keys_provider'),

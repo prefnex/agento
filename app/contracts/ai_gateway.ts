@@ -105,6 +105,19 @@ export const AI_PROVIDER_API_HOSTS: Record<string, string> = {
 }
 
 /**
+ * Which SDK providers can serve embeddings through the gateway (R7b):
+ * Anthropic has no embeddings API, so embedding resolution skips its
+ * candidates instead of failing at call time. Lives here beside the
+ * other provider facts (K043-R3): the single eligibility source of
+ * truth shared by the gateway pool, the catalog resolver, and the
+ * system-health embedding check.
+ */
+export const AI_SDK_EMBEDDING_SUPPORT: Record<string, boolean> = {
+  openai: true,
+  anthropic: false,
+}
+
+/**
  * Resolves a stored BYOK secret for one candidate provider (K041):
  * injected into the gateway so the integrations layer never imports
  * the secrets service. Returns the plaintext key in memory for this

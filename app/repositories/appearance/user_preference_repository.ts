@@ -7,6 +7,8 @@ export interface UpsertAppearancePreferencesData {
   themePreset?: string | null
   reduceTransparency?: boolean
   reduceMotion?: boolean
+  /** PRV-02 auto-save switch (memory dashboard + settings share it). */
+  autoMemory?: boolean
 }
 
 /**

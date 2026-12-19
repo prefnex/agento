@@ -349,7 +349,8 @@
       "modelNotFound": "The AI model was not found.",
       "fetchFailed": "The provider model list could not be fetched. Check the provider key and try again.",
       "requestRejected": "The provider rejected the request.",
-      "unavailable": "No AI model is currently available."
+      "unavailable": "No AI model is currently available.",
+      "embeddingDims": "An embedding model must use exactly 1024 dimensions."
     }
   },
   "channels": {

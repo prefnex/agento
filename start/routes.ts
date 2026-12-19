@@ -100,6 +100,24 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .get('/memory', [controllers.memory.Memory, 'index'])
+      .as('memory.index')
+      .use(middleware.requireTerms())
+    router
+      .patch('/memory/auto-memory', [controllers.memory.Memory, 'updateAutoMemory'])
+      .as('memory.autoMemory')
+      .use(middleware.requireTerms())
+    router
+      .patch('/memory/:id', [controllers.memory.Memory, 'update'])
+      .as('memory.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/memory/:id', [controllers.memory.Memory, 'destroy'])
+      .as('memory.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
       .as('terms.accept.show')
     router

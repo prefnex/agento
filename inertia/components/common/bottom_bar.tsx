@@ -1,6 +1,6 @@
 import { Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
-import { LayoutDashboard, MessagesSquare, ShieldCheck } from 'lucide-react'
+import { Brain, LayoutDashboard, MessagesSquare, ShieldCheck } from 'lucide-react'
 import { buttonVariants } from '~/components/ui/button'
 import MoreMenu from '~/components/common/more_menu'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
@@ -62,6 +62,14 @@ export default function BottomBar() {
         className={linkClassName(isActive(url, '/chats'))}
       >
         <MessagesSquare aria-hidden="true" />
+      </Link>
+      <Link
+        route="memory.index"
+        aria-label={t('common.nav.memory')}
+        aria-current={isActive(url, '/memory') ? 'page' : undefined}
+        className={linkClassName(isActive(url, '/memory'))}
+      >
+        <Brain aria-hidden="true" />
       </Link>
       {manageInstance ? (
         <Link

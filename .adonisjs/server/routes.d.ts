@@ -25,6 +25,10 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.index': { paramsTuple?: []; params?: {} }
+    'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
@@ -108,6 +112,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.index': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.channels.show': { paramsTuple?: []; params?: {} }
@@ -139,6 +144,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'memory.index': { paramsTuple?: []; params?: {} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.channels.show': { paramsTuple?: []; params?: {} }
@@ -198,6 +204,8 @@ export type ScannedRoutes = {
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
+    'memory.autoMemory': { paramsTuple?: []; params?: {} }
+    'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.account.update': { paramsTuple?: []; params?: {} }
     'admin.instance.general.update': { paramsTuple?: []; params?: {} }
     'admin.instance.registration.update': { paramsTuple?: []; params?: {} }
@@ -216,6 +224,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
   DELETE: {
+    'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.twoFactor.destroy': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

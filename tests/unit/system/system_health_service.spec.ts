@@ -17,6 +17,7 @@ function okDeps(overrides: Partial<SystemHealthDeps> = {}): SystemHealthDeps {
     probeQueues: async () => ({ waiting: 0, oldestWaitingAt: null }),
     masterKeyConfigured: async () => true,
     countChatReadyProviders: async () => 1,
+    countEmbeddingReadyProviders: async () => 1,
     telegramConfigured: async () => true,
     mailConfigured: async () => true,
     diskWarnPercent: async () => 10,
@@ -58,6 +59,7 @@ test.group('System health checks (K059)', (group) => {
         'queues',
         'master_key',
         'ai_provider',
+        'embedding_model',
         'telegram',
         'mail',
         'disk',
@@ -209,6 +211,24 @@ test.group('System health checks (K059)', (group) => {
     assert.equal(someChecks.get('ai_provider')?.status, 'ok')
     assert.deepEqual(someChecks.get('ai_provider')?.detailParams, { count: 2 })
     assert.isUndefined(someChecks.get('ai_provider')?.actionRoute)
+  })
+
+  test('K043 SCL-13: no embedding-ready model => missing with the AI providers fix route; ready counts ok', async ({
+    assert,
+  }) => {
+    const none = new SystemHealthService(okDeps({ countEmbeddingReadyProviders: async () => 0 }))
+    const noneChecks = byKey(await none.runChecks())
+    assert.equal(noneChecks.get('embedding_model')?.status, 'missing')
+    assert.equal(
+      noneChecks.get('embedding_model')?.detailKey,
+      'settings.system.checks.embedding_model.missing'
+    )
+    assert.equal(noneChecks.get('embedding_model')?.actionRoute, 'admin.aiProviders.show')
+
+    const some = new SystemHealthService(okDeps({ countEmbeddingReadyProviders: async () => 1 }))
+    const someChecks = byKey(await some.runChecks())
+    assert.equal(someChecks.get('embedding_model')?.status, 'ok')
+    assert.deepEqual(someChecks.get('embedding_model')?.detailParams, { count: 1 })
   })
 
   test('telegram token absent => missing with the admin channels fix route', async ({ assert }) => {

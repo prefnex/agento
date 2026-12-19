@@ -364,6 +364,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-memory',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/memory.ts is owned by the memory module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!memory/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/memory\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-memory-embedding',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/memory_embedding.ts is owned by the memory module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!memory/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/memory_embedding\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

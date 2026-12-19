@@ -88,6 +88,38 @@ export default class ThemeService {
     return this.themeSettings.getSettings(trx)
   }
 
+  /** PRV-02 auto-save preference; the column default is on (true). */
+  async isAutoMemoryEnabled(userId: string): Promise<boolean> {
+    const preference = await this.userPreferenceRepository.findByUserId(userId)
+    return preference?.autoMemory ?? true
+  }
+
+  /**
+   * Flips the one auto-save preference both surfaces share (the memory
+   * dashboard switch now, the settings privacy section with K047):
+   * a single update path through the appearance-owned preferences row.
+   */
+  async setAutoMemory(actor: Actor, enabled: boolean): Promise<void> {
+    await db.transaction(async (trx) => {
+      await this.userPreferenceRepository.upsertAppearance(
+        actor.userId,
+        { autoMemory: enabled },
+        trx
+      )
+      await this.activityService.append(
+        actor,
+        {
+          action: 'user_preferences.auto_memory_updated',
+          service: 'appearance',
+          decisionSource: 'user',
+          result: 'success',
+          params: { autoMemory: enabled },
+        },
+        trx
+      )
+    })
+  }
+
   /**
    * APR-25 ask level (K040 read path): `always` asks before every
    * tool run, `sensitive` (the default) only before sensitive ones.

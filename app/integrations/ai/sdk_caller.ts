@@ -13,6 +13,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
 import {
   AI_PROVIDER_API_HOSTS,
+  AI_SDK_EMBEDDING_SUPPORT,
   type AiGatewayMessage,
   type AiTokenUsage,
   type AiToolCall,
@@ -59,16 +60,6 @@ export const SUPPORTED_SDK_PROVIDERS = ['openai', 'anthropic'] as const
 export const AI_GENERATION_TIMEOUT_MS = 120_000
 export const AI_MODEL_LISTING_TIMEOUT_MS = 30_000
 const AI_MODEL_LISTING_MAX_PAGES = 50
-
-/**
- * Which SDK providers can serve embeddings through the real caller
- * (R7b): Anthropic has no embeddings API, so embedding resolution skips
- * its candidates instead of failing at call time with a TypeError.
- */
-export const AI_SDK_EMBEDDING_SUPPORT: Record<string, boolean> = {
-  openai: true,
-  anthropic: false,
-}
 
 /**
  * Splits system messages out of the prompt (R1): AI SDK v7 takes system

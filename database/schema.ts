@@ -90,6 +90,23 @@ export class AiProviderSchema extends BaseModel {
   declare updatedAt: DateTime
 }
 
+export class ApprovalDeliverySchema extends BaseModel {
+  static $columns = ['approvalId', 'channelIdentityId', 'createdAt', 'externalMessageId', 'id', 'userId'] as const
+  $columns = ApprovalDeliverySchema.$columns
+  @column()
+  declare approvalId: string
+  @column()
+  declare channelIdentityId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare externalMessageId: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare userId: string
+}
+
 export class ApprovalSchema extends BaseModel {
   static $columns = ['actionType', 'amountMinor', 'createdAt', 'currency', 'decidedAt', 'decidedChannelIdentityId', 'decidedVia', 'expiresAt', 'id', 'payload', 'payloadHash', 'recipient', 'reversible', 'standingApprovalId', 'status', 'targetAccount', 'taskId', 'taskStepId', 'updatedAt', 'userId'] as const
   $columns = ApprovalSchema.$columns
@@ -131,23 +148,6 @@ export class ApprovalSchema extends BaseModel {
   declare taskStepId: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
-  @column()
-  declare userId: string
-}
-
-export class ApprovalDeliverySchema extends BaseModel {
-  static $columns = ['approvalId', 'channelIdentityId', 'createdAt', 'externalMessageId', 'id', 'userId'] as const
-  $columns = ApprovalDeliverySchema.$columns
-  @column()
-  declare approvalId: string
-  @column()
-  declare channelIdentityId: string | null
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column()
-  declare externalMessageId: string | null
-  @column({ isPrimary: true })
-  declare id: string
   @column()
   declare userId: string
 }
@@ -281,6 +281,50 @@ export class InstanceSettingSchema extends BaseModel {
   declare updatedAt: DateTime
   @column()
   declare value: any
+}
+
+export class MemorySchema extends BaseModel {
+  static $columns = ['confirmedAt', 'content', 'contentTsv', 'createdAt', 'id', 'sensitive', 'source', 'sourceConnectionId', 'sourceMessageId', 'type', 'updatedAt', 'userId'] as const
+  $columns = MemorySchema.$columns
+  @column.dateTime()
+  declare confirmedAt: DateTime | null
+  @column()
+  declare content: string
+  @column()
+  declare contentTsv: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare sensitive: boolean
+  @column()
+  declare source: string
+  @column()
+  declare sourceConnectionId: string | null
+  @column()
+  declare sourceMessageId: string | null
+  @column()
+  declare type: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
+export class MemoryEmbeddingSchema extends BaseModel {
+  static $columns = ['createdAt', 'embedding', 'memoryId', 'model', 'userId'] as const
+  $columns = MemoryEmbeddingSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare embedding: any
+  @column({ isPrimary: true })
+  declare memoryId: string
+  @column()
+  declare model: string
+  @column()
+  declare userId: string
 }
 
 export class MessageDedupeKeySchema extends BaseModel {

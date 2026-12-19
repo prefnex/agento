@@ -36,6 +36,9 @@ export const controllers = {
   locale: {
     Locale: () => import('#controllers/locale/locale_controller'),
   },
+  memory: {
+    Memory: () => import('#controllers/memory/memory_controller'),
+  },
   NewAccount: () => import('#controllers/new_account_controller'),
   Session: () => import('#controllers/session_controller'),
   settings: {

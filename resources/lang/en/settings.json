@@ -70,6 +70,11 @@
         "ok": "Mail is configured and ready to send.",
         "unconfigured": "Mail is not configured — set up mail so system emails can be delivered."
       },
+      "embedding_model": {
+        "label": "Embedding model",
+        "ok": "An embedding model (1024 dimensions) is enabled and ready ({count} provider(s)).",
+        "missing": "No embedding model is enabled yet — enable an embedding-capable model with 1024 dimensions so the assistant can remember semantically."
+      },
       "disk": {
         "label": "Disk space",
         "ok": "The disk has {freePercent}% free (minimum {warnPercent}%).",

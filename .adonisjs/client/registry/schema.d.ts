@@ -281,6 +281,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'memory.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/memory'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/memory/memory_validators').memoryIndexQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'memory.autoMemory': {
+    methods: ["PATCH"]
+    pattern: '/memory/auto-memory'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').updateAutoMemoryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').updateAutoMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['updateAutoMemory']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'memory.update': {
+    methods: ["PATCH"]
+    pattern: '/memory/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').updateMemoryValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').updateMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'memory.destroy': {
+    methods: ["DELETE"]
+    pattern: '/memory/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['destroy']>>>
+    }
+  }
   'terms.accept.show': {
     methods: ["GET","HEAD"]
     pattern: '/terms/accept'

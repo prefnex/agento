@@ -54,6 +54,7 @@ export interface SystemHealthDeps {
   probeQueues(): Promise<QueueProbeResult>
   masterKeyConfigured(): Promise<boolean>
   countChatReadyProviders(): Promise<number>
+  countEmbeddingReadyProviders(): Promise<number>
   telegramConfigured(): Promise<boolean>
   mailConfigured(): Promise<boolean>
   diskWarnPercent(): Promise<number>
@@ -182,6 +183,20 @@ async function defaultCountChatReadyProviders(): Promise<number> {
   ).length
 }
 
+async function defaultCountEmbeddingReadyProviders(): Promise<number> {
+  // K043-R3: same eligibility as embedding itself — the catalog
+  // resolver (enabled + 1024 + embedding-capable provider) plus a
+  // stored provider key, mirroring the chat-ready probe's key rule.
+  const catalog = await app.container.make(ModelCatalogService)
+  const candidate = await catalog.resolveEmbeddingCandidate()
+  if (!candidate) {
+    return 0
+  }
+  const providers = await catalog.listCatalog()
+  const provider = providers.find((entry) => entry.provider.id === candidate.providerId)
+  return provider?.provider.enabled && provider.provider.apiKeyEncrypted !== null ? 1 : 0
+}
+
 async function defaultTelegramConfigured(): Promise<boolean> {
   const telegram = await app.container.make(TelegramConfigService)
   const status = await telegram.getPublicStatus()
@@ -222,6 +237,7 @@ function defaultDeps(): SystemHealthDeps {
     probeQueues: defaultProbeQueues,
     masterKeyConfigured: defaultMasterKeyConfigured,
     countChatReadyProviders: defaultCountChatReadyProviders,
+    countEmbeddingReadyProviders: defaultCountEmbeddingReadyProviders,
     telegramConfigured: defaultTelegramConfigured,
     mailConfigured: defaultMailConfigured,
     diskWarnPercent: defaultDiskWarnPercent,
@@ -413,6 +429,25 @@ export default class SystemHealthService {
           : {
               status: 'missing',
               detailKey: 'settings.system.checks.aiProvider.missing',
+              actionRoute: 'admin.aiProviders.show',
+            }
+      },
+    })
+
+    this.register({
+      key: 'embedding_model',
+      labelKey: 'settings.system.checks.embedding_model.label',
+      run: async () => {
+        const ready = await this.deps.countEmbeddingReadyProviders()
+        return ready > 0
+          ? {
+              status: 'ok',
+              detailKey: 'settings.system.checks.embedding_model.ok',
+              detailParams: { count: ready },
+            }
+          : {
+              status: 'missing',
+              detailKey: 'settings.system.checks.embedding_model.missing',
               actionRoute: 'admin.aiProviders.show',
             }
       },

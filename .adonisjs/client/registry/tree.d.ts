@@ -47,6 +47,12 @@ export interface ApiDefinition {
     index: typeof routes['chats.index']
     show: typeof routes['chats.show']
   }
+  memory: {
+    index: typeof routes['memory.index']
+    autoMemory: typeof routes['memory.autoMemory']
+    update: typeof routes['memory.update']
+    destroy: typeof routes['memory.destroy']
+  }
   terms: {
     accept: {
       show: typeof routes['terms.accept.show']

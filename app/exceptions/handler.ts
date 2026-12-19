@@ -29,6 +29,8 @@ import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exceptio
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import EmbeddingDimsMismatchException from '#exceptions/ai/embedding_dims_mismatch_exception'
+import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
@@ -69,6 +71,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'MAIL_NOT_CONFIGURED',
     'ACCOUNT_NOT_CLOSED',
     'ACCOUNT_CLOSURE_EXPIRED',
+    'AI_EMBEDDING_DIMS_MISMATCH',
+    'MEMORY_NOT_FOUND',
     'ASSISTANT_PRESET_NOT_FOUND',
     'INVALID_ASSISTANT_PRESET',
     'CUSTOM_DESCRIPTION_NOT_ALLOWED',
@@ -436,6 +440,36 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 
       ctx.session?.flash('error', message)
       return ctx.response.redirect().back()
+    }
+
+    if (error instanceof EmbeddingDimsMismatchException) {
+      const message = this.translated(
+        ctx,
+        'admin.aiProviders.errors.embeddingDims',
+        'An embedding model must use exactly 1024 dimensions.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof MemoryNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K043): a foreign memory id renders
+      // the localized not-found page, never a permission leak.
+      const message = this.translated(ctx, 'memory.errors.notFound', 'The memory was not found.')
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
     }
 
     if (

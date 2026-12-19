@@ -15,6 +15,12 @@ export interface PromptAssemblyInput {
   styleInstructions?: string | null
   /** The user's free-text persona description (ACC-23), when set. */
   customDescription?: string | null
+  /**
+   * Recalled memories for this turn (K043 hybrid recall over the latest
+   * user message), already owner-confirmed and bounded by the caller.
+   * Omitted entirely when empty — temporary conversations never get one.
+   */
+  memories?: readonly { type: string; content: string }[]
   locale: string
   /** IANA timezone name from the user row; invalid values read as UTC. */
   timezone: string
@@ -81,6 +87,18 @@ export default class PromptAssembler {
       })
     )
     lines.push(i18n.t('common.assistant.system.locale', { locale: input.locale }))
+
+    // Recalled memories come last: they are the most per-turn-variable
+    // part of the prompt (they depend on the latest user message), so
+    // the stable prefix above stays cacheable across turns (QL-43).
+    if (input.memories && input.memories.length > 0) {
+      lines.push(i18n.t('common.assistant.system.memories'))
+      for (const memory of input.memories) {
+        const typeKey = `common.assistant.system.memoryTypes.${memory.type}`
+        const label = i18n.t(typeKey)
+        lines.push(`- [${label === typeKey ? memory.type : label}] ${memory.content}`)
+      }
+    }
 
     return lines.join('\n')
   }

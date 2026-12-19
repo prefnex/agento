@@ -26,6 +26,7 @@ import ConversationLockService, {
   type ConversationLockHandle,
 } from '#services/conversations/conversation_lock_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
+import MemoryRecallService from '#services/memory/memory_recall_service'
 import OutboundDeliveryService, {
   EmptyStreamError,
   type OutboundIdentity,
@@ -217,7 +218,8 @@ export default class AssistantRunService {
     private gateway: AiGateway,
     private toolRegistry: AssistantToolRegistry,
     private approvals: ApprovalService,
-    private theme: ThemeService
+    private theme: ThemeService,
+    private memoryRecall: MemoryRecallService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -361,7 +363,10 @@ export default class AssistantRunService {
       })
     }
 
-    const systemText = await this.assembleSystemText(userId, locale, recipient)
+    const systemText = await this.assembleSystemText(userId, locale, recipient, {
+      kind: conversation.kind,
+      queryText: through.content ?? '',
+    })
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
 
@@ -873,7 +878,8 @@ export default class AssistantRunService {
   private async assembleSystemText(
     userId: string,
     locale: string,
-    recipient: { timezone: string } | null
+    recipient: { timezone: string } | null,
+    recall?: { kind: string; queryText: string | null }
   ): Promise<string> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
     const presets = await this.personalization.listEnabledPresets()
@@ -881,6 +887,7 @@ export default class AssistantRunService {
     const style = presets.find((preset) => preset.id === profile.stylePresetId)
     const personaText = this.presetText(persona, locale)
     const styleText = this.presetText(style, locale)
+    const memories = recall ? await this.recallMemories(userId, recall) : []
     return this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       personaLabel: personaText.label,
@@ -888,9 +895,48 @@ export default class AssistantRunService {
       styleLabel: styleText.label,
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
+      memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
+  }
+
+  /**
+   * Hybrid memory recall for this turn (K043, PRV-03): temporary
+   * conversations never receive recalled memories, and any recall
+   * failure degrades to no block — recall must never break a turn.
+   * When the caller has no latest-message text at hand (approval
+   * resume), the newest user message in the merged context is the
+   * query. Memory content itself is never logged.
+   */
+  private async recallMemories(
+    userId: string,
+    recall: { kind: string; queryText: string | null }
+  ): Promise<Array<{ type: string; content: string }>> {
+    if (recall.kind === 'temporary') {
+      return []
+    }
+    try {
+      let queryText = recall.queryText
+      if (queryText === null) {
+        const context = await this.conversations.getContextMessages(userId, {
+          limit: CONTEXT_LIMIT,
+        })
+        const latestUser = [...context].reverse().find((message) => message.role === 'user')
+        queryText = latestUser?.content ?? ''
+      }
+      return await this.memoryRecall.recall(userId, queryText)
+    } catch (error) {
+      logger.use('app').warn(
+        {
+          userId,
+          reason: 'memory_recall_failed',
+          errName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Memory recall failed; the turn continues without recalled memories'
+      )
+      return []
+    }
   }
 
   private approvalText(locale: string, key: string, params?: Record<string, string>): string {
@@ -1819,7 +1865,10 @@ export default class AssistantRunService {
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
-    const systemText = await this.assembleSystemText(userId, locale, args.recipient)
+    const systemText = await this.assembleSystemText(userId, locale, args.recipient, {
+      kind: args.conversationKind,
+      queryText: null,
+    })
     const messages = await this.buildMessages(
       userId,
       conversationId,

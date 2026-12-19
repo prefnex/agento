@@ -134,6 +134,30 @@ const routes = {
     tokens: [[0,"chats"],[1,"id"]],
     types: placeholder as Registry['chats.show']['types'],
   },
+  'memory.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/memory',
+    tokens: [[0,"memory"]],
+    types: placeholder as Registry['memory.index']['types'],
+  },
+  'memory.autoMemory': {
+    methods: ["PATCH"],
+    pattern: '/memory/auto-memory',
+    tokens: [[0,"memory"],[0,"auto-memory"]],
+    types: placeholder as Registry['memory.autoMemory']['types'],
+  },
+  'memory.update': {
+    methods: ["PATCH"],
+    pattern: '/memory/:id',
+    tokens: [[0,"memory"],[1,"id"]],
+    types: placeholder as Registry['memory.update']['types'],
+  },
+  'memory.destroy': {
+    methods: ["DELETE"],
+    pattern: '/memory/:id',
+    tokens: [[0,"memory"],[1,"id"]],
+    types: placeholder as Registry['memory.destroy']['types'],
+  },
   'terms.accept.show': {
     methods: ["GET","HEAD"],
     pattern: '/terms/accept',
