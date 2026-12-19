@@ -161,6 +161,35 @@ export default class ConversationRepository {
     }
   }
 
+  /** Bulk-delete conversations inside the caller's transaction (K046). */
+  async deleteByIdsForUser(
+    userId: string,
+    ids: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    if (ids.length === 0) {
+      return 0
+    }
+    const [deleted] = await Conversation.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .whereIn('id', ids)
+      .delete()
+    return deleted
+  }
+
+  /**
+   * Temporary conversations idle since before `idleBefore` (K046
+   * sweeper, PRV-03): last activity is `last_message_at`, falling back
+   * to creation for a chat that never got a message.
+   */
+  findAbandonedTemporary(trx?: TransactionClientContract): Promise<Conversation[]> {
+    return Conversation.query(trx ? { client: trx } : undefined)
+      .where('kind', 'temporary')
+      .whereRaw(`COALESCE(last_message_at, created_at) < now() - interval '24 hours'`)
+      .orderBy('createdAt', 'asc')
+      .orderBy('id', 'asc')
+  }
+
   async touchLastMessageAt(
     conversationId: string,
     at: DateTime,

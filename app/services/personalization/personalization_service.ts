@@ -94,6 +94,19 @@ export default class PersonalizationService {
     return preset && preset.kind === kind && preset.enabled ? preset.id : null
   }
 
+  /** Whether an assistant profile row exists (K046 everything preview). */
+  async hasProfile(userId: string): Promise<boolean> {
+    return (await this.profiles.findByUserId(userId)) !== null
+  }
+
+  /** Tx-joining profile delete (K046 everything scope). */
+  async deleteProfileInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    return this.profiles.deleteForUser(userId, trx)
+  }
+
   async getOrProvisionProfile(
     userId: string,
     trx?: TransactionClientContract

@@ -38,6 +38,8 @@ import MemoryImportEmptySelectionException from '#exceptions/memory/memory_impor
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
+import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
+import InvalidErasureRequestException from '#exceptions/privacy/invalid_erasure_request_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -77,6 +79,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'ACCOUNT_CLOSURE_EXPIRED',
     'AI_EMBEDDING_DIMS_MISMATCH',
     'MEMORY_NOT_FOUND',
+    'ERASURE_NOT_FOUND',
+    'INVALID_ERASURE_REQUEST',
     'ASSISTANT_PRESET_NOT_FOUND',
     'INVALID_ASSISTANT_PRESET',
     'CUSTOM_DESCRIPTION_NOT_ALLOWED',
@@ -523,6 +527,40 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ...pageMessages(ctx.i18n, 'errors'),
       })
       return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof ErasureNotFoundException) {
+      // Existence-hiding 404 (IAM-12, K046): a foreign erasure request
+      // renders the localized not-found page, never a permission leak.
+      const message = this.translated(
+        ctx,
+        'privacy.errors.notFound',
+        'The erasure request was not found.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(404).send({ errors: [{ message }] })
+      }
+
+      const page = await ctx.inertia.render('errors/not_found', {
+        ...pageMessages(ctx.i18n, 'errors'),
+      })
+      return ctx.response.status(404).send(page)
+    }
+
+    if (error instanceof InvalidErasureRequestException) {
+      const message = this.translated(
+        ctx,
+        'privacy.errors.invalidRequest',
+        'The erasure request is invalid.'
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(422).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
     }
 
     if (

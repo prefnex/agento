@@ -143,6 +143,86 @@ export default function MessageCard({ card }: { card: ChatCard }) {
     )
   }
 
+  if (
+    card.type === 'forget_confirm' &&
+    card.id &&
+    (card.status === 'pending' || card.status === 'applied' || card.status === 'purged')
+  ) {
+    // K046: live-resolved from the deletion_requests proof row — the
+    // localized summary rides `title`, buttons only while pending.
+    return (
+      <div
+        data-slot="chat-card"
+        data-card-type="forget_confirm"
+        className="mt-3 flex flex-col gap-1.5 rounded-lg border border-border bg-background/60 px-3 py-2"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+          <span className="font-medium">{t('conversations.chats.card.forgetConfirm')}</span>
+          {card.status === 'applied' || card.status === 'purged' ? (
+            <Badge variant="neutral">{t('conversations.chats.card.forgetApplied')}</Badge>
+          ) : null}
+        </div>
+        {card.title ? (
+          <p dir="auto" className="break-words">
+            {card.title}
+          </p>
+        ) : null}
+        {card.items && card.items.length > 0 ? (
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {card.items.map((item, index) => (
+              <li key={`${item.kind}:${index}`} dir="auto" className="break-words">
+                {item.label}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {card.overflowCount && card.overflowCount > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t('conversations.chats.card.forgetMore', { count: card.overflowCount })}
+          </p>
+        ) : null}
+        {card.id ? (
+          <Link
+            route="privacy.forgetPreview"
+            routeParams={{ id: card.id }}
+            className="text-brand underline-offset-4 hover:underline"
+          >
+            {t('conversations.chats.card.forgetViewAll')}
+          </Link>
+        ) : null}
+        {card.status === 'pending' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Form
+              route="privacy.forgetConfirm"
+              routeParams={{ id: card.id }}
+              method="post"
+              options={{ preserveScroll: true }}
+            >
+              {({ processing }) => (
+                <Button type="submit" size="sm" variant="destructive" disabled={processing}>
+                  {t('conversations.chats.card.forgetConfirmAction')}
+                </Button>
+              )}
+            </Form>
+            <Form
+              route="privacy.forgetCancel"
+              routeParams={{ id: card.id }}
+              method="post"
+              options={{ preserveScroll: true }}
+            >
+              {({ processing }) => (
+                <Button type="submit" size="sm" variant="ghost" disabled={processing}>
+                  {t('conversations.chats.card.forgetConfirmCancel')}
+                </Button>
+              )}
+            </Form>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div
       data-slot="chat-card"

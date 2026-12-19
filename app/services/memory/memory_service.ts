@@ -419,6 +419,70 @@ export default class MemoryService {
     })
   }
 
+  /** Every memory of the owner, confirmed or pending (K046 preview). */
+  async listAllForUser(userId: string): Promise<MemoryResource[]> {
+    const memories = await this.memoryRepository.listEveryForUser(userId)
+    return memories.map(toResource)
+  }
+
+  /**
+   * Derived siblings per memory (K046-R3, FGT-05): for every memory
+   * learned from a source message, the OTHER memories (confirmed or
+   * pending, any tab) learned from the same source. Keyed by memory
+   * id; only memories with at least one sibling appear.
+   */
+  async derivedSiblingsByMemoryId(userId: string): Promise<Record<string, MemoryResource[]>> {
+    const all = await this.memoryRepository.listEveryForUser(userId)
+    const bySource = new Map<string, Memory[]>()
+    for (const memory of all) {
+      if (!memory.sourceMessageId) {
+        continue
+      }
+      const group = bySource.get(memory.sourceMessageId) ?? []
+      group.push(memory)
+      bySource.set(memory.sourceMessageId, group)
+    }
+    const result: Record<string, MemoryResource[]> = {}
+    for (const memory of all) {
+      if (!memory.sourceMessageId) {
+        continue
+      }
+      const siblings = (bySource.get(memory.sourceMessageId) ?? []).filter(
+        (row) => row.id !== memory.id
+      )
+      if (siblings.length > 0) {
+        result[memory.id] = siblings.map(toResource)
+      }
+    }
+    return result
+  }
+
+  /** Memories learned from the given messages (K046 derived set, FGT-05). */
+  async findBySourceMessageIds(
+    userId: string,
+    sourceMessageIds: string[]
+  ): Promise<MemoryResource[]> {
+    const memories = await this.memoryRepository.findBySourceMessageIdsForUser(
+      userId,
+      sourceMessageIds
+    )
+    return memories.map(toResource)
+  }
+
+  /**
+   * Tx-joining bulk delete for the K046 erasure transaction (no
+   * activity entry here — the erasure writes exactly one
+   * content-free `privacy.erased` line itself). Embeddings cascade
+   * in the same transaction (VEC-06).
+   */
+  async deleteManyInTransaction(
+    userId: string,
+    ids: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.memoryRepository.deleteManyForUser(userId, ids, trx)
+  }
+
   /** Delete cascades the embedding in the same transaction (VEC-06). */
   async delete(actor: Actor, id: string): Promise<void> {
     await db.transaction(async (trx) => {

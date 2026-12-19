@@ -181,6 +181,19 @@ export default class OutboundDeliveryService {
     private identities: ChannelIdentityRepository
   ) {}
 
+  /** Owner identity count (K046 everything preview). */
+  async countIdentitiesForUser(userId: string): Promise<number> {
+    return this.identities.countForUser(userId)
+  }
+
+  /** Tx-joining wipe of every linked identity (K046 everything scope). */
+  async deleteAllIdentitiesInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.identities.deleteAllForUser(userId, trx)
+  }
+
   /**
    * Resolves one of the user's channel identities to its delivery
    * routing fields (K039 run loop): owner-scoped, so a foreign

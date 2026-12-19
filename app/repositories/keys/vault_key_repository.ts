@@ -296,6 +296,50 @@ export default class VaultKeyRepository {
     }))
   }
 
+  /**
+   * One file of the owner by id (K046 file-scope erasure), or null when
+   * the table is absent / the row is foreign / trashed. Probe-gated:
+   * callers check {@link vaultFilesTableExists} first for the typed
+   * unavailable state.
+   */
+  async findVaultFileForUser(userId: string, fileId: string): Promise<VaultFileKeyRow | null> {
+    const rows = await this.queryVaultFiles(
+      `user_id = ? AND id = ? AND ${LIVE_VAULT_FILE_FILTER}`,
+      [userId, fileId],
+      'LIMIT 1'
+    )
+    return rows[0] ?? null
+  }
+
+  /**
+   * Delete the given files' rows inside the caller's transaction and
+   * return their storage addresses (K046): byte deletion happens
+   * AFTER the row transaction commits, through the bytes seam.
+   */
+  async deleteVaultFilesForUser(
+    userId: string,
+    fileIds: string[],
+    trx: TransactionClientContract
+  ): Promise<Array<{ id: string; storageKey: string; backendId: string | null }>> {
+    if (fileIds.length === 0) {
+      return []
+    }
+    const rows = await this.queryVaultFiles(
+      `user_id = ? AND id = ANY(?::uuid[]) AND ${LIVE_VAULT_FILE_FILTER}`,
+      [userId, `{${fileIds.join(',')}}`],
+      'ORDER BY id ASC',
+      trx
+    )
+    if (rows.length === 0) {
+      return []
+    }
+    await trx.rawQuery(`DELETE FROM vault_files WHERE user_id = ? AND id = ANY(?::uuid[])`, [
+      userId,
+      `{${rows.map((row) => row.id).join(',')}}`,
+    ])
+    return rows.map((row) => ({ id: row.id, storageKey: row.storageKey, backendId: row.backendId }))
+  }
+
   /** Every live vault file of the user (export bundle collection). */
   listVaultFiles(userId: string, trx?: TransactionClientContract): Promise<VaultFileKeyRow[]> {
     return this.queryVaultFiles(

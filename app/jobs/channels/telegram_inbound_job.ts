@@ -7,6 +7,7 @@ import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assista
 import OutboxService from '#services/queue/outbox_service'
 import ApprovalService from '#services/approvals/approval_service'
 import MemoryService from '#services/memory/memory_service'
+import ErasureService from '#services/privacy/erasure_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import { ChannelSender } from '#contracts/channel_sender'
 
@@ -79,6 +80,16 @@ export const telegramInboundJob = defineJob({
               'Telegram callback from an unlinked sender ignored'
             )
           answerText = await approvals.callbackAnswerText(data.userId)
+        } else if (data.callbackData?.startsWith('forget_confirm:')) {
+          // K046: erasure confirm/cancel buttons decide the linked
+          // owner's pending deletion request; foreign ids answer
+          // "not available" inside the erasure service.
+          const erasures = await app.container.make(ErasureService)
+          const result = await erasures.handleChannelCallback({
+            userId: identity.userId,
+            callbackData: data.callbackData,
+          })
+          answerText = result.text
         } else if (data.callbackData?.startsWith('memory_confirm:')) {
           // K044: sensitive-memory confirmation buttons decide a
           // pending memory as the linked owner; foreign ids answer

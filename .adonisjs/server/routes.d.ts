@@ -36,6 +36,14 @@ export type ScannedRoutes = {
     'memory.dismissPending': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'memory.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetTopic': { paramsTuple?: []; params?: {} }
+    'privacy.forgetConversation': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetFile': { paramsTuple?: []; params?: {} }
+    'privacy.forgetEverything': { paramsTuple?: []; params?: {} }
+    'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetConfirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
@@ -124,6 +132,7 @@ export type ScannedRoutes = {
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.channels.show': { paramsTuple?: []; params?: {} }
@@ -159,6 +168,7 @@ export type ScannedRoutes = {
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
     'settings.channels.show': { paramsTuple?: []; params?: {} }
@@ -190,6 +200,13 @@ export type ScannedRoutes = {
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'memory.importStore': { paramsTuple?: []; params?: {} }
     'memory.importSelect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetTopic': { paramsTuple?: []; params?: {} }
+    'privacy.forgetConversation': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetFile': { paramsTuple?: []; params?: {} }
+    'privacy.forgetEverything': { paramsTuple?: []; params?: {} }
+    'privacy.forgetConfirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'privacy.forgetCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.store': { paramsTuple?: []; params?: {} }
     'email_verification.resend': { paramsTuple?: []; params?: {} }
     'session.destroy': { paramsTuple?: []; params?: {} }

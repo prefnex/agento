@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 import type { DateTime } from 'luxon'
@@ -297,6 +298,19 @@ export default class MemoryImportService {
   }
 
   /** Hourly sweeper (maintenance queue): expired rows are deleted whole (DB clock, K045-R2). */
+  /** Owner import count (K046 everything preview). */
+  async countImportsForUser(userId: string): Promise<number> {
+    return this.importRepository.countForUser(userId)
+  }
+
+  /** Tx-joining wipe of every import row of the owner (K046 everything). */
+  async deleteAllImportsInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.importRepository.deleteAllForUser(userId, trx)
+  }
+
   async sweepExpiredImports(): Promise<number> {
     const deleted = await this.importRepository.deleteExpired()
     if (deleted > 0) {

@@ -60,6 +60,16 @@ export interface ApiDefinition {
     update: typeof routes['memory.update']
     destroy: typeof routes['memory.destroy']
   }
+  privacy: {
+    forgetItem: typeof routes['privacy.forgetItem']
+    forgetTopic: typeof routes['privacy.forgetTopic']
+    forgetConversation: typeof routes['privacy.forgetConversation']
+    forgetFile: typeof routes['privacy.forgetFile']
+    forgetEverything: typeof routes['privacy.forgetEverything']
+    forgetPreview: typeof routes['privacy.forgetPreview']
+    forgetConfirm: typeof routes['privacy.forgetConfirm']
+    forgetCancel: typeof routes['privacy.forgetCancel']
+  }
   terms: {
     accept: {
       show: typeof routes['terms.accept.show']

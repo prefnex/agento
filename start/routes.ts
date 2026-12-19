@@ -152,6 +152,43 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
     router
+      .post('/memory/:id/forget', [controllers.privacy.Erasure, 'forgetItem'])
+      .as('privacy.forgetItem')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/topic', [controllers.privacy.Erasure, 'forgetTopic'])
+      .as('privacy.forgetTopic')
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/conversation/:id', [controllers.privacy.Erasure, 'forgetConversation'])
+      .as('privacy.forgetConversation')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/file', [controllers.privacy.Erasure, 'forgetFile'])
+      .as('privacy.forgetFile')
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/everything', [controllers.privacy.Erasure, 'forgetEverything'])
+      .as('privacy.forgetEverything')
+      .use(middleware.requireTerms())
+    router
+      .get('/privacy/forget/:id', [controllers.privacy.Erasure, 'showPreview'])
+      .as('privacy.forgetPreview')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/:id/confirm', [controllers.privacy.Erasure, 'confirm'])
+      .as('privacy.forgetConfirm')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/privacy/forget/:id/cancel', [controllers.privacy.Erasure, 'cancel'])
+      .as('privacy.forgetCancel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/terms/accept', [controllers.account.TermsAcceptance, 'show'])
       .as('terms.accept.show')
     router

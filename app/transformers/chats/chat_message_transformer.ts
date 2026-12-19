@@ -16,6 +16,9 @@ export interface ChatCardResource {
   amountMinor: number | null
   currency: string | null
   title: string | null
+  /** K046 forget_confirm: capped exact preview set (kind + label). */
+  items?: Array<{ kind: string; label: string }>
+  overflowCount?: number
 }
 
 export type ChatCardData = {
@@ -28,6 +31,8 @@ export type ChatCardData = {
   amountMinor: number | null
   currency: string | null
   title: string | null
+  items?: Array<{ kind: string; label: string }>
+  overflowCount?: number
 }
 
 /** Plain enriched message row produced by the chats read service (K042). */

@@ -118,6 +118,22 @@ export default class MemoryImportRepository {
   }
 
   /** The hourly sweeper: DB-clock-expired rows (candidates included) go. */
+  /** Owner import count, candidates never read (K046 everything preview). */
+  async countForUser(userId: string, trx?: TransactionClientContract): Promise<number> {
+    const [row] = await MemoryImport.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .count('* as total')
+    return Number(row?.$extras?.total ?? 0)
+  }
+
+  /** Wipe every import row of the owner in the caller's tx (K046 everything). */
+  async deleteAllForUser(userId: string, trx: TransactionClientContract): Promise<number> {
+    const [deleted] = await MemoryImport.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .delete()
+    return deleted
+  }
+
   async deleteExpired(trx?: TransactionClientContract): Promise<number> {
     const rows = await MemoryImport.query({ client: trx })
       .whereRaw('expires_at <= now()')

@@ -424,6 +424,110 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/memory/memory_controller').default['destroy']>>>
     }
   }
+  'privacy.forgetItem': {
+    methods: ["POST"]
+    pattern: '/memory/:id/forget'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetItem']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetItem']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetItem']>>>
+    }
+  }
+  'privacy.forgetTopic': {
+    methods: ["POST"]
+    pattern: '/privacy/forget/topic'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/erasure_validators').forgetTopicValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/erasure_validators').forgetTopicValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetTopic']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetTopic']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetTopic']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'privacy.forgetConversation': {
+    methods: ["POST"]
+    pattern: '/privacy/forget/conversation/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetConversation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetConversation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetConversation']>>>
+    }
+  }
+  'privacy.forgetFile': {
+    methods: ["POST"]
+    pattern: '/privacy/forget/file'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/erasure_validators').forgetFileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/erasure_validators').forgetFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetFile']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'privacy.forgetEverything': {
+    methods: ["POST"]
+    pattern: '/privacy/forget/everything'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetEverything']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetEverything']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['forgetEverything']>>>
+    }
+  }
+  'privacy.forgetPreview': {
+    methods: ["GET","HEAD"]
+    pattern: '/privacy/forget/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['showPreview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['showPreview']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['showPreview']>>>
+    }
+  }
+  'privacy.forgetConfirm': {
+    methods: ["POST"]
+    pattern: '/privacy/forget/:id/confirm'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['confirm']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['confirm']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['confirm']>>>
+    }
+  }
+  'privacy.forgetCancel': {
+    methods: ["POST"]
+    pattern: '/privacy/forget/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['cancel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['cancel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/privacy/erasure_controller').default['cancel']>>>
+    }
+  }
   'terms.accept.show': {
     methods: ["GET","HEAD"]
     pattern: '/terms/accept'

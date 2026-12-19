@@ -493,4 +493,135 @@ export default class ConversationService {
     const limit = requireContextLimit(options.limit)
     return this.messages.findContextMessages(userId, limit)
   }
+
+  // --- K046 erasure / purge primitives (owner-scoped, tx-joining) ---
+
+  /** Plain message summaries of one conversation (K046 preview). */
+  async listConversationMessages(
+    userId: string,
+    conversationId: string
+  ): Promise<Array<{ id: string; role: string; content: string | null; createdAt: string }>> {
+    await this.getConversationForUser(userId, conversationId)
+    const rows = await this.messages.findAllForConversation(userId, conversationId)
+    return rows.map((row) => ({
+      id: row.id,
+      role: row.role,
+      content: row.content,
+      createdAt: row.createdAt?.toISO() ?? row.createdAt.toString(),
+    }))
+  }
+
+  /** Id + conversation of every message the user owns (K046 everything). */
+  async listAllMessageIdsForUser(
+    userId: string
+  ): Promise<Array<{ id: string; conversationId: string }>> {
+    return this.messages.findIdsForUser(userId)
+  }
+
+  async countDedupeKeysForUser(userId: string): Promise<number> {
+    return this.messages.countDedupeKeysForUser(userId)
+  }
+
+  /** Tx-joining bulk delete of messages + their dedupe keys (K046). */
+  async deleteMessagesInTransaction(
+    userId: string,
+    messageIds: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    await this.messages.deleteDedupeByMessageIdsForUser(userId, messageIds, trx)
+    return this.messages.deleteByIdsForUser(userId, messageIds, trx)
+  }
+
+  /** Tx-joining wipe of every dedupe key of the owner (K046 everything). */
+  async deleteAllDedupeKeysInTransaction(
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    return this.messages.deleteAllDedupeKeysForUser(userId, trx)
+  }
+
+  /** Tx-joining bulk delete of conversations + their dedupe keys (K046). */
+  async deleteConversationsInTransaction(
+    userId: string,
+    conversationIds: string[],
+    trx: TransactionClientContract
+  ): Promise<number> {
+    await this.messages.deleteDedupeByConversationIdsForUser(userId, conversationIds, trx)
+    return this.conversations.deleteByIdsForUser(userId, conversationIds, trx)
+  }
+
+  /**
+   * Retention purge for one user (K046/PRV-07): chunks of 1000 messages
+   * past the DB-clock cutoff, each chunk + its dedupe keys in one
+   * transaction. Memories built from purged messages remain (the
+   * source link is unconsulted — database.md §3).
+   */
+  async purgeExpiredMessagesForUser(userId: string, retentionDays: number): Promise<number> {
+    let total = 0
+    for (;;) {
+      const deleted = await db.transaction(async (trx) => {
+        const chunk = await this.messages.findOldMessageIdsForUser(userId, retentionDays, 1000, trx)
+        if (chunk.length === 0) {
+          return 0
+        }
+        const ids = chunk.map((row) => row.id)
+        await this.messages.deleteDedupeByMessageIdsForUser(userId, ids, trx)
+        return this.messages.deleteByIdsForUser(userId, ids, trx)
+      })
+      total += deleted
+      if (deleted === 0) {
+        return total
+      }
+    }
+  }
+
+  /** Temporary conversations idle past 24h by the DB clock (K046 sweeper, SO-50). */
+  async listAbandonedTemporaryConversations(): Promise<Array<{ id: string; userId: string }>> {
+    const rows = await this.conversations.findAbandonedTemporary()
+    return rows.map((row) => ({ id: row.id, userId: row.userId }))
+  }
+
+  /** Task id+title inside the given conversations (K046 preview items). */
+  async listTasksForConversations(
+    userId: string,
+    conversationIds: string[]
+  ): Promise<Array<{ id: string; title: string | null }>> {
+    return this.runRepository.listTasksForConversations(userId, conversationIds)
+  }
+
+  /** Every task id+title of the owner (K046 everything preview items). */
+  async listAllTasksForUser(userId: string): Promise<Array<{ id: string; title: string | null }>> {
+    return this.runRepository.listAllTasksForUser(userId)
+  }
+
+  /**
+   * End one temporary conversation (K046/PRV-03): its messages, dedupe
+   * keys, and the conversation row itself are purged in one
+   * transaction. Foreign ids 404.
+   */
+  async purgeTemporaryConversation(userId: string, conversationId: string): Promise<number> {
+    return db.transaction(async (trx) => {
+      const conversation = await this.conversations.findByIdForUser(userId, conversationId, trx)
+      if (!conversation || conversation.kind !== 'temporary') {
+        throw new ConversationNotFoundException()
+      }
+      const messages = await this.messages.findAllForConversation(userId, conversationId, trx)
+      const ids = messages.map((row) => row.id)
+      await this.messages.deleteDedupeByMessageIdsForUser(userId, ids, trx)
+      await this.messages.deleteDedupeByConversationIdsForUser(userId, [conversationId], trx)
+      await this.messages.deleteByIdsForUser(userId, ids, trx)
+      await this.conversations.deleteByIdsForUser(userId, [conversationId], trx)
+      return ids.length
+    })
+  }
+
+  /** Owner task count (K046 FGT-07 note for the everything scope). */
+  async countTasksForUser(userId: string): Promise<number> {
+    return this.runRepository.countTasksForUser(userId)
+  }
+
+  /** Task ids inside the given conversations (K046 approval counting). */
+  async listTaskIdsForConversations(userId: string, conversationIds: string[]): Promise<string[]> {
+    return this.runRepository.listTaskIdsForConversations(userId, conversationIds)
+  }
 }
