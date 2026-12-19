@@ -27,6 +27,7 @@ import {
 } from '#agent/tools/connection_tools'
 import { createGmailTools, resolveGmailToolDepsFromContainer } from '#agent/tools/gmail_tools'
 import { createDriveTools, resolveDriveToolDepsFromContainer } from '#agent/tools/drive_tools'
+import { createNotionTools, resolveNotionToolDepsFromContainer } from '#agent/tools/notion_tools'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import {
   createCalendarTools,
@@ -127,6 +128,12 @@ export default class AiServiceProvider {
       // unregister + fail-closed pattern as Gmail above.
       const driveEnabled = await connectorCredentials.isEnabled('google_drive').catch(() => false)
       for (const tool of createDriveTools(resolveDriveToolDepsFromContainer, driveEnabled)) {
+        registry.register(tool)
+      }
+      // K067: Notion tools (INT-40) — same INT-09 boot-time
+      // unregister + fail-closed pattern as Gmail above.
+      const notionEnabled = await connectorCredentials.isEnabled('notion').catch(() => false)
+      for (const tool of createNotionTools(resolveNotionToolDepsFromContainer, notionEnabled)) {
         registry.register(tool)
       }
       return registry

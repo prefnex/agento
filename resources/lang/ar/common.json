@@ -144,7 +144,8 @@
         "payment": "دفع مبلغ",
         "drive_update_file": "تعديل ملف في درايف",
         "drive_share_file": "مشاركة ملف في درايف",
-        "drive_delete_file": "نقل ملف في درايف للمهملات"
+        "drive_delete_file": "نقل ملف في درايف للمهملات",
+        "notion_archive_page": "أرشفة صفحة في نوشن"
       }
     }
   },

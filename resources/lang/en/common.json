@@ -144,7 +144,8 @@
         "payment": "make a payment",
         "drive_update_file": "edit a Drive file",
         "drive_share_file": "share a Drive file",
-        "drive_delete_file": "move a Drive file to trash"
+        "drive_delete_file": "move a Drive file to trash",
+        "notion_archive_page": "archive a Notion page"
       }
     }
   },

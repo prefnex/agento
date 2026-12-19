@@ -153,16 +153,27 @@ export const CONNECTOR_DEFINITIONS: ConnectorDefinition[] = [
     displayNameKey: 'connections.connectors.notion.name',
     allyDriver: 'notion',
     // Notion authorization is capability-based (the user picks pages
-    // on the provider page); there are no incremental OAuth scopes.
+    // on the provider page); there are no incremental OAuth scopes,
+    // so no `permissionScopes` map: the whole level pool is granted
+    // (K062 scope-less providers). K067 permissions are the INT-14
+    // fine-grained names the tools gate on (CN-03): read at read
+    // level; create/edit/delete added at write level.
     readScopes: [],
     writeScopes: [],
     readPermissions: ['read'],
-    writePermissions: ['write', 'delete'],
+    writePermissions: ['create', 'edit', 'delete'],
     allowedHost: 'api.notion.com',
     supportsRefresh: false,
     authorizeParams: { owner: 'user', response_type: 'code' },
     envClientIdKeys: ['NOTION_CLIENT_ID'],
     envClientSecretKeys: ['NOTION_CLIENT_SECRET'],
-    tools: [],
+    tools: [
+      'notion_search',
+      'notion_read_page',
+      'notion_query_database',
+      'notion_create_page',
+      'notion_update_page',
+      'notion_archive_page',
+    ],
   },
 ]
