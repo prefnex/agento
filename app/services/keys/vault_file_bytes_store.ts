@@ -13,6 +13,11 @@ import { dirname, join } from 'node:path'
 export interface VaultFileAddress {
   /** Per-file storage backend (FS-09); null for pre-K049 rows. */
   backendId: string | null
+  /**
+   * Per-file external location (K050): when set, the bytes live on
+   * that location (e.g. Google Drive) instead of a managed backend.
+   */
+  locationId?: string | null
   storageKey: string
 }
 

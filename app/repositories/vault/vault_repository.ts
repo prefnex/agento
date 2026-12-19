@@ -13,6 +13,7 @@ export interface CreateVaultFileData {
   userId: string
   folderId: string | null
   backendId: string | null
+  locationId?: string | null
   userKeyId: string
   name: string
   mimeType: string
@@ -121,7 +122,7 @@ export default class VaultRepository {
         userId: data.userId,
         folderId: data.folderId,
         backendId: data.backendId,
-        locationId: null,
+        locationId: data.locationId ?? null,
         userKeyId: data.userKeyId,
         name: data.name,
         mimeType: data.mimeType,
@@ -165,7 +166,10 @@ export default class VaultRepository {
   ): Promise<VaultFile[]> {
     const query = VaultFile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
-      .where('status', 'available')
+      // K050: lost (`missing`) and in-flight (`transferring`) files
+      // stay listed so the UI can show their honest state (VLT-16/17);
+      // `pending_upload` rows stay invisible until their bytes land.
+      .whereIn('status', ['available', 'missing', 'transferring'])
       .orderBy('created_at', 'desc')
     if (options.trashed) {
       query.whereNotNull('deleted_at')
@@ -235,9 +239,12 @@ export default class VaultRepository {
 
   /** Trash (soft delete) — already-trashed loses the race (DAC-33). */
   async trashFile(userId: string, id: string, trx?: TransactionClientContract): Promise<boolean> {
+    // K050-Q1: lost (`missing`) files can be trashed too — trashing
+    // is metadata, the bytes are already gone/unreachable.
     const rows = await VaultFile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
-      .where({ id, status: 'available' })
+      .where('id', id)
+      .whereIn('status', ['available', 'missing'])
       .whereNull('deleted_at')
       .update({ deletedAt: DateTime.now() })
     return Number(rows[0] ?? 0) === 1
@@ -246,7 +253,8 @@ export default class VaultRepository {
   async restoreFile(userId: string, id: string, trx?: TransactionClientContract): Promise<boolean> {
     const rows = await VaultFile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
-      .where({ id, status: 'available' })
+      .where('id', id)
+      .whereIn('status', ['available', 'missing'])
       .whereNotNull('deleted_at')
       .update({ deletedAt: null })
     return Number(rows[0] ?? 0) === 1
@@ -264,15 +272,166 @@ export default class VaultRepository {
     return Number(rows[0] ?? 0) === 1
   }
 
-  /** Managed usage (VLT-19): available, untrashed rows only. */
+  /**
+   * Managed usage (VLT-19): available, untrashed managed rows only —
+   * external-location bytes never count against the managed quota.
+   * Managed rows carry a `backend_id` (or, for pre-K049 legacy rows,
+   * no location at all); external rows have `backend_id` null with a
+   * non-null `location_id`.
+   */
   async managedUsageBytes(userId: string, trx?: TransactionClientContract): Promise<number> {
     const row = await VaultFile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where({ status: 'available' })
       .whereNull('deleted_at')
+      .where((query) => {
+        query.whereNotNull('backend_id').orWhereNull('location_id')
+      })
       .sum('size_bytes as total')
       .first()
     return Number(row?.$extras.total ?? 0)
+  }
+
+  /** Live + lost files held by one location (disconnect counts, VLT-16). */
+  listFilesForLocation(
+    userId: string,
+    locationId: string,
+    trx?: TransactionClientContract
+  ): Promise<VaultFile[]> {
+    return VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('location_id', locationId)
+      .whereIn('status', ['available', 'missing', 'transferring'])
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
+  async countFilesForLocation(
+    userId: string,
+    locationId: string,
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    const row = await VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('location_id', locationId)
+      .whereIn('status', ['available', 'missing', 'transferring'])
+      .whereNull('deleted_at')
+      .count('* as total')
+      .first()
+    return Number(row?.$extras.total ?? 0)
+  }
+
+  /** Available files in one location — the transfer source set. */
+  listAvailableForLocation(
+    userId: string,
+    locationId: string,
+    trx?: TransactionClientContract
+  ): Promise<VaultFile[]> {
+    return VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ location_id: locationId, status: 'available' })
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
+  /** Every available file that lives in some location (the sweep set). */
+  listAvailableWithLocation(trx?: TransactionClientContract): Promise<VaultFile[]> {
+    return VaultFile.query({ client: trx })
+      .where({ status: 'available' })
+      .whereNotNull('location_id')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'asc')
+      .exec()
+  }
+
+  async markFilesMissingForLocation(
+    userId: string,
+    locationId: string,
+    trx?: TransactionClientContract
+  ): Promise<number> {
+    const rows = await VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ location_id: locationId, status: 'available' })
+      .whereNull('deleted_at')
+      .update({ status: 'missing' })
+    return Number(rows[0] ?? 0)
+  }
+
+  async markFileMissing(
+    userId: string,
+    id: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ id, status: 'available' })
+      .whereNull('deleted_at')
+      .update({ status: 'missing' })
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  async markFileTransferring(
+    userId: string,
+    id: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ id, status: 'available' })
+      .whereNull('deleted_at')
+      .update({ status: 'transferring' })
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  /**
+   * The transfer flip (FS-07): re-point a `transferring` row at its
+   * verified copy in the target location and back to `available`.
+   * K050-R6 cross-writer CAS: the flip only lands when the row still
+   * carries the exact source triple the copy was made from
+   * (status + storage_key + source location) — a concurrent rotation
+   * swap that moved the row first makes this flip lose and the
+   * caller restores the file instead of pointing the new wrap at
+   * stale-location bytes.
+   */
+  async flipTransferredFile(
+    userId: string,
+    id: string,
+    target: { locationId: string | null; backendId: string | null; storageKey: string },
+    expected: { storageKey: string; locationId: string | null },
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const query = VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ id, status: 'transferring', storageKey: expected.storageKey })
+      .whereNull('deleted_at')
+    if (expected.locationId === null) {
+      query.whereNull('location_id')
+    } else {
+      query.where('location_id', expected.locationId)
+    }
+    const rows = await query.update({
+      status: 'available',
+      locationId: target.locationId,
+      backendId: target.backendId,
+      storageKey: target.storageKey,
+    })
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  /** Roll a failed transfer copy back to `available` on its source. */
+  async restoreTransferringFile(
+    userId: string,
+    id: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const rows = await VaultFile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where({ id, status: 'transferring' })
+      .whereNull('deleted_at')
+      .update({ status: 'available' })
+    return Number(rows[0] ?? 0) === 1
   }
 
   /** Bytes already placed on one backend (FS-10 capacity math). */
@@ -299,12 +458,26 @@ export default class VaultRepository {
 
   /** Trashed rows older than the cutoff (the 30-day purge). */
   listExpiredTrash(cutoff: DateTime, trx?: TransactionClientContract): Promise<VaultFile[]> {
+    // K050-Q1: trashed `missing` rows purge too (row-only removal).
     return VaultFile.query({ client: trx })
-      .where('status', 'available')
+      .whereIn('status', ['available', 'missing'])
       .whereNotNull('deleted_at')
       .where('deleted_at', '<', cutoff.toSQL() as string)
       .orderBy('deleted_at', 'asc')
       .exec()
+  }
+
+  /** Every storage key with a live row in one location (orphan known-set). */
+  async listStorageKeysForLocation(
+    locationId: string,
+    trx?: TransactionClientContract
+  ): Promise<string[]> {
+    const rows = await VaultFile.query({ client: trx })
+      .where('location_id', locationId)
+      .whereNull('deleted_at')
+      .select('storage_key')
+      .exec()
+    return rows.map((row) => row.storageKey)
   }
 
   /** Draft rows past their 7-day expiry (VLT-02). */
@@ -326,11 +499,20 @@ export default class VaultRepository {
       .exec()
   }
 
-  /** Storage keys of rows with no backend (the R1 null-backend known-set). */
+  /**
+   * Storage keys of rows with no backend (the R1 null-backend
+   * known-set). K050: external-location rows also have a null
+   * backend but are NOT part of the managed-local known-set —
+   * managed-location (and legacy location-less) rows still are.
+   */
   async listStorageKeysWithoutBackend(trx?: TransactionClientContract): Promise<string[]> {
     const rows = await VaultFile.query({ client: trx })
-      .whereNull('backend_id')
-      .select('storage_key')
+      .leftJoin('storage_locations', 'vault_files.location_id', 'storage_locations.id')
+      .whereNull('vault_files.backend_id')
+      .where((query) => {
+        query.whereNull('vault_files.location_id').orWhere('storage_locations.kind', 'managed')
+      })
+      .select('vault_files.storage_key')
       .exec()
     return rows.map((row) => row.storageKey)
   }
@@ -338,9 +520,13 @@ export default class VaultRepository {
   /** Available rows with no backend (the R1 null-backend missing scan). */
   listAvailableWithoutBackend(trx?: TransactionClientContract): Promise<VaultFile[]> {
     return VaultFile.query({ client: trx })
-      .whereNull('backend_id')
-      .where('status', 'available')
-      .whereNull('deleted_at')
+      .leftJoin('storage_locations', 'vault_files.location_id', 'storage_locations.id')
+      .whereNull('vault_files.backend_id')
+      .where((query) => {
+        query.whereNull('vault_files.location_id').orWhere('storage_locations.kind', 'managed')
+      })
+      .where('vault_files.status', 'available')
+      .whereNull('vault_files.deleted_at')
       .exec()
   }
 

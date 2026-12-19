@@ -5,14 +5,19 @@ import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
 import VaultService, { type VaultOpenedFile } from '#services/vault/vault_service'
+import StorageLocationService from '#services/vault/storage_location_service'
+import VaultTransferService from '#services/vault/vault_transfer_service'
 import VaultFileTransformer from '#transformers/vault/vault_file_transformer'
 import VaultFolderTransformer from '#transformers/vault/vault_folder_transformer'
 import {
+  createStorageLocationValidator,
   createVaultFolderValidator,
+  disconnectStorageLocationValidator,
   moveVaultFileValidator,
   moveVaultFolderValidator,
   renameVaultFileValidator,
   renameVaultFolderValidator,
+  transferVaultFileValidator,
   vaultIndexQueryValidator,
   vaultUploadValidator,
 } from '#validators/vault/vault_validators'
@@ -46,7 +51,11 @@ function streamOpened(
  */
 @inject()
 export default class VaultController {
-  constructor(private vault: VaultService) {}
+  constructor(
+    private vault: VaultService,
+    private locations: StorageLocationService,
+    private transfers: VaultTransferService
+  ) {}
 
   async index(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
@@ -75,6 +84,10 @@ export default class VaultController {
     return ctx.inertia.render('vault/index', {
       files: files.map((file) => new VaultFileTransformer(file).toObject()),
       folders: folders.map((folder) => new VaultFolderTransformer(folder).toObject()),
+      locations: await this.locations.listLocations(actor),
+      oauthSecrets: await this.locations.oauthSecretOptions(actor),
+      activeTransfer: await this.transfers.activeTransfer(actor),
+      latestTransfer: await this.transfers.latestTransfer(actor),
       usedBytes: usage.usedBytes,
       quotaBytes: usage.quotaBytes,
       currentBackendName: await this.vault.currentBackendName(),
@@ -177,6 +190,47 @@ export default class VaultController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const { token } = await this.vault.requestDownloadAll(actorOf(ctx))
     return ctx.response.redirect(`/vault?downloadAll=${encodeURIComponent(token)}`)
+  }
+
+  /** K050: create a Drive location from an existing oauth secret pair. */
+  async storeLocation(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const payload = await ctx.request.validateUsing(createStorageLocationValidator)
+    await this.locations.createExternalLocation(actorOf(ctx), payload)
+    return ctx.response.redirect().back()
+  }
+
+  /** K050/VLT-12: switch the default location (new files only). */
+  async setDefaultLocation(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    await this.locations.setDefaultLocation(actorOf(ctx), ctx.params.id)
+    return ctx.response.redirect().back()
+  }
+
+  /** K050/VLT-16: disconnect with move-all or abandon. */
+  async disconnectLocation(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const payload = await ctx.request.validateUsing(disconnectStorageLocationValidator)
+    await this.locations.disconnectLocation(actorOf(ctx), ctx.params.id, payload.mode)
+    return ctx.response.redirect().back()
+  }
+
+  /** K050: move one file to another location (the sheet's picker). */
+  async transferFile(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const payload = await ctx.request.validateUsing(transferVaultFileValidator)
+    await this.transfers.startTransfer(actorOf(ctx), {
+      fileId: ctx.params.id,
+      toLocationId: payload.locationId,
+    })
+    return ctx.response.redirect().back()
+  }
+
+  /** K050: resume a failed transfer. */
+  async resumeTransfer(ctx: HttpContext) {
+    await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    await this.transfers.resumeTransfer(actorOf(ctx), ctx.params.id)
+    return ctx.response.redirect().back()
   }
 
   async consumeDownloadAll(ctx: HttpContext) {

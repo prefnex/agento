@@ -19,6 +19,8 @@ import { sweepExpiredMemoryImportsJob } from '#jobs/maintenance/sweep_expired_me
 import { purgeExpiredVaultJob } from '#jobs/vault/purge_expired_job'
 import { reconcileVaultOrphansJob } from '#jobs/vault/reconcile_orphans_job'
 import { downloadAllVaultJob } from '#jobs/vault/download_all_job'
+import { transferVaultJob } from '#jobs/vault/transfer_job'
+import { sweepExternalDeletionsJob } from '#jobs/vault/external_deletion_sweep_job'
 
 /**
  * Registry of the application's background jobs.
@@ -52,6 +54,8 @@ export const jobDefinitions: JobDefinition[] = [
   purgeExpiredVaultJob,
   reconcileVaultOrphansJob,
   downloadAllVaultJob,
+  transferVaultJob,
+  sweepExternalDeletionsJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -67,6 +71,7 @@ try {
   await queue.schedule(sweepExpiredMemoryImportsJob.name, 60 * 60 * 1000)
   await queue.schedule(purgeExpiredVaultJob.name, DAY_MS)
   await queue.schedule(reconcileVaultOrphansJob.name, DAY_MS)
+  await queue.schedule(sweepExternalDeletionsJob.name, DAY_MS)
 } catch (error) {
   logger.warn(
     { err: error },

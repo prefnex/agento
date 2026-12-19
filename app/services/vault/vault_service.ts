@@ -25,6 +25,9 @@ import VaultKeyService, {
   unwrapFileKey,
   wrapFileKey,
 } from '#services/keys/vault_key_service'
+import StorageLocationRepository from '#repositories/vault/storage_location_repository'
+import type { StorageBackend } from '#contracts/storage_backend'
+import StorageLocationUnavailableException from '#exceptions/vault/storage_location_unavailable_exception'
 import StorageBackendResolver from '#services/vault/storage_backend_resolver'
 import { StoreZipWriter } from '#services/vault/store_zip_writer'
 import type { Actor } from '#services/actor'
@@ -58,6 +61,12 @@ export interface VaultFileResource {
   id: string
   folderId: string | null
   backendId: string | null
+  /**
+   * K050 row semantics: managed files carry `backendId` + the managed
+   * `locationId`; external files carry `backendId` null + their
+   * external `locationId`. Legacy rows may carry neither pointer.
+   */
+  locationId: string | null
   name: string
   mimeType: string
   mediaKind: string | null
@@ -106,6 +115,7 @@ function toFileResource(file: VaultFile): VaultFileResource {
     id: file.id,
     folderId: file.folderId,
     backendId: file.backendId,
+    locationId: file.locationId,
     name: file.name,
     mimeType: file.mimeType,
     mediaKind: file.mediaKind,
@@ -153,8 +163,58 @@ export default class VaultService {
     private resourceLimits: ResourceLimits,
     private activity: ActivityService,
     private outbox: OutboxService,
-    private authTokens: AuthTokenService
+    private authTokens: AuthTokenService,
+    private locations: StorageLocationRepository
   ) {}
+
+  /**
+   * The managed location for this user, lazily created on first
+   * vault use (K050): existing users need no backfill migration —
+   * their next upload/list creates the row.
+   */
+  async ensureManagedLocation(userId: string) {
+    return this.locations.ensureManaged(userId)
+  }
+
+  /**
+   * The location new uploads go to (VLT-12): the user's default,
+   * falling back to the managed location. Switching the default
+   * affects only files uploaded afterwards — retrieval is always
+   * by file id (VLT-13).
+   */
+  async defaultLocationFor(userId: string) {
+    return (await this.locations.findDefault(userId)) ?? (await this.ensureManagedLocation(userId))
+  }
+
+  /**
+   * The physical backend serving one file (VLT-13): external files
+   * resolve by location first; managed files by their `backend_id`;
+   * legacy null-backend rows by the default local backend. Throws
+   * the typed unavailable error when the file's location is gone or
+   * not `available` — the VLT-18 contract.
+   */
+  async backendForFile(file: VaultFile): Promise<StorageBackend> {
+    if (file.locationId) {
+      const location = await this.locations.findById(file.locationId)
+      if (!location) {
+        throw new StorageLocationUnavailableException()
+      }
+      if (location.kind === 'google_drive') {
+        if (location.status !== 'available') {
+          throw new StorageLocationUnavailableException()
+        }
+        return this.resolver.resolveForLocation(location)
+      }
+      if (file.backendId) {
+        return this.resolver.resolveById(file.backendId)
+      }
+      return this.resolver.defaultLocalBackend()
+    }
+    if (file.backendId) {
+      return this.resolver.resolveById(file.backendId)
+    }
+    return this.resolver.defaultLocalBackend()
+  }
 
   async maxFileSizeBytes(): Promise<number> {
     const row = await this.settings.read(VAULT_MAX_FILE_SIZE_SETTING_KEY)
@@ -202,13 +262,27 @@ export default class VaultService {
     if (input.declaredSizeBytes > maxFileSize) {
       throw new VaultFileTooLargeException()
     }
-    const { usedBytes, quotaBytes } = await this.usageFor(actor)
-    if (quotaBytes !== null && usedBytes + input.declaredSizeBytes > quotaBytes) {
-      throw new VaultQuotaExceededException()
+
+    // K050/VLT-12: new uploads go to the DEFAULT location. Managed
+    // defaults keep the FS-10 backend pick + quota gate; external
+    // defaults skip the managed quota (VLT-19) and stream ciphertext
+    // to the Drive backend under `backend_id` null + `location_id`.
+    const targetLocation = await this.defaultLocationFor(actor.userId)
+    const managedTarget = targetLocation.kind === 'managed'
+    if (managedTarget) {
+      const { usedBytes, quotaBytes } = await this.usageFor(actor)
+      if (quotaBytes !== null && usedBytes + input.declaredSizeBytes > quotaBytes) {
+        throw new VaultQuotaExceededException()
+      }
+    }
+    if (targetLocation.status !== 'available') {
+      throw new StorageLocationUnavailableException()
     }
 
-    const backend = await this.pickBackend(input.declaredSizeBytes)
-    const resolved = await this.resolver.resolve(backend)
+    const backend = managedTarget ? await this.pickBackend(input.declaredSizeBytes) : null
+    const resolved = backend
+      ? await this.resolver.resolve(backend)
+      : await this.resolver.resolveForLocation(targetLocation)
     const { keyId, rawKey } = await this.vaultKeys.activeKeyForUpload(actor.userId)
     const fileKey = new Uint8Array(randomBytes(FILE_KEY_BYTES))
     const storageKey = randomBytes(18).toString('hex')
@@ -220,7 +294,8 @@ export default class VaultService {
     const row = await this.vault.createFile({
       userId: actor.userId,
       folderId,
-      backendId: backend.id,
+      backendId: backend?.id ?? null,
+      locationId: targetLocation.id,
       userKeyId: keyId,
       name: input.name,
       mimeType: input.mimeType,
@@ -406,8 +481,15 @@ export default class VaultService {
 
   async trashFile(actor: Actor, fileId: string): Promise<void> {
     await db.transaction(async (trx) => {
-      const file = await this.vault.findLiveFile(actor.userId, fileId, trx)
-      if (!file || !(await this.vault.trashFile(actor.userId, fileId, trx))) {
+      // K050-Q1: `missing` files trash too — findFile (not the
+      // available-only live finder) + the repository condition.
+      const file = await this.vault.findFile(actor.userId, fileId, trx)
+      if (
+        !file ||
+        file.deletedAt ||
+        (file.status !== 'available' && file.status !== 'missing') ||
+        !(await this.vault.trashFile(actor.userId, fileId, trx))
+      ) {
         throw new VaultFileNotFoundException()
       }
       await this.activity.append(
@@ -783,16 +865,23 @@ export default class VaultService {
   }
 
   private async purgeOne(file: VaultFile, action: string): Promise<boolean> {
-    try {
-      const backend = file.backendId
-        ? await this.resolver.resolveById(file.backendId)
-        : await this.resolver.defaultLocalBackend()
-      await backend.delete(file.storageKey)
-    } catch (error) {
+    if (file.status === 'missing') {
+      // K050-Q1: a lost file's bytes are unreachable (location
+      // disconnected or blob deleted externally) — purge removes
+      // the row without a byte delete and logs the skip.
       logger
         .use('app')
-        .warn({ fileId: file.id, err: error }, 'Vault purge byte delete failed; row kept')
-      return false
+        .warn({ fileId: file.id }, 'Vault purge of a missing file: row removed, bytes unreachable')
+    } else {
+      try {
+        const backend = await this.backendForFile(file)
+        await backend.delete(file.storageKey)
+      } catch (error) {
+        logger
+          .use('app')
+          .warn({ fileId: file.id, err: error }, 'Vault purge byte delete failed; row kept')
+        return false
+      }
     }
     return db.transaction(async (trx) => {
       const removed = await this.vault.deleteFileRow(file.userId, file.id, trx)
@@ -815,13 +904,20 @@ export default class VaultService {
 
   private async deleteBytesQuietly(file: VaultFile): Promise<void> {
     try {
-      const backend = file.backendId
-        ? await this.resolver.resolveById(file.backendId)
-        : await this.resolver.defaultLocalBackend()
+      const backend = await this.backendForFile(file)
       await backend.delete(file.storageKey)
     } catch {
       // Best effort: the row rollback below is the point of truth.
     }
+  }
+
+  /**
+   * The managed backend a transfer copy lands on (K050): the same
+   * FS-10 weighted pick uploads use, exposed for the transfer job.
+   */
+  async pickManagedBackendForTransfer(): Promise<{ id: string; backend: StorageBackend }> {
+    const row = await this.pickBackend(0)
+    return { id: row.id, backend: await this.resolver.resolve(row) }
   }
 
   /** FS-10: weighted-random among active backends with capacity headroom. */
@@ -856,27 +952,68 @@ export default class VaultService {
   }
 
   private async requireLiveFile(userId: string, fileId: string): Promise<VaultFile> {
-    const file = await this.vault.findLiveFile(userId, fileId)
-    if (!file) {
+    const file = await this.vault.findFile(userId, fileId)
+    if (!file || file.deletedAt || file.status === 'pending_upload') {
       throw new VaultFileNotFoundException()
+    }
+    if (file.status === 'missing' || file.status === 'transferring') {
+      // VLT-16/17/18: lost or in-flight files are never presented as
+      // downloadable — the typed unavailable error carries them.
+      throw new StorageLocationUnavailableException()
     }
     return file
   }
 
   private async requireAvailableFile(userId: string, fileId: string): Promise<VaultFile> {
     const file = await this.vault.findFile(userId, fileId)
-    if (!file || file.status !== 'available') {
+    // K050: `missing` files stay readable as metadata (list/sheet) so
+    // the UI can show the lost state; pending rows stay hidden.
+    if (!file || (file.status !== 'available' && file.status !== 'missing')) {
       throw new VaultFileNotFoundException()
     }
     return file
   }
 
+  /**
+   * VLT-18 task-execution contract: task code reads a file by id and
+   * gets a decrypted stream, or this typed error when the file's
+   * location is unavailable/disconnected or the file was lost.
+   * K053's runner maps `StorageLocationUnavailableException` to
+   * `paused_reason = 'file'`; unknown files keep the hiding 404.
+   */
+  async readForTask(
+    userId: string,
+    fileId: string
+  ): Promise<{ file: VaultFileResource; stream: AsyncIterable<Uint8Array> }> {
+    const file = await this.requireLiveFile(userId, fileId)
+    return { file: toFileResource(file), stream: await this.decryptStream(file) }
+  }
+
+  /**
+   * Plaintext hash of the decrypted stream at one backend key —
+   * the transfer verification probe (FS-07): the target copy must
+   * decrypt to the identical plaintext hash as the source. Consuming
+   * the whole stream also verifies every AEAD chunk tag, including
+   * the trailing chunk.
+   */
+  async hashPlaintextAt(
+    file: VaultFile,
+    backend: StorageBackend,
+    storageKey: string
+  ): Promise<string> {
+    const rawKey = await this.vaultKeys.rawKeyForUserKey(file.userId, file.userKeyId)
+    const fileKey = await unwrapFileKey(rawKey, Buffer.from(file.wrappedFileKey))
+    const hash = createHash('sha256')
+    for await (const chunk of decryptVaultStream(fileKey, backend.getStream(storageKey))) {
+      hash.update(chunk)
+    }
+    return hash.digest('hex')
+  }
+
   private async decryptStream(file: VaultFile): Promise<AsyncIterable<Uint8Array>> {
     const rawKey = await this.vaultKeys.rawKeyForUserKey(file.userId, file.userKeyId)
     const fileKey = await unwrapFileKey(rawKey, Buffer.from(file.wrappedFileKey))
-    const backend = file.backendId
-      ? await this.resolver.resolveById(file.backendId)
-      : await this.resolver.defaultLocalBackend()
+    const backend = await this.backendForFile(file)
     return decryptVaultStream(fileKey, backend.getStream(file.storageKey))
   }
 }

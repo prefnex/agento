@@ -580,6 +580,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['destroyFolder']>>>
     }
   }
+  'vault.locations.store': {
+    methods: ["POST"]
+    pattern: '/vault/locations'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').createStorageLocationValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').createStorageLocationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['storeLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['storeLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['storeLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vault.locations.default': {
+    methods: ["POST"]
+    pattern: '/vault/locations/:id/default'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['setDefaultLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['setDefaultLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['setDefaultLocation']>>>
+    }
+  }
+  'vault.locations.disconnect': {
+    methods: ["POST"]
+    pattern: '/vault/locations/:id/disconnect'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').disconnectStorageLocationValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').disconnectStorageLocationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['disconnectLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['disconnectLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['disconnectLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vault.files.transfer': {
+    methods: ["POST"]
+    pattern: '/vault/files/:id/transfer'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').transferVaultFileValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').transferVaultFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['transferFile']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['transferFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['transferFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vault.transfers.resume': {
+    methods: ["POST"]
+    pattern: '/vault/transfers/:id/resume'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['resumeTransfer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['resumeTransfer']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['resumeTransfer']>>>
+    }
+  }
   'vault.downloadAll.store': {
     methods: ["POST"]
     pattern: '/vault/download-all'

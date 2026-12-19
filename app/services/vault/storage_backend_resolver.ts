@@ -8,10 +8,21 @@ import app from '@adonisjs/core/services/app'
 import { Disk, DriveFile } from '@adonisjs/drive'
 import { S3Driver } from '@adonisjs/drive/drivers/s3'
 import type { S3DriverOptions } from '@adonisjs/drive/drivers/s3/types'
-import type { StorageBackend, StorageBackendObject } from '#contracts/storage_backend'
+import GoogleDriveBackendFactory from '#contracts/google_drive_backend_factory'
+import type {
+  DriveFetch,
+  StorageBackend,
+  StorageBackendObject,
+  StorageBackendWithQuota,
+  StorageTokenSource,
+} from '#contracts/storage_backend'
 import type StorageBackendModel from '#models/storage_backend'
+import type StorageLocation from '#models/storage_location'
+import StorageAuthExpiredException from '#exceptions/vault/storage_auth_expired_exception'
 import StorageBackendRepository from '#repositories/vault/storage_backend_repository'
 import { LocalVaultFileBytesStore } from '#services/keys/vault_file_bytes_store'
+import UserSecretService from '#services/secrets/user_secret_service'
+import env from '#start/env'
 
 /** Purpose bound into every backend-config ciphertext (FS-12). */
 export const STORAGE_BACKEND_CONFIG_PURPOSE = 'storage_backends.config'
@@ -211,14 +222,27 @@ function buildBackend(backend: StorageBackendModel): StorageBackend {
  * Instances are cached per backend id + config fingerprint, so a
  * config edit takes effect on the next resolve.
  */
+/** Drive API host the access secret is pinned to (SCR-04). */
+export const GOOGLE_DRIVE_API_HOST = 'www.googleapis.com'
+/** Google token endpoint host the refresh secret is pinned to. */
+export const GOOGLE_TOKEN_HOST = 'oauth2.googleapis.com'
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+
 @inject()
 export default class StorageBackendResolver {
   private cache = new Map<string, { fingerprint: string; backend: StorageBackend }>()
 
-  constructor(private backends: StorageBackendRepository) {}
+  constructor(
+    private backends: StorageBackendRepository,
+    private driveFactory: GoogleDriveBackendFactory,
+    private secrets: UserSecretService
+  ) {}
 
   async resolve(backend: StorageBackendModel): Promise<StorageBackend> {
-    const fingerprint = backend.configEncrypted.toString('hex')
+    // The env root is part of the fingerprint: a changed
+    // VAULT_STORAGE_DIR (tests) must not reuse a cached local disk
+    // rooted at the previous directory.
+    const fingerprint = `${backend.configEncrypted.toString('hex')}:${process.env.VAULT_STORAGE_DIR ?? ''}:${backend.id}`
     const cached = this.cache.get(backend.id)
     if (cached && cached.fingerprint === fingerprint) {
       return cached.backend
@@ -254,5 +278,118 @@ export default class StorageBackendResolver {
   async earliestLocalBackend(): Promise<StorageBackendModel | null> {
     const all = await this.backends.listAll()
     return all.find((backend) => backend.kind === 'local') ?? null
+  }
+
+  /**
+   * Test seam (K050): every Drive HTTP call — API and token endpoint
+   * alike — goes through this fetch until restored with null.
+   */
+  private driveFetchOverride: DriveFetch | null = null
+
+  setDriveFetchForTesting(fetchFn: DriveFetch | null): void {
+    this.driveFetchOverride = fetchFn
+    this.cache = new Map([...this.cache].filter(([id]) => !id.startsWith('location:')))
+  }
+
+  private driveFetch(): DriveFetch {
+    return this.driveFetchOverride ?? (globalThis.fetch as DriveFetch).bind(globalThis)
+  }
+
+  /**
+   * The token source for one Drive location (K050): the ACCESS
+   * secret resolves against `www.googleapis.com` (the Drive API
+   * host) and the REFRESH secret against `oauth2.googleapis.com`
+   * (the token endpoint) — each secret is host-pinned by K041, so
+   * each resolution names its own host. Refresh posts the stored
+   * refresh token with the instance OAuth client (env
+   * `GOOGLE_OAUTH_CLIENT_ID`/`GOOGLE_OAUTH_CLIENT_SECRET`) and
+   * writes the new access token back through the secrets rotation
+   * path (re-encrypted into the same row). Missing client config or
+   * missing secrets surface as typed `StorageAuthExpiredException`.
+   */
+  private tokenSourceFor(location: StorageLocation): StorageTokenSource {
+    const resolver = this
+    return {
+      async accessToken(): Promise<string> {
+        if (!location.secretAccessId) {
+          throw new StorageAuthExpiredException('No Drive access token is stored.')
+        }
+        return resolver.secrets.resolveForTool(
+          location.userId,
+          location.secretAccessId,
+          GOOGLE_DRIVE_API_HOST
+        )
+      },
+      async refreshAccessToken(): Promise<string> {
+        const clientId = env.get('GOOGLE_OAUTH_CLIENT_ID')
+        const clientSecret = env.get('GOOGLE_OAUTH_CLIENT_SECRET')
+        if (!location.secretRefreshId || !location.secretAccessId) {
+          throw new StorageAuthExpiredException('No Drive refresh token is stored.')
+        }
+        if (!clientId || !clientSecret) {
+          throw new StorageAuthExpiredException(
+            'Google OAuth client is not configured on this instance.'
+          )
+        }
+        const refreshToken = await resolver.secrets.resolveForTool(
+          location.userId,
+          location.secretRefreshId,
+          GOOGLE_TOKEN_HOST
+        )
+        const body = new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+          client_id: clientId,
+          client_secret: clientSecret.release(),
+        })
+        let response
+        try {
+          response = await resolver.driveFetch()(GOOGLE_TOKEN_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: body.toString(),
+          })
+        } catch {
+          throw new StorageAuthExpiredException()
+        }
+        if (response.status !== 200) {
+          throw new StorageAuthExpiredException()
+        }
+        const data = (await response.json()) as { access_token?: string }
+        if (!data.access_token) {
+          throw new StorageAuthExpiredException()
+        }
+        await resolver.secrets.rotateValue(
+          { userId: location.userId, via: 'job' },
+          location.secretAccessId,
+          data.access_token
+        )
+        return data.access_token
+      },
+    }
+  }
+
+  /**
+   * Resolves one external `storage_locations` row to its Drive
+   * backend (K050, FS-03): constructed per location through the
+   * factory contract, cached per location id + secret fingerprint
+   * so a token rotation takes effect on the next resolve.
+   */
+  async resolveForLocation(location: StorageLocation): Promise<StorageBackendWithQuota> {
+    if (location.kind !== 'google_drive') {
+      throw new Error(`Storage location ${location.id} is not external`)
+    }
+    const fingerprint = `${location.secretAccessId ?? ''}:${location.secretRefreshId ?? ''}`
+    const cacheKey = `location:${location.id}`
+    const cached = this.cache.get(cacheKey)
+    if (cached && cached.fingerprint === fingerprint) {
+      return cached.backend as StorageBackendWithQuota
+    }
+    const backend = this.driveFactory.create({
+      tokenSource: this.tokenSourceFor(location),
+      fetchFn: this.driveFetch(),
+    })
+    this.cache.set(cacheKey, { fingerprint, backend })
+    return backend
   }
 }
