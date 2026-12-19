@@ -7,7 +7,7 @@ import type { Actor } from '#services/actor'
 
 export type ActivityAction = `${string}.${string}`
 
-export type ActivityDecisionSource = 'direct' | 'standing' | 'automatic' | 'user'
+export type ActivityDecisionSource = 'direct' | 'standing' | 'automatic' | 'user' | 'instance_admin'
 
 export type ActivityResult = 'success' | 'failed' | 'rejected' | 'expired'
 

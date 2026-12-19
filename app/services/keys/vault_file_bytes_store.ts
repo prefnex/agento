@@ -98,8 +98,9 @@ export class LocalVaultFileBytesStore implements VaultFileBytesStore {
       await finished
 
       // K048-R4: durability before the rename — the bytes must be on
-      // disk before any row can point at this object.
-      const handle = await open(tempPath, 'r')
+      // disk before any row can point at this object. ('r+': fsync on
+      // a read-only handle is EPERM on Windows.)
+      const handle = await open(tempPath, 'r+')
       try {
         await handle.sync()
       } finally {

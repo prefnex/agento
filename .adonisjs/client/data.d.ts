@@ -30,6 +30,9 @@ import type SettingsAdminInstanceSettingsTransformer from '#transformers/setting
 import type SettingsSecuritySettingsTransformer from '#transformers/settings/security_settings_transformer'
 import type SystemSystemSettingsTransformer from '#transformers/system/system_settings_transformer'
 import type UserTransformer from '#transformers/user_transformer'
+import type VaultStorageBackendTransformer from '#transformers/vault/storage_backend_transformer'
+import type VaultVaultFileTransformer from '#transformers/vault/vault_file_transformer'
+import type VaultVaultFolderTransformer from '#transformers/vault/vault_folder_transformer'
 import type InertiaMiddleware from '#middleware/inertia_middleware'
 
 export namespace Data {
@@ -150,6 +153,20 @@ export namespace Data {
   export type User = InferData<UserTransformer>
   export namespace User {
     export type Variants = InferVariants<UserTransformer>
+  }
+  export namespace Vault {
+    export type StorageBackend = InferData<VaultStorageBackendTransformer>
+    export namespace StorageBackend {
+      export type Variants = InferVariants<VaultStorageBackendTransformer>
+    }
+    export type VaultFile = InferData<VaultVaultFileTransformer>
+    export namespace VaultFile {
+      export type Variants = InferVariants<VaultVaultFileTransformer>
+    }
+    export type VaultFolder = InferData<VaultVaultFolderTransformer>
+    export namespace VaultFolder {
+      export type Variants = InferVariants<VaultVaultFolderTransformer>
+    }
   }
   export type SharedProps = InferSharedProps<InertiaMiddleware>
   export type FlashMessages = InferFlashData<InertiaMiddleware>

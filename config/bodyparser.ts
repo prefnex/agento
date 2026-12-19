@@ -59,9 +59,12 @@ const bodyParserConfig = defineConfig({
     convertEmptyStringsToNull: true,
 
     /**
-     * Routes where multipart processing is handled manually.
+     * Routes where multipart processing is handled manually. The
+     * vault upload route parses with its own 100mb limit via the
+     * `vaultBodyParser` route middleware (K049-R9); the global
+     * limit below stays the default for every other route.
      */
-    processManually: [],
+    processManually: ['/vault/files'],
 
     /**
      * Maximum accepted payload size for multipart requests.

@@ -791,6 +791,11 @@ const STUB_TABLE_SQL = `CREATE TABLE vault_files (
 )`
 
 async function createVaultFilesStub(): Promise<void> {
+  // K049: the real `vault_files` table exists now (with dependents),
+  // so set it aside instead of dropping it, and restore it after.
+  await db
+    .rawQuery('ALTER TABLE vault_files RENAME TO vault_files_backup_k048')
+    .catch(() => undefined)
   await db.rawQuery('DROP TABLE IF EXISTS vault_files')
   await db.rawQuery(STUB_TABLE_SQL)
   resetVaultFilesTableProbe()
@@ -798,6 +803,9 @@ async function createVaultFilesStub(): Promise<void> {
 
 async function dropVaultFilesStub(): Promise<void> {
   await db.rawQuery('DROP TABLE IF EXISTS vault_files').catch(() => undefined)
+  await db
+    .rawQuery('ALTER TABLE vault_files_backup_k048 RENAME TO vault_files')
+    .catch(() => undefined)
   resetVaultFilesTableProbe()
 }
 

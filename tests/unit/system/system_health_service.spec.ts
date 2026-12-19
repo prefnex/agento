@@ -22,6 +22,7 @@ function okDeps(overrides: Partial<SystemHealthDeps> = {}): SystemHealthDeps {
     mailConfigured: async () => true,
     diskWarnPercent: async () => 10,
     readDiskFreePercent: async () => 50,
+    countActiveStorageBackends: async () => 1,
     ...overrides,
   }
 }
@@ -62,6 +63,7 @@ test.group('System health checks (K059)', (group) => {
         'embedding_model',
         'telegram',
         'mail',
+        'storage_backends',
         'disk',
       ]
     )

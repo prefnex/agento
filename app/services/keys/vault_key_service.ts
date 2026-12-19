@@ -1,6 +1,4 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -13,13 +11,13 @@ import ActivityService from '#services/activity/activity_service'
 import OutboxService from '#services/queue/outbox_service'
 import type { Actor } from '#services/actor'
 import {
-  LocalVaultFileBytesStore,
   type VaultFileAddress,
   type VaultFileBytesStore,
 } from '#services/keys/vault_file_bytes_store'
 import VaultRotationInProgressException from '#exceptions/keys/vault_rotation_in_progress_exception'
 import KeyUnwrapFailedException from '#exceptions/key_unwrap_failed_exception'
 import SecretDecryptFailedException from '#exceptions/secrets/secret_decrypt_failed_exception'
+import BackendVaultFileBytesStore from '#services/vault/backend_vault_file_bytes_store'
 
 /** Job name registered by `app/jobs/vault/rotate_vault_key_job.ts`. */
 export const VAULT_ROTATE_JOB_NAME = 'vault.rotateKey'
@@ -121,8 +119,33 @@ export default class VaultKeyService {
     private vaultKeys: VaultKeyRepository,
     private keyProvider: KeyProvider,
     private activity: ActivityService,
-    private outbox: OutboxService
+    private outbox: OutboxService,
+    private backendFileStore: BackendVaultFileBytesStore
   ) {}
+
+  /**
+   * K049 upload seam: the user's active key material (minting version
+   * 1 on first use, K041 pattern) so `VaultService` can wrap a fresh
+   * per-file key under the key version the file row will name.
+   */
+  async activeKeyForUpload(userId: string): Promise<{ keyId: string; rawKey: Uint8Array }> {
+    const { keyRow, rawKey } = await this.activeOrMintKeyMaterial(userId)
+    return { keyId: keyRow.id, rawKey }
+  }
+
+  /**
+   * K049 download seam: the raw key behind one `user_keys` row (the
+   * row a file's `wrapped_file_key` names), so decrypt-on-read works
+   * for files minted under any key version. A missing row is an
+   * unwrap failure — never a silent fallback to the active key.
+   */
+  async rawKeyForUserKey(userId: string, userKeyId: string): Promise<Uint8Array> {
+    const keyRow = await this.vaultKeys.findUserKeyById(userId, userKeyId)
+    if (!keyRow) {
+      throw new KeyUnwrapFailedException()
+    }
+    return this.unwrapUserKey(keyRow)
+  }
 
   /**
    * ENC-22: the portable bundle — the unwrapped active user key plus
@@ -582,7 +605,7 @@ export default class VaultKeyService {
     rawForKeyId: (userId: string, keyId: string) => Promise<Uint8Array>,
     options: DrainRotationOptions
   ): Promise<{ hasMore: boolean; lastId: string | null }> {
-    const store = options.fileStore ?? this.managedLocalFileStore()
+    const store = options.fileStore ?? this.backendFileStore
     const fetched = await this.vaultKeys.listVaultFilesPage(
       userId,
       options.enc21Cursor ?? null,
@@ -657,17 +680,6 @@ export default class VaultKeyService {
     return { hasMore, lastId: files.length > 0 ? files[files.length - 1].id : null }
   }
 
-  /**
-   * The production default binding: the managed-local disk (FS-09's
-   * local backend), explicitly not a global fallback — K049 resolves
-   * per-file backends behind the same interface.
-   */
-  private managedLocalFileStore(): VaultFileBytesStore {
-    const root =
-      process.env.VAULT_STORAGE_DIR ?? join(fileURLToPath(app.appRoot), 'storage', 'vault')
-    return new LocalVaultFileBytesStore(root)
-  }
-
   private async unwrapUserKey(keyRow: UserKey): Promise<Uint8Array> {
     return this.keyProvider.unwrapKey({
       provider: keyRow.keyProvider,
@@ -722,7 +734,7 @@ function splitWrappedFileKey(combined: Buffer): { nonce: Uint8Array; ciphertext:
   }
 }
 
-async function wrapFileKey(userKey: Uint8Array, fileKey: Uint8Array): Promise<Buffer> {
+export async function wrapFileKey(userKey: Uint8Array, fileKey: Uint8Array): Promise<Buffer> {
   await sodium.ready
   const nonce = sodium.randombytes_buf(NONCE_BYTES)
   const ciphertext = sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(
@@ -735,7 +747,7 @@ async function wrapFileKey(userKey: Uint8Array, fileKey: Uint8Array): Promise<Bu
   return Buffer.concat([Buffer.from(nonce), Buffer.from(ciphertext)])
 }
 
-async function unwrapFileKey(userKey: Uint8Array, combined: Buffer): Promise<Uint8Array> {
+export async function unwrapFileKey(userKey: Uint8Array, combined: Buffer): Promise<Uint8Array> {
   await sodium.ready
   const { nonce, ciphertext } = splitWrappedFileKey(combined)
   try {

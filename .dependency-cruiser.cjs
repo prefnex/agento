@@ -388,6 +388,78 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-vault-file',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_file.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_file\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-folder',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_folder.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_folder\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-file-embedding',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_file_embedding.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_file_embedding\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-vault-transfer',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/vault_transfer.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/vault_transfer\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-storage-backend',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/storage_backend.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/storage_backend\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-storage-location',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/storage_location.ts is owned by the vault module (K049).',
+      from: {
+        path: '^app/[^/]+/(?!vault/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/storage_location\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

@@ -19,7 +19,8 @@
     "memory": "Memory",
     "settings": "Settings",
     "admin": "Admin",
-    "more": "More"
+    "more": "More",
+    "vault": "Vault"
   },
   "breadcrumb": "Breadcrumb",
   "assistant": {

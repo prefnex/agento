@@ -8,6 +8,9 @@ import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage
 import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
 import InstanceSettingRegistrationGate from '#integrations/extensions/defaults/instance_setting_registration_gate'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
+import ResourceLimits from '#contracts/extensions/resource_limits'
+import InstanceSettingResourceLimits from '#integrations/extensions/defaults/instance_setting_resource_limits'
+import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import extensionsConfig from '#config/extensions'
 
 export interface ExtensionProviderInstance {
@@ -58,6 +61,10 @@ export default class ExtensionsProvider {
     this.app.container.singleton(RegistrationGate, async () => {
       const registrationSettings = await this.app.container.make(RegistrationSettingsService)
       return new InstanceSettingRegistrationGate(registrationSettings)
+    })
+    this.app.container.singleton(ResourceLimits, async () => {
+      const store = await this.app.container.make(InstanceSettingStoreService)
+      return new InstanceSettingResourceLimits(store)
     })
   }
 
