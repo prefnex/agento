@@ -152,6 +152,39 @@ export class ApprovalSchema extends BaseModel {
   declare userId: string
 }
 
+export class AssistantIdeaSchema extends BaseModel {
+  static $columns = ['body', 'category', 'createdAt', 'dedupeHash', 'expiresAt', 'id', 'proposedAction', 'snoozedUntil', 'startedGoalId', 'startedTaskId', 'status', 'title', 'updatedAt', 'userId'] as const
+  $columns = AssistantIdeaSchema.$columns
+  @column()
+  declare body: string
+  @column()
+  declare category: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dedupeHash: Buffer
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare proposedAction: any
+  @column.dateTime()
+  declare snoozedUntil: DateTime | null
+  @column()
+  declare startedGoalId: string | null
+  @column()
+  declare startedTaskId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class AssistantPresetSchema extends BaseModel {
   static $columns = ['createdAt', 'enabled', 'id', 'instructions', 'kind', 'label', 'sortOrder', 'updatedAt'] as const
   $columns = AssistantPresetSchema.$columns

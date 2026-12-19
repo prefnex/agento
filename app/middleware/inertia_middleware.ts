@@ -22,6 +22,7 @@ import ThemeService from '#services/appearance/theme_service'
 import SettingsDataService, { type SettingsData } from '#services/settings/settings_data_service'
 import SystemHealthService, { type SystemCheckResult } from '#services/system/system_health_service'
 import { stashThemeResolution } from '#theme/request_theme'
+import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
 
 export type SystemProblemsData = {
   count: number
@@ -193,6 +194,21 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       stashThemeResolution(request, resolution)
     }
 
+    /**
+     * K054: the open-ideas count rides on every authenticated page so
+     * the rail item shows its badge (pull, not interruptive). Guests
+     * get no count; a database failure falls back to undefined.
+     */
+    let ideasCount: number | undefined
+    if (sharedUser) {
+      try {
+        const ideas = await ctx.containerResolver.make(AssistantIdeasService)
+        ideasCount = await ideas.countOpenForUser(sharedUser.id)
+      } catch {
+        ideasCount = undefined
+      }
+    }
+
     const { bouncer } = ctx as Partial<HttpContext>
     const manageInstance = bouncer
       ? await bouncer.with(AdminPolicy).allows('manageInstance')
@@ -247,6 +263,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       }),
       productName: ctx.inertia.always(productName),
       assistantSummary: ctx.inertia.always(assistantSummary),
+      ideasCount: ctx.inertia.always(ideasCount),
       settingsData: ctx.inertia.always(settingsData),
       systemProblems: ctx.inertia.always(systemProblems),
     }

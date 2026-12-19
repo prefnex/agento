@@ -59,6 +59,7 @@ export const controllers = {
     VaultKeySettings: () => import('#controllers/settings/vault_key_settings_controller'),
   },
   tasks: {
+    Ideas: () => import('#controllers/tasks/ideas_controller'),
     Tasks: () => import('#controllers/tasks/tasks_controller'),
   },
   vault: {

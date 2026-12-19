@@ -21,7 +21,8 @@
     "admin": "Admin",
     "more": "More",
     "vault": "Vault",
-    "tasks": "Tasks"
+    "tasks": "Tasks",
+    "ideas": "Ideas"
   },
   "breadcrumb": "Breadcrumb",
   "assistant": {

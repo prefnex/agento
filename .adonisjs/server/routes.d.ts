@@ -26,6 +26,11 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.goals.store': { paramsTuple?: []; params?: {} }
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -173,6 +178,7 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.index': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -218,6 +224,7 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.index': { paramsTuple?: []; params?: {} }
     'memory.index': { paramsTuple?: []; params?: {} }
     'memory.importShow': { paramsTuple?: []; params?: {} }
     'memory.importReview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -259,6 +266,10 @@ export type ScannedRoutes = {
     'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
+    'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tasks.ideas.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.goals.store': { paramsTuple?: []; params?: {} }
     'tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

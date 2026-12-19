@@ -15,6 +15,8 @@ import OutboundDeliveryService from '#services/channels/outbound_delivery_servic
 import UserSecretService from '#services/secrets/user_secret_service'
 import ApprovalService from '#services/approvals/approval_service'
 import ThemeService from '#services/appearance/theme_service'
+import GoalService from '#services/tasks/goal_service'
+import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -189,7 +191,9 @@ export default class ErasureService {
     private activity: ActivityService,
     private reauth: ReauthService,
     private recipients: UserRecipientService,
-    private instanceSettings: InstanceSettingStoreService
+    private instanceSettings: InstanceSettingStoreService,
+    private goalService: GoalService,
+    private assistantIdeas: AssistantIdeasService
   ) {}
 
   /**
@@ -775,6 +779,18 @@ export default class ErasureService {
 
     await db.transaction(async (trx) => {
       await this.personalization.deleteProfileInTransaction(userId, trx)
+    })
+
+    // K054-R5: assistant ideas, then goals. FK order: ideas point at
+    // tasks/goals via started_task_id/started_goal_id (SET NULL), and
+    // tasks point at goals via goal_id (SET NULL) — deleting the
+    // referencing ideas first keeps the order explicit, and by here
+    // the conversation chunk has already removed the tasks. Both
+    // wipes must land BEFORE the vault-files chunk below, which
+    // stamps the everything completion marker.
+    await db.transaction(async (trx) => {
+      await this.assistantIdeas.deleteAllForUserInTransaction(userId, trx)
+      await this.goalService.deleteAllForUserInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)
