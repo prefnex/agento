@@ -5,6 +5,7 @@ import User from '#models/user'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
 import AiGateway, {
+  encryptAiProviderKey,
   type AiGenerateTextInput,
   type AiGenerateTextResult,
   type AiStreamTextInput,
@@ -62,7 +63,7 @@ async function setup(cleanup: Cleanup): Promise<RunRecordingGateway> {
   const provider = await AiProvider.create({
     name: 'Recall Run Provider',
     sdkProvider: 'openai',
-    apiKeyEncrypted: null,
+    apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
     enabled: true,
   })
   const embeddingModel = await AiModel.create({

@@ -35,12 +35,27 @@ export default class EmbeddingService {
   }
 
   async embedText(userId: string, text: string): Promise<EmbeddedText> {
+    const [embedded] = await this.embedTexts(userId, [text])
+    return embedded
+  }
+
+  /**
+   * Batch variant (K061): one gateway call for a chunk of texts, with
+   * the same trust-served semantics as {@link embedText} — every vector
+   * is validated against the served width and recorded under the model
+   * that actually produced it. A short or malformed batch rejects as a
+   * whole; callers needing per-text isolation fall back to single
+   * calls (see the re-embed service).
+   */
+  async embedTexts(userId: string, texts: readonly string[]): Promise<EmbeddedText[]> {
+    if (texts.length === 0) {
+      return []
+    }
     const candidate = await this.catalog.resolveEmbeddingCandidate()
     if (!candidate) {
       throw new EmbeddingModelMissingException()
     }
-    const result = await this.gateway.embed({ userId, texts: [text] })
-    const vector = result.embeddings[0]
+    const result = await this.gateway.embed({ userId, texts: [...texts] })
     // Trust the model the gateway actually served (K043-R3): a different
     // but valid 1024-wide model is good — record ITS key (VEC-33). A
     // wrong width or a vector that does not match the served dims would
@@ -48,9 +63,13 @@ export default class EmbeddingService {
     // raises (R6).
     if (
       result.embeddingDims !== EMBEDDING_DIMS ||
-      !vector ||
-      vector.length !== result.embeddingDims ||
-      vector.some((value) => !Number.isFinite(value))
+      result.embeddings.length !== texts.length ||
+      result.embeddings.some(
+        (vector) =>
+          !vector ||
+          vector.length !== result.embeddingDims ||
+          vector.some((value) => !Number.isFinite(value))
+      )
     ) {
       throw new AiRequestRejectedException()
     }
@@ -61,7 +80,7 @@ export default class EmbeddingService {
     if (!model) {
       throw new AiRequestRejectedException()
     }
-    return { vector, model }
+    return result.embeddings.map((vector) => ({ vector, model }))
   }
 
   /**

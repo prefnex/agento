@@ -5,7 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
-import AiGateway from '#contracts/ai_gateway'
+import AiGateway, { encryptAiProviderKey } from '#contracts/ai_gateway'
 import MemoryService from '#services/memory/memory_service'
 import ThemeService from '#services/appearance/theme_service'
 import DeviceService from '#services/account/device_service'
@@ -35,7 +35,7 @@ async function setupEmbeddingModel(cleanup: Cleanup): Promise<void> {
   const provider = await AiProvider.create({
     name: 'Dashboard Fake Provider',
     sdkProvider: 'openai',
-    apiKeyEncrypted: null,
+    apiKeyEncrypted: encryptAiProviderKey('fake-provider-key'),
     enabled: true,
   })
   const model = await AiModel.create({

@@ -95,6 +95,37 @@ export default class MemoryRepository {
     return query.exec()
   }
 
+  /**
+   * One id-cursor chunk of the user's memories that still need an
+   * embedding under `candidateModel` (K061): the embedding row is
+   * missing or carries a different model. Pending (unconfirmed)
+   * memories are included — freshness is the re-embed job's concern,
+   * recall visibility is K044's. Ordered by id so the caller can walk
+   * the user's memories with a stable cursor.
+   */
+  listNeedingEmbeddingForUser(
+    userId: string,
+    candidateModel: string,
+    options: { afterId?: string | null; limit: number },
+    trx?: TransactionClientContract
+  ): Promise<Memory[]> {
+    const query = Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereNotIn('id', (subquery) => {
+        subquery
+          .from('memory_embeddings')
+          .select('memory_id')
+          .where('user_id', userId)
+          .where('model', candidateModel)
+      })
+      .orderBy('id', 'asc')
+      .limit(options.limit)
+    if (options.afterId) {
+      query.where('id', '>', options.afterId)
+    }
+    return query.exec()
+  }
+
   /** In-place correction (MEM-06): the old text is replaced, never kept. */
   async updateContent(
     userId: string,

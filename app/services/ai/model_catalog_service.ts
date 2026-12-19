@@ -266,9 +266,19 @@ export default class ModelCatalogService {
    * width is the fixed 1024 AND whose provider can actually serve
    * embeddings through the gateway (AI_SDK_EMBEDDING_SUPPORT — an
    * Anthropic embedding model resolves to null here, not a call-time
-   * failure; K043-R3 single eligibility source of truth). Null when no
-   * such model exists — callers degrade (keyword-only recall) instead
-   * of embedding at a wrong width.
+   * failure; K043-R3 single eligibility source of truth) AND whose
+   * provider carries a stored instance key (K061-R5: the gateway
+   * pool's provider-key arm returns null without one, so a keyless
+   * candidate would resolve here but never serve). Null when no such
+   * model exists — callers degrade (keyword-only recall) instead of
+   * embedding at a wrong width.
+   *
+   * Known limitation (K061-R5): candidacy is system-key based. If the
+   * gateway ends up serving a user's BYOK model instead of this system
+   * candidate, that user's rows land under the BYOK model key and the
+   * drift sweep keeps seeing drift for them (re-enqueueing re-embed
+   * jobs that re-embed under the served model again). BYOK-aware
+   * candidacy is deliberately out of scope here.
    */
   async resolveEmbeddingCandidate(): Promise<{
     id: string
@@ -281,7 +291,8 @@ export default class ModelCatalogService {
     const candidate = candidates.find(
       (entry) =>
         entry.model.embeddingDims === 1024 &&
-        AI_SDK_EMBEDDING_SUPPORT[entry.provider.sdkProvider] === true
+        AI_SDK_EMBEDDING_SUPPORT[entry.provider.sdkProvider] === true &&
+        entry.provider.apiKeyEncrypted !== null
     )
     return candidate
       ? {

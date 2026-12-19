@@ -50,8 +50,16 @@ export class FakeEmbeddingGateway extends AiGateway {
   servedDims: number | null = null
   /** …or return flat-out wrong vectors (wrong length / empty). */
   embeddingsOverride: number[][] | null = null
+  /** K061 variant: exact texts the gateway rejects (per-memory failure). */
+  rejectTexts: string[] = []
+  /** K061: number of embed calls, for chunk-batching assertions. */
+  embedCalls = 0
 
   async embed(input: AiEmbedInput): Promise<AiEmbedResult> {
+    this.embedCalls += 1
+    if (input.texts.some((text) => this.rejectTexts.includes(text))) {
+      throw new Error('fake gateway rejects this text')
+    }
     this.embedTexts.push(...input.texts)
     return {
       embeddings: this.embeddingsOverride ?? input.texts.map((text) => fakeEmbeddingVector(text)),
