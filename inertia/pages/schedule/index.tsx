@@ -241,67 +241,67 @@ export default function Schedule({ reminders, monitors, digest }: PageProps) {
                     <span className="flex shrink-0 items-center gap-1">
                       {reminder.kind !== 'third_party' ? (
                         <>
-                      <Form
-                        route="schedule.reminders.snooze"
-                        routeParams={{ id: reminder.id }}
-                        method="post"
-                        options={{ preserveScroll: true }}
-                      >
-                        <input type="hidden" name="minutes" value={60} />
-                        <Button type="submit" variant="ghost" size="sm">
-                          {t('schedule.actions.snooze1h')}
-                        </Button>
-                      </Form>
-                      <Form
-                        route="schedule.reminders.snooze"
-                        routeParams={{ id: reminder.id }}
-                        method="post"
-                        options={{ preserveScroll: true }}
-                      >
-                        <input type="hidden" name="minutes" value={1440} />
-                        <Button type="submit" variant="ghost" size="sm">
-                          {t('schedule.actions.snooze1d')}
-                        </Button>
-                      </Form>
+                          <Form
+                            route="schedule.reminders.snooze"
+                            routeParams={{ id: reminder.id }}
+                            method="post"
+                            options={{ preserveScroll: true }}
+                          >
+                            <input type="hidden" name="minutes" value={60} />
+                            <Button type="submit" variant="ghost" size="sm">
+                              {t('schedule.actions.snooze1h')}
+                            </Button>
+                          </Form>
+                          <Form
+                            route="schedule.reminders.snooze"
+                            routeParams={{ id: reminder.id }}
+                            method="post"
+                            options={{ preserveScroll: true }}
+                          >
+                            <input type="hidden" name="minutes" value={1440} />
+                            <Button type="submit" variant="ghost" size="sm">
+                              {t('schedule.actions.snooze1d')}
+                            </Button>
+                          </Form>
                         </>
                       ) : null}
                       {reminder.status === 'active' ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          aria-label={t('schedule.actions.menu')}
-                          className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"
-                        >
-                          <MoreHorizontal aria-hidden="true" className="size-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem>
-                            <button
-                              type="button"
-                              className="w-full text-start"
-                              onClick={() => openEdit(reminder)}
-                            >
-                              {t('schedule.actions.edit')}
-                            </button>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Form
-                              route="schedule.reminders.cancel"
-                              routeParams={{ id: reminder.id }}
-                              method="post"
-                              options={{ preserveScroll: true }}
-                            >
-                              <Button
-                                type="submit"
-                                variant="ghost"
-                                size="sm"
-                                className="w-full justify-start"
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            aria-label={t('schedule.actions.menu')}
+                            className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"
+                          >
+                            <MoreHorizontal aria-hidden="true" className="size-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem>
+                              <button
+                                type="button"
+                                className="w-full text-start"
+                                onClick={() => openEdit(reminder)}
                               >
-                                {t('schedule.actions.cancel')}
-                              </Button>
-                            </Form>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                                {t('schedule.actions.edit')}
+                              </button>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>
+                              <Form
+                                route="schedule.reminders.cancel"
+                                routeParams={{ id: reminder.id }}
+                                method="post"
+                                options={{ preserveScroll: true }}
+                              >
+                                <Button
+                                  type="submit"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="w-full justify-start"
+                                >
+                                  {t('schedule.actions.cancel')}
+                                </Button>
+                              </Form>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       ) : null}
                     </span>
                   ) : null}
