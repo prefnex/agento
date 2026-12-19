@@ -320,6 +320,18 @@ const routes = {
     tokens: [[0,"settings"],[0,"security"],[0,"devices"],[0,"revoke-others"]],
     types: placeholder as Registry['settings.security.devices.revokeOthers']['types'],
   },
+  'settings.security.vaultKey.export': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/security/vault-key/export',
+    tokens: [[0,"settings"],[0,"security"],[0,"vault-key"],[0,"export"]],
+    types: placeholder as Registry['settings.security.vaultKey.export']['types'],
+  },
+  'settings.security.vaultKey.rotate': {
+    methods: ["POST"],
+    pattern: '/settings/security/vault-key/rotate',
+    tokens: [[0,"settings"],[0,"security"],[0,"vault-key"],[0,"rotate"]],
+    types: placeholder as Registry['settings.security.vaultKey.rotate']['types'],
+  },
   'settings.reauth.passkey.options': {
     methods: ["POST"],
     pattern: '/settings/reauth/passkey/options',

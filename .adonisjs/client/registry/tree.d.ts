@@ -104,6 +104,10 @@ export interface ApiDefinition {
         destroy: typeof routes['settings.security.devices.destroy']
         revokeOthers: typeof routes['settings.security.devices.revokeOthers']
       }
+      vaultKey: {
+        export: typeof routes['settings.security.vaultKey.export']
+        rotate: typeof routes['settings.security.vaultKey.rotate']
+      }
     }
     system: {
       show: typeof routes['settings.system.show']

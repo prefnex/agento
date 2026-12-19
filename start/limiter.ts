@@ -116,6 +116,18 @@ export const telegramTestLimiter = limiter.define('telegram_test', (ctx) => {
 })
 
 /**
+ * Vault key export and rotation (K048, IAM-21): 10 per hour per account.
+ * Export hands out the raw user key, so it stays tightly bounded even
+ * for an authenticated session.
+ */
+export const vaultKeyLimiter = limiter.define('vault_key', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 hour')
+    .usingKey(`vault_key:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Assistant messages: 30 per minute per account (falling back to IP for
  * signed-out previews) (IAM-21).
  */

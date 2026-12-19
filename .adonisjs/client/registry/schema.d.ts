@@ -684,6 +684,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/devices_controller').default['revokeOthers']>>>
     }
   }
+  'settings.security.vaultKey.export': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/security/vault-key/export'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/vault_key_settings_controller').default['exportBundle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/vault_key_settings_controller').default['exportBundle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/vault_key_settings_controller').default['exportBundle']>>>
+    }
+  }
+  'settings.security.vaultKey.rotate': {
+    methods: ["POST"]
+    pattern: '/settings/security/vault-key/rotate'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/keys/vault_key_validators').rotateVaultKeyValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/keys/vault_key_validators').rotateVaultKeyValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/vault_key_settings_controller').default['rotate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/vault_key_settings_controller').default['rotate']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/vault_key_settings_controller').default['rotate']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'settings.reauth.passkey.options': {
     methods: ["POST"]
     pattern: '/settings/reauth/passkey/options'

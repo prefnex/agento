@@ -56,6 +56,8 @@ export type ScannedRoutes = {
     'settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.export': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.rotate': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
@@ -118,6 +120,7 @@ export type ScannedRoutes = {
     'settings.channels.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.export': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
@@ -150,6 +153,7 @@ export type ScannedRoutes = {
     'settings.channels.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.export': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
@@ -190,6 +194,7 @@ export type ScannedRoutes = {
     'settings.security.passkeys.options': { paramsTuple?: []; params?: {} }
     'settings.security.passkeys.store': { paramsTuple?: []; params?: {} }
     'settings.security.devices.revokeOthers': { paramsTuple?: []; params?: {} }
+    'settings.security.vaultKey.rotate': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }

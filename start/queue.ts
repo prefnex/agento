@@ -13,6 +13,7 @@ import { assistantResumeJob } from '#jobs/conversations/assistant_resume_job'
 import { expireApprovalsJob } from '#jobs/approvals/expire_approvals_job'
 import { reembedJob } from '#jobs/memory/reembed_job'
 import { sweepEmbeddingDriftJob } from '#jobs/maintenance/sweep_embedding_drift_job'
+import { rotateVaultKeyJob } from '#jobs/vault/rotate_vault_key_job'
 
 /**
  * Registry of the application's background jobs.
@@ -40,6 +41,7 @@ export const jobDefinitions: JobDefinition[] = [
   expireApprovalsJob,
   reembedJob,
   sweepEmbeddingDriftJob,
+  rotateVaultKeyJob,
 ]
 
 const queue = await app.container.make('queue')

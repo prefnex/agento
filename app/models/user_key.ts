@@ -1,7 +1,13 @@
 import { column, scope } from '@adonisjs/lucid/orm'
 import { UserKeySchema } from '#database/schema'
 
-export const USER_KEY_STATUSES = ['active', 'retired'] as const
+/**
+ * `pending` (K048, ENC-20): a rotation successor minted while the old
+ * version stays `active` and keeps serving new writes; it becomes the
+ * single active version only when the drain completes and the old
+ * version is retired in the same transaction.
+ */
+export const USER_KEY_STATUSES = ['active', 'retired', 'pending'] as const
 export type UserKeyStatus = (typeof USER_KEY_STATUSES)[number]
 
 /**
