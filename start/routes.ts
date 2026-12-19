@@ -380,6 +380,76 @@ router
       .as('vault.downloadAll.consume')
       .use(middleware.requireTerms())
     router
+      .get('/connections', [controllers.connections.Connections, 'index'])
+      .as('connections.index')
+      .use(middleware.requireTerms())
+    // Registered before `/:id` actions so a connector id is never
+    // captured as a connection id (uuid matcher on :id below).
+    router
+      .get('/connections/:connector/start', [controllers.connections.Connections, 'start'])
+      .as('connections.oauth.start')
+      .where('connector', /^[a-z][a-z_]*$/)
+      .use(middleware.requireTerms())
+    router
+      .get('/connections/:connector/callback', [controllers.connections.Connections, 'callback'])
+      .as('connections.oauth.callback')
+      .where('connector', /^[a-z][a-z_]*$/)
+      .use(middleware.requireTerms())
+    router
+      .patch('/connections/:id/access-level', [
+        controllers.connections.Connections,
+        'setAccessLevel',
+      ])
+      .as('connections.accessLevel.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/connections/:id/disconnect', [controllers.connections.Connections, 'disconnect'])
+      .as('connections.disconnect')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .post('/connections/:id/permissions', [
+        controllers.connections.Connections,
+        'grantPermission',
+      ])
+      .as('connections.permissions.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .delete('/connections/:id/permissions', [
+        controllers.connections.Connections,
+        'revokePermission',
+      ])
+      .as('connections.permissions.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
+      .get('/admin/connectors', [controllers.admin.ConnectorsSettings, 'show'])
+      .as('admin.connectors.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/connectors/credentials', [controllers.admin.ConnectorsSettings, 'update'])
+      .as('admin.connectors.credentials.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/connectors/clear', [controllers.admin.ConnectorsSettings, 'clear'])
+      .as('admin.connectors.credentials.clear')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/connectors/enabled', [controllers.admin.ConnectorsSettings, 'setEnabled'])
+      .as('admin.connectors.enabled.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/connectors/limits', [controllers.admin.ConnectorsSettings, 'setMaxActive'])
+      .as('admin.connectors.limits.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .post('/admin/vault/support-open', [controllers.vault.SupportOpen, 'store'])
       .as('vault.supportOpen.store')
       .use(middleware.requireTerms())

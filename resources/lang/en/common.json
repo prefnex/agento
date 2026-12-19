@@ -24,7 +24,8 @@
     "tasks": "Tasks",
     "ideas": "Ideas",
     "schedule": "Reminders",
-    "feed": "Feed"
+    "feed": "Feed",
+    "connections": "Connections"
   },
   "breadcrumb": "Breadcrumb",
   "assistant": {

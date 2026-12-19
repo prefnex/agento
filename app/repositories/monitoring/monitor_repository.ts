@@ -28,6 +28,8 @@ export interface MonitorPatch {
   lastStateText?: string | null
   expiryAskedAt?: DateTime | null
   status?: string
+  /** K062-R8 stop provenance: user | connection | expired. */
+  stoppedReason?: string | null
 }
 
 export { intervalToMinutes, minutesToInterval } from '#models/monitor'
@@ -135,6 +137,7 @@ export default class MonitorRepository {
     if (patch.expiryAskedAt !== undefined)
       data.expiryAskedAt = patch.expiryAskedAt?.toJSDate() ?? null
     if (patch.status !== undefined) data.status = patch.status
+    if (patch.stoppedReason !== undefined) data.stoppedReason = patch.stoppedReason
     return data
   }
 
@@ -174,6 +177,19 @@ export default class MonitorRepository {
   async deleteById(monitorId: string, trx?: TransactionClientContract): Promise<boolean> {
     const [deleted] = await Monitor.query({ client: trx }).where('id', monitorId).delete()
     return deleted > 0
+  }
+
+  /** The owner's monitors bound to one connection (K062 cascade). */
+  findByConnectionForUser(
+    userId: string,
+    connectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<Monitor[]> {
+    return Monitor.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('connection_id', connectionId)
+      .orderBy('created_at', 'asc')
+      .exec()
   }
 
   /** Owner-scoped wipe for the everything erasure (K046 chunk). */

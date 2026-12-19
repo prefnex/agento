@@ -3,6 +3,7 @@ import type InstanceSettingStoreService from '#services/settings/instance_settin
 import type { Actor } from '#services/actor'
 
 import { VAULT_MANAGED_QUOTA_SETTING_KEY } from '#services/vault/vault_service'
+import { CONNECTIONS_MAX_ACTIVE_SETTING_KEY } from '#services/connections/connector_credentials_service'
 
 export { VAULT_MANAGED_QUOTA_SETTING_KEY }
 
@@ -18,14 +19,23 @@ export default class InstanceSettingResourceLimits extends ResourceLimits {
   }
 
   async forActor(_actor: Actor): Promise<UserResourceLimits> {
-    const row = await this.settings.read(VAULT_MANAGED_QUOTA_SETTING_KEY)
+    const [row, connectionsRow] = await Promise.all([
+      this.settings.read(VAULT_MANAGED_QUOTA_SETTING_KEY),
+      this.settings.read(CONNECTIONS_MAX_ACTIVE_SETTING_KEY),
+    ])
     const bytes = row?.value.bytes
+    const maxActive = connectionsRow?.value.maxActive
     return {
       maxParallelTasks: null,
       maxMonitors: null,
       maxStorageBytes:
         typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0 ? Math.floor(bytes) : null,
       activityLogRetentionDays: null,
+      // INT-05 cap (K062): absent/null/malformed = unlimited.
+      maxConnections:
+        typeof maxActive === 'number' && Number.isFinite(maxActive) && maxActive > 0
+          ? Math.floor(maxActive)
+          : null,
     }
   }
 }

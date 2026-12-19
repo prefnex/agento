@@ -520,6 +520,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-connection',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/connection.ts is owned by the connections module (K062).',
+      from: {
+        path: '^app/[^/]+/(?!connections/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/connection\\.ts$',
+      },
+    },
+    {
+      name: 'no-cross-module-model-connection-permission',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/connection_permission.ts is owned by the connections module (K062).',
+      from: {
+        path: '^app/[^/]+/(?!connections/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/connection_permission\\.ts$',
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       comment: 'ARC-32: Circular dependencies are forbidden.',

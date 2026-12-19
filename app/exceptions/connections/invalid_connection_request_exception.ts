@@ -1,0 +1,47 @@
+import { Exception } from '@adonisjs/core/exceptions'
+
+export type InvalidConnectionReason =
+  | 'unknown_connector'
+  | 'connector_disabled'
+  | 'connector_not_configured'
+  | 'already_connected'
+  | 'connection_limit'
+  | 'invalid_access_level'
+  | 'invalid_permission'
+  | 'oauth_state_invalid'
+  | 'oauth_failed'
+  | 'connection_revoked'
+  | 'account_mismatch'
+  | 'token_refresh_failed'
+
+const MESSAGES: Record<InvalidConnectionReason, string> = {
+  unknown_connector: 'Unknown connector.',
+  connector_disabled: 'This connector is not enabled on this instance.',
+  connector_not_configured: 'This connector has no OAuth app configured.',
+  already_connected: 'This external account is already connected.',
+  connection_limit: 'The active connections limit for this account was reached.',
+  invalid_access_level: 'Access level must be read or write.',
+  invalid_permission: 'Permission is not available for this connector.',
+  oauth_state_invalid: 'The authorization link is invalid or expired. Please try again.',
+  oauth_failed: 'The provider did not complete the authorization.',
+  connection_revoked: 'This connection has been disconnected.',
+  account_mismatch: 'The provider account does not match this connection.',
+  token_refresh_failed: 'Refreshing the connection token temporarily failed. Please retry.',
+}
+
+/**
+ * A connection-dashboard write that violates the framework's own
+ * rules (INT-05 cap, INT-09/42 enablement, unique account, OAuth
+ * state). Messages name the rule only — never credential material.
+ */
+export default class InvalidConnectionRequestException extends Exception {
+  static status = 422
+  static code = 'INVALID_CONNECTION_REQUEST'
+
+  readonly reason: InvalidConnectionReason
+
+  constructor(reason: InvalidConnectionReason) {
+    super(MESSAGES[reason], { code: 'INVALID_CONNECTION_REQUEST', status: 422 })
+    this.reason = reason
+  }
+}

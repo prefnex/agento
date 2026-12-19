@@ -17,6 +17,7 @@ declare module '@adonisjs/inertia/types' {
     'admin/appearance': ExtractProps<(typeof import('../../inertia/pages/admin/appearance.tsx'))['default']>
     'admin/assistant_presets': ExtractProps<(typeof import('../../inertia/pages/admin/assistant_presets.tsx'))['default']>
     'admin/channels': ExtractProps<(typeof import('../../inertia/pages/admin/channels.tsx'))['default']>
+    'admin/connectors': ExtractProps<(typeof import('../../inertia/pages/admin/connectors.tsx'))['default']>
     'admin/goal_categories': ExtractProps<(typeof import('../../inertia/pages/admin/goal_categories.tsx'))['default']>
     'admin/instance': ExtractProps<(typeof import('../../inertia/pages/admin/instance.tsx'))['default']>
     'admin/storage_backends': ExtractProps<(typeof import('../../inertia/pages/admin/storage_backends.tsx'))['default']>
@@ -29,6 +30,7 @@ declare module '@adonisjs/inertia/types' {
     'auth/verify_email': ExtractProps<(typeof import('../../inertia/pages/auth/verify_email.tsx'))['default']>
     'chats/index': ExtractProps<(typeof import('../../inertia/pages/chats/index.tsx'))['default']>
     'chats/show': ExtractProps<(typeof import('../../inertia/pages/chats/show.tsx'))['default']>
+    'connections/index': ExtractProps<(typeof import('../../inertia/pages/connections/index.tsx'))['default']>
     'dashboard': ExtractProps<(typeof import('../../inertia/pages/dashboard.tsx'))['default']>
     'errors/forbidden': ExtractProps<(typeof import('../../inertia/pages/errors/forbidden.tsx'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.tsx'))['default']>

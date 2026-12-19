@@ -904,6 +904,15 @@ export default class ConversationService {
     return this.runRepository.findStepsForTask(userId, taskId, trx)
   }
 
+  /** Every step of the owner bound to one connection (K062 cascade reads). */
+  async findStepsByConnectionForUser(
+    userId: string,
+    connectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<TaskStep[]> {
+    return this.runRepository.listStepsByConnectionForUser(userId, connectionId, trx)
+  }
+
   /** Every owned task in the given states, newest first (K052 dashboard). */
   async listTasksForUserByStatuses(
     userId: string,

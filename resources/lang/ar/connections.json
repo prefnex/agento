@@ -1,0 +1,82 @@
+{
+  "title": "الربط",
+  "subtitle": "اربط حساباتك الخارجية. كل ربط بيبدأ قراءة بس، وتقدر ترفعه لما تجهز.",
+  "availableTab": "متاح",
+  "connectedTab": "متوصل",
+  "connect": "اربط",
+  "notConfigured": "لسه مش متظبط على السيرفر ده",
+  "disabled": "مقفول من الأدمن",
+  "emptyConnected": "لسه مافيش حاجة متوصل. اختار خدمة من تاب «متاح».",
+  "category": {
+    "email": "الإيميل",
+    "calendar": "التقويم",
+    "files": "الملفات",
+    "work": "الشغل",
+    "shopping": "التسوق",
+    "social": "السوشيال"
+  },
+  "status": {
+    "active": "شغال",
+    "stopped": "واقف — محتاج ربط تاني",
+    "revoked": "اتنفصل"
+  },
+  "accessLevel": {
+    "read": "قراءة بس",
+    "write": "تنفيذ"
+  },
+  "lastUsed": "آخر استخدام",
+  "neverUsed": "لسه ما اتستخدمش",
+  "dependentTasks": "المهام المعتمدة عليه",
+  "dependentMonitors": "المتابعات",
+  "details": "التفاصيل",
+  "permissionsTitle": "الصلاحيات",
+  "toolsTitle": "الأدوات جوه الربط ده",
+  "toolsEmpty": "الأدوات هتيجي مع كونكتور الخدمة دي.",
+  "reconnect": "اربط تاني",
+  "disconnect": "افصل",
+  "disconnectTitle": "نفصل الحساب ده؟",
+  "disconnectDescription": "المساعد هيبطل يستخدمه على طول. المهام دي هتقف: {tasks}. والمتابعات اللي بتراقبه هتقف كمان.",
+  "disconnectNoTasks": "مافيش مهام معتمدة عليه دلوقتي، بس المتابعات اللي بتراقبه هتقف.",
+  "eraseMemories": "وكمان امسح اللي المساعد اتعلمه من الربط ده",
+  "eraseMemoriesHint": "الافتراضي لأ — اللي اتحفظ في الذاكرة بيفضل. تقدر تمسحه بعدين من صفحة الذاكرة.",
+  "cancel": "إلغاء",
+  "connectedToast": "اتربط. بيبدأ قراءة بس.",
+  "upgradedToast": "الصلاحية اترفعت. الصلاحيات الجديدة متفعّلة.",
+  "reconnectedToast": "اتربط تاني — الشغل المعتمد عليه هيرجع.",
+  "disconnected": "اتنفصل.{tasks} المتابعات اللي وقفت: {monitors}.",
+  "accessLevelSaved": "اتحفظ مستوى الصلاحية.",
+  "permissionSaved": "اتحفظت الصلاحية.",
+  "taskPaused": "المهمة «{title}» وقفت لأن الربط بتاعها ({connector}) مش متاح. هترجع تشتغل لما الربط يرجع.",
+  "stoppedNotice": "ربط وقف: {connector} ({label}). اربطه تاني من صفحة «الربط» عشان الشغل المعتمد عليه يرجع.",
+  "errors": {
+    "unknownConnector": "الخدمة دي مش متاحة.",
+    "disabled": "الخدمة دي مقفولة على السيرفر ده.",
+    "notConfigured": "الخدمة دي لسه مش متظبطة على السيرفر ده.",
+    "alreadyConnected": "الحساب ده متوصل خلاص.",
+    "limitReached": "وصلت لعدد الحسابات المسموح على السيرفر ده.",
+    "invalidAccessLevel": "رفع الصلاحية بيعدي من صفحة الخدمة.",
+    "invalidPermission": "الصلاحية دي مش متاحة للربط ده.",
+    "oauthState": "لينك التفويض مش صالح أو خلص وقته. حاول تاني.",
+    "oauthFailed": "الخدمة ما كملتش التفويض.",
+    "revoked": "الربط ده اتنفصل.",
+    "notFound": "الربط مش موجود.",
+    "accountMismatch": "التفويض ده كان لحساب تاني غير الحساب بتاع الربط ده."
+  },
+  "connectors": {
+    "gmail": {
+      "name": "Gmail"
+    },
+    "google_calendar": {
+      "name": "Google Calendar"
+    },
+    "google_drive": {
+      "name": "Google Drive"
+    },
+    "facebook": {
+      "name": "Facebook"
+    },
+    "notion": {
+      "name": "Notion"
+    }
+  }
+}

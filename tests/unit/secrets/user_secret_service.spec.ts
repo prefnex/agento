@@ -6,6 +6,7 @@ import User from '#models/user'
 import AiProvider from '#models/ai_provider'
 import UserKey from '#models/user_key'
 import ActivityLog from '#models/activity_log'
+import Connection from '#models/connection'
 import UserSecretService from '#services/secrets/user_secret_service'
 import InvalidSecretException from '#exceptions/secrets/invalid_secret_exception'
 import SecretDecryptFailedException from '#exceptions/secrets/secret_decrypt_failed_exception'
@@ -201,15 +202,27 @@ test.group('UserSecretService (K041)', (group) => {
     assert.instanceOf(bogusError, InvalidSecretException)
     assert.equal((bogusError as InvalidSecretException).status, 422)
 
-    // connectionId stays allowed on any kind (R38 will claim it).
+    // connectionId stays allowed on any kind (K062: the FK now
+    // points at a real connections row).
+    const connection = await Connection.create({
+      userId: user.id,
+      connector: 'gmail',
+      externalAccountId: 'ext-secrets-test',
+      label: 'me@gmail.com',
+      accessLevel: 'read',
+      askLevel: null,
+      status: 'active',
+      grantedScopes: JSON.stringify(['gmail.readonly']),
+      connectedAt: DateTime.now(),
+    })
     const oauth = await service.create(actorFor(user), {
       label: 'OAuth token',
       kind: 'oauth_access',
       allowedHost: 'oauth.example.com',
-      connectionId: '00000000-0000-7000-8000-000000000001',
+      connectionId: connection.id,
       value: SECRET_VALUE,
     })
-    assert.equal(oauth.connectionId, '00000000-0000-7000-8000-000000000001')
+    assert.equal(oauth.connectionId, connection.id)
   })
 
   test('K041-R2: a newer valid BYOK secret is not masked by an older expired one', async ({

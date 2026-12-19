@@ -21,6 +21,7 @@ import NotificationService from '#services/tasks/notification_service'
 import ReminderService from '#services/schedule/reminder_service'
 import MonitorService from '#services/monitoring/monitor_service'
 import FeedService from '#services/feed/feed_service'
+import ConnectionService from '#services/connections/connection_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -93,6 +94,8 @@ export interface ErasureCounts {
   approvals: number
   imports: number
   profiles: number
+  /** K062: linked accounts erased with everything (secrets chunk covers tokens). */
+  connections?: number
 }
 
 export interface ErasurePreview {
@@ -201,7 +204,8 @@ export default class ErasureService {
     private notifications: NotificationService,
     private reminders: ReminderService,
     private monitors: MonitorService,
-    private feeds: FeedService
+    private feeds: FeedService,
+    private connections: ConnectionService
   ) {}
 
   /**
@@ -701,6 +705,7 @@ export default class ErasureService {
           approvals: counts.approvals,
           imports: counts.imports,
           profiles: counts.profiles,
+          connections: counts.connections ?? 0,
         },
       },
       trx
@@ -811,6 +816,10 @@ export default class ErasureService {
       // erased with everything; pending refresh jobs then skip on
       // the missing row.
       await this.feeds.deleteAllForUserInTransaction(userId, trx)
+      // K062: connections + their permission grants are user-owned
+      // content — erased with everything (the secrets chunk above
+      // already wiped the tokens; the SET NULL FKs detach the rest).
+      await this.connections.deleteAllConnectionsInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)
@@ -1159,17 +1168,27 @@ export default class ErasureService {
   }
 
   private async resolveEverything(userId: string): Promise<ResolvedSet> {
-    const [memories, conversations, messages, files, secrets, identities, dedupeKeys, hasPrefs] =
-      await Promise.all([
-        this.memories.listAllForUser(userId),
-        this.conversations.listConversations(userId),
-        this.conversations.listAllMessageIdsForUser(userId),
-        this.vaultKeys.listVaultFilesForUser(userId),
-        this.secrets.countSecretsForUser(userId),
-        this.channelLinks.countIdentitiesForUser(userId),
-        this.conversations.countDedupeKeysForUser(userId),
-        this.theme.hasUserPreferences(userId),
-      ])
+    const [
+      memories,
+      conversations,
+      messages,
+      files,
+      secrets,
+      identities,
+      dedupeKeys,
+      hasPrefs,
+      connections,
+    ] = await Promise.all([
+      this.memories.listAllForUser(userId),
+      this.conversations.listConversations(userId),
+      this.conversations.listAllMessageIdsForUser(userId),
+      this.vaultKeys.listVaultFilesForUser(userId),
+      this.secrets.countSecretsForUser(userId),
+      this.channelLinks.countIdentitiesForUser(userId),
+      this.conversations.countDedupeKeysForUser(userId),
+      this.theme.hasUserPreferences(userId),
+      this.connections.countConnectionsForUser(userId),
+    ])
     const items: ErasurePreviewItem[] = [
       ...conversations.map((row) => ({
         kind: 'conversation' as const,
@@ -1218,6 +1237,7 @@ export default class ErasureService {
           approvals: allApprovals.length,
           imports,
           profiles: hasProfile ? 1 : 0,
+          connections,
         },
         externalActionsNote: allTasks.length > 0 || allApprovals.length > 0,
         unavailable: null,

@@ -98,6 +98,50 @@ export default class UserSecretRepository {
     return Number(row?.$extras?.total ?? 0)
   }
 
+  /**
+   * The newest secret of one kind bound to one connection (K062
+   * token resolution): OAuth access/refresh rows are keyed by
+   * `connection_id` + kind, newest wins like the BYOK read.
+   */
+  findByConnectionKind(
+    userId: string,
+    connectionId: string,
+    kind: string,
+    trx?: TransactionClientContract
+  ): Promise<UserSecret | null> {
+    return UserSecret.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .where('kind', kind)
+      .where('connection_id', connectionId)
+      .orderBy('created_at', 'desc')
+      .first()
+  }
+
+  listByConnection(
+    userId: string,
+    connectionId: string,
+    trx?: TransactionClientContract
+  ): Promise<UserSecret[]> {
+    return UserSecret.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .where('connection_id', connectionId)
+      .orderBy('created_at', 'desc')
+      .exec()
+  }
+
+  /** Delete every secret bound to one connection in the caller's tx (K062 disconnect cascade). */
+  async deleteByConnection(
+    userId: string,
+    connectionId: string,
+    trx: TransactionClientContract
+  ): Promise<number> {
+    const [deleted] = await UserSecret.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .where('connection_id', connectionId)
+      .delete()
+    return deleted
+  }
+
   /** Wipe every secret value of the owner in the caller's tx (K046). */
   async deleteAllForUser(userId: string, trx: TransactionClientContract): Promise<number> {
     const [deleted] = await UserSecret.query({ client: trx })
