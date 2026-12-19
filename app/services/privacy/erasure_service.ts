@@ -19,6 +19,7 @@ import GoalService from '#services/tasks/goal_service'
 import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
 import NotificationService from '#services/tasks/notification_service'
 import ReminderService from '#services/schedule/reminder_service'
+import MonitorService from '#services/monitoring/monitor_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -197,7 +198,8 @@ export default class ErasureService {
     private goalService: GoalService,
     private assistantIdeas: AssistantIdeasService,
     private notifications: NotificationService,
-    private reminders: ReminderService
+    private reminders: ReminderService,
+    private monitors: MonitorService
   ) {}
 
   /**
@@ -799,6 +801,10 @@ export default class ErasureService {
       // K055: reminders are user-owned content — erased with
       // everything (their delayed jobs then skip on the missing row).
       await this.reminders.deleteAllForUserInTransaction(userId, trx)
+      // K057: monitors (including any digest row) are user-owned
+      // content — erased with everything; pending check jobs then
+      // skip on the missing row.
+      await this.monitors.deleteAllForUserInTransaction(userId, trx)
     })
 
     const allFiles = await this.vaultKeys.listVaultFilesForUser(userId)

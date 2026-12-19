@@ -502,6 +502,45 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['snoozeReminder']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'schedule.monitors.stop': {
+    methods: ["POST"]
+    pattern: '/schedule/monitors/:id/stop'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['stopMonitor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['stopMonitor']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['stopMonitor']>>>
+    }
+  }
+  'schedule.monitors.extend': {
+    methods: ["POST"]
+    pattern: '/schedule/monitors/:id/extend'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/schedule/schedule_validators').extendMonitorValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/schedule/schedule_validators').extendMonitorValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['extendMonitor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['extendMonitor']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['extendMonitor']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'schedule.digest.save': {
+    methods: ["POST"]
+    pattern: '/schedule/digest'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/schedule/schedule_validators').saveDigestValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/schedule/schedule_validators').saveDigestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['saveDigest']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['saveDigest']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/schedule/schedule_controller').default['saveDigest']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'memory.index': {
     methods: ["GET","HEAD"]
     pattern: '/memory'

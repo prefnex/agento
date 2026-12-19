@@ -39,6 +39,8 @@ import { taskSweeperJob } from '#jobs/tasks/task_sweeper_job'
 import { taskNotificationDeliverJob } from '#jobs/tasks/notification_delivery_job'
 import { reminderFireJob } from '#jobs/schedule/reminder_fire_job'
 import { reminderReconcileJob } from '#jobs/schedule/reminder_reconcile_job'
+import { monitorCheckJob } from '#jobs/monitoring/monitor_check_job'
+import { monitorReconcileJob } from '#jobs/monitoring/monitor_reconcile_job'
 
 /**
  * Registry of the application's background jobs.
@@ -92,6 +94,8 @@ export const jobDefinitions: JobDefinition[] = [
   taskNotificationDeliverJob,
   reminderFireJob,
   reminderReconcileJob,
+  monitorCheckJob,
+  monitorReconcileJob,
 ]
 
 const queue = await app.container.make('queue')
@@ -116,6 +120,7 @@ try {
   await queue.schedule(dailyIdeasSweepJob.name, DAY_MS)
   await queue.schedule(taskSweeperJob.name, 60 * 1000)
   await queue.schedule(reminderReconcileJob.name, 60 * 1000)
+  await queue.schedule(monitorReconcileJob.name, 60 * 1000)
 } catch (error) {
   logger.warn(
     { err: error },

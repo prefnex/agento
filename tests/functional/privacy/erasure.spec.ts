@@ -26,6 +26,7 @@ import Goal from '#models/goal'
 import AssistantIdea from '#models/assistant_idea'
 import Notification from '#models/notification'
 import Reminder from '#models/reminder'
+import Monitor from '#models/monitor'
 import GoalService from '#services/tasks/goal_service'
 import { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
 import AssistantProfile from '#models/assistant_profile'
@@ -736,7 +737,22 @@ test.group('Erasure service + dashboard (K046)', (group) => {
         approvalId: null,
         status: 'active',
       })
-      return { goal, task, idea, notification, reminder }
+      const monitor = await Monitor.create({
+        userId: owner.id,
+        kind: 'date',
+        condition: { label: 'Seeded monitor' },
+        connectionId: null,
+        targetUrl: null,
+        checkEvery: '1 day',
+        nextCheckAt: DateTime.now().plus({ days: 1 }),
+        endsAt: DateTime.now().plus({ days: 30 }),
+        lastStateHash: null,
+        lastStateText: null,
+        expiryAskedAt: null,
+        standingApprovalId: null,
+        status: 'active',
+      })
+      return { goal, task, idea, notification, reminder, monitor }
     }
 
     const mine = await seedPlannerData(user)
@@ -777,6 +793,11 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       'reminders wiped by everything erasure (K055)'
     )
     assert.isNotNull(await Reminder.find(theirs.reminder.id), 'other user reminder untouched')
+    assert.isNull(
+      await Monitor.find(mine.monitor.id),
+      'monitors wiped by everything erasure (K057)'
+    )
+    assert.isNotNull(await Monitor.find(theirs.monitor.id), 'other user monitor untouched')
   })
 
   test('foreign ids 404 everywhere (item, preview page, confirm)', async ({

@@ -83,5 +83,63 @@
     "snoozed": "اتأجل ساعة.",
     "cancelled": "اتلغى التذكير.",
     "notAvailable": "التذكير ده مش متاح دلوقتي."
+  },
+  "tabs": {
+    "reminders": "التذكيرات",
+    "monitors": "المتابعات",
+    "summaries": "الملخصات"
+  },
+  "monitor": {
+    "empty": "مفيش متابعات لسه. اطلبني في الشات، زي «تابع السعر وقولي لو نزل».",
+    "extend": "مدّد",
+    "stop": "وقّف",
+    "lastValue": "آخر قيمة",
+    "endsAt": "بينتهي {date}",
+    "nextCheck": "الفحص الجاي {time}",
+    "everyMinutes": "كل {minutes} دقيقة",
+    "actionLabel": "عند التحقق",
+    "status": {
+      "active": "نشط",
+      "expired": "انتهى",
+      "stopped": "واقف"
+    },
+    "kind": {
+      "change": "تغيّر",
+      "price": "سعر",
+      "date": "ميعاد",
+      "digest": "ملخص"
+    },
+    "summary": {
+      "date": "يوم {date}، والتنبيه قبلها بـ{days} يوم",
+      "price": "لما يوصل {threshold}",
+      "change": "لما يتغير",
+      "digest": "الملخص الصباحي"
+    },
+    "alert": "تنبيه متابعة: {label} — {value}",
+    "expiryAsk": "المتابعة «{label}» بتنتهي يوم {date}. أكمل؟ مدّدها أو وقّفها من صفحة الجدول أو بكلامك معايا في الشات.",
+    "digestSaved": "اتحفظ الملخص.",
+    "digest": {
+      "title": "ملخصك الصباحي",
+      "none": "مفيش حاجة هنا النهارده.",
+      "pendingApprovals": "{count} موافقة مستنياك.",
+      "sections": {
+        "reminders": "تذكيرات النهارده",
+        "tasks": "مهام مفتوحة",
+        "commitments": "التزامات",
+        "approvals": "الموافقات"
+      }
+    },
+    "callback": {
+      "extended": "اتمددت المتابعة.",
+      "stopped": "وقفت المتابعة.",
+      "notAvailable": "المتابعة دي مش متاحة دلوقتي."
+    },
+    "summaries": {
+      "title": "الملخص الصباحي",
+      "hint": "مقفول افتراضياً. اختار ميعاد والأقسام اللي عايزها.",
+      "time": "ميعاد الملخص",
+      "sections": "الأقسام",
+      "save": "احفظ الملخص"
+    }
   }
 }
