@@ -34,6 +34,7 @@ export type ScannedRoutes = {
     'settings.account.pause': { paramsTuple?: []; params?: {} }
     'settings.account.resume': { paramsTuple?: []; params?: {} }
     'settings.account.close': { paramsTuple?: []; params?: {} }
+    'settings.channels.show': { paramsTuple?: []; params?: {} }
     'settings.channels.telegram.linkCode': { paramsTuple?: []; params?: {} }
     'settings.channels.telegram.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
@@ -62,6 +63,10 @@ export type ScannedRoutes = {
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.show': { paramsTuple?: []; params?: {} }
+    'admin.channels.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.clear': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
@@ -104,10 +109,12 @@ export type ScannedRoutes = {
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'settings.channels.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'admin.channels.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
@@ -132,10 +139,12 @@ export type ScannedRoutes = {
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
     'settings.account.show': { paramsTuple?: []; params?: {} }
+    'settings.channels.show': { paramsTuple?: []; params?: {} }
     'account.closed.show': { paramsTuple?: []; params?: {} }
     'settings.security.show': { paramsTuple?: []; params?: {} }
     'admin': { paramsTuple?: []; params?: {} }
     'admin.instance.show': { paramsTuple?: []; params?: {} }
+    'admin.channels.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
@@ -175,6 +184,8 @@ export type ScannedRoutes = {
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.clear': { paramsTuple?: []; params?: {} }
     'settings.approvals.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
     'approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -191,6 +202,7 @@ export type ScannedRoutes = {
     'admin.instance.mail.update': { paramsTuple?: []; params?: {} }
     'admin.instance.security.update': { paramsTuple?: []; params?: {} }
     'admin.instance.lifecycle.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.update': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.update': { paramsTuple?: []; params?: {} }
     'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

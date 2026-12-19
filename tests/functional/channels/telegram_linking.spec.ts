@@ -248,18 +248,23 @@ test.group('Telegram account linking (K035)', (group) => {
     // seeded into the session directly here.
     const expiresAt = DateTime.now().plus({ minutes: 10 }).toISO()
     const page = await client
-      .get('/settings/account')
+      .get('/settings/channels')
       .withSession({
         ...session,
         __flash__: { telegramLinkCode: { code: 'probe-link-code', expiresAt } },
       })
       .withInertia()
     page.assertStatus(200)
-    const linkCode = page.inertiaProps.settingsData.account.telegramLinkCode
+    page.assertInertiaPropsContains({ settingsSection: 'channels' })
+    const linkCode = page.inertiaProps.settingsData.channels.telegramLinkCode
     assert.isNotNull(linkCode)
     assert.equal(linkCode.code, 'probe-link-code')
     assert.equal(linkCode.expiresAt, expiresAt)
-    assert.isNull(page.inertiaProps.settingsData.account.telegramIdentity)
+    assert.isNull(page.inertiaProps.settingsData.channels.telegramIdentity)
+    // K060: the Telegram block moved out of the account section.
+    assert.isUndefined(
+      (page.inertiaProps.settingsData.account as Record<string, unknown>).telegramIdentity
+    )
   })
 
   test('AC2: replaying the same /start update links once and queues nothing twice', async ({
@@ -532,16 +537,17 @@ test.group('Telegram account linking (K035)', (group) => {
       assert.equal(link.outcome, 'linked')
 
       const page = await client
-        .get('/settings/account')
+        .get('/settings/channels')
         .withSession(await authSessionFor(user))
         .withInertia()
       page.assertStatus(200)
 
-      const telegramIdentity = page.inertiaProps.settingsData.account.telegramIdentity
+      const telegramIdentity = page.inertiaProps.settingsData.channels.telegramIdentity
       assert.isNotNull(telegramIdentity)
       assert.equal(telegramIdentity.displayName, 'Omar Test')
       assert.isString(telegramIdentity.linkedAt)
-      assert.isNull(page.inertiaProps.settingsData.account.telegramLinkCode)
+      assert.isNull(page.inertiaProps.settingsData.channels.telegramLinkCode)
+      assert.lengthOf(page.inertiaProps.settingsData.channels.linkedIdentities, 1)
     } finally {
       releaseOutboxHold()
     }

@@ -104,6 +104,18 @@ export const webhookLimiter = limiter.define('webhook', (ctx) => {
 })
 
 /**
+ * Telegram connection tests: 10 per minute per account (IAM-21). Each
+ * test calls the Telegram API, so it is rate-limited like the other
+ * outbound-call endpoints (K060).
+ */
+export const telegramTestLimiter = limiter.define('telegram_test', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 minute')
+    .usingKey(`telegram_test:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Assistant messages: 30 per minute per account (falling back to IP for
  * signed-out previews) (IAM-21).
  */

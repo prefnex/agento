@@ -24,6 +24,10 @@ import AccountSettingsTransformer, {
   type AccountSettingsData,
   type AccountSettingsResource,
 } from '#transformers/settings/account_settings_transformer'
+import ChannelSettingsTransformer, {
+  type ChannelSettingsData,
+} from '#transformers/channels/channel_settings_transformer'
+import TelegramConfigService from '#services/channels/telegram_config_service'
 import SecuritySettingsTransformer, {
   type SecuritySettingsData,
 } from '#transformers/settings/security_settings_transformer'
@@ -64,6 +68,7 @@ export type SettingsData = {
   appearance: UserAppearanceData
   approvals: StandingApprovalsData
   secrets: UserSecretsData
+  channels: ChannelSettingsData
 }
 
 /**
@@ -109,7 +114,8 @@ export default class SettingsDataService {
     private channelLinks: ChannelLinkService,
     private approvals: ApprovalService,
     private secrets: UserSecretService,
-    private modelCatalog: ModelCatalogService
+    private modelCatalog: ModelCatalogService,
+    private telegramConfig: TelegramConfigService
   ) {}
 
   async accountData(
@@ -118,27 +124,6 @@ export default class SettingsDataService {
     precomputedPasskeys?: PasskeyList
   ) {
     const passkeyRows = precomputedPasskeys ?? (await this.passkeys.listForUser(user.id))
-
-    // K035: the freshly generated link code rides one render through the
-    // session flash; only its hash is stored server-side. Flashed values
-    // live in `flashMessages` (the same store the Inertia middleware
-    // reads `success`/`error` from), with `get()` as a fallback for
-    // session doubles that only implement the values store.
-    const linkFlash: unknown =
-      session?.flashMessages?.get('telegramLinkCode') ?? session?.get('telegramLinkCode')
-    let telegramLinkCode: { code: string; expiresAt: string } | null = null
-    if (
-      linkFlash !== null &&
-      typeof linkFlash === 'object' &&
-      'code' in linkFlash &&
-      'expiresAt' in linkFlash &&
-      typeof linkFlash.code === 'string' &&
-      typeof linkFlash.expiresAt === 'string'
-    ) {
-      telegramLinkCode = { code: linkFlash.code, expiresAt: linkFlash.expiresAt }
-    }
-
-    const telegramIdentity = await this.channelLinks.getLinkedIdentityForUser(user.id)
 
     return new AccountSettingsTransformer({
       timezones: SUPPORTED_TIMEZONES,
@@ -149,15 +134,6 @@ export default class SettingsDataService {
       status: user.status as AccountSettingsResource['status'],
       pausedUntil: user.pausedUntil?.toISO() ?? null,
       closureGraceDays: await this.lifecycleSettings.getClosureGraceDays(),
-      telegramIdentity: telegramIdentity
-        ? {
-            id: telegramIdentity.id,
-            displayName: telegramIdentity.displayName,
-            linkedAt: telegramIdentity.linkedAt,
-          }
-        : null,
-      telegramBotUsername: this.channelLinks.getBotUsername(),
-      telegramLinkCode,
     }).toObject()
   }
 
@@ -251,6 +227,50 @@ export default class SettingsDataService {
   async approvalsData(user: SettingsDataUser) {
     const standingApprovals = await this.approvals.listStandingApprovals(user.id)
     return new StandingApprovalsTransformer({ standingApprovals }).toObject()
+  }
+
+  /**
+   * K060: the owner's linked channels + Telegram link flow (moved out
+   * of the account section, K035 service/endpoints unchanged), for the
+   * seventh shell section. The bot username resolves through
+   * `TelegramConfigService` (dashboard-cached value → env).
+   */
+  async channelsData(user: SettingsDataUser, session?: SettingsSessionReader) {
+    // K035: the freshly generated link code rides one render through the
+    // session flash; only its hash is stored server-side. Flashed values
+    // live in `flashMessages` (the same store the Inertia middleware
+    // reads `success`/`error` from), with `get()` as a fallback for
+    // session doubles that only implement the values store.
+    const linkFlash: unknown =
+      session?.flashMessages?.get('telegramLinkCode') ?? session?.get('telegramLinkCode')
+    let telegramLinkCode: { code: string; expiresAt: string } | null = null
+    if (
+      linkFlash !== null &&
+      typeof linkFlash === 'object' &&
+      'code' in linkFlash &&
+      'expiresAt' in linkFlash &&
+      typeof linkFlash.code === 'string' &&
+      typeof linkFlash.expiresAt === 'string'
+    ) {
+      telegramLinkCode = { code: linkFlash.code, expiresAt: linkFlash.expiresAt }
+    }
+
+    const summaries = await this.channelLinks.listLinkedIdentitiesForUser(user.id)
+    const linkedIdentities = summaries.map((identity) => ({
+      id: identity.id,
+      channel: identity.channel,
+      displayName: identity.displayName,
+      linkedAt: identity.linkedAt,
+    }))
+    const telegramIdentity =
+      linkedIdentities.find((identity) => identity.channel === 'telegram') ?? null
+
+    return new ChannelSettingsTransformer({
+      linkedIdentities,
+      telegramIdentity,
+      telegramBotUsername: await this.telegramConfig.getBotUsername(),
+      telegramLinkCode,
+    }).toObject()
   }
 
   /**

@@ -15,6 +15,8 @@ import type AppearanceAdminAppearanceTransformer from '#transformers/appearance/
 import type AppearanceUserAppearanceTransformer from '#transformers/appearance/user_appearance_transformer'
 import type ApprovalsApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type ApprovalsStandingApprovalsTransformer from '#transformers/approvals/standing_approvals_transformer'
+import type ChannelsAdminTelegramSettingsTransformer from '#transformers/channels/admin_telegram_settings_transformer'
+import type ChannelsChannelSettingsTransformer from '#transformers/channels/channel_settings_transformer'
 import type ChatsChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import type ChatsChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import type ChatsChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
@@ -70,6 +72,16 @@ export namespace Data {
     export type StandingApprovals = InferData<ApprovalsStandingApprovalsTransformer>
     export namespace StandingApprovals {
       export type Variants = InferVariants<ApprovalsStandingApprovalsTransformer>
+    }
+  }
+  export namespace Channels {
+    export type AdminTelegramSettings = InferData<ChannelsAdminTelegramSettingsTransformer>
+    export namespace AdminTelegramSettings {
+      export type Variants = InferVariants<ChannelsAdminTelegramSettingsTransformer>
+    }
+    export type ChannelSettings = InferData<ChannelsChannelSettingsTransformer>
+    export namespace ChannelSettings {
+      export type Variants = InferVariants<ChannelsChannelSettingsTransformer>
     }
   }
   export namespace Chats {

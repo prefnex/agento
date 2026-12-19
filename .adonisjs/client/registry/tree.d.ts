@@ -65,6 +65,7 @@ export interface ApiDefinition {
       }
     }
     channels: {
+      show: typeof routes['settings.channels.show']
       telegram: {
         linkCode: typeof routes['settings.channels.telegram.linkCode']
         destroy: typeof routes['settings.channels.telegram.destroy']
@@ -146,6 +147,12 @@ export interface ApiDefinition {
       lifecycle: {
         update: typeof routes['admin.instance.lifecycle.update']
       }
+    }
+    channels: {
+      show: typeof routes['admin.channels.show']
+      update: typeof routes['admin.channels.update']
+      test: typeof routes['admin.channels.test']
+      clear: typeof routes['admin.channels.clear']
     }
     appearance: {
       show: typeof routes['admin.appearance.show']

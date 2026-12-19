@@ -398,6 +398,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/account_lifecycle_controller').default['close']>>>
     }
   }
+  'settings.channels.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/channels'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/channel_settings_controller').default['show']>>>
+    }
+  }
   'settings.channels.telegram.linkCode': {
     methods: ["POST"]
     pattern: '/settings/channels/telegram/link-code'
@@ -760,6 +773,58 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_settings_controller').default['updateLifecycle']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.channels.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/channels'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['show']>>>
+    }
+  }
+  'admin.channels.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/channels'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramSettingsFormValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramSettingsFormValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.channels.test': {
+    methods: ["POST"]
+    pattern: '/admin/channels/test'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramTestConnectionValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramTestConnectionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['test']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.channels.clear': {
+    methods: ["POST"]
+    pattern: '/admin/channels/clear'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramClearValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramClearValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'settings.assistant.show': {

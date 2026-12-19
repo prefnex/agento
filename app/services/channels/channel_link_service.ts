@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
-import env from '#start/env'
 import ChannelIdentityRepository from '#repositories/channels/channel_identity_repository'
 import ChannelLinkCodeRepository from '#repositories/channels/channel_link_code_repository'
 import ActivityService from '#services/activity/activity_service'
@@ -290,11 +289,5 @@ export default class ChannelLinkService {
       displayName: identity.displayName,
       linkedAt: identity.linkedAt.toISO() ?? identity.linkedAt.toString(),
     }))
-  }
-
-  /** Bot username for the deep link (`t.me/<name>?start=<code>`), when configured. */
-  getBotUsername(): string | null {
-    const username = env.get('TELEGRAM_BOT_USERNAME')
-    return username && username.trim() ? username.trim() : null
   }
 }

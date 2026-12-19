@@ -14,6 +14,7 @@ import {
   emailVerificationResendLimiter,
   passwordResetLimiter,
   reauthLimiter,
+  telegramTestLimiter,
   twoFactorLimiter,
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
@@ -128,6 +129,10 @@ router
     router
       .post('/settings/account/close', [controllers.account.AccountLifecycle, 'close'])
       .as('settings.account.close')
+      .use(middleware.requireTerms())
+    router
+      .get('/settings/channels', [controllers.settings.ChannelSettings, 'show'])
+      .as('settings.channels.show')
       .use(middleware.requireTerms())
     router
       .post('/settings/channels/telegram/link-code', [
@@ -270,6 +275,27 @@ router
     router
       .patch('/admin/instance/lifecycle', [controllers.admin.InstanceSettings, 'updateLifecycle'])
       .as('admin.instance.lifecycle.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/channels', [controllers.admin.ChannelsSettings, 'show'])
+      .as('admin.channels.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/channels', [controllers.admin.ChannelsSettings, 'update'])
+      .as('admin.channels.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/channels/test', [controllers.admin.ChannelsSettings, 'test'])
+      .as('admin.channels.test')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+      .use(telegramTestLimiter)
+    router
+      .post('/admin/channels/clear', [controllers.admin.ChannelsSettings, 'clear'])
+      .as('admin.channels.clear')
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router

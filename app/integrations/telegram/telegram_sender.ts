@@ -80,12 +80,14 @@ function asChannelError(error: unknown): TransientChannelError | PermanentChanne
  * an inline keyboard built from the unified buttons, `sendChatAction`
  * for the typing indicator (QL-41), `editMessageText` for streaming
  * edits (QL-45) and `deleteMessage`. Shares the `Bot` instance the
- * inbound adapter polls/webhooks with (TelegramProvider); with no bot
- * token configured every send is a permanent `not_configured` failure —
- * there is nothing to retry. The bot token is never logged (SCR-05).
+ * inbound adapter polls/webhooks with (TelegramProvider) through a
+ * resolver, so a token saved in the dashboard takes effect without a
+ * restart (K060); with no bot token configured every send is a
+ * permanent `not_configured` failure — there is nothing to retry. The
+ * bot token is never logged (SCR-05).
  */
 export default class TelegramSender extends ChannelSender {
-  constructor(private bot: Bot<Context> | null) {
+  constructor(private botSource: Bot<Context> | null | (() => Promise<Bot<Context> | null>)) {
     super()
   }
 
@@ -94,7 +96,7 @@ export default class TelegramSender extends ChannelSender {
     text: string,
     options: SendTextOptions = {}
   ): Promise<SendTextResult> {
-    const api = this.requireApi()
+    const api = await this.requireApi()
     try {
       const message = await api.sendMessage(externalChatId, text, {
         reply_markup: buildInlineKeyboard(options.buttons ?? []),
@@ -114,7 +116,7 @@ export default class TelegramSender extends ChannelSender {
     text: string,
     options: EditTextOptions = {}
   ): Promise<void> {
-    const api = this.requireApi()
+    const api = await this.requireApi()
     try {
       await api.editMessageText(externalChatId, Number(externalMessageId), text, {
         reply_markup: buildInlineKeyboard(options.buttons ?? []),
@@ -125,7 +127,7 @@ export default class TelegramSender extends ChannelSender {
   }
 
   async sendTyping(externalChatId: string): Promise<void> {
-    const api = this.requireApi()
+    const api = await this.requireApi()
     try {
       await api.sendChatAction(externalChatId, 'typing')
     } catch (error) {
@@ -134,7 +136,7 @@ export default class TelegramSender extends ChannelSender {
   }
 
   async deleteMessage(externalChatId: string, externalMessageId: string): Promise<void> {
-    const api = this.requireApi()
+    const api = await this.requireApi()
     try {
       await api.deleteMessage(externalChatId, Number(externalMessageId))
     } catch (error) {
@@ -143,7 +145,7 @@ export default class TelegramSender extends ChannelSender {
   }
 
   async answerCallbackQuery(callbackId: string, text?: string): Promise<void> {
-    const api = this.requireApi()
+    const api = await this.requireApi()
     try {
       await api.answerCallbackQuery(callbackId, text ? { text } : undefined)
     } catch (error) {
@@ -151,10 +153,11 @@ export default class TelegramSender extends ChannelSender {
     }
   }
 
-  private requireApi() {
-    if (!this.bot) {
+  private async requireApi() {
+    const bot = typeof this.botSource === 'function' ? await this.botSource() : this.botSource
+    if (!bot) {
       throw new PermanentChannelError({ reason: 'not_configured' })
     }
-    return this.bot.api
+    return bot.api
   }
 }

@@ -19,6 +19,7 @@ export const controllers = {
     AiProviders: () => import('#controllers/admin/ai_providers_controller'),
     Appearance: () => import('#controllers/admin/appearance_controller'),
     AssistantPresets: () => import('#controllers/admin/assistant_presets_controller'),
+    ChannelsSettings: () => import('#controllers/admin/channels_settings_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
   },
   approvals: {

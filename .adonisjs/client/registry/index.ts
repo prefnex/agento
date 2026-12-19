@@ -188,6 +188,12 @@ const routes = {
     tokens: [[0,"settings"],[0,"account"],[0,"close"]],
     types: placeholder as Registry['settings.account.close']['types'],
   },
+  'settings.channels.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/channels',
+    tokens: [[0,"settings"],[0,"channels"]],
+    types: placeholder as Registry['settings.channels.show']['types'],
+  },
   'settings.channels.telegram.linkCode': {
     methods: ["POST"],
     pattern: '/settings/channels/telegram/link-code',
@@ -355,6 +361,30 @@ const routes = {
     pattern: '/admin/instance/lifecycle',
     tokens: [[0,"admin"],[0,"instance"],[0,"lifecycle"]],
     types: placeholder as Registry['admin.instance.lifecycle.update']['types'],
+  },
+  'admin.channels.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/channels',
+    tokens: [[0,"admin"],[0,"channels"]],
+    types: placeholder as Registry['admin.channels.show']['types'],
+  },
+  'admin.channels.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/channels',
+    tokens: [[0,"admin"],[0,"channels"]],
+    types: placeholder as Registry['admin.channels.update']['types'],
+  },
+  'admin.channels.test': {
+    methods: ["POST"],
+    pattern: '/admin/channels/test',
+    tokens: [[0,"admin"],[0,"channels"],[0,"test"]],
+    types: placeholder as Registry['admin.channels.test']['types'],
+  },
+  'admin.channels.clear': {
+    methods: ["POST"],
+    pattern: '/admin/channels/clear',
+    tokens: [[0,"admin"],[0,"channels"],[0,"clear"]],
+    types: placeholder as Registry['admin.channels.clear']['types'],
   },
   'settings.assistant.show': {
     methods: ["GET","HEAD"],

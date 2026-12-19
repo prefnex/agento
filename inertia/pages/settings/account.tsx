@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { router, usePage } from '@inertiajs/react'
+import { useState } from 'react'
+import { usePage } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Loader2 } from 'lucide-react'
 import ReauthDialog from '~/components/auth/reauth_dialog'
@@ -38,43 +38,13 @@ export default function AccountSettings({
   status = 'active',
   pausedUntil = null,
   closureGraceDays = 30,
-  telegramIdentity = null,
-  telegramBotUsername = null,
-  telegramLinkCode = null,
 }: Data.Settings.AccountSettings) {
   const { t, locale } = useTranslation()
   const page = usePage()
   const user = page.props.user
   const [reauthOpen, setReauthOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
-  const [unlinkOpen, setUnlinkOpen] = useState(false)
   const paused = status === 'paused'
-
-  // K035: the link code lives 10 minutes; tick the countdown down to the
-  // server-stamped expiry so the page can offer regeneration in place.
-  const [remainingSeconds, setRemainingSeconds] = useState(() =>
-    telegramLinkCode
-      ? Math.max(
-          0,
-          Math.floor((new Date(telegramLinkCode.expiresAt).getTime() - Date.now()) / 1000)
-        )
-      : 0
-  )
-  useEffect(() => {
-    if (!telegramLinkCode) {
-      return
-    }
-    const expiresAtMs = new Date(telegramLinkCode.expiresAt).getTime()
-    const tick = () =>
-      setRemainingSeconds(Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000)))
-    tick()
-    const timer = setInterval(tick, 1000)
-    return () => clearInterval(timer)
-  }, [telegramLinkCode])
-  const countdown =
-    remainingSeconds > 0
-      ? `${String(Math.floor(remainingSeconds / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`
-      : null
 
   const requestClose = () => {
     if (!reauthFresh) {
@@ -275,121 +245,6 @@ export default function AccountSettings({
         )
       ) : null}
 
-      <div className="flex flex-col gap-6">
-        <GroupedList title={t('settings.account.telegram.title')}>
-          {telegramIdentity ? (
-            <GroupedListRow>
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">
-                    {telegramIdentity.displayName?.trim() ||
-                      t('settings.account.telegram.unknownName')}
-                  </span>
-                  <Badge variant="success">{t('settings.account.telegram.linked')}</Badge>
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {t('settings.account.telegram.linkedOn', {
-                    date: formatDate(telegramIdentity.linkedAt, locale),
-                  })}
-                </span>
-              </div>
-            </GroupedListRow>
-          ) : telegramLinkCode ? (
-            <GroupedListRow>
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium">
-                  {t('settings.account.telegram.codeLabel')}
-                </span>
-                <span dir="ltr" className="text-start font-mono text-2xl tracking-widest">
-                  {telegramLinkCode.code}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {telegramBotUsername
-                    ? t('settings.account.telegram.codeHintWithBot', {
-                        bot: `@${telegramBotUsername}`,
-                      })
-                    : t('settings.account.telegram.codeHint')}
-                </span>
-                <span dir="ltr" className="text-start font-mono text-sm">
-                  /start {telegramLinkCode.code}
-                </span>
-                {countdown ? (
-                  <span className="text-sm text-muted-foreground">
-                    {t('settings.account.telegram.expiresIn', { time: countdown })}
-                  </span>
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    {t('settings.account.telegram.expired')}
-                  </span>
-                )}
-              </div>
-            </GroupedListRow>
-          ) : (
-            <GroupedListRow>
-              <span className="text-sm text-muted-foreground">
-                {t('settings.account.telegram.hint')}
-              </span>
-            </GroupedListRow>
-          )}
-        </GroupedList>
-
-        <div className="flex flex-wrap justify-end gap-2">
-          {telegramIdentity ? (
-            <Button type="button" variant="destructive" onClick={() => setUnlinkOpen(true)}>
-              {t('settings.account.telegram.unlink')}
-            </Button>
-          ) : telegramLinkCode ? (
-            countdown ? (
-              <>
-                {telegramBotUsername ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() =>
-                      window.open(
-                        `https://t.me/${telegramBotUsername}?start=${telegramLinkCode.code}`,
-                        '_blank',
-                        'noopener,noreferrer'
-                      )
-                    }
-                  >
-                    {t('settings.account.telegram.openBot')}
-                  </Button>
-                ) : null}
-                <Button type="button" variant="secondary" onClick={() => router.reload()}>
-                  {t('settings.account.telegram.refresh')}
-                </Button>
-              </>
-            ) : (
-              <Form route="settings.channels.telegram.linkCode">
-                {({ processing }) => (
-                  <Button type="submit" disabled={processing}>
-                    {processing
-                      ? t('settings.account.telegram.linking')
-                      : t('settings.account.telegram.regenerate')}
-                  </Button>
-                )}
-              </Form>
-            )
-          ) : (
-            <Form route="settings.channels.telegram.linkCode">
-              {({ processing }) => (
-                <Button type="submit" disabled={processing} aria-busy={processing}>
-                  {processing ? (
-                    <>
-                      <Loader2 className="animate-spin" />
-                      {t('settings.account.telegram.linking')}
-                    </>
-                  ) : (
-                    t('settings.account.telegram.link')
-                  )}
-                </Button>
-              )}
-            </Form>
-          )}
-        </div>
-      </div>
-
       {paused ? (
         <Form route="settings.account.resume">
           {({ processing }) => (
@@ -562,41 +417,6 @@ export default function AccountSettings({
               </AlertDialogFooter>
             )}
           </Form>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={unlinkOpen} onOpenChange={setUnlinkOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('settings.account.telegram.unlinkTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('settings.account.telegram.unlinkBody')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {telegramIdentity ? (
-            <Form
-              route="settings.channels.telegram.destroy"
-              routeParams={{ id: telegramIdentity.id }}
-              method="delete"
-            >
-              {({ processing }) => (
-                <AlertDialogFooter>
-                  <AlertDialogCancel disabled={processing}>
-                    {t('settings.account.telegram.cancel')}
-                  </AlertDialogCancel>
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    disabled={processing}
-                    aria-busy={processing}
-                  >
-                    {t('settings.account.telegram.unlinkConfirm')}
-                  </Button>
-                </AlertDialogFooter>
-              )}
-            </Form>
-          ) : null}
         </AlertDialogContent>
       </AlertDialog>
 

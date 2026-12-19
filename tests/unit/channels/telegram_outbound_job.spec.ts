@@ -521,7 +521,10 @@ test.group('Telegram outbound job worker retry (K036)', () => {
       { jobId: randomUUID(), attempts: 5, backoff: { type: 'exponential', delay: 50 } }
     )
 
-    const deadline = Date.now() + 5000
+    // 15s, not 5s: under full-suite load the real worker's pickup lag
+    // alone can exceed 5s (the poll only waits — attempts/timing
+    // assertions below are unchanged).
+    const deadline = Date.now() + 15000
     while (sender.calls.length === 0 && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 25))
     }
@@ -577,7 +580,10 @@ test.group('Telegram outbound job worker retry (K036)', () => {
     assert.equal(first.status, 'queued')
     assert.equal(second.status, 'queued')
 
-    const deadline = Date.now() + 8000
+    // Same worker-lag bound as the retry test above (15s): the poll
+    // only waits for delivery; the >=900ms spacing assertion is the
+    // behavior under test and stays untouched.
+    const deadline = Date.now() + 15000
     while (sender.calls.length < 2 && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 25))
     }
