@@ -8,7 +8,12 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import AiGateway from '#contracts/ai_gateway'
 import ResourceLimits from '#contracts/extensions/resource_limits'
-import { isSensitiveTool, toolExecutionKind, type AssistantTool } from '#contracts/assistant_tool'
+import {
+  isSensitiveTool,
+  resolveToolSensitive,
+  toolExecutionKind,
+  type AssistantTool,
+} from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import ConversationService, {
   type PausedReason,
@@ -137,12 +142,20 @@ function displayFromArgs(args: Record<string, unknown>) {
     return null
   }
   const amount = args.amountMinor ?? args.amount
+  // K064-R9: calendar approvals show what/when/who — summary, start
+  // time and attendee emails.
+  const attendees = Array.isArray(args.attendees)
+    ? args.attendees.filter((value): value is string => typeof value === 'string')
+    : []
+  const summary = text('summary')
+  const start = text('start')
   return {
     where: text('account', 'targetAccount', 'target_account'),
     to: text('to', 'recipient', 'counterparty'),
     amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
     currency: text('currency'),
     reversible: args.reversible === true,
+    ...(summary || start || attendees.length > 0 ? { summary, start, attendees } : {}),
   }
 }
 
@@ -731,11 +744,47 @@ export default class TaskRunnerService {
       return 'waiting_input'
     }
 
+    // K064: a tool-declared classifier is authoritative at execution
+    // (deterministic from validated args + current resource state);
+    // the stored step flag is a planner hint and never downgrades it.
+    const stepTool =
+      step.kind === 'tool' && step.toolName ? this.registry.get(step.toolName) : undefined
+    // K064-R3 validate-then-classify: malformed args follow the
+    // invalid-args path (step failed), never an approval park.
+    let classifierArgs: Record<string, unknown> | null = null
+    if (stepTool?.classifySensitivity) {
+      try {
+        const validated = await stepTool.parametersValidator.validate(
+          isPlainRecord(step.input) ? step.input : {}
+        )
+        classifierArgs = isPlainRecord(validated) ? validated : { value: validated }
+      } catch {
+        await this.conversations.updateStep(task.userId, step.id, {
+          status: 'failed',
+          error: 'invalid_tool_arguments',
+        })
+        return 'failed'
+      }
+    }
+    const classifierSensitive =
+      stepTool?.classifySensitivity && classifierArgs
+        ? await resolveToolSensitive(
+            stepTool,
+            {
+              userId: task.userId,
+              conversationId: task.conversationId,
+              taskId: task.id,
+              signal: new AbortController().signal,
+              gatedConnectionId: step.connectionId ?? undefined,
+            },
+            classifierArgs
+          )
+        : undefined
     const sensitive =
-      step.sensitive ||
       step.kind === 'approval' ||
-      (step.kind === 'tool' &&
-        isSensitiveTool(step.toolName ? this.registry.get(step.toolName) : undefined))
+      (classifierSensitive !== undefined
+        ? classifierSensitive
+        : step.sensitive || (step.kind === 'tool' && isSensitiveTool(stepTool)))
 
     if (sensitive) {
       return this.executeSensitiveStep(actor, task, step)
@@ -1033,7 +1082,8 @@ export default class TaskRunnerService {
         task,
         validated,
         limits.toolTimeoutMs,
-        gatedConnectionId
+        gatedConnectionId,
+        approvalId !== undefined
       )
       const output = toJsonValue(raw)
       await this.conversations.updateStep(userId, step.id, {
@@ -1204,7 +1254,8 @@ export default class TaskRunnerService {
     task: Task,
     args: Record<string, unknown>,
     timeoutMs: number,
-    gatedConnectionId?: string
+    gatedConnectionId?: string,
+    approved?: boolean
   ): Promise<unknown> {
     const controller = new AbortController()
     const { promise: timeoutPromise, reject: rejectTimeout } = Promise.withResolvers<never>()
@@ -1221,6 +1272,7 @@ export default class TaskRunnerService {
             taskId: task.id,
             signal: controller.signal,
             gatedConnectionId,
+            approved,
           },
           args
         ),

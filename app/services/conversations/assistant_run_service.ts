@@ -13,7 +13,12 @@ import type {
   AiTokenUsage,
 } from '#contracts/ai_gateway'
 import AiGateway from '#contracts/ai_gateway'
-import { isSensitiveTool, toolExecutionKind, type AssistantTool } from '#contracts/assistant_tool'
+import {
+  resolveToolSensitive,
+  toolExecutionKind,
+  type AssistantTool,
+  type AssistantToolContext,
+} from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type Message from '#models/message'
 import Task from '#models/task'
@@ -188,6 +193,33 @@ function attachmentSummaryText(message: {
   // Pending marker only for real ingest stubs (file_id stamped at
   // ingest); legacy/foreign shapes stay body-less.
   return typeof summary.file_id === 'string' ? `${label} (still being understood)` : null
+}
+
+/**
+ * K064-R3 validate-then-classify for turn-loop tool calls: a tool
+ * with a dynamic classifier only classifies VALIDATED args; on
+ * validation failure classification is skipped (static result) so
+ * the existing invalid-args handling at execution runs — malformed
+ * args never park for approval.
+ */
+async function classifyValidatedCall(
+  tool: AssistantTool | undefined,
+  args: unknown,
+  ctx: AssistantToolContext
+): Promise<boolean> {
+  if (tool?.classifySensitivity) {
+    try {
+      const validated: unknown = await tool.parametersValidator.validate(args)
+      return await resolveToolSensitive(
+        tool,
+        ctx,
+        isPlainRecord(validated) ? validated : { value: validated }
+      )
+    } catch {
+      return false
+    }
+  }
+  return resolveToolSensitive(tool, ctx, isPlainRecord(args) ? args : {})
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -635,7 +667,12 @@ export default class AssistantRunService {
       try {
         for (const call of leg.toolCalls) {
           const tool = this.toolRegistry.get(call.name)
-          const sensitive = isSensitiveTool(tool)
+          const sensitive = await classifyValidatedCall(tool, call.args, {
+            userId,
+            conversationId,
+            taskId: task.id,
+            signal: new AbortController().signal,
+          })
           // K068: a non-sensitive isolated tool dispatches through
           // the executor (EX-02) instead of parking; a sensitive one
           // still parks for approval exactly like an inline call.
@@ -1224,12 +1261,19 @@ export default class AssistantRunService {
       return null
     }
     const amount = args.amountMinor ?? args.amount
+    // K064-R9: calendar approvals show summary/start/attendees.
+    const attendees = Array.isArray(args.attendees)
+      ? args.attendees.filter((value): value is string => typeof value === 'string')
+      : []
+    const summary = text('summary')
+    const start = text('start')
     return {
       where: text('account', 'targetAccount', 'target_account'),
       to: text('to', 'recipient', 'counterparty'),
       amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
       currency: text('currency'),
       reversible: args.reversible === true,
+      ...(summary || start || attendees.length > 0 ? { summary, start, attendees } : {}),
     }
   }
 
@@ -1635,6 +1679,7 @@ export default class AssistantRunService {
             signal: controller.signal,
             attachmentMessageIds,
             gatedConnectionId: gatedStep?.connectionId ?? undefined,
+            approved: true,
           },
           validated
         ),
@@ -2315,7 +2360,12 @@ export default class AssistantRunService {
       try {
         for (const call of leg.toolCalls) {
           const tool = this.toolRegistry.get(call.name)
-          const sensitive = isSensitiveTool(tool)
+          const sensitive = await classifyValidatedCall(tool, call.args, {
+            userId,
+            conversationId,
+            taskId,
+            signal: new AbortController().signal,
+          })
           const isolated =
             !sensitive && tool !== undefined && toolExecutionKind(tool) === 'isolated'
           if (

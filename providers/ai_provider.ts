@@ -27,6 +27,10 @@ import {
 } from '#agent/tools/connection_tools'
 import { createGmailTools, resolveGmailToolDepsFromContainer } from '#agent/tools/gmail_tools'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
+import {
+  createCalendarTools,
+  resolveCalendarToolDepsFromContainer,
+} from '#agent/tools/calendar_tools'
 
 /**
  * Binds the {@link AiGateway} contract (AI-01, ARC-21) to the AI SDK
@@ -104,6 +108,18 @@ export default class AiServiceProvider {
       // registers NO gmail tools (execute-time reads fail closed too).
       const gmailEnabled = await connectorCredentials.isEnabled('gmail').catch(() => false)
       for (const tool of createGmailTools(resolveGmailToolDepsFromContainer, gmailEnabled)) {
+        registry.register(tool)
+      }
+      // K064: Calendar tools (INT-31) — same fail-closed boot gate
+      // as Gmail (INT-09); the deterministic attendee classifier
+      // lives on the tools themselves.
+      const calendarEnabled = await connectorCredentials
+        .isEnabled('google_calendar')
+        .catch(() => false)
+      for (const tool of createCalendarTools(
+        resolveCalendarToolDepsFromContainer,
+        calendarEnabled
+      )) {
         registry.register(tool)
       }
       return registry

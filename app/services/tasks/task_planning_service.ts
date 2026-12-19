@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import i18nManager from '@adonisjs/i18n/services/main'
 import AssistantToolRegistry from '#agent/tools/registry'
-import { isSensitiveTool } from '#contracts/assistant_tool'
+import { isSensitiveTool, resolveToolSensitive } from '#contracts/assistant_tool'
 import ConversationService, {
   type TaskStatus,
   type TaskStepKind,
@@ -252,11 +252,16 @@ export default class TaskPlanningService {
    * registry, dependency indexes, and registry-authoritative
    * sensitivity. Throws typed refusals; persists nothing.
    */
-  private validateSteps(steps: PlannerStepInput[]): PlannedStep[] {
+  private async validateSteps(
+    actor: Actor,
+    conversationId: string,
+    steps: PlannerStepInput[]
+  ): Promise<PlannedStep[]> {
     if (!Array.isArray(steps) || steps.length === 0) {
       throw new InvalidTaskPlanException('empty_steps')
     }
-    return steps.map((step, index) => {
+    const planned: PlannedStep[] = []
+    for (const [index, step] of steps.entries()) {
       const title = typeof step.title === 'string' ? step.title.trim() : ''
       if (!title) {
         throw new InvalidTaskPlanException('missing_title')
@@ -275,7 +280,32 @@ export default class TaskPlanningService {
         if (!tool) {
           throw new InvalidTaskPlanException('unknown_tool', toolName)
         }
-        sensitive = isSensitiveTool(tool)
+        // K064-R2: dynamic classifiers (INT-31) are authoritative at
+        // plan time too — validate-then-classify (R3); malformed args
+        // keep the static classification and fail at execution.
+        if (tool.classifySensitivity) {
+          try {
+            const validated: unknown = await tool.parametersValidator.validate(step.input ?? {})
+            sensitive = await resolveToolSensitive(
+              tool,
+              {
+                userId: actor.userId,
+                conversationId,
+                taskId: '',
+                signal: new AbortController().signal,
+                gatedConnectionId:
+                  isRecord(step.input) && typeof step.input.connectionId === 'string'
+                    ? step.input.connectionId
+                    : undefined,
+              },
+              isRecord(validated) ? validated : {}
+            )
+          } catch {
+            sensitive = isSensitiveTool(tool)
+          }
+        } else {
+          sensitive = isSensitiveTool(tool)
+        }
       }
       if (step.kind === 'approval') {
         sensitive = true
@@ -289,7 +319,7 @@ export default class TaskPlanningService {
       if (step.input !== undefined && step.input !== null && !isRecord(step.input)) {
         throw new InvalidTaskPlanException('invalid_input')
       }
-      return {
+      planned.push({
         index,
         kind: step.kind,
         toolName,
@@ -297,8 +327,9 @@ export default class TaskPlanningService {
         sensitive,
         dependsOnIndexes: [...dependsOnIndexes],
         input: step.input ?? null,
-      }
-    })
+      })
+    }
+    return planned
   }
 
   private assertWithinCaps(caps: TaskCaps, stepCount: number, estimatedSeconds?: number): void {
@@ -420,7 +451,7 @@ export default class TaskPlanningService {
       throw new InvalidTaskPlanException('missing_title')
     }
     const caps = await this.getCaps()
-    const steps = this.validateSteps(input.steps)
+    const steps = await this.validateSteps(actor, input.conversationId, input.steps)
     this.assertWithinCaps(caps, steps.length, input.estimatedSeconds)
     if (input.goalId) {
       // Foreign/unknown goals 404 before anything is persisted.
@@ -626,7 +657,7 @@ export default class TaskPlanningService {
     let steps: PlannedStep[]
     let requiresReview: boolean
     if (input.steps !== undefined) {
-      steps = this.validateSteps(input.steps)
+      steps = await this.validateSteps(actor, existing.conversationId, input.steps)
       requiresReview = input.requiresReview === true
     } else {
       // Re-derive normalized steps from the stored plan (seq order).
