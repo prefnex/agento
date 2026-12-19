@@ -1,0 +1,7 @@
+{
+  "errors": {
+    "notFound": "The conversation was not found.",
+    "invalidMessage": "The message is invalid.",
+    "invalidRequest": "The conversation request is invalid."
+  }
+}

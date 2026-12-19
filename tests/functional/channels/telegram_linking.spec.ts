@@ -135,6 +135,9 @@ test.group('Telegram account linking (K035)', (group) => {
       const conversation = await Conversation.findByOrFail('channelIdentityId', identity.id)
       assert.equal(conversation.kind, 'channel')
       assert.equal(conversation.userId, user.id)
+      // K038: redeem provisioned exactly one channel conversation through
+      // ConversationService (delegated via ChannelMessageService).
+      assert.lengthOf(await Conversation.query().where('channel_identity_id', identity.id), 1)
       const message = await Message.findByOrFail('externalMessageId', '1101')
       assert.equal(message.userId, user.id)
       assert.equal(message.conversationId, conversation.id)

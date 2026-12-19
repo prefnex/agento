@@ -1,3 +1,4 @@
+import type { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Message from '#models/message'
 import MessageDedupeKey from '#models/message_dedupe_key'
@@ -11,6 +12,17 @@ export interface NewMessageRecord {
   inputType: string
   content: string | null
   attachmentSummary: Record<string, unknown> | null
+  card?: Record<string, unknown> | null
+}
+
+/**
+ * Composite cursor over the `messages` PK `(id, created_at)`: the page
+ * boundary is `(created_at, id)`, so rows sharing one timestamp still
+ * paginate stably (uuidv7 ids break the tie).
+ */
+export interface MessageCursor {
+  createdAt: DateTime
+  id: string
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -35,10 +47,65 @@ export default class MessageRepository {
         inputType: record.inputType,
         content: record.content,
         attachmentSummary: record.attachmentSummary,
-        card: null,
+        card: record.card ?? null,
       },
       { client: trx }
     )
+  }
+
+  /**
+   * One chronological page ending just before `before` (the newest
+   * `limit` rows strictly older than the cursor, returned oldest-first).
+   * Served by `messages_conversation_created_idx`; the `(created_at, id)`
+   * comparison keeps the boundary stable when several rows share one
+   * timestamp. Card stubs are returned as stored, unresolved (K042).
+   */
+  async findHistoryPage(
+    userId: string,
+    conversationId: string,
+    before: MessageCursor | null,
+    limit: number,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    const query = Message.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .where('conversationId', conversationId)
+    if (before) {
+      const at = before.createdAt.toJSDate()
+      query.where((group) => {
+        group.where('createdAt', '<', at).orWhere((tie) => {
+          tie.where('createdAt', at).where('id', '<', before.id)
+        })
+      })
+    }
+    const rows = await query.orderBy('createdAt', 'desc').orderBy('id', 'desc').limit(limit)
+    return rows.reverse()
+  }
+
+  /**
+   * Cross-conversation context for the run loop (OVR-12 single memory):
+   * the newest `limit` messages across the user's non-temporary
+   * conversations in chronological order. `temporary` conversations are
+   * always excluded (PRV-03); a temporary chat's own messages are read
+   * via `findHistoryPage` instead. Served by `messages_user_created_idx`
+   * plus the conversations PK join for the kind filter.
+   */
+  async findContextMessages(
+    userId: string,
+    limit: number,
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    // Qualified column (not the `forUser` scope): after the join an
+    // unqualified `user_id` would be ambiguous between the two tables.
+    const rows = await Message.query({ client: trx })
+      .select('messages.*')
+      .join('conversations', 'messages.conversation_id', 'conversations.id')
+      .where('messages.user_id', userId)
+      .where('conversations.kind', '!=', 'temporary')
+      .orderBy('messages.created_at', 'desc')
+      .orderBy('messages.id', 'desc')
+      .limit(limit)
+    return rows.reverse()
   }
 
   /**

@@ -5,6 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { UnifiedInboundMessage } from '#contracts/channel_adapter'
 import ConversationRepository from '#repositories/conversations/conversation_repository'
 import MessageRepository from '#repositories/conversations/message_repository'
+import ConversationService from '#services/conversations/conversation_service'
 import OutboxService from '#services/queue/outbox_service'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
 
@@ -34,7 +35,8 @@ export default class ChannelMessageService {
   constructor(
     private conversations: ConversationRepository,
     private messages: MessageRepository,
-    private outbox: OutboxService
+    private outbox: OutboxService,
+    private conversationService: ConversationService
   ) {}
 
   /**
@@ -48,7 +50,10 @@ export default class ChannelMessageService {
     channelIdentityId: string,
     trx: TransactionClientContract
   ) {
-    return this.conversations.resolveOrCreateChannelConversation(userId, channelIdentityId, trx)
+    // K038: ConversationService owns conversation lifecycle; this delegate
+    // keeps the K035 link-redeem call site (channels -> conversations via
+    // service, ARC-31) unchanged.
+    return this.conversationService.getOrCreateChannelConversation(userId, channelIdentityId, trx)
   }
 
   async recordChannelMessage(input: {

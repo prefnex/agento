@@ -29,6 +29,9 @@ import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exceptio
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
+import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -77,6 +80,9 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'AI_MODEL_FETCH_FAILED',
     'AI_UNAVAILABLE',
     'AI_REQUEST_REJECTED',
+    'CONVERSATION_NOT_FOUND',
+    'INVALID_MESSAGE',
+    'INVALID_CONVERSATION_REQUEST',
     'E_TOO_MANY_REQUESTS',
     'E_AUTHORIZATION_FAILURE',
   ]
@@ -465,6 +471,30 @@ export default class HttpExceptionHandler extends ExceptionHandler {
                     'admin.aiProviders.errors.unavailable',
                     'No AI model is currently available.'
                   )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (
+      error instanceof ConversationNotFoundException ||
+      error instanceof InvalidMessageException ||
+      error instanceof InvalidConversationRequestException
+    ) {
+      const message =
+        error instanceof ConversationNotFoundException
+          ? this.translated(ctx, 'conversations.errors.notFound', 'The conversation was not found.')
+          : error instanceof InvalidMessageException
+            ? this.translated(ctx, 'conversations.errors.invalidMessage', 'The message is invalid.')
+            : this.translated(
+                ctx,
+                'conversations.errors.invalidRequest',
+                'The conversation request is invalid.'
+              )
 
       if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
         return ctx.response.status(error.status).send({ errors: [{ message }] })

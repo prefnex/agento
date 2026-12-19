@@ -22,6 +22,7 @@ import EmailAlreadyRegisteredException from '#exceptions/account/email_already_r
 import EmailVerificationService from '#services/account/email_verification_service'
 import MailService from '#services/mail/mail_service'
 import PersonalizationService from '#services/personalization/personalization_service'
+import ConversationService from '#services/conversations/conversation_service'
 
 export type RegisterAccountResult =
   | { status: 'created'; user: User; requiresEmailVerification: boolean }
@@ -66,7 +67,8 @@ export default class AccountService {
     private termsAcceptances: TermsAcceptanceRepository,
     private emailVerification: EmailVerificationService,
     private mail: MailService,
-    private personalization: PersonalizationService
+    private personalization: PersonalizationService,
+    private conversations: ConversationService
   ) {}
 
   async isRegistrationAvailable(): Promise<boolean> {
@@ -145,6 +147,11 @@ export default class AccountService {
       // ACC-27: every new user starts with the admin's default assistant
       // profile. DB-only provisioning inside this transaction (DAC-20).
       await this.personalization.getOrProvisionProfile(user.id, trx)
+
+      // K038 (PRV-07): every new user starts with exactly one main
+      // conversation, provisioned in this same transaction — a failed
+      // registration rolls the conversation (and profile) back with it.
+      await this.conversations.getOrProvisionMain(user.id, trx)
 
       await this.activity.append(
         { userId: user.id, via: 'dashboard' },
