@@ -114,6 +114,7 @@ cmd_update() {
     (cd "${RELEASES_DIR}/${target}" && npm ci --omit=dev --no-audit --no-fund)
     chown -R agento:agento "${RELEASES_DIR}/${target}"
 
+    # shellcheck source=/dev/null
     (cd "${RELEASES_DIR}/${target}" && set -a && source "$ENV_FILE" && set +a && node build/ace.js migration:run --force)
     ln -sfn "${RELEASES_DIR}/${target}" "$CURRENT_LINK"
     systemctl restart agento-web agento-worker
@@ -135,7 +136,7 @@ cmd_update() {
 cmd_doctor() {
   echo "=== Agento Doctor ==="
   echo "Version: ${VERSION} | Mode: ${MODE} | Domain: ${DOMAIN:-none} | Port: ${IP_PORT}"
-  if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Eq '^coolify-proxy$'; then
+  if command -v docker >/dev/null 2>&1 && grep -Eq '^coolify-proxy$' <<<"$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
     echo "[INFO] Coolify proxy detected (coolify-proxy is running)."
   fi
   if [[ -n "$DOMAIN" ]]; then
