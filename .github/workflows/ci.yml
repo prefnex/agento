@@ -139,3 +139,38 @@ jobs:
       - name: Executor test
         working-directory: executor
         run: npm test
+
+  # K077: build both images from source (amd64, no push) so a broken
+  # Dockerfile or .dockerignore fails CI, not the release. Pushing
+  # commit-tagged images on main (OPS-23) is roadmap R47, not this job.
+  docker-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build core image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=ci-core
+          cache-to: type=gha,scope=ci-core,mode=max
+
+      - name: Build executor image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./executor
+          file: executor/Dockerfile
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=ci-executor
+          cache-to: type=gha,scope=ci-executor,mode=max

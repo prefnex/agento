@@ -6,7 +6,6 @@ executor/dist
 build
 tmp
 storage
-tests
 .env
 .env.*
 !.env.example
