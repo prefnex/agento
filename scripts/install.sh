@@ -513,10 +513,39 @@ generate_env() {
   fi
 
   if [[ -f "$ENV_FILE" ]]; then
-    log_warn "Existing ${ENV_FILE} found; preserving it."
-    return
+    log_warn "Existing ${ENV_FILE} found; preserving its keys and settings."
+    # A re-install runs the release chosen now, not the one the old file
+    # pinned: new compose files with old images do not start.
+    set_env_value AGENTO_IMAGE "ghcr.io/${REPO}:${VERSION}"
+    set_env_value AGENTO_EXECUTOR_IMAGE "ghcr.io/${REPO}-executor:${VERSION}"
+    log_ok "Pinned the Agento images in ${ENV_FILE} to ${VERSION}."
+  else
+    write_new_env "$app_url" "$secure_cookie" "$tg_polling"
   fi
 
+  cat > "$CONF_FILE" <<EOF
+MODE=${MODE}
+VERSION=${VERSION}
+DOMAIN=${DOMAIN}
+IP_PORT=${IP_PORT}
+COOLIFY_COEXIST=${COOLIFY_COEXIST}
+INSTALL_ROOT=${INSTALL_ROOT}
+EOF
+  chmod 600 "$CONF_FILE"
+}
+
+# Sets KEY=value in the shared .env, adding the line when it is missing.
+set_env_value() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
+
+write_new_env() {
+  local app_url="$1" secure_cookie="$2" tg_polling="$3"
   cat > "$ENV_FILE" <<EOF
 TZ=UTC
 NODE_ENV=production
@@ -553,16 +582,6 @@ AGENTO_EXECUTOR_IMAGE=ghcr.io/${REPO}-executor:${VERSION}
 EOF
   chmod 600 "$ENV_FILE"
   log_ok "Generated ${ENV_FILE} with secure random keys (chmod 600)."
-
-  cat > "$CONF_FILE" <<EOF
-MODE=${MODE}
-VERSION=${VERSION}
-DOMAIN=${DOMAIN}
-IP_PORT=${IP_PORT}
-COOLIFY_COEXIST=${COOLIFY_COEXIST}
-INSTALL_ROOT=${INSTALL_ROOT}
-EOF
-  chmod 600 "$CONF_FILE"
 }
 
 # ------------------------------------------------------------------------------
