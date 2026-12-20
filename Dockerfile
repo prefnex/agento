@@ -1,5 +1,14 @@
 # syntax=docker/dockerfile:1.7
 
+# Where the compiled app comes from (K077, T700 OPS-29):
+#   builder  (default) compile from source: standalone `docker build .` and
+#            `docker compose build` (OPS-04).
+#   prebuilt the release workflow passes the `build/` that verify-and-build
+#            already compiled, so the tarball and the images ship the same
+#            build ("build once, package twice"). The context must then be
+#            the unpacked release tarball, which holds `build/`.
+ARG BUILD_FROM=builder
+
 # ---- Stage 1: Install all dependencies ----
 FROM node:24-alpine AS deps
 WORKDIR /app
@@ -12,6 +21,13 @@ WORKDIR /app
 COPY . .
 ENV NODE_OPTIONS="--max-old-space-size=8192"
 RUN npm run build
+
+# ---- Stage 2b: Use a build compiled outside Docker (release, OPS-29) ----
+FROM scratch AS prebuilt
+COPY build /app/build
+
+# Only the stage BUILD_FROM names is built; BuildKit skips the other one.
+FROM ${BUILD_FROM} AS app-build
 
 # ---- Stage 3: Production dependencies only ----
 FROM node:24-alpine AS prod-deps
@@ -29,7 +45,7 @@ ENV HOST=0.0.0.0
 RUN addgroup -S agento && adduser -S -G agento agento
 
 COPY --from=prod-deps /app/node_modules ./node_modules
-COPY --from=builder /app/build ./build
+COPY --from=app-build /app/build ./build
 COPY package.json ./
 
 RUN mkdir -p /app/storage && chown -R agento:agento /app

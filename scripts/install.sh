@@ -190,10 +190,12 @@ require_root() {
 
 detect_env() {
   if [[ -f /etc/os-release ]]; then
+    # Read os-release in a subshell: it defines its own VERSION (and NAME, ID...),
+    # which must never overwrite this script's globals (K076).
     # shellcheck disable=SC1091
-    source /etc/os-release
-    OS_ID="${ID:-unknown}"
-    OS_PRETTY="${PRETTY_NAME:-Linux}"
+    OS_ID="$(. /etc/os-release && echo "${ID:-unknown}")"
+    # shellcheck disable=SC1091
+    OS_PRETTY="$(. /etc/os-release && echo "${PRETTY_NAME:-Linux}")"
   fi
 
   local machine
@@ -231,10 +233,10 @@ detect_coolify() {
     COOLIFY_DETECTED=true
   fi
   if command -v docker >/dev/null 2>&1; then
-    if docker ps --format '{{.Names}}' 2>/dev/null | grep -Eq '^coolify-proxy$'; then
+    if grep -Eq '^coolify-proxy$' <<<"$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
       COOLIFY_DETECTED=true
       COOLIFY_PROXY_RUNNING=true
-    elif docker ps --format '{{.Names}}' 2>/dev/null | grep -Eq '^coolify$'; then
+    elif grep -Eq '^coolify$' <<<"$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
       COOLIFY_DETECTED=true
     fi
   fi
@@ -263,6 +265,29 @@ resolve_version() {
   fi
   VERSION="$DEFAULT_VERSION"
   log_info "Using default release tag: ${VERSION}"
+}
+
+# The tag goes into download URLs: accept only SemVer tags (vX.Y.Z[-pre]) (K076).
+validate_version() {
+  if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    log_err "Invalid release tag '${VERSION}'. Expected vX.Y.Z or vX.Y.Z-pre. See https://github.com/${REPO}/releases"
+    exit 1
+  fi
+}
+
+# Fail before installing anything when the tag's files are not published (K076).
+verify_release_available() {
+  local url
+  if [[ "$MODE" == "docker" ]]; then
+    url="https://raw.githubusercontent.com/${REPO}/${VERSION}/docker-compose.yml"
+  else
+    url="https://github.com/${REPO}/releases/download/${VERSION}/agento-${VERSION}-build.tar.gz"
+  fi
+  if ! curl -fsSL --max-time 20 -r 0-0 -o /dev/null "$url" 2>/dev/null; then
+    log_err "Release ${VERSION} is not published (${url} not found). See https://github.com/${REPO}/releases"
+    exit 1
+  fi
+  log_ok "Release ${VERSION} is available."
 }
 
 # ------------------------------------------------------------------------------
@@ -310,8 +335,8 @@ check_dns_match() {
 
 ensure_firewall_port() {
   local port="$1"
-  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "Status: active"; then
-    if ufw status | grep -Eq "${port}/tcp[[:space:]]+ALLOW"; then
+  if command -v ufw >/dev/null 2>&1 && grep -qi "Status: active" <<<"$(ufw status 2>/dev/null)"; then
+    if grep -Eq "${port}/tcp[[:space:]]+ALLOW" <<<"$(ufw status)"; then
       log_ok "ufw already allows TCP port ${port}."
       return 0
     fi
@@ -324,8 +349,8 @@ ensure_firewall_port() {
     return 1
   fi
 
-  if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state 2>/dev/null | grep -qi "running"; then
-    if firewall-cmd --list-ports 2>/dev/null | grep -qw "${port}/tcp"; then
+  if command -v firewall-cmd >/dev/null 2>&1 && grep -qi "running" <<<"$(firewall-cmd --state 2>/dev/null)"; then
+    if grep -qw "${port}/tcp" <<<"$(firewall-cmd --list-ports 2>/dev/null)"; then
       log_ok "firewalld already allows TCP port ${port}."
       return 0
     fi
@@ -644,6 +669,7 @@ install_manual_mode() {
   cp "${CURRENT_LINK}/deploy/systemd/"*.service /etc/systemd/system/
   systemctl daemon-reload
   log_info "Running database migrations (OPS-06)..."
+  # shellcheck source=/dev/null
   (cd "$CURRENT_LINK" && set -a && source "$ENV_FILE" && set +a && node build/ace.js migration:run --force)
 
   systemctl enable --now agento-web agento-worker
@@ -709,8 +735,10 @@ main() {
   detect_env
   detect_coolify
   resolve_version
+  validate_version
   prompt_mode
   prompt_coolify_choice
+  verify_release_available
   prompt_address
 
   # Pre-install port & DNS checks
