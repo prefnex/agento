@@ -29,7 +29,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       POSTGRES_DB: ${DB_DATABASE:-agento}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-agento} -d ${DB_DATABASE:-agento}"]
       interval: 10s
@@ -80,7 +80,7 @@ services:
       dockerfile: Dockerfile
     env_file:
       - .env
-    command: ["node", "build/ace.js", "migration:run", "--force"]
+    command: ["node", "ace.js", "migration:run", "--force"]
     restart: "no"
     depends_on:
       postgres:
@@ -100,7 +100,7 @@ services:
 
   worker:
     <<: *agento-common
-    command: ["node", "build/bin/worker.js"]
+    command: ["node", "bin/worker.js"]
     healthcheck:
       disable: true
 

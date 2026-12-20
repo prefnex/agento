@@ -111,6 +111,11 @@ cmd_update() {
     tar -xzf "${tmpdir}/${tarball}" -C "${RELEASES_DIR}/${target}"
     rm -rf "$tmpdir"
 
+    # The app root is build/, so its storage/ must outlive the release folder.
+    mkdir -p "${SHARED_DIR}/storage"
+    rm -rf "${RELEASES_DIR}/${target}/build/storage"
+    ln -sfn "${SHARED_DIR}/storage" "${RELEASES_DIR}/${target}/build/storage"
+
     (cd "${RELEASES_DIR}/${target}" && npm ci --omit=dev --no-audit --no-fund)
     chown -R agento:agento "${RELEASES_DIR}/${target}"
 

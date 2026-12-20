@@ -7,10 +7,10 @@ Wants=postgresql.service redis-server.service
 Type=simple
 User=agento
 Group=agento
-WorkingDirectory=/opt/agento/current
+WorkingDirectory=/opt/agento/current/build
 EnvironmentFile=/opt/agento/shared/.env
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/node build/bin/worker.js
+ExecStart=/usr/bin/node bin/worker.js
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=60

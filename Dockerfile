@@ -45,8 +45,11 @@ ENV HOST=0.0.0.0
 RUN addgroup -S agento && adduser -S -G agento agento
 
 COPY --from=prod-deps /app/node_modules ./node_modules
-COPY --from=app-build /app/build ./build
-COPY package.json ./
+# The compiled build is the app root: AdonisJS resolves `storage/` from the
+# app root and the Vite manifest from the working directory, so both must
+# be /app (where the storage volume is mounted). `build/` ships its own
+# package.json.
+COPY --from=app-build /app/build ./
 
 RUN mkdir -p /app/storage && chown -R agento:agento /app
 
@@ -56,4 +59,4 @@ EXPOSE 3333
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3333) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["node", "build/bin/server.js"]
+CMD ["node", "bin/server.js"]

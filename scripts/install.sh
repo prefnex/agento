@@ -646,6 +646,11 @@ install_manual_mode() {
   tar -xzf "${tmpdir}/${tarball}" -C "${RELEASES_DIR}/${VERSION}"
   rm -rf "$tmpdir"
 
+  # The app root is build/, so its storage/ must outlive the release folder.
+  mkdir -p "${SHARED_DIR}/storage"
+  rm -rf "${RELEASES_DIR}/${VERSION}/build/storage"
+  ln -sfn "${SHARED_DIR}/storage" "${RELEASES_DIR}/${VERSION}/build/storage"
+
   ln -sfn "${RELEASES_DIR}/${VERSION}" "$CURRENT_LINK"
 
   if ! id agento >/dev/null 2>&1; then
