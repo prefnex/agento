@@ -225,16 +225,26 @@ jobs:
           name: agento-checksums-${{ steps.version.outputs.tag }}
           path: release-dist/SHA256SUMS
 
-  docker:
+  # Each platform builds on a native runner: arm64 under QEMU crashed with
+  # "Illegal instruction" in `npm ci` (v0.1.0-beta.2). Every platform pushes
+  # by digest only; the `docker` job then tags one multi-arch manifest.
+  docker-build:
     needs: verify-and-build
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -263,8 +273,78 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Compute Docker tags
-        id: tags
+      - name: Image names
+        id: names
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          LOWER_REPO="$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          echo "core=ghcr.io/${LOWER_REPO}" >> "$GITHUB_OUTPUT"
+          echo "exec=ghcr.io/${LOWER_REPO}-executor" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push core image (${{ matrix.arch }})
+        id: core
+        uses: docker/build-push-action@v6
+        with:
+          context: release-dist/stage
+          file: Dockerfile
+          build-args: BUILD_FROM=prebuilt
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ steps.names.outputs.core }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=core-${{ matrix.arch }}
+          cache-to: type=gha,scope=core-${{ matrix.arch }},mode=max
+
+      - name: Build and push executor image (${{ matrix.arch }})
+        id: exec
+        uses: docker/build-push-action@v6
+        with:
+          context: release-dist/stage/executor
+          file: executor/Dockerfile
+          build-args: BUILD_FROM=prebuilt
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ steps.names.outputs.exec }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=executor-${{ matrix.arch }}
+          cache-to: type=gha,scope=executor-${{ matrix.arch }},mode=max
+
+      - name: Save digests
+        env:
+          CORE_DIGEST: ${{ steps.core.outputs.digest }}
+          EXEC_DIGEST: ${{ steps.exec.outputs.digest }}
+        run: |
+          mkdir -p digests/core digests/exec
+          touch "digests/core/${CORE_DIGEST#sha256:}" "digests/exec/${EXEC_DIGEST#sha256:}"
+
+      - name: Upload digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests
+          if-no-files-found: error
+          retention-days: 1
+
+  docker:
+    needs: [verify-and-build, docker-build]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digests-*
+          path: digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag the multi-arch images
         env:
           VERSION: ${{ needs.verify-and-build.outputs.version }}
           TAG: ${{ needs.verify-and-build.outputs.tag }}
@@ -272,41 +352,19 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           LOWER_REPO="$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
-          CORE_TAGS="ghcr.io/${LOWER_REPO}:${TAG},ghcr.io/${LOWER_REPO}:${VERSION}"
-          EXEC_TAGS="ghcr.io/${LOWER_REPO}-executor:${TAG},ghcr.io/${LOWER_REPO}-executor:${VERSION}"
-          if [ "$IS_PRE" = "true" ]; then
-            CORE_TAGS="${CORE_TAGS},ghcr.io/${LOWER_REPO}:beta"
-            EXEC_TAGS="${EXEC_TAGS},ghcr.io/${LOWER_REPO}-executor:beta"
-          else
-            CORE_TAGS="${CORE_TAGS},ghcr.io/${LOWER_REPO}:latest"
-            EXEC_TAGS="${EXEC_TAGS},ghcr.io/${LOWER_REPO}-executor:latest"
-          fi
-          echo "core_tags=${CORE_TAGS}" >> "$GITHUB_OUTPUT"
-          echo "exec_tags=${EXEC_TAGS}" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push core image (multi-arch)
-        uses: docker/build-push-action@v6
-        with:
-          context: release-dist/stage
-          file: Dockerfile
-          build-args: BUILD_FROM=prebuilt
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.tags.outputs.core_tags }}
-          cache-from: type=gha,scope=core
-          cache-to: type=gha,scope=core,mode=max
-
-      - name: Build and push executor image (multi-arch)
-        uses: docker/build-push-action@v6
-        with:
-          context: release-dist/stage/executor
-          file: executor/Dockerfile
-          build-args: BUILD_FROM=prebuilt
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.tags.outputs.exec_tags }}
-          cache-from: type=gha,scope=executor
-          cache-to: type=gha,scope=executor,mode=max
+          CHANNEL=latest
+          if [ "$IS_PRE" = "true" ]; then CHANNEL=beta; fi
+          for kind in core exec; do
+            image="ghcr.io/${LOWER_REPO}"
+            if [ "$kind" = exec ]; then image="${image}-executor"; fi
+            sources=()
+            for d in digests/${kind}/*; do sources+=("${image}@sha256:$(basename "$d")"); done
+            test "${#sources[@]}" -eq 2
+            docker buildx imagetools create \
+              -t "${image}:${TAG}" -t "${image}:${VERSION}" -t "${image}:${CHANNEL}" \
+              "${sources[@]}"
+            docker buildx imagetools inspect "${image}:${TAG}"
+          done
 
   release:
     needs: [verify-and-build, docker]
