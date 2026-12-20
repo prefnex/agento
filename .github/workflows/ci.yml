@@ -141,8 +141,8 @@ jobs:
         run: npm test
 
   # K077: build both images from source (amd64, no push) so a broken
-  # Dockerfile or .dockerignore fails CI, not the release. Pushing
-  # commit-tagged images on main (OPS-23) is roadmap R47, not this job.
+  # Dockerfile or .dockerignore fails CI, not the release. Images are
+  # pushed by release.yml only (OPS-23, OPS-29).
   docker-build:
     runs-on: ubuntu-latest
     permissions:
@@ -174,3 +174,21 @@ jobs:
           push: false
           cache-from: type=gha,scope=ci-executor
           cache-to: type=gha,scope=ci-executor,mode=max
+
+  # K078: after CI passes on main, start the staging deploy in the private
+  # Agento repo (OPS-35). The token can only run workflows there and lives
+  # in the `staging` environment, which only `main` can use.
+  trigger-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci, executor, docker-build]
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+
+    steps:
+      - name: Trigger staging deploy
+        env:
+          GH_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+          COMMIT: ${{ github.sha }}
+        run: gh workflow run deploy-staging.yml --repo MrAhmedElkady/Agento --ref main -f commit="$COMMIT"
