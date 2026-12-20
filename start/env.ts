@@ -24,6 +24,10 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   // Session
   SESSION_DRIVER: Env.schema.enum(['cookie', 'memory', 'database'] as const),
+  // Explicit override for session cookie `secure` flag (IAM-01). When unset,
+  // production derives it from whether APP_URL uses `https://` so plain
+  // `http://IP:PORT` self-hosted installs can sign in.
+  SESSION_SECURE_COOKIE: Env.schema.boolean.optional(),
 
   // Database
   DB_HOST: Env.schema.string({ format: 'host' }),
@@ -108,4 +112,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   FACEBOOK_CLIENT_SECRET: Env.schema.secret.optional(),
   NOTION_CLIENT_ID: Env.schema.string.optional(),
   NOTION_CLIENT_SECRET: Env.schema.secret.optional(),
+
+  // Background release update check (K075, OSS-10, P011 zero telemetry).
+  // Defaults to enabled (`true`) and `auto` channel when unset.
+  UPDATE_CHECK_ENABLED: Env.schema.boolean.optional(),
+  UPDATE_CHECK_CHANNEL: Env.schema.enum.optional(['auto', 'stable', 'beta'] as const),
 })

@@ -1,0 +1,85 @@
+{
+  "title": "Spaces",
+  "description": "Group your files, chats, and tasks together by name.",
+  "created": "Space created.",
+  "updated": "Space updated.",
+  "deleted": "Space deleted. Its items are untouched.",
+  "itemAdded": "Added to the space.",
+  "itemRemoved": "Removed from the space.",
+  "list": {
+    "newSpace": "New space",
+    "itemCount": "{count} items",
+    "updated": "Last updated"
+  },
+  "empty": {
+    "title": "No spaces yet",
+    "description": "Create your first space and gather what matters to you.",
+    "action": "Create a space"
+  },
+  "create": {
+    "title": "New space",
+    "nameLabel": "Space name",
+    "namePlaceholder": "Trip to Dahab",
+    "descriptionLabel": "Short description",
+    "descriptionPlaceholder": "Everything about the trip…",
+    "submit": "Create space",
+    "cancel": "Cancel"
+  },
+  "detail": {
+    "allSpaces": "All spaces",
+    "noDescription": "This space has no description yet.",
+    "latest": "Latest items",
+    "add": "Add",
+    "newChat": "New chat in this space",
+    "deleteSpace": "Delete space"
+  },
+  "tabs": {
+    "overview": "Overview",
+    "chats": "Chats",
+    "files": "Files",
+    "tasks": "Tasks",
+    "reminders": "Reminders"
+  },
+  "types": {
+    "conversation": "Chat",
+    "vault_file": "File",
+    "task": "Task",
+    "reminder": "Reminder",
+    "goal": "Goal",
+    "monitor": "Monitor"
+  },
+  "items": {
+    "emptyChats": "No chats in this space yet.",
+    "emptyFiles": "No files in this space yet.",
+    "emptyTasks": "No tasks in this space yet.",
+    "emptyReminders": "No reminders in this space yet.",
+    "emptyAll": "Nothing in this space yet.",
+    "remove": "Remove",
+    "unavailable": "Unavailable",
+    "openChat": "Open chat"
+  },
+  "add": {
+    "titleChats": "Add an existing chat",
+    "titleFiles": "Add an existing file",
+    "titleTasks": "Add an existing task",
+    "titleReminders": "Add an existing reminder",
+    "empty": "Nothing of this kind available to add.",
+    "action": "Add"
+  },
+  "delete": {
+    "title": "Delete this space?",
+    "description": "The space will be removed, but its files and tasks will stay.",
+    "confirm": "Delete space",
+    "cancel": "Keep it"
+  },
+  "errors": {
+    "notFound": "The space was not found.",
+    "capExceeded": "You have reached the maximum number of spaces for your plan.",
+    "itemNotFound": "That item was not found.",
+    "invalidItemType": "That kind of item cannot be grouped.",
+    "invalidName": "The space name is required.",
+    "invalidDescription": "The space description is too long.",
+    "emptyUpdate": "Nothing to update.",
+    "invalidRequest": "The space request is invalid."
+  }
+}

@@ -1,0 +1,21 @@
+[Unit]
+Description=Agento Web Server
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=agento
+Group=agento
+WorkingDirectory=/opt/agento/current
+EnvironmentFile=/opt/agento/shared/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node build/bin/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

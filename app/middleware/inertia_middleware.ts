@@ -21,6 +21,9 @@ import AdminPolicy from '#policies/admin_policy'
 import ThemeService from '#services/appearance/theme_service'
 import SettingsDataService, { type SettingsData } from '#services/settings/settings_data_service'
 import SystemHealthService, { type SystemCheckResult } from '#services/system/system_health_service'
+import UpdateCheckService, {
+  type AvailableUpdateSummary,
+} from '#services/system/update_check_service'
 import { stashThemeResolution } from '#theme/request_theme'
 import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
 
@@ -222,6 +225,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
      * simply does not appear.
      */
     let systemProblems: SystemProblemsData | undefined
+    let availableUpdate: AvailableUpdateSummary | undefined
     if (manageInstance) {
       try {
         const health = await ctx.containerResolver.make(SystemHealthService)
@@ -232,6 +236,12 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         systemProblems = { count: items.length, items }
       } catch {
         systemProblems = undefined
+      }
+      try {
+        const updates = await ctx.containerResolver.make(UpdateCheckService)
+        availableUpdate = (await updates.getAvailableUpdateSummary()) ?? undefined
+      } catch {
+        availableUpdate = undefined
       }
     }
 
@@ -266,6 +276,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       ideasCount: ctx.inertia.always(ideasCount),
       settingsData: ctx.inertia.always(settingsData),
       systemProblems: ctx.inertia.always(systemProblems),
+      availableUpdate: ctx.inertia.always(availableUpdate),
     }
   }
 

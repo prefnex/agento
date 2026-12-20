@@ -47,6 +47,8 @@ import { feedRefreshJob } from '#jobs/feed/feed_refresh_job'
 import { feedReconcileJob } from '#jobs/feed/feed_reconcile_job'
 import { feedPurgeJob } from '#jobs/feed/feed_purge_job'
 import { execRequestJob } from '#jobs/execution/exec_request_job'
+import { cleanupOrphanSpaceItemsJob } from '#jobs/spaces/cleanup_orphan_space_items_job'
+import { updateCheckJob } from '#jobs/system/update_check_job'
 
 /**
  * Registry of the application's background jobs.
@@ -107,6 +109,8 @@ export const jobDefinitions: JobDefinition[] = [
   feedRefreshJob,
   feedReconcileJob,
   feedPurgeJob,
+  cleanupOrphanSpaceItemsJob,
+  updateCheckJob,
   // EX-12: the exec wire definition. Registered here so the shape is
   // part of the app's job registry, but exec jobs live on the
   // DEDICATED exec Redis (see RedisExecTransport) — core workers never
@@ -142,6 +146,10 @@ try {
   await queue.schedule(facebookScheduleReconcileJob.name, 60 * 1000)
   await queue.schedule(feedReconcileJob.name, 60 * 1000)
   await queue.schedule(feedPurgeJob.name, DAY_MS)
+  // K069 (§7.2): weekly orphan sweep for space_items.
+  await queue.schedule(cleanupOrphanSpaceItemsJob.name, 7 * DAY_MS)
+  // K075 (OSS-10, P011): daily zero-telemetry release update check.
+  await queue.schedule(updateCheckJob.name, DAY_MS)
 } catch (error) {
   logger.warn(
     { err: error },

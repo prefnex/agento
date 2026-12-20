@@ -2,6 +2,24 @@ import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig, stores } from '@adonisjs/session'
 
+/**
+ * Derive the session cookie `secure` attribute (IAM-01).
+ * An explicit `SESSION_SECURE_COOKIE` override always wins. Otherwise,
+ * production deployments require `secure: true` for `https://` `APP_URL`
+ * and allow `secure: false` for plain `http://` self-hosted `IP:PORT`
+ * installs so login and CSRF continue working without a domain.
+ */
+export function resolveSecureCookie(options: {
+  explicit?: boolean
+  inProduction: boolean
+  appUrl: string
+}): boolean {
+  if (options.explicit !== undefined) {
+    return options.explicit
+  }
+  return options.inProduction ? options.appUrl.startsWith('https://') : false
+}
+
 const sessionConfig = defineConfig({
   /**
    * Enable or disable session support globally.
@@ -41,9 +59,13 @@ const sessionConfig = defineConfig({
     httpOnly: true,
 
     /**
-     * Send cookies only over HTTPS in production.
+     * Send cookies only over HTTPS in production (IAM-01).
      */
-    secure: app.inProduction,
+    secure: resolveSecureCookie({
+      explicit: env.get('SESSION_SECURE_COOKIE'),
+      inProduction: app.inProduction,
+      appUrl: env.get('APP_URL'),
+    }),
 
     /**
      * Cross-site policy for cookie sending.

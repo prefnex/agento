@@ -1,0 +1,7 @@
+{$AGENTO_DOMAIN:localhost} {
+	encode gzip zstd
+	reverse_proxy web:3333 {
+		health_uri /health
+		health_interval 30s
+	}
+}

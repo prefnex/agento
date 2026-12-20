@@ -1048,6 +1048,110 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/vault/vault_controller').default['consumeDownloadAll']>>>
     }
   }
+  'spaces.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/spaces'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['index']>>>
+    }
+  }
+  'spaces.store': {
+    methods: ["POST"]
+    pattern: '/spaces'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/spaces/space_validators').createSpaceValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/spaces/space_validators').createSpaceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'spaces.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/spaces/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['show']>>>
+    }
+  }
+  'spaces.update': {
+    methods: ["PATCH"]
+    pattern: '/spaces/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/spaces/space_validators').updateSpaceValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/spaces/space_validators').updateSpaceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'spaces.destroy': {
+    methods: ["DELETE"]
+    pattern: '/spaces/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['destroy']>>>
+    }
+  }
+  'spaces.items.store': {
+    methods: ["POST"]
+    pattern: '/spaces/:id/items'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/spaces/space_validators').addSpaceItemValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/spaces/space_validators').addSpaceItemValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['addItem']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['addItem']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['addItem']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'spaces.items.remove': {
+    methods: ["POST"]
+    pattern: '/spaces/:id/items/remove'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/spaces/space_validators').removeSpaceItemValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/spaces/space_validators').removeSpaceItemValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['removeItem']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['removeItem']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['removeItem']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'spaces.chats.store': {
+    methods: ["POST"]
+    pattern: '/spaces/:id/chats'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['startSideChat']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['startSideChat']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/spaces/spaces_controller').default['startSideChat']>>>
+    }
+  }
   'connections.index': {
     methods: ["GET","HEAD"]
     pattern: '/connections'

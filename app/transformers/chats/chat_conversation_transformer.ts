@@ -1,6 +1,15 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 
-/** Plain conversation header produced by the chats read service (K042). */
+/** One containing space of the conversation (K071 chip, SPC-03). */
+export interface ChatConversationSpace {
+  id: string
+  name: string
+}
+
+/**
+ * Plain conversation header produced by the chats read service
+ * (K042); `spaces` carries the containing spaces (K071 chip).
+ */
 export interface ChatConversationResource {
   id: string
   kind: string
@@ -8,6 +17,7 @@ export interface ChatConversationResource {
   channel: string | null
   channelDisplayName: string | null
   linked: boolean
+  spaces: ChatConversationSpace[]
 }
 
 export type ChatConversationData = {
@@ -17,6 +27,7 @@ export type ChatConversationData = {
   channel: string | null
   channelDisplayName: string | null
   linked: boolean
+  spaces: ChatConversationSpace[]
 }
 
 /** Header of the `/chats/:id` view (kind drives the read-only notice). */
@@ -29,6 +40,7 @@ export default class ChatConversationTransformer extends BaseTransformer<ChatCon
       'channel',
       'channelDisplayName',
       'linked',
+      'spaces',
     ])
   }
 }

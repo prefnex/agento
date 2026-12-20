@@ -1,0 +1,148 @@
+name: agento
+
+x-agento-common: &agento-common
+  image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file:
+    - .env
+  restart: unless-stopped
+  stop_grace_period: 60s
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+  volumes:
+    - agento_storage:/app/storage
+    - ./secrets:/run/agento-secrets:ro
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-agento}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_DATABASE:-agento}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-agento} -d ${DB_DATABASE:-agento}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # OPS-08: Queue Redis must never evict jobs and must persist with AOF.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # Dedicated Redis for isolated tool execution (T305 EX-12).
+  redis-exec:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_exec_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # OPS-06: Run migrations as a separate step before web and worker start.
+  migrate:
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    command: ["node", "build/ace.js", "migration:run", "--force"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./secrets:/run/agento-secrets:ro
+
+  web:
+    <<: *agento-common
+    ports:
+      - "${HOST_BIND:-0.0.0.0}:${PORT:-3333}:3333"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3333
+
+  worker:
+    <<: *agento-common
+    command: ["node", "build/bin/worker.js"]
+    healthcheck:
+      disable: true
+
+  executor:
+    image: ${AGENTO_EXECUTOR_IMAGE:-ghcr.io/prefnex/agento-executor:v0.1.0-beta.1}
+    build:
+      context: ./executor
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      EXEC_REDIS_URL: ${EXEC_REDIS_URL:-redis://redis-exec:6379}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      redis-exec:
+        condition: service_healthy
+
+  # Optional automatic HTTPS reverse proxy (enable with `--profile domain`).
+  caddy:
+    image: caddy:2-alpine
+    profiles:
+      - domain
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      AGENTO_DOMAIN: ${AGENTO_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  redis_exec_data:
+  agento_storage:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,85 @@
+{
+  "title": "المساحات",
+  "description": "اجمع ملفاتك ومحادثاتك ومهامك تحت اسم واحد.",
+  "created": "تم إنشاء المساحة.",
+  "updated": "تم تحديث المساحة.",
+  "deleted": "تم حذف المساحة. عناصرها لم تتغير.",
+  "itemAdded": "تمت الإضافة إلى المساحة.",
+  "itemRemoved": "تمت الإزالة من المساحة.",
+  "list": {
+    "newSpace": "مساحة جديدة",
+    "itemCount": "{count} عنصر",
+    "updated": "آخر تحديث"
+  },
+  "empty": {
+    "title": "مفيش مساحات لسه",
+    "description": "اعمل أول مساحة واجمع فيها اللي يهمك.",
+    "action": "اعمل مساحة"
+  },
+  "create": {
+    "title": "مساحة جديدة",
+    "nameLabel": "اسم المساحة",
+    "namePlaceholder": "رحلة دهب",
+    "descriptionLabel": "وصف قصير",
+    "descriptionPlaceholder": "كل ما يخص الرحلة…",
+    "submit": "اعمل المساحة",
+    "cancel": "إلغاء"
+  },
+  "detail": {
+    "allSpaces": "كل المساحات",
+    "noDescription": "مفيش وصف للمساحة دي لسه.",
+    "latest": "آخر الحاجات",
+    "add": "ضيف",
+    "newChat": "دردشة جديدة في المساحة",
+    "deleteSpace": "مسح المساحة"
+  },
+  "tabs": {
+    "overview": "نظرة عامة",
+    "chats": "الدردشات",
+    "files": "الملفات",
+    "tasks": "المهام",
+    "reminders": "التذكيرات"
+  },
+  "types": {
+    "conversation": "دردشة",
+    "vault_file": "ملف",
+    "task": "مهمة",
+    "reminder": "تذكير",
+    "goal": "هدف",
+    "monitor": "مراقب"
+  },
+  "items": {
+    "emptyChats": "مفيش دردشات في المساحة دي لسه.",
+    "emptyFiles": "مفيش ملفات في المساحة دي لسه.",
+    "emptyTasks": "مفيش مهام في المساحة دي لسه.",
+    "emptyReminders": "مفيش تذكيرات في المساحة دي لسه.",
+    "emptyAll": "لسه مفيش حاجة في المساحة دي.",
+    "remove": "شيل",
+    "unavailable": "مش متاحة",
+    "openChat": "افتح الدردشة"
+  },
+  "add": {
+    "titleChats": "ضيف دردشة موجودة",
+    "titleFiles": "ضيف ملف موجود",
+    "titleTasks": "ضيف مهمة موجودة",
+    "titleReminders": "ضيف تذكير موجود",
+    "empty": "مفيش حاجة متاحة تضيفها من النوع ده.",
+    "action": "ضيف"
+  },
+  "delete": {
+    "title": "حذف المساحة؟",
+    "description": "المساحة هتتشال، والملفات والمهام هتفضل.",
+    "confirm": "امسح المساحة",
+    "cancel": "خليها"
+  },
+  "errors": {
+    "notFound": "المساحة غير موجودة.",
+    "capExceeded": "وصلت للحد الأقصى لعدد المساحات في باقتك.",
+    "itemNotFound": "العنصر ده مش موجود.",
+    "invalidItemType": "النوع ده من العناصر ماينفعش يتجمع.",
+    "invalidName": "اسم المساحة مطلوب.",
+    "invalidDescription": "وصف المساحة طويل جدًا.",
+    "emptyUpdate": "لا شيء للتحديث.",
+    "invalidRequest": "طلب المساحة غير صالح."
+  }
+}

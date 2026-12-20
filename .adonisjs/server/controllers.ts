@@ -41,6 +41,7 @@ export const controllers = {
   feed: {
     Feed: () => import('#controllers/feed/feed_controller'),
   },
+  Health: () => import('#controllers/health_controller'),
   Home: () => import('#controllers/home_controller'),
   locale: {
     Locale: () => import('#controllers/locale/locale_controller'),
@@ -67,6 +68,9 @@ export const controllers = {
     SecuritySettings: () => import('#controllers/settings/security_settings_controller'),
     SystemSettings: () => import('#controllers/settings/system_settings_controller'),
     VaultKeySettings: () => import('#controllers/settings/vault_key_settings_controller'),
+  },
+  spaces: {
+    Spaces: () => import('#controllers/spaces/spaces_controller'),
   },
   tasks: {
     Ideas: () => import('#controllers/tasks/ideas_controller'),

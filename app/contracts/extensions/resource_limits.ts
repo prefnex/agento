@@ -20,6 +20,12 @@ export interface UserResourceLimits {
    * `connections_max_active` instance setting.
    */
   maxConnections?: number | null
+  /**
+   * Spaces per user (K069, SPC-06). Optional so existing
+   * implementations keep satisfying the contract; `null`/absent =
+   * unlimited. The core default leaves it unlimited.
+   */
+  maxSpaces?: number | null
 }
 
 export default abstract class ResourceLimits {

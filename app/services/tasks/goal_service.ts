@@ -137,6 +137,18 @@ export default class GoalService {
   }
 
   /**
+   * Non-throwing twin of {@link getForUser} (K069 spaces, OVR-24):
+   * another module's ownership check reads null for foreign ids.
+   */
+  async findForUser(
+    userId: string,
+    goalId: string,
+    trx?: TransactionClientContract
+  ): Promise<Goal | null> {
+    return this.goals.findByIdForUser(userId, goalId, trx)
+  }
+
+  /**
    * Explicit progress report (TSK-10 surface): percent 0..100, and
    * the next report is rescheduled from the DB clock. Reaching 100
    * marks the goal `done`; dropping below 100 reopens a done goal.

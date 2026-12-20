@@ -1,0 +1,342 @@
+name: Release
+
+# OPS-29: SemVer public release workflow ("Build Once, Package Twice").
+# Runs lint, dependency check, typecheck, tests, and builds core + executor
+# once; packages the pre-built bare-metal tarball (`tar.gz` + SHA256SUMS)
+# and builds multi-arch ghcr.io Docker images; tags and publishes a GitHub
+# Release. Does not modify ci.yml or Cloud continuous builds (OPS-23..26).
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump type (use "custom" for explicit version like 0.1.0-beta.1)'
+        required: true
+        type: choice
+        default: custom
+        options:
+          - custom
+          - prerelease
+          - patch
+          - minor
+          - major
+      custom_version:
+        description: 'Explicit SemVer version without leading "v" (used when bump=custom)'
+        required: false
+        type: string
+        default: '0.1.0-beta.1'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      is_prerelease: ${{ steps.version.outputs.is_prerelease }}
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: agento
+          POSTGRES_PASSWORD: agento
+          POSTGRES_DB: agento_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agento -d agento_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TZ: UTC
+      NODE_ENV: test
+      PORT: 3333
+      HOST: 127.0.0.1
+      LOG_LEVEL: info
+      APP_URL: http://localhost:3333
+      SESSION_DRIVER: memory
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: agento
+      DB_PASSWORD: agento
+      DB_DATABASE: agento_test
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      REDIS_DB: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Resolve and validate SemVer version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          CUSTOM_VERSION: ${{ inputs.custom_version }}
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs"
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"))
+            const current = pkg.version
+            const bump = process.env.BUMP
+            const custom = (process.env.CUSTOM_VERSION || "").trim().replace(/^v/, "")
+            const semverRe = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/
+
+            let next = ""
+            if (bump === "custom") {
+              next = custom
+            } else {
+              const m = current.match(semverRe)
+              if (!m) throw new Error(`Invalid current version: ${current}`)
+              let [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3])]
+              const pre = m[4]
+              if (bump === "major") { major += 1; minor = 0; patch = 0; next = `${major}.${minor}.${patch}` }
+              else if (bump === "minor") { minor += 1; patch = 0; next = `${major}.${minor}.${patch}` }
+              else if (bump === "patch") { patch += 1; next = `${major}.${minor}.${patch}` }
+              else if (bump === "prerelease") {
+                if (pre) {
+                  const parts = pre.split(".")
+                  const last = parts[parts.length - 1]
+                  if (/^\d+$/.test(last)) parts[parts.length - 1] = String(Number(last) + 1)
+                  else parts.push("1")
+                  next = `${major}.${minor}.${patch}-${parts.join(".")}`
+                } else {
+                  next = `${major}.${minor}.${patch + 1}-beta.1`
+                }
+              } else {
+                throw new Error(`Unsupported bump type: ${bump}`)
+              }
+            }
+
+            if (!semverRe.test(next)) {
+              throw new Error(`Invalid SemVer version: ${next}`)
+            }
+            const isPre = next.includes("-")
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${next}\n`)
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `tag=v${next}\n`)
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `is_prerelease=${isPre}\n`)
+            console.log(`Resolved release version: v${next} (prerelease=${isPre})`)
+          '
+
+      - name: Install core dependencies
+        run: npm ci
+
+      - name: Install executor dependencies
+        working-directory: executor
+        run: npm ci --no-audit --no-fund
+
+      - name: Configure environment and generate APP_KEY
+        run: |
+          cp .env.example .env
+          node ace generate:key
+
+      - name: Generate ephemeral test master key
+        run: echo "MASTER_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check architecture dependencies
+        run: npm run lint:deps
+
+      - name: Typecheck
+        run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+
+      - name: Test core
+        run: npm test
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+
+      - name: Test executor
+        working-directory: executor
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Bump package.json version (no git tag yet)
+        run: npm version "${{ steps.version.outputs.version }}" --no-git-tag-version
+
+      - name: Build core once (OPS-29)
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+
+      - name: Build executor once (OPS-29)
+        working-directory: executor
+        run: npm run build
+
+      - name: Package bare-metal release tarball and checksums
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir -p release-dist/stage/executor
+          cp -r build release-dist/stage/
+          cp -r deploy release-dist/stage/
+          cp -r scripts release-dist/stage/ 2>/dev/null || true
+          cp docker-compose.yml docker-compose.coolify.yml .env.example package.json package-lock.json README.md release-dist/stage/
+          cp LICENSE release-dist/stage/ 2>/dev/null || true
+          cp -r executor/dist executor/tool executor/package.json executor/package-lock.json release-dist/stage/executor/
+          tar -czf "release-dist/agento-${TAG}-build.tar.gz" -C release-dist/stage .
+          (cd release-dist && sha256sum "agento-${TAG}-build.tar.gz" > SHA256SUMS)
+          ls -lh release-dist/
+
+      - name: Upload release tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agento-release-${{ steps.version.outputs.tag }}
+          path: release-dist/agento-${{ steps.version.outputs.tag }}-build.tar.gz
+
+      - name: Upload checksums artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agento-checksums-${{ steps.version.outputs.tag }}
+          path: release-dist/SHA256SUMS
+
+  docker:
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute Docker tags
+        id: tags
+        env:
+          VERSION: ${{ needs.verify-and-build.outputs.version }}
+          TAG: ${{ needs.verify-and-build.outputs.tag }}
+          IS_PRE: ${{ needs.verify-and-build.outputs.is_prerelease }}
+          REPO: ${{ github.repository }}
+        run: |
+          LOWER_REPO="$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          CORE_TAGS="ghcr.io/${LOWER_REPO}:${TAG},ghcr.io/${LOWER_REPO}:${VERSION}"
+          EXEC_TAGS="ghcr.io/${LOWER_REPO}-executor:${TAG},ghcr.io/${LOWER_REPO}-executor:${VERSION}"
+          if [ "$IS_PRE" = "true" ]; then
+            CORE_TAGS="${CORE_TAGS},ghcr.io/${LOWER_REPO}:beta"
+            EXEC_TAGS="${EXEC_TAGS},ghcr.io/${LOWER_REPO}-executor:beta"
+          else
+            CORE_TAGS="${CORE_TAGS},ghcr.io/${LOWER_REPO}:latest"
+            EXEC_TAGS="${EXEC_TAGS},ghcr.io/${LOWER_REPO}-executor:latest"
+          fi
+          echo "core_tags=${CORE_TAGS}" >> "$GITHUB_OUTPUT"
+          echo "exec_tags=${EXEC_TAGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push core image (multi-arch)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.core_tags }}
+          cache-from: type=gha,scope=core
+          cache-to: type=gha,scope=core,mode=max
+
+      - name: Build and push executor image (multi-arch)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./executor
+          file: executor/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.exec_tags }}
+          cache-from: type=gha,scope=executor
+          cache-to: type=gha,scope=executor,mode=max
+
+  release:
+    needs: [verify-and-build, docker]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download release tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: agento-release-${{ needs.verify-and-build.outputs.tag }}
+          path: release-dist
+
+      - name: Download checksums
+        uses: actions/download-artifact@v4
+        with:
+          name: agento-checksums-${{ needs.verify-and-build.outputs.tag }}
+          path: release-dist
+
+      - name: Commit version bump and push tag
+        env:
+          VERSION: ${{ needs.verify-and-build.outputs.version }}
+          TAG: ${{ needs.verify-and-build.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$VERSION" --no-git-tag-version
+          git add package.json package-lock.json
+          git commit -m "chore(release): ${TAG}" || true
+          git tag -a "$TAG" -m "Release ${TAG}"
+          git push origin HEAD:main
+          git push origin "$TAG"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.verify-and-build.outputs.tag }}
+          IS_PRE: ${{ needs.verify-and-build.outputs.is_prerelease }}
+        run: |
+          ARGS=(
+            "$TAG"
+            "release-dist/agento-${TAG}-build.tar.gz"
+            "release-dist/SHA256SUMS"
+            --title "Agento ${TAG}"
+            --generate-notes
+          )
+          if [ "$IS_PRE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          gh release create "${ARGS[@]}"

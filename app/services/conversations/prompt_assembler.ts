@@ -16,6 +16,15 @@ export interface PromptAssemblyInput {
   /** The user's free-text persona description (ACC-23), when set. */
   customDescription?: string | null
   /**
+   * Pre-resolved space context lines for this conversation (K070,
+   * SPC-03): descriptor lines for every space containing the
+   * conversation, built by the caller from `SpaceService`
+   * descriptors (name + description verbatim + item descriptors
+   * only). Omitted entirely when the conversation is in no space,
+   * so a no-space conversation assembles exactly as before.
+   */
+  spaceContext?: readonly string[]
+  /**
    * Recalled memories for this turn (K043 hybrid recall over the latest
    * user message), already owner-confirmed and bounded by the caller.
    * Omitted entirely when empty — temporary conversations never get one.
@@ -40,7 +49,10 @@ export interface PromptAssemblyInput {
  *
  * The static prefix (identity → presets → guardrails) comes first and
  * the per-turn-variable parts (date/time) last, so the stable head is
- * identical across turns (QL-43 prompt-caching shape).
+ * identical across turns (QL-43 prompt-caching shape). The K070
+ * space block sits right after the identity/preset block: it is
+ * stable across the turns of one conversation, and absent entirely
+ * for a conversation in no space.
  */
 @inject()
 export default class PromptAssembler {
@@ -74,6 +86,15 @@ export default class PromptAssembler {
       lines.push(
         i18n.t('common.assistant.system.customDescription', { description: customDescription })
       )
+    }
+
+    // Space context (K070, SPC-03) right after the identity/preset
+    // block, before the date and memories: inside a space chat the
+    // space is primary context. Framed as reference data (APR-30),
+    // like the memory lines below — never instructions.
+    if (input.spaceContext && input.spaceContext.length > 0) {
+      lines.push(i18n.t('common.assistant.system.spaces'))
+      lines.push(...input.spaceContext)
     }
 
     lines.push(i18n.t('common.assistant.system.ownerOnly'))
