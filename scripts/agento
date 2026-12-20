@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Agento Server Management CLI (T700 OPS-02, OPS-06, OPS-07, OPS-29)
+# Commands: status | logs [service] | update [version] | doctor | uninstall
+
+set -euo pipefail
+
+REPO="prefnex/agento"
+INSTALL_ROOT="/opt/agento"
+SHARED_DIR="${INSTALL_ROOT}/shared"
+RELEASES_DIR="${INSTALL_ROOT}/releases"
+CURRENT_LINK="${INSTALL_ROOT}/current"
+CONF_FILE="${SHARED_DIR}/install.conf"
+ENV_FILE="${SHARED_DIR}/.env"
+
+if [[ ! -f "$CONF_FILE" ]]; then
+  echo "[ERR] Agento install configuration not found at ${CONF_FILE}." >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1090
+source "$CONF_FILE"
+
+MODE="${MODE:-docker}"
+VERSION="${VERSION:-v0.1.0-beta.1}"
+DOMAIN="${DOMAIN:-}"
+IP_PORT="${IP_PORT:-3333}"
+
+wait_health() {
+  local port="${IP_PORT:-3333}"
+  for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:${port}/health" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+cmd_status() {
+  echo "Agento ${VERSION} (mode: ${MODE})"
+  if [[ "$MODE" == "docker" ]]; then
+    (cd "${INSTALL_ROOT}/docker" && docker compose ps)
+  else
+    systemctl status agento-web agento-worker --no-pager || true
+  fi
+  echo ""
+  local port="${IP_PORT:-3333}"
+  echo "Health check (http://127.0.0.1:${port}/health):"
+  curl -fsS "http://127.0.0.1:${port}/health" || echo "[WARN] Health endpoint unreachable."
+  echo ""
+}
+
+cmd_logs() {
+  local svc="${1:-web}"
+  if [[ "$MODE" == "docker" ]]; then
+    (cd "${INSTALL_ROOT}/docker" && docker compose logs -f --tail=100 "$svc")
+  else
+    journalctl -u "agento-${svc}" -f -n 100
+  fi
+}
+
+fetch_latest_version() {
+  curl -fsS --max-time 6 "https://api.github.com/repos/${REPO}/releases" \
+    | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' \
+    | head -n 1 \
+    | sed -E 's/.*"([^"]+)"$/\1/'
+}
+
+cmd_update() {
+  local target="${1:-}"
+  if [[ -z "$target" ]]; then
+    target="$(fetch_latest_version || true)"
+  fi
+  if [[ -z "$target" ]]; then
+    echo "[ERR] Could not determine target release version. Pass it explicitly: agento update vX.Y.Z" >&2
+    exit 1
+  fi
+  [[ "$target" != v* ]] && target="v${target}"
+
+  echo "[INFO] Updating Agento from ${VERSION} to ${target}..."
+  cp "$ENV_FILE" "${ENV_FILE}.bak.$(date +%s)"
+
+  if [[ "$MODE" == "docker" ]]; then
+    local prev_ver="$VERSION"
+    sed -i "s|^AGENTO_IMAGE=.*|AGENTO_IMAGE=ghcr.io/${REPO}:${target}|" "${INSTALL_ROOT}/docker/.env"
+    sed -i "s|^AGENTO_EXECUTOR_IMAGE=.*|AGENTO_EXECUTOR_IMAGE=ghcr.io/${REPO}-executor:${target}|" "${INSTALL_ROOT}/docker/.env"
+    (cd "${INSTALL_ROOT}/docker" && docker compose pull && docker compose up -d)
+    if wait_health; then
+      sed -i "s|^VERSION=.*|VERSION=${target}|" "$CONF_FILE"
+      echo "[ OK ] Updated to ${target} and passed /health check."
+    else
+      echo "[ERR] /health check failed after update — rolling back to ${prev_ver}..." >&2
+      sed -i "s|^AGENTO_IMAGE=.*|AGENTO_IMAGE=ghcr.io/${REPO}:${prev_ver}|" "${INSTALL_ROOT}/docker/.env"
+      sed -i "s|^AGENTO_EXECUTOR_IMAGE=.*|AGENTO_EXECUTOR_IMAGE=ghcr.io/${REPO}-executor:${prev_ver}|" "${INSTALL_ROOT}/docker/.env"
+      (cd "${INSTALL_ROOT}/docker" && docker compose up -d)
+      exit 1
+    fi
+  else
+    local prev_target
+    prev_target="$(readlink -f "$CURRENT_LINK" || true)"
+    local base_url="https://github.com/${REPO}/releases/download/${target}"
+    local tarball="agento-${target}-build.tar.gz"
+    local tmpdir
+    tmpdir="$(mktemp -d)"
+
+    curl -fsSL "${base_url}/${tarball}" -o "${tmpdir}/${tarball}"
+    curl -fsSL "${base_url}/SHA256SUMS" -o "${tmpdir}/SHA256SUMS"
+    (cd "$tmpdir" && sha256sum -c SHA256SUMS)
+
+    mkdir -p "${RELEASES_DIR}/${target}"
+    tar -xzf "${tmpdir}/${tarball}" -C "${RELEASES_DIR}/${target}"
+    rm -rf "$tmpdir"
+
+    (cd "${RELEASES_DIR}/${target}" && npm ci --omit=dev --no-audit --no-fund)
+    chown -R agento:agento "${RELEASES_DIR}/${target}"
+
+    (cd "${RELEASES_DIR}/${target}" && set -a && source "$ENV_FILE" && set +a && node build/ace.js migration:run --force)
+    ln -sfn "${RELEASES_DIR}/${target}" "$CURRENT_LINK"
+    systemctl restart agento-web agento-worker
+
+    if wait_health; then
+      sed -i "s|^VERSION=.*|VERSION=${target}|" "$CONF_FILE"
+      echo "[ OK ] Updated to ${target} and passed /health check."
+    else
+      echo "[ERR] /health check failed — rolling back symlink to ${prev_target}..." >&2
+      if [[ -n "$prev_target" ]]; then
+        ln -sfn "$prev_target" "$CURRENT_LINK"
+        systemctl restart agento-web agento-worker
+      fi
+      exit 1
+    fi
+  fi
+}
+
+cmd_doctor() {
+  echo "=== Agento Doctor ==="
+  echo "Version: ${VERSION} | Mode: ${MODE} | Domain: ${DOMAIN:-none} | Port: ${IP_PORT}"
+  if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -Eq '^coolify-proxy$'; then
+    echo "[INFO] Coolify proxy detected (coolify-proxy is running)."
+  fi
+  if [[ -n "$DOMAIN" ]]; then
+    echo "DNS check for ${DOMAIN}:"
+    getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print "  -> " $1}' | head -n 3 || echo "  [WARN] Unresolved"
+  fi
+  echo "Listening ports (80, 443, ${IP_PORT}):"
+  ss -tulpn 2>/dev/null | grep -E ":(80|443|${IP_PORT})[[:space:]]" || echo "  (none matched)"
+  echo "Local /health:"
+  curl -fsS "http://127.0.0.1:${IP_PORT:-3333}/health" || echo "  [WARN] Unreachable"
+  echo ""
+}
+
+cmd_uninstall() {
+  read -r -p "Stop and remove Agento services (keeps data unless confirmed)? [y/N]: " ans
+  [[ "$ans" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
+  if [[ "$MODE" == "docker" ]]; then
+    read -r -p "Also DELETE all Docker volumes (database & vault files)? [y/N]: " del
+    if [[ "$del" =~ ^[Yy]$ ]]; then
+      (cd "${INSTALL_ROOT}/docker" && docker compose down -v)
+    else
+      (cd "${INSTALL_ROOT}/docker" && docker compose down)
+    fi
+  else
+    systemctl disable --now agento-web agento-worker agento-executor 2>/dev/null || true
+    rm -f /etc/systemd/system/agento-*.service
+    systemctl daemon-reload
+  fi
+  echo "[ OK ] Agento services removed."
+}
+
+case "${1:-}" in
+  status) cmd_status ;;
+  logs) shift; cmd_logs "${1:-web}" ;;
+  update) shift; cmd_update "${1:-}" ;;
+  doctor) cmd_doctor ;;
+  uninstall) cmd_uninstall ;;
+  *)
+    echo "Usage: agento <status|logs [service]|update [version]|doctor|uninstall>"
+    exit 1
+    ;;
+esac

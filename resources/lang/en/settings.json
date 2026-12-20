@@ -26,6 +26,19 @@
       "message": "{count} system problem(s) need attention — open System status and fix them before users hit them.",
       "action": "System status"
     },
+    "update": {
+      "title": "Version & updates",
+      "currentVersion": "Current version",
+      "available": "Update available: {version}",
+      "upToDate": "Up to date",
+      "commandHint": "Run on your server:",
+      "copyCommand": "Copy command",
+      "copied": "Copied",
+      "releaseNotes": "Release notes",
+      "toastMessage": "Agento {version} is available",
+      "toastDescription": "You are running {current}. Upgrade to {latest} for the latest fixes and improvements.",
+      "toastAction": "View update"
+    },
     "checks": {
       "unknownDetail": "We could not verify this check right now.",
       "postgres_vector": {

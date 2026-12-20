@@ -25,6 +25,10 @@ import { webhookLimiter } from '#start/limiter'
 
 router.get('/', [controllers.Home, 'index']).as('home')
 
+// Unauthenticated machine health probe (OPS-07): verifies Postgres and Redis
+// for Docker HEALTHCHECK, systemd, reverse proxies, and install.sh.
+router.get('/health', [controllers.Health, 'index']).as('health')
+
 // Telegram webhook (CH-13): machine endpoint outside the session/auth
 // groups below; CSRF-exempt via shield exceptRoutes, authenticated by
 // the Telegram secret token header inside the ingest service.

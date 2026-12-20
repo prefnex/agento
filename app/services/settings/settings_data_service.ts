@@ -29,6 +29,7 @@ import ChannelSettingsTransformer, {
 } from '#transformers/channels/channel_settings_transformer'
 import TelegramConfigService from '#services/channels/telegram_config_service'
 import SystemHealthService from '#services/system/system_health_service'
+import UpdateCheckService from '#services/system/update_check_service'
 import AdminPolicy from '#policies/admin_policy'
 import SystemSettingsTransformer, {
   type SystemSettingsData,
@@ -312,7 +313,12 @@ export default class SettingsDataService {
       return null
     }
     const checks = await this.systemHealth.runChecks()
-    return new SystemSettingsTransformer({ checks }).toObject()
+    const updateService = new UpdateCheckService()
+    const [currentVersion, updateInfo] = await Promise.all([
+      updateService.getCurrentVersion(),
+      updateService.getCachedUpdate(),
+    ])
+    return new SystemSettingsTransformer({ checks, currentVersion, updateInfo }).toObject()
   }
 
   /**

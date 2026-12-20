@@ -1,0 +1,746 @@
+#!/usr/bin/env bash
+# Agento Interactive Open-Source Installer (T700 OPS-02..08, OPS-29)
+# Usage:
+#   curl -fsSL https://raw.githubusercontent.com/prefnex/agento/main/scripts/install.sh | sudo bash
+#
+# Non-interactive flags:
+#   --mode docker|manual       Install method (default: interactive prompt)
+#   --domain <hostname>        Enable HTTPS domain mode (Caddy + Webhook)
+#   --ip-port <port>           Enable domainless HTTP IP:PORT mode (Polling)
+#   --version <tag>            Release tag (default: latest release or v0.1.0-beta.1)
+#   --coolify-coexist          Coexist on the existing `coolify` Docker network
+#   --no-external-check        Skip external public TCP reachability probe
+#   --yes                      Accept default confirmations (firewall, packages)
+
+set -euo pipefail
+
+REPO="prefnex/agento"
+DEFAULT_VERSION="v0.1.0-beta.1"
+INSTALL_ROOT="/opt/agento"
+SHARED_DIR="${INSTALL_ROOT}/shared"
+RELEASES_DIR="${INSTALL_ROOT}/releases"
+CURRENT_LINK="${INSTALL_ROOT}/current"
+CONF_FILE="${SHARED_DIR}/install.conf"
+ENV_FILE="${SHARED_DIR}/.env"
+CLI_DEST="/usr/local/bin/agento"
+
+# Defaults / flags
+MODE=""
+DOMAIN=""
+IP_PORT=""
+VERSION=""
+COOLIFY_COEXIST=false
+SKIP_EXTERNAL_CHECK=false
+ASSUME_YES=false
+
+# Runtime detection
+OS_ID="unknown"
+OS_PRETTY="Linux"
+ARCH="amd64"
+RAM_MB=0
+DISK_GB=0
+PUBLIC_IP=""
+COOLIFY_DETECTED=false
+COOLIFY_PROXY_RUNNING=false
+
+# ------------------------------------------------------------------------------
+# Colors & Rotating Interactive Banner
+# ------------------------------------------------------------------------------
+USE_COLOR=true
+if [[ -n "${NO_COLOR:-}" || ! -t 1 ]]; then
+  USE_COLOR=false
+fi
+
+C_RESET=""
+C_BOLD=""
+C_DIM=""
+C_PRIMARY=""
+C_ACCENT=""
+C_OK=""
+C_WARN=""
+C_ERR=""
+
+init_palette() {
+  if [[ "$USE_COLOR" != true ]]; then
+    return
+  fi
+  C_RESET=$'\033[0m'
+  C_BOLD=$'\033[1m'
+  C_DIM=$'\033[2m'
+  C_OK=$'\033[38;5;78m'
+  C_WARN=$'\033[38;5;214m'
+  C_ERR=$'\033[38;5;203m'
+
+  # Rotate vibrant ANSI-256 gradient palettes on every run
+  local palettes=(
+    "39:45:51:87:123"     # Ocean Cyan
+    "205:211:217:177:141" # Neon Aurora
+    "208:214:220:184:148" # Solar Amber
+    "111:117:147:183:219" # Violet Dusk
+    "42:48:84:120:156"    # Emerald Pulse
+  )
+  local pick=$(( (RANDOM + $$) % ${#palettes[@]} ))
+  IFS=':' read -r -a PAL <<< "${palettes[$pick]}"
+  C_PRIMARY=$'\033[38;5;'"${PAL[0]}"'m'
+  C_ACCENT=$'\033[38;5;'"${PAL[2]}"'m'
+}
+
+print_banner() {
+  init_palette
+  local shape=$(( (RANDOM + $(date +%s)) % 3 ))
+  local art=(
+    "    _                    _        "
+    "   / \\   __ _  ___ _ __ | |_ ___  "
+    "  / _ \\ / _\` |/ _ \\ '_ \\| __/ _ \\ "
+    " / ___ \\ (_| |  __/ | | | || (_) |"
+    "/_/   \\_\\__, |\\___|_| |_|\\__\\___/ "
+    "        |___/                     "
+  )
+
+  local top_border="╔══════════════════════════════════════════╗"
+  local bot_border="╚══════════════════════════════════════════╝"
+  local side="║"
+  if [[ "$shape" -eq 1 ]]; then
+    top_border="╭──────────────────────────────────────────╮"
+    bot_border="╰──────────────────────────────────────────╯"
+    side="│"
+  elif [[ "$shape" -eq 2 ]]; then
+    top_border="┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓"
+    bot_border="┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
+    side="┃"
+  fi
+
+  echo ""
+  if [[ "$USE_COLOR" == true ]]; then
+    printf '%b%s%b\n' "${C_PRIMARY}${C_BOLD}" "$top_border" "$C_RESET"
+    local i=0
+    for line in "${art[@]}"; do
+      local color_code="${PAL[$(( i % ${#PAL[@]} ))]}"
+      printf '%b%s%b  \033[38;5;%sm%b%s%b  %b%s%b\n' \
+        "$C_PRIMARY" "$side" "$C_RESET" \
+        "$color_code" "$C_BOLD" "$line" "$C_RESET" \
+        "$C_PRIMARY" "$side" "$C_RESET"
+      i=$((i + 1))
+    done
+    printf '%b%s%b     %bPersonal AI Agent · Self-Hosted%b      %b%s%b\n' \
+      "$C_PRIMARY" "$side" "$C_RESET" \
+      "$C_ACCENT" "$C_RESET" \
+      "$C_PRIMARY" "$side" "$C_RESET"
+    printf '%b%s%b\n' "${C_PRIMARY}${C_BOLD}" "$bot_border" "$C_RESET"
+  else
+    echo "$top_border"
+    for line in "${art[@]}"; do
+      echo "$side  $line  $side"
+    done
+    echo "$side     Personal AI Agent · Self-Hosted      $side"
+    echo "$bot_border"
+  fi
+  echo ""
+}
+
+log_info() { printf '%b[INFO]%b %s\n' "$C_ACCENT" "$C_RESET" "$1"; }
+log_ok()   { printf '%b[ OK ]%b %s\n' "$C_OK" "$C_RESET" "$1"; }
+log_warn() { printf '%b[WARN]%b %s\n' "$C_WARN" "$C_RESET" "$1"; }
+log_err()  { printf '%b[ERR ]%b %s\n' "$C_ERR" "$C_RESET" "$1" >&2; }
+
+confirm() {
+  local prompt="$1"
+  local default="${2:-y}"
+  if [[ "$ASSUME_YES" == true ]]; then
+    return 0
+  fi
+  local hint="[Y/n]"
+  [[ "$default" == "n" ]] && hint="[y/N]"
+  read -r -p "${prompt} ${hint}: " ans </dev/tty || ans=""
+  ans="${ans:-$default}"
+  [[ "$ans" =~ ^[Yy]$ ]]
+}
+
+# ------------------------------------------------------------------------------
+# Argument Parsing
+# ------------------------------------------------------------------------------
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --mode) MODE="${2:-}"; shift 2 ;;
+      --domain) DOMAIN="${2:-}"; shift 2 ;;
+      --ip-port) IP_PORT="${2:-}"; shift 2 ;;
+      --version) VERSION="${2:-}"; shift 2 ;;
+      --coolify-coexist) COOLIFY_COEXIST=true; shift ;;
+      --no-external-check) SKIP_EXTERNAL_CHECK=true; shift ;;
+      --yes|-y) ASSUME_YES=true; shift ;;
+      --help|-h)
+        echo "Usage: install.sh [--mode docker|manual] [--domain host | --ip-port port] [--version tag] [--coolify-coexist] [--no-external-check] [--yes]"
+        exit 0
+        ;;
+      *) log_err "Unknown option: $1"; exit 1 ;;
+    esac
+  done
+}
+
+# ------------------------------------------------------------------------------
+# Pre-flight Environment & Coolify Detection
+# ------------------------------------------------------------------------------
+require_root() {
+  if [[ "${EUID}" -ne 0 ]]; then
+    log_err "Please run as root (e.g. curl -fsSL ... | sudo bash)."
+    exit 1
+  fi
+}
+
+detect_env() {
+  if [[ -f /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    source /etc/os-release
+    OS_ID="${ID:-unknown}"
+    OS_PRETTY="${PRETTY_NAME:-Linux}"
+  fi
+
+  local machine
+  machine="$(uname -m)"
+  case "$machine" in
+    x86_64|amd64) ARCH="amd64" ;;
+    aarch64|arm64) ARCH="arm64" ;;
+    *) ARCH="$machine" ;;
+  esac
+
+  if [[ -r /proc/meminfo ]]; then
+    RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+  fi
+  DISK_GB=$(df -BG / | awk 'NR==2 {gsub(/G/,"",$4); print $4}')
+
+  if command -v curl >/dev/null 2>&1; then
+    PUBLIC_IP="$(curl -4 -fsS --max-time 4 https://api.ipify.org 2>/dev/null || true)"
+  fi
+  if [[ -z "$PUBLIC_IP" ]]; then
+    PUBLIC_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")"
+  fi
+
+  log_info "Detected: ${OS_PRETTY} (${ARCH}), ${RAM_MB} MB RAM, ${DISK_GB} GB free disk, IP ${PUBLIC_IP}"
+
+  if [[ "$RAM_MB" -gt 0 && "$RAM_MB" -lt 1500 ]]; then
+    log_warn "Low RAM detected (${RAM_MB} MB). 2 GB+ RAM is recommended for PostgreSQL, Redis, and Agento."
+  fi
+  if [[ "$DISK_GB" -gt 0 && "$DISK_GB" -lt 5 ]]; then
+    log_warn "Low disk space (${DISK_GB} GB free). At least 10 GB is recommended."
+  fi
+}
+
+detect_coolify() {
+  if [[ -d /data/coolify ]]; then
+    COOLIFY_DETECTED=true
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -Eq '^coolify-proxy$'; then
+      COOLIFY_DETECTED=true
+      COOLIFY_PROXY_RUNNING=true
+    elif docker ps --format '{{.Names}}' 2>/dev/null | grep -Eq '^coolify$'; then
+      COOLIFY_DETECTED=true
+    fi
+  fi
+
+  if [[ "$COOLIFY_DETECTED" == true ]]; then
+    log_warn "Coolify was detected on this server (coolify-proxy typically binds ports 80/443 and dashboard uses 8000)."
+  fi
+}
+
+resolve_version() {
+  if [[ -n "$VERSION" ]]; then
+    [[ "$VERSION" != v* ]] && VERSION="v${VERSION}"
+    return
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    local latest
+    latest="$(curl -fsS --max-time 6 "https://api.github.com/repos/${REPO}/releases" 2>/dev/null \
+      | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' \
+      | head -n 1 \
+      | sed -E 's/.*"([^"]+)"$/\1/' || true)"
+    if [[ -n "$latest" ]]; then
+      VERSION="$latest"
+      log_info "Latest available release: ${VERSION}"
+      return
+    fi
+  fi
+  VERSION="$DEFAULT_VERSION"
+  log_info "Using default release tag: ${VERSION}"
+}
+
+# ------------------------------------------------------------------------------
+# Port, DNS, Firewall & External Reachability Diagnostics
+# ------------------------------------------------------------------------------
+port_in_use_by() {
+  local port="$1"
+  if command -v ss >/dev/null 2>&1; then
+    ss -tulpn "sport = :${port}" 2>/dev/null | awk 'NR>1 {print $7}' | head -n 1 || true
+  fi
+}
+
+check_port_free() {
+  local port="$1"
+  local owner
+  owner="$(port_in_use_by "$port")"
+  if [[ -n "$owner" ]]; then
+    log_warn "Port ${port} is already in use by: ${owner}"
+    return 1
+  fi
+  log_ok "Port ${port} is available."
+  return 0
+}
+
+check_dns_match() {
+  local host="$1"
+  local resolved=""
+  if command -v getent >/dev/null 2>&1; then
+    resolved="$(getent ahostsv4 "$host" 2>/dev/null | awk '{print $1}' | head -n 1 || true)"
+  fi
+  if [[ -z "$resolved" && -x "$(command -v dig || true)" ]]; then
+    resolved="$(dig +short A "$host" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [[ -z "$resolved" ]]; then
+    log_warn "DNS for '${host}' did not resolve to an IPv4 address yet. Let's Encrypt HTTPS certificates require DNS to point to ${PUBLIC_IP}."
+    return 1
+  fi
+  if [[ "$resolved" != "$PUBLIC_IP" ]]; then
+    log_warn "DNS for '${host}' resolves to ${resolved}, while this server's public IP appears to be ${PUBLIC_IP}."
+    return 1
+  fi
+  log_ok "DNS verified: ${host} -> ${resolved}"
+  return 0
+}
+
+ensure_firewall_port() {
+  local port="$1"
+  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "Status: active"; then
+    if ufw status | grep -Eq "${port}/tcp[[:space:]]+ALLOW"; then
+      log_ok "ufw already allows TCP port ${port}."
+      return 0
+    fi
+    if confirm "ufw firewall is active. Open TCP port ${port}?" "y"; then
+      ufw allow "${port}/tcp" >/dev/null
+      log_ok "Opened TCP port ${port} in ufw."
+      return 0
+    fi
+    log_warn "Skipped opening TCP port ${port} in ufw."
+    return 1
+  fi
+
+  if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state 2>/dev/null | grep -qi "running"; then
+    if firewall-cmd --list-ports 2>/dev/null | grep -qw "${port}/tcp"; then
+      log_ok "firewalld already allows TCP port ${port}."
+      return 0
+    fi
+    if confirm "firewalld is active. Open TCP port ${port}?" "y"; then
+      firewall-cmd --permanent --add-port="${port}/tcp" >/dev/null
+      firewall-cmd --reload >/dev/null
+      log_ok "Opened TCP port ${port} in firewalld."
+      return 0
+    fi
+    log_warn "Skipped opening TCP port ${port} in firewalld."
+    return 1
+  fi
+
+  if command -v iptables >/dev/null 2>&1; then
+    local policy
+    policy="$(iptables -L INPUT -n 2>/dev/null | awk 'NR==1 {print $4}' | tr -d ')' || true)"
+    if [[ "$policy" == "DROP" || "$policy" == "REJECT" ]]; then
+      log_warn "iptables INPUT policy is ${policy}. Ensure TCP port ${port} is allowed:"
+      echo "    sudo iptables -I INPUT -p tcp --dport ${port} -j ACCEPT"
+      if confirm "Add that iptables ACCEPT rule for TCP port ${port} now?" "n"; then
+        iptables -I INPUT -p tcp --dport "${port}" -j ACCEPT
+        log_ok "Added iptables ACCEPT rule for TCP port ${port}."
+      fi
+      return 0
+    fi
+  fi
+
+  log_info "No blocking local firewall (ufw/firewalld/iptables DROP) detected for port ${port}."
+  return 0
+}
+
+probe_external_reachability() {
+  local port="$1"
+  if [[ "$SKIP_EXTERNAL_CHECK" == true ]]; then
+    log_info "External reachability probe skipped (--no-external-check)."
+    return 0
+  fi
+  if [[ -z "$PUBLIC_IP" || "$PUBLIC_IP" == "127.0.0.1" ]]; then
+    log_warn "No public IPv4 detected; skipping external reachability probe."
+    return 0
+  fi
+  log_info "Checking public reachability of ${PUBLIC_IP}:${port}..."
+  if curl -fsS --max-time 6 "http://${PUBLIC_IP}:${port}/health" >/dev/null 2>&1; then
+    log_ok "Port ${port} appears publicly reachable at http://${PUBLIC_IP}:${port}/health."
+    return 0
+  fi
+  log_warn "Local service is running, but external probe to ${PUBLIC_IP}:${port} could not connect."
+  cat <<EOF
+  Possible causes:
+    1) Cloud Security Group / Firewall (AWS, Oracle Cloud, Hetzner, DigitalOcean, GCP, Azure) is blocking TCP port ${port}.
+    2) Router NAT / CGNAT (if self-hosting at home) is not forwarding TCP port ${port} to this machine.
+    3) Hairpin NAT prevented this server from connecting to its own public IP (verify from a phone/external browser).
+  Open inbound TCP port ${port} in your hosting provider's firewall panel if unreachable from outside.
+EOF
+  return 1
+}
+
+# ------------------------------------------------------------------------------
+# Interactive Prompts
+# ------------------------------------------------------------------------------
+prompt_mode() {
+  if [[ -n "$MODE" ]]; then
+    return
+  fi
+  echo "Choose installation method:"
+  echo "  1) Docker Compose (recommended — pre-built ghcr.io images, fastest setup)"
+  echo "  2) Manual / Bare-metal systemd (pre-built release tarball, zero build on VPS)"
+  local choice
+  read -r -p "Select [1/2] (default 1): " choice </dev/tty || choice="1"
+  case "${choice:-1}" in
+    2) MODE="manual" ;;
+    *) MODE="docker" ;;
+  esac
+}
+
+prompt_coolify_choice() {
+  if [[ "$COOLIFY_DETECTED" != true || "$COOLIFY_COEXIST" == true ]]; then
+    return
+  fi
+  if [[ -n "$IP_PORT" ]]; then
+    return
+  fi
+  echo ""
+  echo "Coolify is installed on this server. Choose how to proceed safely:"
+  echo "  1) Show 1-click Coolify Compose instructions (recommended if you manage apps in Coolify UI)"
+  echo "  2) Coexist via the existing 'coolify' Docker network (skips Agento's Caddy)"
+  echo "  3) Run Agento on a separate non-conflicting IP:PORT (e.g. 3333)"
+  local choice
+  read -r -p "Select [1/2/3] (default 1): " choice </dev/tty || choice="1"
+  case "${choice:-1}" in
+    1)
+      cat <<EOF
+
+${C_BOLD}Coolify 1-Click Setup:${C_RESET}
+  1. Open your Coolify dashboard (usually http://${PUBLIC_IP}:8000).
+  2. Go to Project -> New Resource -> Docker Compose (from Git repository).
+  3. Repository: https://github.com/${REPO}
+  4. Compose file path: docker-compose.coolify.yml
+  5. Set your domain in Coolify's UI (SERVICE_URL_WEB) and click Deploy.
+  Coolify's proxy will automatically issue HTTPS with zero port conflicts.
+
+EOF
+      exit 0
+      ;;
+    2)
+      COOLIFY_COEXIST=true
+      MODE="docker"
+      log_info "Will coexist with coolify-proxy on Docker network 'coolify'."
+      ;;
+    3)
+      DOMAIN=""
+      IP_PORT="${IP_PORT:-3333}"
+      log_info "Will bind Agento on separate port ${IP_PORT}."
+      ;;
+  esac
+}
+
+prompt_address() {
+  if [[ -n "$DOMAIN" || -n "$IP_PORT" ]]; then
+    return
+  fi
+  echo ""
+  echo "How will you access Agento?"
+  echo "  1) Domain name with automatic HTTPS (recommended; enables Passkeys & Telegram Webhooks)"
+  echo "  2) No domain — direct HTTP IP:PORT (auto-enables Telegram long polling)"
+  local choice
+  read -r -p "Select [1/2] (default 1): " choice </dev/tty || choice="1"
+  if [[ "${choice:-1}" == "2" ]]; then
+    read -r -p "Enter port to expose (default 3333): " IP_PORT </dev/tty || IP_PORT="3333"
+    IP_PORT="${IP_PORT:-3333}"
+  else
+    read -r -p "Enter domain (e.g. agento.example.com): " DOMAIN </dev/tty || DOMAIN=""
+    if [[ -z "$DOMAIN" ]]; then
+      log_warn "No domain entered; falling back to IP:PORT mode on port 3333."
+      IP_PORT="3333"
+    fi
+  fi
+}
+
+# ------------------------------------------------------------------------------
+# Secret & Config Generation
+# ------------------------------------------------------------------------------
+generate_env() {
+  mkdir -p "$SHARED_DIR" "${INSTALL_ROOT}/secrets"
+  chmod 700 "$SHARED_DIR" "${INSTALL_ROOT}/secrets"
+
+  local app_key master_key db_pass app_url secure_cookie tg_polling
+  app_key="$(openssl rand -base64 32)"
+  master_key="$(openssl rand -base64 32)"
+  db_pass="$(openssl rand -hex 20)"
+
+  if [[ -n "$DOMAIN" ]]; then
+    app_url="https://${DOMAIN}"
+    secure_cookie="true"
+    tg_polling="false"
+  else
+    app_url="http://${PUBLIC_IP}:${IP_PORT}"
+    secure_cookie="false"
+    tg_polling="true"
+  fi
+
+  if [[ -f "$ENV_FILE" ]]; then
+    log_warn "Existing ${ENV_FILE} found; preserving it."
+    return
+  fi
+
+  cat > "$ENV_FILE" <<EOF
+TZ=UTC
+NODE_ENV=production
+HOST=0.0.0.0
+PORT=${IP_PORT:-3333}
+LOG_LEVEL=info
+
+APP_KEY=${app_key}
+APP_URL=${app_url}
+SESSION_DRIVER=cookie
+SESSION_SECURE_COOKIE=${secure_cookie}
+
+DB_HOST=postgres
+DB_PORT=5432
+DB_USER=agento
+DB_PASSWORD=${db_pass}
+DB_DATABASE=agento
+
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_DB=0
+EXEC_REDIS_URL=redis://redis-exec:6379
+
+KEY_PROVIDER=env
+MASTER_KEY=${master_key}
+
+TELEGRAM_POLLING=${tg_polling}
+UPDATE_CHECK_ENABLED=true
+UPDATE_CHECK_CHANNEL=auto
+
+AGENTO_DOMAIN=${DOMAIN:-localhost}
+AGENTO_IMAGE=ghcr.io/${REPO}:${VERSION}
+AGENTO_EXECUTOR_IMAGE=ghcr.io/${REPO}-executor:${VERSION}
+EOF
+  chmod 600 "$ENV_FILE"
+  log_ok "Generated ${ENV_FILE} with secure random keys (chmod 600)."
+
+  cat > "$CONF_FILE" <<EOF
+MODE=${MODE}
+VERSION=${VERSION}
+DOMAIN=${DOMAIN}
+IP_PORT=${IP_PORT}
+COOLIFY_COEXIST=${COOLIFY_COEXIST}
+INSTALL_ROOT=${INSTALL_ROOT}
+EOF
+  chmod 600 "$CONF_FILE"
+}
+
+# ------------------------------------------------------------------------------
+# Installers
+# ------------------------------------------------------------------------------
+ensure_docker() {
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    log_ok "Docker and Docker Compose v2 are installed."
+    return
+  fi
+  if confirm "Docker Compose v2 is not installed. Install Docker using the official script (get.docker.com)?" "y"; then
+    curl -fsSL https://get.docker.com | sh
+    log_ok "Docker installed."
+  else
+    log_err "Docker is required for Docker install mode."
+    exit 1
+  fi
+}
+
+install_docker_mode() {
+  ensure_docker
+  mkdir -p "${INSTALL_ROOT}/docker/deploy"
+
+  local compose_url="https://raw.githubusercontent.com/${REPO}/${VERSION}/docker-compose.yml"
+  local caddy_url="https://raw.githubusercontent.com/${REPO}/${VERSION}/deploy/Caddyfile"
+  curl -fsSL "$compose_url" -o "${INSTALL_ROOT}/docker/docker-compose.yml"
+  curl -fsSL "$caddy_url" -o "${INSTALL_ROOT}/docker/deploy/Caddyfile"
+  cp "$ENV_FILE" "${INSTALL_ROOT}/docker/.env"
+  chmod 600 "${INSTALL_ROOT}/docker/.env"
+
+  if [[ "$COOLIFY_COEXIST" == true && -n "$DOMAIN" ]]; then
+    log_info "Configuring Docker Compose to coexist on external 'coolify' network."
+    cat > "${INSTALL_ROOT}/docker/docker-compose.override.yml" <<EOF
+services:
+  web:
+    ports: []
+    networks:
+      - default
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.agento.rule=Host(\`${DOMAIN}\`)"
+      - "traefik.http.routers.agento.entrypoints=https"
+      - "traefik.http.routers.agento.tls.certresolver=letsencrypt"
+      - "traefik.http.services.agento.loadbalancer.server.port=3333"
+networks:
+  coolify:
+    external: true
+EOF
+    (cd "${INSTALL_ROOT}/docker" && docker compose pull && docker compose up -d)
+  elif [[ -n "$DOMAIN" ]]; then
+    (cd "${INSTALL_ROOT}/docker" && docker compose --profile domain pull && docker compose --profile domain up -d)
+  else
+    (cd "${INSTALL_ROOT}/docker" && docker compose pull && docker compose up -d)
+  fi
+
+  log_info "Waiting for web /health check..."
+  local check_port="${IP_PORT:-3333}"
+  for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:${check_port}/health" >/dev/null 2>&1; then
+      log_ok "Agento web is healthy."
+      break
+    fi
+    sleep 2
+  done
+}
+
+install_manual_mode() {
+  log_info "Installing Agento ${VERSION} (pre-built tarball, zero build on server)..."
+  mkdir -p "${RELEASES_DIR}/${VERSION}"
+  local base_url="https://github.com/${REPO}/releases/download/${VERSION}"
+  local tarball="agento-${VERSION}-build.tar.gz"
+  local tmpdir
+  tmpdir="$(mktemp -d)"
+
+  curl -fsSL "${base_url}/${tarball}" -o "${tmpdir}/${tarball}"
+  curl -fsSL "${base_url}/SHA256SUMS" -o "${tmpdir}/SHA256SUMS"
+  (cd "$tmpdir" && sha256sum -c SHA256SUMS)
+  log_ok "Checksum verified."
+
+  tar -xzf "${tmpdir}/${tarball}" -C "${RELEASES_DIR}/${VERSION}"
+  rm -rf "$tmpdir"
+
+  ln -sfn "${RELEASES_DIR}/${VERSION}" "$CURRENT_LINK"
+
+  if ! id agento >/dev/null 2>&1; then
+    useradd --system --home-dir "$INSTALL_ROOT" --shell /usr/sbin/nologin agento
+  fi
+
+  # Switch DB/Redis defaults for local bare-metal services
+  sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' "$ENV_FILE"
+  sed -i 's/^REDIS_HOST=.*/REDIS_HOST=127.0.0.1/' "$ENV_FILE"
+  sed -i 's/^EXEC_REDIS_URL=.*/EXEC_REDIS_URL=redis:\/\/127.0.0.1:6379\/14/' "$ENV_FILE"
+
+  log_info "Installing production Node dependencies (no TypeScript build)..."
+  (cd "$CURRENT_LINK" && npm ci --omit=dev --no-audit --no-fund)
+  if [[ -d "${CURRENT_LINK}/executor" ]]; then
+    (cd "${CURRENT_LINK}/executor" && npm ci --omit=dev --no-audit --no-fund)
+  fi
+
+  chown -R agento:agento "$INSTALL_ROOT"
+  chmod 600 "$ENV_FILE"
+
+  cp "${CURRENT_LINK}/deploy/systemd/"*.service /etc/systemd/system/
+  systemctl daemon-reload
+  log_info "Running database migrations (OPS-06)..."
+  (cd "$CURRENT_LINK" && set -a && source "$ENV_FILE" && set +a && node build/ace.js migration:run --force)
+
+  systemctl enable --now agento-web agento-worker
+  log_ok "systemd services agento-web and agento-worker started."
+}
+
+install_cli_wrapper() {
+  local cli_src="${CURRENT_LINK}/scripts/agento"
+  if [[ -f "$cli_src" ]]; then
+    cp "$cli_src" "$CLI_DEST"
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fsSL "https://raw.githubusercontent.com/${REPO}/${VERSION}/scripts/agento" -o "$CLI_DEST" || true
+  fi
+  if [[ -f "$CLI_DEST" ]]; then
+    chmod 755 "$CLI_DEST"
+    log_ok "Installed management CLI: agento"
+  fi
+}
+
+print_summary() {
+  local url
+  local tg_desc
+  if [[ -n "$DOMAIN" ]]; then
+    url="https://${DOMAIN}"
+    tg_desc="Webhook (HTTPS)"
+  else
+    url="http://${PUBLIC_IP}:${IP_PORT}"
+    tg_desc="Long Polling (TELEGRAM_POLLING=true, CH-22)"
+  fi
+
+  echo ""
+  printf '%b══════════════════════════════════════════════════════════%b\n' "$C_OK$C_BOLD" "$C_RESET"
+  printf '%b  Agento %s installed successfully!%b\n' "$C_OK$C_BOLD" "$VERSION" "$C_RESET"
+  printf '%b══════════════════════════════════════════════════════════%b\n' "$C_OK$C_BOLD" "$C_RESET"
+  echo "  URL           : ${url}"
+  echo "  Mode          : ${MODE}"
+  echo "  Telegram mode : ${tg_desc}"
+  echo "  Config file   : ${ENV_FILE}"
+  echo ""
+  printf '%b  IMPORTANT SECURITY WARNING (OSS-08 / OSS-09):%b\n' "$C_WARN$C_BOLD" "$C_RESET"
+  echo "  The FIRST account registered becomes instance_admin and"
+  echo "  locks public registration. Open ${url} RIGHT NOW and"
+  echo "  create your admin account before sharing the URL."
+  if [[ -z "$DOMAIN" ]]; then
+    echo ""
+    printf '%b  HTTP IP:PORT note:%b\n' "$C_WARN" "$C_RESET"
+    echo "  WebAuthn Passkeys require HTTPS or localhost (IAM-09)."
+    echo "  Session cookies are configured for plain HTTP (IAM-01)."
+  fi
+  echo ""
+  echo "  Useful commands:"
+  echo "    sudo agento status       # Service status & /health check"
+  echo "    sudo agento logs web     # Tail web logs"
+  echo "    sudo agento update       # Upgrade to latest release"
+  echo "    sudo agento doctor       # Re-run port/firewall/DNS checks"
+  echo ""
+}
+
+main() {
+  parse_args "$@"
+  print_banner
+  require_root
+  detect_env
+  detect_coolify
+  resolve_version
+  prompt_mode
+  prompt_coolify_choice
+  prompt_address
+
+  # Pre-install port & DNS checks
+  if [[ -n "$DOMAIN" ]]; then
+    check_dns_match "$DOMAIN" || true
+    if [[ "$COOLIFY_COEXIST" != true ]]; then
+      check_port_free 80 || true
+      check_port_free 443 || true
+      ensure_firewall_port 80 || true
+      ensure_firewall_port 443 || true
+    fi
+  else
+    check_port_free "$IP_PORT" || true
+    ensure_firewall_port "$IP_PORT" || true
+  fi
+
+  generate_env
+  if [[ "$MODE" == "docker" ]]; then
+    install_docker_mode
+  else
+    install_manual_mode
+  fi
+
+  install_cli_wrapper
+
+  if [[ -n "$IP_PORT" ]]; then
+    probe_external_reachability "$IP_PORT" || true
+  fi
+
+  print_summary
+}
+
+main "$@"

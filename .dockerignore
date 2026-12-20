@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+executor/node_modules
+executor/dist
+build
+tmp
+storage
+tests
+.env
+.env.*
+!.env.example
+*.log
+*.md
+!README.md
+coverage

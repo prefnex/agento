@@ -41,6 +41,7 @@ export const controllers = {
   feed: {
     Feed: () => import('#controllers/feed/feed_controller'),
   },
+  Health: () => import('#controllers/health_controller'),
   Home: () => import('#controllers/home_controller'),
   locale: {
     Locale: () => import('#controllers/locale/locale_controller'),

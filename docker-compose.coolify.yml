@@ -1,0 +1,177 @@
+# Optional 1-click Coolify Compose template (T700 OPS-04).
+# Uses internal `expose:` with zero host port publishing so `coolify-proxy`
+# (Traefik/Caddy) handles HTTPS on ports 80/443 without conflicts.
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SERVICE_USER_POSTGRES:-agento}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: ${POSTGRES_DB:-agento}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  redis-exec:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_exec_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    command: ["node", "build/ace.js", "migration:run", "--force"]
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3333
+      LOG_LEVEL: info
+      APP_KEY: ${SERVICE_BASE64_32_APPKEY}
+      APP_URL: ${SERVICE_URL_WEB}
+      SESSION_DRIVER: cookie
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${SERVICE_USER_POSTGRES:-agento}
+      DB_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      DB_DATABASE: ${POSTGRES_DB:-agento}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      KEY_PROVIDER: env
+      MASTER_KEY: ${SERVICE_BASE64_32_MASTERKEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    expose:
+      - "3333"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3333
+      LOG_LEVEL: info
+      APP_KEY: ${SERVICE_BASE64_32_APPKEY}
+      APP_URL: ${SERVICE_URL_WEB}
+      SESSION_DRIVER: cookie
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${SERVICE_USER_POSTGRES:-agento}
+      DB_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      DB_DATABASE: ${POSTGRES_DB:-agento}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      EXEC_REDIS_URL: redis://redis-exec:6379
+      KEY_PROVIDER: env
+      MASTER_KEY: ${SERVICE_BASE64_32_MASTERKEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-false}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-true}
+    volumes:
+      - agento_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    command: ["node", "build/bin/worker.js"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3333
+      LOG_LEVEL: info
+      APP_KEY: ${SERVICE_BASE64_32_APPKEY}
+      APP_URL: ${SERVICE_URL_WEB}
+      SESSION_DRIVER: cookie
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${SERVICE_USER_POSTGRES:-agento}
+      DB_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      DB_DATABASE: ${POSTGRES_DB:-agento}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      EXEC_REDIS_URL: redis://redis-exec:6379
+      KEY_PROVIDER: env
+      MASTER_KEY: ${SERVICE_BASE64_32_MASTERKEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-false}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-true}
+    volumes:
+      - agento_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  executor:
+    image: ${AGENTO_EXECUTOR_IMAGE:-ghcr.io/prefnex/agento-executor:v0.1.0-beta.1}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      EXEC_REDIS_URL: redis://redis-exec:6379
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      redis-exec:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  redis_exec_data:
+  agento_storage:

@@ -26,6 +26,19 @@
       "message": "فيه {count} مشاكل في حالة النظام — افتح الصفحة وصلّحها قبل ما تظهر للمستخدمين.",
       "action": "حالة النظام"
     },
+    "update": {
+      "title": "الإصدار والتحديثات",
+      "currentVersion": "الإصدار الحالي",
+      "available": "إصدار جديد متاح: {version}",
+      "upToDate": "محدّث لآخر إصدار",
+      "commandHint": "نفّذ الأمر على السيرفر:",
+      "copyCommand": "نسخ الأمر",
+      "copied": "تم النسخ",
+      "releaseNotes": "تفاصيل الإصدار",
+      "toastMessage": "يتوفر إصدار جديد من Agento ({version})",
+      "toastDescription": "نسختك الحالية {current}. يمكنك التحديث إلى {latest} للحصول على أحدث التحسينات والإصلاحات.",
+      "toastAction": "عرض التحديث"
+    },
     "checks": {
       "unknownDetail": "ما قدرناش نتحقق من الحالة دي دلوقتي.",
       "postgres_vector": {
