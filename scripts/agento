@@ -21,7 +21,7 @@ fi
 source "$CONF_FILE"
 
 MODE="${MODE:-docker}"
-VERSION="${VERSION:-v0.1.0-beta.1}"
+VERSION="${VERSION:-v0.1.0-beta.2}"
 DOMAIN="${DOMAIN:-}"
 IP_PORT="${IP_PORT:-3333}"
 

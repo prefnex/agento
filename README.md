@@ -52,7 +52,7 @@ Coolify is **optional** and never required. If you already use Coolify, create a
 
 Requirements: **Node 24**, **PostgreSQL 18 + pgvector**, **Redis** (`appendonly yes`, `maxmemory-policy noeviction`).
 
-1. Download `agento-v0.1.0-beta.1-build.tar.gz` and `SHA256SUMS` from GitHub Releases.
+1. Download `agento-v0.1.0-beta.2-build.tar.gz` and `SHA256SUMS` from GitHub Releases.
 2. Verify the checksum and extract to `/opt/agento/releases/<version>`, symlink `/opt/agento/current`.
 3. Install production dependencies only (no build required on the server):
    ```bash

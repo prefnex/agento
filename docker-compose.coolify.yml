@@ -52,7 +52,7 @@ services:
       retries: 10
 
   migrate:
-    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.2}
     command: ["node", "ace.js", "migration:run", "--force"]
     restart: "no"
     environment:
@@ -80,7 +80,7 @@ services:
         condition: service_healthy
 
   web:
-    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.2}
     restart: unless-stopped
     stop_grace_period: 60s
     expose:
@@ -120,7 +120,7 @@ services:
         condition: service_completed_successfully
 
   worker:
-    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.2}
     command: ["node", "bin/worker.js"]
     restart: unless-stopped
     stop_grace_period: 60s
@@ -159,7 +159,7 @@ services:
         condition: service_completed_successfully
 
   executor:
-    image: ${AGENTO_EXECUTOR_IMAGE:-ghcr.io/prefnex/agento-executor:v0.1.0-beta.1}
+    image: ${AGENTO_EXECUTOR_IMAGE:-ghcr.io/prefnex/agento-executor:v0.1.0-beta.2}
     restart: unless-stopped
     stop_grace_period: 60s
     environment:

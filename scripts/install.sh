@@ -7,7 +7,7 @@
 #   --mode docker|manual       Install method (default: interactive prompt)
 #   --domain <hostname>        Enable HTTPS domain mode (Caddy + Webhook)
 #   --ip-port <port>           Enable domainless HTTP IP:PORT mode (Polling)
-#   --version <tag>            Release tag (default: latest release or v0.1.0-beta.1)
+#   --version <tag>            Release tag (default: latest release or v0.1.0-beta.2)
 #   --coolify-coexist          Coexist on the existing `coolify` Docker network
 #   --no-external-check        Skip external public TCP reachability probe
 #   --yes                      Accept default confirmations (firewall, packages)
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 REPO="prefnex/agento"
-DEFAULT_VERSION="v0.1.0-beta.1"
+DEFAULT_VERSION="v0.1.0-beta.2"
 INSTALL_ROOT="/opt/agento"
 SHARED_DIR="${INSTALL_ROOT}/shared"
 RELEASES_DIR="${INSTALL_ROOT}/releases"

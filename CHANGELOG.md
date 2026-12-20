@@ -3,6 +3,15 @@
 All notable changes to Agento (`core`) are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.1.0-beta.2] — Deploy fixes
+
+### Fixed
+- Docker: PostgreSQL 18 failed to start because its volume was mounted at `/var/lib/postgresql/data`; it now mounts at `/var/lib/postgresql`.
+- Docker: every page returned 500 "Missing manifest file". The image now places the compiled build at `/app`, so the app root and the working directory match.
+- Docker: `storage/` (data exports, GeoIP) resolved outside the mounted volume and was lost on restart; it now lives on the `agento_storage` volume.
+- Bare-metal: `systemd` units run from `current/build`, and each release links `build/storage` to `shared/storage` so it survives upgrades.
+- Compose files and the installer default to the `v0.1.0-beta.2` images.
+
 ## [0.1.0-beta.1] — Initial Public Beta
 
 ### Added

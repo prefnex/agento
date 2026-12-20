@@ -1,7 +1,7 @@
 name: agento
 
 x-agento-common: &agento-common
-  image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+  image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.2}
   build:
     context: .
     dockerfile: Dockerfile
@@ -74,7 +74,7 @@ services:
 
   # OPS-06: Run migrations as a separate step before web and worker start.
   migrate:
-    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.1}
+    image: ${AGENTO_IMAGE:-ghcr.io/prefnex/agento:v0.1.0-beta.2}
     build:
       context: .
       dockerfile: Dockerfile
@@ -105,7 +105,7 @@ services:
       disable: true
 
   executor:
-    image: ${AGENTO_EXECUTOR_IMAGE:-ghcr.io/prefnex/agento-executor:v0.1.0-beta.1}
+    image: ${AGENTO_EXECUTOR_IMAGE:-ghcr.io/prefnex/agento-executor:v0.1.0-beta.2}
     build:
       context: ./executor
       dockerfile: Dockerfile

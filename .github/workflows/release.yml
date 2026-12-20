@@ -23,7 +23,7 @@ on:
         description: 'Explicit SemVer version without leading "v" (used when bump=custom)'
         required: false
         type: string
-        default: '0.1.0-beta.1'
+        default: '0.1.0-beta.2'
 
 concurrency:
   group: release-${{ github.ref }}
