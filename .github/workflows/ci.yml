@@ -176,8 +176,9 @@ jobs:
           cache-to: type=gha,scope=ci-executor,mode=max
 
   # K078: after CI passes on main, start the staging deploy in the private
-  # prefnex/agento-ops repo (OPS-35). The token can only run workflows there and lives
-  # in the `staging` environment, which only `main` can use.
+  # prefnex/agento-ops repo (OPS-35). The token is a GitHub App installation token
+  # that lives one hour and can only run workflows in prefnex/agento-ops; the App
+  # key lives in the `staging` environment, which only `main` can use.
   trigger-staging:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ci, executor, docker-build]
@@ -187,8 +188,17 @@ jobs:
       contents: read
 
     steps:
+      - name: Create a GitHub App token for agento-ops
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.STAGING_APP_CLIENT_ID }}
+          private-key: ${{ secrets.STAGING_APP_PRIVATE_KEY }}
+          owner: prefnex
+          repositories: agento-ops
+
       - name: Trigger staging deploy
         env:
-          GH_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           COMMIT: ${{ github.sha }}
         run: gh workflow run deploy-staging.yml --repo prefnex/agento-ops --ref main -f commit="$COMMIT"
