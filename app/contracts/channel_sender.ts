@@ -87,6 +87,38 @@ export function splitMessageText(text: string, limit = 4096): string[] {
  * instead of hot-looping; `code` is the numeric channel error code when
  * the channel provided one. Carries no message text and no secrets.
  */
+/**
+ * Finds `emoji` in a channel's allowed reaction list, ignoring the
+ * emoji-presentation selector U+FE0F on both sides (K085): models write
+ * "✍️" while lists often hold "✍", and Telegram accepts either. Returns
+ * the list's own spelling, or null when the emoji is not allowed.
+ */
+export function matchAllowedEmoji(allowed: readonly string[], emoji: string): string | null {
+  const bare = (value: string) => value.replace(/\uFE0F/g, '').trim()
+  const wanted = bare(emoji)
+  if (!wanted) {
+    return null
+  }
+  return allowed.find((entry) => bare(entry) === wanted) ?? null
+}
+
+/**
+ * The allowed list with duplicate spellings removed (❤ and ❤️ are one
+ * reaction), for showing it to the model as a closed choice (K085).
+ */
+export function distinctAllowedEmoji(allowed: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const entry of allowed) {
+    const key = entry.replace(/\uFE0F/g, '')
+    if (!seen.has(key)) {
+      seen.add(key)
+      out.push(entry)
+    }
+  }
+  return out
+}
+
 export class TransientChannelError extends Error {
   readonly retryAfterMs?: number
   readonly code?: number
@@ -157,6 +189,13 @@ export abstract class ChannelSender {
     text: string,
     options?: EditTextOptions
   ): Promise<void>
+  /**
+   * Streams an ephemeral preview draft in place (Telegram Bot API
+   * `sendMessageDraft`, CH-17): smooth LLM streaming without repeatedly
+   * editing a posted message. Optional so channels without draft
+   * support (e.g. WhatsApp) stay unchanged.
+   */
+  sendDraft?(externalChatId: string, draftId: number, text: string): Promise<void>
   /** Shows the channel's "typing…" indicator in the chat (QL-41). */
   abstract sendTyping(externalChatId: string): Promise<void>
   /**
@@ -172,6 +211,20 @@ export abstract class ChannelSender {
     _options?: { filename?: string; caption?: string }
   ): Promise<SendTextResult> {
     throw new PermanentChannelError({ reason: 'document_unsupported' })
+  }
+  /**
+   * Sets or removes the assistant's reaction on a message (K085, CH-07).
+   * Optional so channels without reaction support omit it and the
+   * `react_to_message` tool is not offered there (CH-04).
+   */
+  setReaction?(
+    externalChatId: string,
+    externalMessageId: string,
+    emoji: string | null
+  ): Promise<void>
+  /** Standard emoji accepted by this channel from bots (K085, OVR-54). */
+  allowedReactions(): readonly string[] {
+    return []
   }
   /** Deletes a previously sent message, where the channel allows it. */
   abstract deleteMessage(externalChatId: string, externalMessageId: string): Promise<void>

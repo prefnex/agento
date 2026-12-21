@@ -61,7 +61,8 @@ test.group('Pages render localized (K009)', (group) => {
         { url: '/', component: 'home', namespace: 'home.' },
         { url: '/login', component: 'auth/login', namespace: 'auth.' },
         { url: '/signup', component: 'auth/signup', namespace: 'auth.' },
-        { url: '/dashboard', component: 'dashboard', namespace: 'dashboard.', loginAs: true },
+        // `/dashboard` redirects to the chats home (owner decision, 2026-12-21).
+        { url: '/chats', component: 'chats/index', namespace: 'conversations.', loginAs: true },
         { url: '/no-such-page', component: 'errors/not_found', namespace: 'errors.', status: 404 },
       ]
 
@@ -140,38 +141,24 @@ test.group('Pages render localized (K009)', (group) => {
     })
   }
 
-  test('K013-AC2: the landing page renders the hero, the three points and the closing line in both languages', async ({
+  test('K092: the landing page renders its hero and closing copy in both languages', async ({
     assert,
     client,
   }) => {
-    const expected: Record<'ar' | 'en', { background: string; closing: string }> = {
-      en: {
-        background: 'Works in the background',
-        closing: 'Ready to meet your personal assistant?',
-      },
-      ar: {
-        background: 'يعمل في الخلفية',
-        closing: 'جاهز لتبدأ مع مساعدك الشخصي؟',
-      },
+    const expected = {
+      en: { title: 'while you decide', closing: 'Start with one request' },
+      ar: { title: 'وأنت صاحب القرار', closing: 'ابدأ بطلب واحد' },
     }
 
     for (const lang of ['en', 'ar'] as const) {
       const response = await withRawLocaleCookie(client.get('/'), lang).withInertia()
       response.assertStatus(200)
       response.assertInertiaComponent('home')
+      assert.notExists(response.inertiaProps.user, 'a guest has no shared user')
 
       const pageMessages = response.inertiaProps.pageMessages as Record<string, string>
-      assert.isObject(pageMessages, `/ should carry pageMessages in ${lang}`)
-      assert.equal(
-        pageMessages['home.points.background.title'],
-        expected[lang].background,
-        `home.points.background.title should render in ${lang}`
-      )
-      assert.equal(
-        pageMessages['home.closing.title'],
-        expected[lang].closing,
-        `home.closing.title should render in ${lang}`
-      )
+      assert.equal(pageMessages['home.hero.titleEnd'], expected[lang].title)
+      assert.equal(pageMessages['home.closing.title'], expected[lang].closing)
     }
   })
 

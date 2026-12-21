@@ -81,4 +81,12 @@ export default abstract class FileExtractor {
     input: FileExtractInput,
     context: FileExtractContext
   ): Promise<FileExtractionResult>
+
+  /**
+   * Content-only type check (K090): the same sniff the extractor
+   * runs first, exposed for callers that must refuse a file BEFORE
+   * storing anything (web-chat uploads). Throws the same typed
+   * mismatch/unsupported exceptions.
+   */
+  abstract sniff(input: FileExtractInput): Promise<{ kind: DetectedFileKind; mimeType: string }>
 }

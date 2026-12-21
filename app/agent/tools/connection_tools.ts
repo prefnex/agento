@@ -28,6 +28,8 @@ function actorFor(ctx: AssistantToolContext): Actor {
  */
 export class ListConnectionsTool implements AssistantTool {
   name = 'list_connections'
+  category = 'connections' as const
+  summary = 'List connected external accounts'
   description =
     "List the user's connected external accounts (connectors) with their label, access level (read or write), status, granted permissions and last-used time. Use the returned id or label when a later action must name a specific account."
   sensitive = false
@@ -64,6 +66,8 @@ export class ListConnectionsTool implements AssistantTool {
  */
 export class ResolveConnectionTool implements AssistantTool {
   name = 'resolve_connection'
+  category = 'connections' as const
+  summary = 'Resolve which connected account to use'
   description =
     'Resolve which connected account of a connector service the user means, by account id or label from list_connections. If several accounts exist and the reference is not exact, returns outcome "ambiguous_connection" with the candidate list — ask the user to choose instead of guessing.'
   sensitive = false

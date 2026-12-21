@@ -144,6 +144,8 @@ async function resolveCalendarId(
  */
 abstract class CalendarTool implements AssistantTool {
   abstract name: string
+  category = 'calendar' as const
+  abstract summary: string
   abstract description: string
   abstract sensitive: boolean
   abstract connectionPermission: string
@@ -341,6 +343,7 @@ const attendeesValue = vine
 /** `calendar_list_calendars` (K064): the account's calendars, trimmed. */
 export class CalendarListCalendarsTool extends CalendarTool {
   name = 'calendar_list_calendars'
+  summary = 'List Google calendars'
   description =
     'List the calendars of a linked Google account (id, name, primary flag). Name a specific account via connectionId or accountRef when several are linked.'
   sensitive = false
@@ -366,6 +369,7 @@ export class CalendarListCalendarsTool extends CalendarTool {
 /** `calendar_list_events` (K064): time-bounded upcoming events, trimmed + framed. */
 export class CalendarListEventsTool extends CalendarTool {
   name = 'calendar_list_events'
+  summary = 'List upcoming calendar events'
   description =
     'List upcoming events on a calendar (default: from now, primary calendar). Returns trimmed fields (title, start/end, attendees, all-day). Pick a calendar by calendarId or calendarRef name.'
   sensitive = false
@@ -419,6 +423,7 @@ export class CalendarListEventsTool extends CalendarTool {
 export class CalendarCreateEventTool extends CalendarTool {
   classifierMayLowerSensitivity = true
   name = 'calendar_create_event'
+  summary = 'Create a calendar event'
   description =
     'Create a calendar event. With no attendees it is personal and needs no approval; with attendees it requires approval (sensitive).'
   sensitive = true
@@ -501,6 +506,7 @@ export class CalendarCreateEventTool extends CalendarTool {
 export class CalendarUpdateEventTool extends CalendarTool {
   classifierMayLowerSensitivity = true
   name = 'calendar_update_event'
+  summary = 'Update an existing calendar event'
   description =
     'Patch an existing calendar event (time, all-day, title, description, attendees). Personal no-attendee updates need no approval; anything involving attendees requires approval.'
   sensitive = true
@@ -630,6 +636,7 @@ export class CalendarUpdateEventTool extends CalendarTool {
 /** `calendar_delete_event` (K064, INT-31): always sensitive. */
 export class CalendarDeleteEventTool extends CalendarTool {
   name = 'calendar_delete_event'
+  summary = 'Delete a calendar event (requires approval)'
   description =
     'Delete a calendar event. Always requires approval (sensitive), on top of the delete permission.'
   sensitive = true

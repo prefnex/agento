@@ -3,9 +3,16 @@ import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import AiGateway, {
   AI_SDK_EMBEDDING_SUPPORT,
+  PRESET_ENDPOINTS,
   decryptAiProviderKey,
   encryptAiProviderKey,
+  type AiProviderPreset,
 } from '#contracts/ai_gateway'
+import {
+  assertSafeProviderUrl,
+  normalizeCustomProviderBaseUrl,
+  UnsafeProviderUrlError,
+} from '#contracts/provider_url'
 import AiModelRepository, { type UpdateAiModelData } from '#repositories/ai/ai_model_repository'
 import AiProviderRepository, {
   type CreateAiProviderData,
@@ -29,6 +36,8 @@ export interface ProviderWithModels {
 export interface CreateProviderInput {
   name: string
   sdkProvider: string
+  preset?: AiProviderPreset | null
+  baseUrl?: string | null
   /** Blank/absent on create means the provider starts without a stored key. */
   apiKey?: string
   enabled: boolean
@@ -37,6 +46,8 @@ export interface CreateProviderInput {
 export interface UpdateProviderInput {
   name?: string
   sdkProvider?: string
+  preset?: AiProviderPreset | null
+  baseUrl?: string | null
   /** Write-only: blank/absent keeps the existing stored key untouched. */
   apiKey?: string
   enabled?: boolean
@@ -91,10 +102,53 @@ export default class ModelCatalogService {
     }))
   }
 
+  private async resolveProviderEndpoint(
+    sdkProvider: string,
+    preset: AiProviderPreset | null | undefined,
+    baseUrl: string | null | undefined
+  ): Promise<{ preset: AiProviderPreset | null; baseUrl: string | null }> {
+    if (sdkProvider !== 'openai_compatible') {
+      if (preset || baseUrl) {
+        throw new AiRequestRejectedException(400)
+      }
+      return { preset: null, baseUrl: null }
+    }
+
+    if (preset) {
+      const endpoint = PRESET_ENDPOINTS[preset]
+      if (!endpoint) {
+        throw new AiRequestRejectedException(400)
+      }
+      return { preset, baseUrl: endpoint.chatBaseUrl }
+    }
+
+    if (!baseUrl || !baseUrl.trim()) {
+      throw new AiRequestRejectedException(400)
+    }
+
+    try {
+      const normalized = normalizeCustomProviderBaseUrl(baseUrl)
+      await assertSafeProviderUrl(normalized)
+      return { preset: null, baseUrl: normalized }
+    } catch (error) {
+      if (error instanceof UnsafeProviderUrlError) {
+        throw new AiRequestRejectedException(400)
+      }
+      throw error
+    }
+  }
+
   async createProvider(actor: Actor, input: CreateProviderInput): Promise<AiProvider> {
+    const endpoint = await this.resolveProviderEndpoint(
+      input.sdkProvider,
+      input.preset,
+      input.baseUrl
+    )
     const data: CreateAiProviderData = {
       name: input.name,
       sdkProvider: input.sdkProvider,
+      preset: endpoint.preset,
+      baseUrl: endpoint.baseUrl,
       apiKeyEncrypted: input.apiKey ? encryptAiProviderKey(input.apiKey) : null,
       enabled: input.enabled,
     }
@@ -108,7 +162,12 @@ export default class ModelCatalogService {
           service: 'ai',
           decisionSource: 'user',
           result: 'success',
-          params: { providerId: provider.id, sdkProvider: provider.sdkProvider },
+          params: {
+            providerId: provider.id,
+            sdkProvider: provider.sdkProvider,
+            ...(provider.preset ? { preset: provider.preset } : {}),
+            baseUrlChanged: Boolean(provider.baseUrl),
+          },
         },
         trx
       )
@@ -121,7 +180,18 @@ export default class ModelCatalogService {
     providerId: string,
     input: UpdateProviderInput
   ): Promise<AiProvider> {
+    const existing = await this.providerRepository.findById(providerId)
+    if (!existing) {
+      throw new AiProviderNotFoundException()
+    }
+
+    const nextSdkProvider = input.sdkProvider ?? existing.sdkProvider
+    const nextPreset =
+      input.preset !== undefined ? input.preset : (existing.preset as AiProviderPreset | null)
+
     const data: UpdateAiProviderData = {}
+    let baseUrlChanged = false
+
     if (input.name !== undefined) {
       data.name = input.name
     }
@@ -133,6 +203,39 @@ export default class ModelCatalogService {
     }
     if (input.apiKey) {
       data.apiKeyEncrypted = encryptAiProviderKey(input.apiKey)
+    }
+
+    if (nextSdkProvider !== 'openai_compatible') {
+      if (input.baseUrl !== undefined && input.baseUrl !== null) {
+        throw new AiRequestRejectedException(400)
+      }
+      if (existing.preset !== null) {
+        data.preset = null
+      }
+      if (existing.baseUrl !== null) {
+        data.baseUrl = null
+        baseUrlChanged = true
+      }
+    } else if (nextPreset) {
+      // Preset endpoints are fixed in code and cannot be edited by the admin.
+      const endpoint = PRESET_ENDPOINTS[nextPreset]
+      if (!endpoint) {
+        throw new AiRequestRejectedException(400)
+      }
+      if (existing.preset !== nextPreset) {
+        data.preset = nextPreset
+      }
+      if (existing.baseUrl !== endpoint.chatBaseUrl) {
+        data.baseUrl = endpoint.chatBaseUrl
+        baseUrlChanged = true
+      }
+    } else if (input.baseUrl !== undefined) {
+      const endpoint = await this.resolveProviderEndpoint('openai_compatible', null, input.baseUrl)
+      if (endpoint.baseUrl !== existing.baseUrl) {
+        data.baseUrl = endpoint.baseUrl
+        baseUrlChanged = true
+      }
+      data.preset = null
     }
 
     return db.transaction(async (trx) => {
@@ -147,7 +250,12 @@ export default class ModelCatalogService {
           service: 'ai',
           decisionSource: 'user',
           result: 'success',
-          params: { providerId: provider.id, sdkProvider: provider.sdkProvider },
+          params: {
+            providerId: provider.id,
+            sdkProvider: provider.sdkProvider,
+            ...(provider.preset ? { preset: provider.preset } : {}),
+            baseUrlChanged,
+          },
         },
         trx
       )
@@ -173,18 +281,26 @@ export default class ModelCatalogService {
       throw new AiModelFetchFailedException()
     }
 
-    let liveModelIds: string[]
+    let liveModels: Array<{ id: string; capabilities?: string[] }>
     try {
-      liveModelIds = await this.gateway.listProviderModelIds({
+      liveModels = await this.gateway.listProviderModels({
         sdkProvider: provider.sdkProvider,
         apiKey,
+        baseUrl: provider.baseUrl,
+        preset: provider.preset,
       })
     } catch {
       // Provider errors can echo key material; the admin gets an honest,
       // generic fetch failure instead.
       throw new AiModelFetchFailedException()
     }
-    const liveIds = [...new Set(liveModelIds)]
+    const liveById = new Map<string, string[] | undefined>()
+    for (const model of liveModels) {
+      if (!liveById.has(model.id)) {
+        liveById.set(model.id, model.capabilities)
+      }
+    }
+    const liveIds = [...liveById.keys()]
 
     return db.transaction(async (trx) => {
       const existing = await this.modelRepository.listForProvider(provider.id, trx)
@@ -199,12 +315,17 @@ export default class ModelCatalogService {
       let restoredCount = 0
 
       for (const modelKey of liveIds) {
-        if (!existingByKey.has(modelKey)) {
+        const inferred = liveById.get(modelKey)
+        // `undefined` means the listing had no metadata (ID-only fallback); an empty
+        // inferred set is a video or 3D model that is never a chat model.
+        const capabilities = inferred ?? ['chat']
+        const current = existingByKey.get(modelKey)
+        if (!current) {
           await this.modelRepository.create(
             {
               providerId: provider.id,
               modelKey,
-              capabilities: ['chat'],
+              capabilities,
               priceTier: defaultTier,
               priority: 0,
               costInputPerMtok: '0',
@@ -218,6 +339,36 @@ export default class ModelCatalogService {
             trx
           )
           addedCount += 1
+        } else if (inferred) {
+          const existingCaps = Array.isArray(current.capabilities)
+            ? (current.capabilities as string[])
+            : []
+          if (!current.enabled) {
+            const changed =
+              existingCaps.length !== inferred.length ||
+              inferred.some((cap) => !existingCaps.includes(cap))
+            // Never overwrite an admin edit: replace only the untouched
+            // default (`['chat']`, which also fixes image models first
+            // stored as chat) or a set the new inference only adds to.
+            const untouched = existingCaps.length === 1 && existingCaps[0] === 'chat'
+            const onlyAdds = existingCaps.every((cap) => inferred.includes(cap))
+            if (changed && (untouched || onlyAdds)) {
+              await this.modelRepository.update(current.id, { capabilities: inferred }, trx)
+            }
+          } else {
+            // For enabled models, only add new metadata tags (`tools`, `reasoning`)
+            // without ever removing admin-chosen capabilities.
+            const extras = inferred.filter(
+              (cap) => (cap === 'tools' || cap === 'reasoning') && !existingCaps.includes(cap)
+            )
+            if (extras.length > 0) {
+              await this.modelRepository.update(
+                current.id,
+                { capabilities: [...existingCaps, ...extras] },
+                trx
+              )
+            }
+          }
         }
       }
 

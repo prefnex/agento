@@ -7,7 +7,17 @@ import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import { LoadToolsTool, resolveLoadToolsDepsFromContainer } from '#agent/tools/load_tools'
+import {
+  ReactToMessageTool,
+  resolveReactionToolDepsFromContainer,
+} from '#agent/tools/reaction_tools'
+import { TELEGRAM_ALLOWED_REACTIONS } from '#integrations/telegram/telegram_sender'
 import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
+import {
+  UpdateAssistantProfileTool,
+  resolvePersonalizationToolDepsFromContainer,
+} from '#agent/tools/personalization_tools'
 import {
   FindVaultFilesTool,
   ReadVaultFileTool,
@@ -79,6 +89,9 @@ export default class AiServiceProvider {
       // lazily from the container at call time, so registering it
       // here never pulls the erasure graph into provider boot.
       registry.register(new ForgetTool(resolveForgetToolDepsFromContainer))
+      // K087: assistant personalization from chat (ACC-25) — non-sensitive
+      // inline; deps resolve lazily from the container at call time.
+      registry.register(new UpdateAssistantProfileTool(resolvePersonalizationToolDepsFromContainer))
       // K051 vault file tools: describe-to-find search + bounded read
       // (non-sensitive reads of the user's own files) and the
       // approval-gated save of a temp chat attachment into the vault.
@@ -156,6 +169,17 @@ export default class AiServiceProvider {
       )) {
         registry.register(tool)
       }
+      // K085: assistant reactions (OVR-53) — offered only on turns whose
+      // channel accepts bot reactions, with that channel's emoji list
+      // (CH-07). A new channel adds its list here from its adapter.
+      registry.register(
+        new ReactToMessageTool(resolveReactionToolDepsFromContainer, {
+          telegram: TELEGRAM_ALLOWED_REACTIONS,
+        })
+      )
+      // K086: meta-tool that loads tool categories on demand (AG-19);
+      // exempt from category assignment.
+      registry.register(new LoadToolsTool(resolveLoadToolsDepsFromContainer))
       return registry
     })
   }

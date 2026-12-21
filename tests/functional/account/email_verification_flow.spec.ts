@@ -195,7 +195,7 @@ test.group('Email verification flow (K018)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     dashboard.assertStatus(200)
-    dashboard.assertInertiaComponent('dashboard')
+    dashboard.assertInertiaComponent('chats/index')
 
     const confirm = await client
       .get(confirmPathFrom(actionUrl))
@@ -218,7 +218,7 @@ test.group('Email verification flow (K018)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     afterVerification.assertStatus(200)
-    afterVerification.assertInertiaComponent('dashboard')
+    afterVerification.assertInertiaComponent('chats/index')
   })
 
   test('AC3: a tampered signature and a second click on the confirm link both fail cleanly', async ({

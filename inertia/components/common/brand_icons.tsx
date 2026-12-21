@@ -1,4 +1,4 @@
-import { Cable } from 'lucide-react'
+import { Cable, Server } from 'lucide-react'
 
 /**
  * Brand marks for external connectors (K062 tiles, admin cards,
@@ -95,6 +95,120 @@ export function TelegramIcon({ className }: { className?: string }) {
       />
     </svg>
   )
+}
+
+export function OpenAiIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3.5v17M4.6 7.8l14.8 8.4M19.4 7.8 4.6 16.2" opacity="0.65" />
+    </svg>
+  )
+}
+
+export function AnthropicIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        fill="#D97757"
+        d="M14.3 4h2.9l5.3 16h-2.9l-1.1-3.5h-5.6L11.8 20H8.9L14.3 4Zm1.4 4.1-2 6h4l-2-6ZM6.9 4h2.9L15.1 20h-2.9l-.8-2.6H7.8L4.9 20H2L6.9 4Z"
+      />
+    </svg>
+  )
+}
+
+export function GeminiIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10Z"
+      />
+    </svg>
+  )
+}
+
+export function PollinationsIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="#10B981"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3" fill="#10B981" />
+      <circle cx="12" cy="5.5" r="2.2" />
+      <circle cx="12" cy="18.5" r="2.2" />
+      <circle cx="5.5" cy="12" r="2.2" />
+      <circle cx="18.5" cy="12" r="2.2" />
+    </svg>
+  )
+}
+
+export function OpenCodeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <path d="m9 9-3 3 3 3M15 9l3 3-3 3M13 8l-2 8" />
+    </svg>
+  )
+}
+
+export function CustomProviderIcon({ className }: { className?: string }) {
+  return <Server aria-hidden="true" className={className} />
+}
+
+/** Picks the brand mark for an AI provider (K082). */
+export function AiProviderBrandIcon({
+  sdkProvider,
+  preset,
+  className = 'size-6 shrink-0',
+}: {
+  sdkProvider: string
+  preset?: string | null
+  className?: string
+}) {
+  if (sdkProvider === 'openai') {
+    return <OpenAiIcon className={className} />
+  }
+  if (sdkProvider === 'anthropic') {
+    return <AnthropicIcon className={className} />
+  }
+  if (sdkProvider === 'google') {
+    return <GeminiIcon className={className} />
+  }
+  if (sdkProvider === 'openai_compatible') {
+    if (preset === 'pollinations') {
+      return <PollinationsIcon className={className} />
+    }
+    if (preset === 'opencode') {
+      return <OpenCodeIcon className={className} />
+    }
+    return <CustomProviderIcon className={className} />
+  }
+  return <CustomProviderIcon className={className} />
 }
 
 /** Picks the brand mark for a connector id (falls back to a generic link glyph). */

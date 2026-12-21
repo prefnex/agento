@@ -148,6 +148,15 @@ export default class TelegramIngestService {
       return
     }
 
+    if (message.kind === 'reaction') {
+      await this.channelMessages.recordChannelMessage({
+        userId: identity.userId,
+        channelIdentityId: identity.id,
+        message,
+      })
+      return
+    }
+
     if (isStartMessage(message)) {
       await this.recordAlreadyLinkedStart(message, identity.userId, identity.id)
       return

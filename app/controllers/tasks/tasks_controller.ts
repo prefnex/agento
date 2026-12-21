@@ -6,9 +6,11 @@ import GoalService from '#services/tasks/goal_service'
 import TaskPlanningService from '#services/tasks/task_planning_service'
 import TaskRunnerService from '#services/tasks/task_runner_service'
 import TasksDashboardService from '#services/tasks/tasks_dashboard_service'
+import ScheduleDashboardService from '#services/schedule/schedule_dashboard_service'
 import TaskTransformer from '#transformers/tasks/task_transformer'
 import GoalTransformer from '#transformers/tasks/goal_transformer'
 import GoalCategoryTransformer from '#transformers/tasks/goal_category_transformer'
+import ReminderTransformer from '#transformers/schedule/reminder_transformer'
 import {
   createGoalValidator,
   reRequestApprovalValidator,
@@ -29,20 +31,38 @@ export default class TasksController {
     private dashboard: TasksDashboardService,
     private goals: GoalService,
     private planning: TaskPlanningService,
-    private runner: TaskRunnerService
+    private runner: TaskRunnerService,
+    private schedule: ScheduleDashboardService
   ) {}
 
   async index(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
-    const data = await this.dashboard.getDashboard(user.id)
+    const [data, scheduleData] = await Promise.all([
+      this.dashboard.getDashboard(user.id),
+      this.schedule.getDashboard(user.id, ctx.i18n.locale),
+    ])
+    const taskMessages = pageMessages(ctx.i18n, 'tasks').pageMessages
+    const scheduleMessages = pageMessages(ctx.i18n, 'schedule').pageMessages
+    const requestedTab = ctx.request.input('tab')
+    const initialTab =
+      requestedTab === 'reminders' ||
+      requestedTab === 'goals' ||
+      requestedTab === 'waiting' ||
+      requestedTab === 'done'
+        ? requestedTab
+        : 'running'
     return ctx.inertia.render('tasks/index', {
       tasks: data.tasks.map((task) => new TaskTransformer(task).toObject()),
       goals: data.goals.map((goal) => new GoalTransformer(goal).toObject()),
       categories: data.categories.map((category) =>
         new GoalCategoryTransformer(category).toObject()
       ),
-      ...pageMessages(ctx.i18n, 'tasks'),
+      reminders: scheduleData.reminders.map((reminder) =>
+        new ReminderTransformer(reminder).toObject()
+      ),
+      initialTab,
+      pageMessages: { ...scheduleMessages, ...taskMessages },
     })
   }
 

@@ -11,7 +11,9 @@ import {
   validateOutboundButtons,
 } from '#contracts/channel_sender'
 import { OutboundStateStore, outboundChatKey } from '#contracts/outbound_state_store'
+import { DateTime } from 'luxon'
 import ActivityService from '#services/activity/activity_service'
+import ConversationService from '#services/conversations/conversation_service'
 import { ApprovalDispatchGuard } from '#contracts/approval_dispatch_guard'
 
 /**
@@ -35,6 +37,7 @@ export const OUTBOUND_KINDS = [
   'edit',
   'delete',
   'security_notice',
+  'reaction',
 ] as const
 export type OutboundJobKind = (typeof OUTBOUND_KINDS)[number]
 
@@ -46,8 +49,10 @@ interface OutboundPayload {
   kind?: OutboundJobKind
   buttons?: Array<{ label: string; callbackData?: string; url?: string }>
   replyToExternalId?: string
-  /** Message to edit/delete, for `edit`/`delete` kinds. */
+  /** Message to edit/delete/react to, for `edit`/`delete`/`reaction` kinds. */
   editMessageId?: string
+  /** Emoji for the `reaction` kind (K085); already checked against the channel list. */
+  reactionEmoji?: string
   /** Website link appended when no buttons render (CH-03). */
   linkFallback?: string
   /** Caller-provided idempotency key; replays after success no-op. */
@@ -60,6 +65,12 @@ interface OutboundPayload {
   /** Approval copy linkage (K040-R9): decided copies close at birth. */
   approvalId?: string
   deliveryId?: string
+  /**
+   * K083 / CH-08: the stored message this (first) chunk delivers; the
+   * landed channel ID is written back onto it after the send.
+   */
+  sourceMessageId?: string
+  sourceMessageCreatedAt?: string
 }
 
 /**
@@ -198,6 +209,7 @@ export const sendOutboundJob = defineJob({
       .optional(),
     replyToExternalId: vine.string().trim().minLength(1).optional(),
     editMessageId: vine.string().trim().minLength(1).optional(),
+    reactionEmoji: vine.string().trim().minLength(1).maxLength(16).optional(),
     linkFallback: vine.string().optional(),
     deliveryKey: vine.string().trim().minLength(1).optional(),
     reservedAt: vine.number().optional(),
@@ -205,6 +217,8 @@ export const sendOutboundJob = defineJob({
     identityId: vine.string().uuid().optional(),
     approvalId: vine.string().uuid().optional(),
     deliveryId: vine.string().uuid().optional(),
+    sourceMessageId: vine.string().uuid().optional(),
+    sourceMessageCreatedAt: vine.string().trim().minLength(1).optional(),
   }),
   async handle(data, context) {
     const payload = data as OutboundPayload
@@ -291,6 +305,8 @@ export const sendOutboundJob = defineJob({
     }
 
     let externalMessageId = payload.editMessageId ?? ''
+    // K083: the first chunk's landed ID, for the stored-message write-back.
+    let firstExternalMessageId: string | null = null
     try {
       if (kind === 'typing') {
         await sender.sendTyping(payload.externalChatId)
@@ -316,6 +332,18 @@ export const sendOutboundJob = defineJob({
           })
           externalMessageId = sent.externalMessageId
         }
+      } else if (kind === 'reaction') {
+        if (!payload.editMessageId || !payload.reactionEmoji) {
+          throw new PermanentChannelError({ reason: 'missing_reaction_target' })
+        }
+        if (!sender.setReaction) {
+          throw new PermanentChannelError({ reason: 'reaction_unsupported' })
+        }
+        await sender.setReaction(
+          payload.externalChatId,
+          payload.editMessageId,
+          payload.reactionEmoji
+        )
       } else if (kind === 'delete') {
         if (!payload.editMessageId) {
           throw new PermanentChannelError({ reason: 'missing_edit_target' })
@@ -335,6 +363,7 @@ export const sendOutboundJob = defineJob({
             replyToExternalId: index === 0 ? payload.replyToExternalId : undefined,
           })
           externalMessageId = sent.externalMessageId
+          firstExternalMessageId ??= sent.externalMessageId
         }
       }
     } catch (error) {
@@ -358,6 +387,37 @@ export const sendOutboundJob = defineJob({
         Date.now(),
         SENT_MARKER_TTL_MS
       )
+    }
+
+    // K083 / CH-08: write the landed channel ID onto the stored message
+    // so a later reply or reaction on it resolves. Best-effort: the send
+    // already landed, and a retry would send it twice.
+    if (
+      firstExternalMessageId &&
+      payload.sourceMessageId &&
+      payload.sourceMessageCreatedAt &&
+      payload.userId
+    ) {
+      try {
+        const conversations = await app.container.make(ConversationService)
+        await conversations.recordChannelMessageId(
+          payload.userId,
+          payload.sourceMessageId,
+          DateTime.fromISO(payload.sourceMessageCreatedAt),
+          payload.channel,
+          firstExternalMessageId
+        )
+      } catch (error) {
+        logger.use('app').warn(
+          {
+            channel: payload.channel,
+            kind,
+            errName: error instanceof Error ? error.name : 'UnknownError',
+            reason: 'source_message_external_id_record_failed',
+          },
+          'Sent message external id could not be recorded; the send already landed'
+        )
+      }
     }
 
     // K040-R9: record the landed external id on the delivery row so

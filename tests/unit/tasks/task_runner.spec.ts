@@ -148,6 +148,7 @@ function makeTools(): { tools: AssistantTool[]; fakes: ToolFakes } {
     run: (args: Record<string, unknown>) => Promise<unknown>
   ): AssistantTool => ({
     name,
+    category: 'tasks',
     description: `fake ${name}`,
     sensitive,
     execution: 'inline',

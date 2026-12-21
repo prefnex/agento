@@ -1,0 +1,130 @@
+/* Public landing page (K092): only what utilities can't express: the glass
+   sphere artwork, the hero geometry, the header veil and the drawn devices.
+   Colors come from the theme tokens; the sphere's own sky and violet tints
+   are drawing data. Sides follow the reading direction. */
+
+/* ===== The glass sphere ===== */
+.landing-sphere {
+  --sphere-core: 10%;
+  --sphere-mid: 42%;
+  --sphere-glow: 0.8;
+  --sphere-gloss: 1;
+  --sphere-sky: oklch(86% 0.1 220);
+  --sphere-violet: oklch(71% 0.16 293);
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+[data-scheme="dark"] .landing-sphere {
+  --sphere-core: 46%;
+  --sphere-mid: 62%;
+  --sphere-glow: 0.26;
+  --sphere-gloss: 0.4;
+}
+.landing-sphere .sphere-core { stop-color: color-mix(in oklab, var(--brand) var(--sphere-core), white); }
+.landing-sphere .sphere-mid { stop-color: color-mix(in oklab, var(--brand) var(--sphere-mid), white); }
+.landing-sphere .sphere-body { stop-color: color-mix(in oklab, var(--brand) 88%, white); }
+.landing-sphere .sphere-rim { stop-color: color-mix(in oklab, var(--brand) 84%, black); }
+.landing-sphere .sphere-sky { fill: var(--sphere-sky); }
+.landing-sphere .sphere-violet { fill: var(--sphere-violet); }
+.landing-sphere .sphere-glow { opacity: var(--sphere-glow); }
+.landing-sphere .sphere-gloss { opacity: var(--sphere-gloss); }
+.landing-sphere .sphere-flow { transform-origin: 200px 200px; animation: sphere-spin 40s linear infinite; }
+.landing-sphere .sphere-wave { animation: sphere-sway 11s ease-in-out infinite alternate; }
+@keyframes sphere-spin { to { transform: rotate(360deg); } }
+@keyframes sphere-sway { from { transform: translate(-14px, -8px); } to { transform: translate(14px, 12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-sphere .sphere-flow,
+  .landing-sphere .sphere-wave { animation: none !important; }
+}
+[data-motion="reduced"] .landing-sphere .sphere-flow,
+[data-motion="reduced"] .landing-sphere .sphere-wave { animation: none !important; }
+
+/* ===== Header veil: clear over the hero, blurred once the page scrolls ===== */
+.landing-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -20px;
+  backdrop-filter: blur(18px);
+  background: color-mix(in oklab, var(--background) 80%, transparent);
+  mask-image: linear-gradient(black 62%, transparent);
+}
+@supports (animation-timeline: scroll()) {
+  .landing-header::before {
+    opacity: 0;
+    animation: landing-veil 1ms linear both;
+    animation-timeline: scroll();
+    animation-range: 0 160px;
+  }
+}
+@keyframes landing-veil { from { opacity: 0; } to { opacity: 1; } }
+[data-glass="reduced"] .landing-header::before { backdrop-filter: none; background: var(--background); }
+@media (prefers-reduced-transparency: reduce) {
+  .landing-header::before { backdrop-filter: none; background: var(--background); }
+}
+
+/* ===== Hero ===== */
+.landing-hero { position: relative; }
+.landing-hero::before {
+  content: "";
+  position: absolute;
+  inset: -80px 0 -60px;
+  background: linear-gradient(270deg, color-mix(in oklab, var(--brand) 17%, var(--background)), var(--background) 64%);
+  mask-image: linear-gradient(black 72%, transparent);
+}
+[dir="rtl"] .landing-hero::before {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--brand) 17%, var(--background)), var(--background) 64%);
+}
+.landing-hero-inner { position: relative; max-width: 1240px; margin-inline: auto; }
+.landing-hero-title { font-size: 2.5rem; line-height: 1.34; }
+.landing-hero-art { position: relative; width: 100%; max-width: 360px; }
+.landing-hero-ask { position: absolute; z-index: 2; inset-inline-start: 0; top: 15%; }
+.landing-hero-card { position: absolute; z-index: 2; inset-inline: 0; top: 50%; }
+@media (width >= 40rem) {
+  .landing-hero-title { font-size: 3.375rem; }
+  .landing-hero-art { width: min(560px, 88vw); max-width: none; }
+  .landing-hero-ask { inset-inline-start: 2%; top: 19%; }
+  .landing-hero-card { inset-inline: auto 12%; top: 54%; width: min(440px, 72%); }
+}
+@media (width >= 64rem) {
+  .landing-hero-title { font-size: clamp(2.875rem, 4.3vw, 3.875rem); line-height: 1.36; }
+  .landing-hero-inner { min-height: 820px; }
+  .landing-hero-text { width: min(560px, 46%); }
+  .landing-hero-art {
+    position: absolute;
+    inset-inline-end: clamp(-100px, calc((1240px - 100vw) / 2), 0px);
+    top: 44px;
+    width: min(740px, 52vw);
+  }
+  .landing-hero-card { inset-inline-end: 25.5%; }
+}
+
+/* ===== The app-icon wall: icons away from the middle are out of focus ===== */
+.landing-icon { filter: drop-shadow(0 4px 8px rgb(var(--shadow-color) / 0.1)); }
+.landing-icon-far { filter: blur(6px); opacity: 0.55; }
+@media (width >= 40rem) { .landing-icon-far { filter: blur(9px); } }
+
+/* ===== The rules block stays dark in both schemes ===== */
+.landing-rules { background: var(--background); color: var(--foreground); }
+[data-scheme="dark"] .landing-rules { background: var(--card); }
+
+/* ===== Drawn site window and phone ===== */
+.landing-devices { position: relative; padding-bottom: 164px; }
+.landing-phone { position: absolute; inset-inline-start: 0; bottom: 0; width: 234px; min-height: 200px; }
+@media (width >= 40rem) {
+  .landing-phone { width: 264px; min-height: 260px; }
+}
+
+/* ===== Closing card ===== */
+.landing-closing {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(270deg, color-mix(in oklab, var(--brand) 26%, var(--card)), color-mix(in oklab, var(--brand) 6%, var(--card)) 70%);
+}
+[dir="rtl"] .landing-closing {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--brand) 26%, var(--card)), color-mix(in oklab, var(--brand) 6%, var(--card)) 70%);
+}
+.landing-closing-art { position: absolute; inset-inline-end: -40px; top: -100px; width: 290px; }
+@media (width >= 40rem) {
+  .landing-closing-art { inset-inline-end: -60px; top: -30px; width: min(480px, 44vw); }
+}

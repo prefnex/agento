@@ -68,6 +68,8 @@ function spaceSummary(space: Space): Record<string, unknown> {
  */
 export class CreateSpaceTool implements AssistantTool {
   name = 'create_space'
+  category = 'spaces' as const
+  summary = 'Create a named space for grouping items'
   description =
     'Create a new space (a named grouping) for the user, optionally with a description of what belongs in it. Use when the user asks to create a space or start grouping things together.'
   sensitive = false
@@ -120,6 +122,8 @@ export class CreateSpaceTool implements AssistantTool {
  */
 export class AddItemToSpaceTool implements AssistantTool {
   name = 'add_item_to_space'
+  category = 'spaces' as const
+  summary = 'Add an existing item to a space'
   description =
     "Add an existing item (a conversation, vault file, task, goal, reminder or monitor) to one of the user's spaces, named by its exact space name. itemId is the item's id (from a listing tool). Refuses when no space has that exact name or several do."
   sensitive = false

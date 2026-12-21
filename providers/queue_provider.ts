@@ -2,9 +2,11 @@ import type { ApplicationService } from '@adonisjs/core/types'
 import queueConfig from '#config/queue'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import BullmqQueue from '#integrations/queue/bullmq_queue'
 import RedisOutboundStateStore from '#integrations/queue/redis_outbound_state_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
+import RedisPinnedToolsStore from '#integrations/queue/redis_pinned_tools_store'
 import execConfig from '#config/exec'
 import { ExecTransport } from '#contracts/exec_transport'
 import RedisExecTransport from '#integrations/queue/redis_exec_transport'
@@ -28,6 +30,7 @@ export default class QueueProvider {
   private queue: BullmqQueue | undefined
   private outboundStateStore: RedisOutboundStateStore | undefined
   private conversationLockStore: RedisConversationLockStore | undefined
+  private pinnedToolsStore: RedisPinnedToolsStore | undefined
   private execTransport: RedisExecTransport | undefined
 
   constructor(protected app: ApplicationService) {}
@@ -51,6 +54,12 @@ export default class QueueProvider {
       this.conversationLockStore = new RedisConversationLockStore(queueConfig)
       return this.conversationLockStore
     })
+    // Daily per-user pinned tools cache (K086, AG-19): Redis-backed
+    // with 24h TTL; Postgres task_steps remains the truth.
+    this.app.container.singleton(PinnedToolsStore, () => {
+      this.pinnedToolsStore = new RedisPinnedToolsStore(queueConfig)
+      return this.pinnedToolsStore
+    })
     // Isolated exec transport (EX-12): BullMQ on the DEDICATED exec
     // Redis (`EXEC_REDIS_URL`), never the main one. The singleton is
     // lazy and opens no connection until first dispatch; unconfigured
@@ -73,6 +82,7 @@ export default class QueueProvider {
   }
 
   async shutdown(): Promise<void> {
+    this.pinnedToolsStore?.close()
     this.conversationLockStore?.close()
     this.outboundStateStore?.close()
     await this.execTransport?.close()

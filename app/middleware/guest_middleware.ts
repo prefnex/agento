@@ -11,9 +11,10 @@ import type { Authenticators } from '@adonisjs/auth/types'
  */
 export default class GuestMiddleware {
   /**
-   * The URL to redirect to when user is logged-in
+   * Where a signed-in user goes instead of a guest page: their chats. The
+   * landing page would look like a dead sign-in button (K092).
    */
-  redirectTo = '/'
+  redirectTo = '/chats'
 
   async handle(
     ctx: HttpContext,

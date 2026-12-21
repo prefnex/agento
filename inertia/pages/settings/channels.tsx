@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { router } from '@inertiajs/react'
+import { router, usePoll } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
-import { Loader2 } from 'lucide-react'
+import { Check, Copy, ExternalLink, Loader2, RefreshCw } from 'lucide-react'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
-import { TelegramIcon } from '~/components/common/brand_icons'
 import PageHeader from '~/components/common/page_header'
 import {
   AlertDialog,
@@ -34,7 +33,19 @@ export default function ChannelsSettings({
   telegramLinkCode = null,
 }: Data.Channels.ChannelSettings) {
   const { t, locale } = useTranslation()
+  const isAr = locale === 'ar'
   const [unlinkId, setUnlinkId] = useState<string | null>(null)
+  const [copiedKey, setCopiedKey] = useState<'code' | 'command' | null>(null)
+
+  const copyText = (text: string, key: 'code' | 'command') => {
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopiedKey(key)
+        window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000)
+      })
+      .catch(() => undefined)
+  }
 
   // K035: the link code lives 10 minutes; tick the countdown down to the
   // server-stamped expiry so the page can offer regeneration in place.
@@ -62,6 +73,20 @@ export default function ChannelsSettings({
       ? `${String(Math.floor(remainingSeconds / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`
       : null
 
+  // T104 WEB-13: automatically check link status every 5s while waiting
+  // for the user to tap Start in Telegram (stops once linked or expired).
+  const isWaitingForLink = !telegramIdentity && Boolean(telegramLinkCode) && Boolean(countdown)
+  usePoll(
+    5000,
+    { only: ['settingsData', 'linkedIdentities', 'telegramIdentity'] },
+    { autoStart: isWaitingForLink }
+  )
+
+  const deepLinkUrl =
+    telegramBotUsername && telegramLinkCode
+      ? `https://t.me/${telegramBotUsername}?start=${encodeURIComponent(telegramLinkCode.code)}`
+      : null
+
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -73,7 +98,19 @@ export default function ChannelsSettings({
         <GroupedList
           title={
             <span className="flex items-center gap-2">
-              <TelegramIcon className="size-5 shrink-0" />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="text-muted-foreground size-4.5 shrink-0"
+                aria-hidden="true"
+              >
+                <path d="M21.6 4.4 2.9 11.7c-.7.3-.7 1.3 0 1.6l4.6 1.7 1.8 5.5c.2.6.9.8 1.4.4l2.6-2.1 4.6 3.4c.6.4 1.4.1 1.5-.6l3.3-15.6c.2-.9-.5-1.6-1.1-1.6Z" />
+                <path d="M7.5 15 17.8 8.3" />
+              </svg>
               {t('settings.channels.telegram.title')}
             </span>
           }
@@ -113,32 +150,120 @@ export default function ChannelsSettings({
             ))
           ) : telegramLinkCode ? (
             <GroupedListRow>
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium">
-                  {t('settings.channels.telegram.codeLabel')}
-                </span>
-                <span dir="ltr" className="text-start font-mono text-2xl tracking-widest">
-                  {telegramLinkCode.code}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {telegramBotUsername
-                    ? t('settings.channels.telegram.codeHintWithBot', {
-                        bot: `@${telegramBotUsername}`,
-                      })
-                    : t('settings.channels.telegram.codeHint')}
-                </span>
-                <span dir="ltr" className="text-start font-mono text-sm">
-                  /start {telegramLinkCode.code}
-                </span>
-                {countdown ? (
-                  <span className="text-sm text-muted-foreground">
-                    {t('settings.channels.telegram.expiresIn', { time: countdown })}
-                  </span>
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    {t('settings.channels.telegram.expired')}
-                  </span>
-                )}
+              <div className="flex w-full flex-col gap-4 py-1">
+                {/* Primary one-tap deep link row */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold text-foreground">
+                      {isAr ? 'اربط حسابك في خطوة واحدة' : 'Link your account in one tap'}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {telegramBotUsername
+                        ? isAr
+                          ? `افتح @${telegramBotUsername} واضغط بدء (Start) لإرسال الرمز تلقائياً.`
+                          : `Open @${telegramBotUsername} and tap Start — the code is sent automatically.`
+                        : t('settings.channels.telegram.codeHint')}
+                    </span>
+                  </div>
+                  {countdown ? (
+                    <Badge variant="neutral" className="tabular-nums">
+                      {t('settings.channels.telegram.expiresIn', { time: countdown })}
+                    </Badge>
+                  ) : (
+                    <Badge variant="warning">{t('settings.channels.telegram.expired')}</Badge>
+                  )}
+                </div>
+
+                {/* One-tap Telegram deep link action */}
+                {deepLinkUrl && countdown ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={deepLinkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-brand text-brand-foreground inline-flex h-10 items-center justify-center gap-2 rounded-pill px-5 text-sm font-medium transition-opacity hover:opacity-90"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      >
+                        <path d="M21.6 4.4 2.9 11.7c-.7.3-.7 1.3 0 1.6l4.6 1.7 1.8 5.5c.2.6.9.8 1.4.4l2.6-2.1 4.6 3.4c.6.4 1.4.1 1.5-.6l3.3-15.6c.2-.9-.5-1.6-1.1-1.6Z" />
+                        <path d="M7.5 15 17.8 8.3" />
+                      </svg>
+                      <span>
+                        {telegramBotUsername
+                          ? isAr
+                            ? `فتح @${telegramBotUsername}`
+                            : `Open @${telegramBotUsername}`
+                          : t('settings.channels.telegram.openBot')}
+                      </span>
+                      <ExternalLink className="size-3.5 opacity-80" aria-hidden="true" />
+                    </a>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => router.reload()}
+                    >
+                      <RefreshCw className="size-3.5" aria-hidden="true" />
+                      <span>{t('settings.channels.telegram.refresh')}</span>
+                    </Button>
+                  </div>
+                ) : null}
+
+                {/* Subtle manual copy box */}
+                <div className="bg-muted/50 border-border/50 flex flex-col gap-2 rounded-xl border px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {isAr ? 'أو أرسل هذا الأمر يدوياً:' : 'Or send this command manually:'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(`/start ${telegramLinkCode.code}`, 'command')}
+                      className="text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                    >
+                      {copiedKey === 'command' ? (
+                        <>
+                          <Check className="size-3.5" aria-hidden="true" />
+                          <span>{isAr ? 'تم النسخ' : 'Copied'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="size-3.5" aria-hidden="true" />
+                          <span>{isAr ? 'نسخ' : 'Copy'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <code
+                    dir="ltr"
+                    className="text-foreground text-start font-mono text-[13px] break-all"
+                  >
+                    /start {telegramLinkCode.code}
+                  </code>
+                </div>
+
+                {/* Live auto-check status indicator */}
+                {isWaitingForLink ? (
+                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                    <span className="relative flex size-2" aria-hidden="true">
+                      <span className="bg-brand absolute inline-flex size-full animate-ping rounded-full opacity-60" />
+                      <span className="bg-brand relative inline-flex size-2 rounded-full" />
+                    </span>
+                    <span>
+                      {isAr
+                        ? 'بانتظار الضغط على بدء في تيليجرام — سيتم التحديث تلقائياً.'
+                        : 'Waiting for you to tap Start in Telegram — updates automatically.'}
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </GroupedListRow>
           ) : (
@@ -151,39 +276,16 @@ export default function ChannelsSettings({
         </GroupedList>
 
         <div className="flex flex-wrap justify-end gap-2">
-          {telegramIdentity ? null : telegramLinkCode ? (
-            countdown ? (
-              <>
-                {telegramBotUsername ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() =>
-                      window.open(
-                        `https://t.me/${telegramBotUsername}?start=${telegramLinkCode.code}`,
-                        '_blank',
-                        'noopener,noreferrer'
-                      )
-                    }
-                  >
-                    {t('settings.channels.telegram.openBot')}
-                  </Button>
-                ) : null}
-                <Button type="button" variant="secondary" onClick={() => router.reload()}>
-                  {t('settings.channels.telegram.refresh')}
+          {telegramIdentity ? null : telegramLinkCode && countdown ? null : telegramLinkCode ? (
+            <Form route="settings.channels.telegram.linkCode">
+              {({ processing }) => (
+                <Button type="submit" disabled={processing}>
+                  {processing
+                    ? t('settings.channels.telegram.linking')
+                    : t('settings.channels.telegram.regenerate')}
                 </Button>
-              </>
-            ) : (
-              <Form route="settings.channels.telegram.linkCode">
-                {({ processing }) => (
-                  <Button type="submit" disabled={processing}>
-                    {processing
-                      ? t('settings.channels.telegram.linking')
-                      : t('settings.channels.telegram.regenerate')}
-                  </Button>
-                )}
-              </Form>
-            )
+              )}
+            </Form>
           ) : (
             <Form route="settings.channels.telegram.linkCode">
               {({ processing }) => (

@@ -3,6 +3,7 @@ import type { Update } from 'grammy/types'
 import logger from '@adonisjs/core/services/logger'
 import { ChannelAdapter, type UnifiedInboundMessage } from '#contracts/channel_adapter'
 import { normalizeTelegramUpdate } from '#integrations/telegram/normalize_update'
+import { TELEGRAM_ALLOWED_UPDATES } from '#integrations/telegram/allowed_updates'
 
 export type InboundMessageHandler = (message: UnifiedInboundMessage) => Promise<void>
 
@@ -72,7 +73,7 @@ export default class TelegramAdapter extends ChannelAdapter {
       return
     }
     this.pollingBot = bot
-    await bot.start({ allowed_updates: ['message', 'callback_query'] })
+    await bot.start({ allowed_updates: [...TELEGRAM_ALLOWED_UPDATES] })
   }
 
   async stopPolling(): Promise<void> {

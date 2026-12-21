@@ -162,6 +162,7 @@ const EXTRACTION_INSTRUCTIONS: Record<string, string> = {
     "- content: one short third-person statement in the user's language, worth recalling in future conversations. Skip greetings, questions, and anything already asked rather than stated.",
     '- sensitive: true for health, religion, money/finances, or identifying data (IDs, addresses, phone numbers, credentials-adjacent facts); false otherwise.',
     '- explicit: true when the user explicitly instructed you to remember the item ("افتكر إن…", "remember that…", "keep in mind…").',
+    '- Never extract statements about the assistant itself (its name, personality, or how it should talk): those are personalization, not memories about the user — including when phrased as a remember-imperative.',
     'If nothing durable was stated, return {"candidates":[]}. Never invent facts that neither message states.',
   ].join('\n'),
   ar: [
@@ -171,6 +172,7 @@ const EXTRACTION_INSTRUCTIONS: Record<string, string> = {
     '- content: جملة قصيرة بصيغة الغائب بلغة المستخدم، تنفع تتفتكر في محادثات جاية. تجاهل التحيات والأسئلة وأي حاجة اتسأل عنها بدل ما تتقال كمعلومة.',
     '- sensitive: true لو المعلومة فيها صحة أو دين أو فلوس أو بيانات تعريفية (بطاقات، عناوين، أرقام تليفونات)؛ غير كده false.',
     '- explicit: true لو المستخدم طلب صراحة إنك تفتكر المعلومة دي ("افتكر إن…"، "خليك فاكر…").',
+    '- ما تستخرجش أبداً أي كلام عن المساعد نفسه (اسمه، شخصيته، أو طريقة كلامه): ده تخصيص للمساعد مش ذكريات عن المستخدم — حتى لو جه بصيغة أمر بالتذكّر زي "افتكر إن…".',
     'لو مفيش حاجة دائمة اتقالت، رجّع {"candidates":[]}. ما تخترعش معلومات مش موجودة في أي رسالة.',
   ].join('\n'),
 }

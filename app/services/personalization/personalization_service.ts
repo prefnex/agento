@@ -1,5 +1,7 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
+import { LiveUpdates } from '#contracts/live_updates'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import AssistantPresetRepository from '#repositories/personalization/assistant_preset_repository'
 import AssistantProfileRepository from '#repositories/personalization/assistant_profile_repository'
@@ -57,7 +59,8 @@ export default class PersonalizationService {
     private presets: AssistantPresetRepository,
     private profiles: AssistantProfileRepository,
     private activityService: ActivityService,
-    private assistantDefaults: AssistantDefaultsSettingsService
+    private assistantDefaults: AssistantDefaultsSettingsService,
+    private liveUpdates: LiveUpdates
   ) {}
 
   /**
@@ -134,7 +137,7 @@ export default class PersonalizationService {
   async updateProfile(actor: Actor, patch: UpdateAssistantProfilePatch): Promise<AssistantProfile> {
     const validated = await updateAssistantProfileValidator.validate(patch)
 
-    return db.transaction(async (trx) => {
+    const saved = await db.transaction(async (trx) => {
       const profile = await this.getOrProvisionProfile(actor.userId, trx)
       const next = {
         assistantName: profile.assistantName,
@@ -175,21 +178,37 @@ export default class PersonalizationService {
         next.customDescription = description
       }
 
-      const saved = await this.profiles.upsertForUser(actor.userId, next, trx)
+      const updated = await this.profiles.upsertForUser(actor.userId, next, trx)
 
       await this.activityService.append(
         actor,
         {
           action: 'assistant.profile_updated',
-          params: { assistantName: saved.assistantName, via: actor.via },
+          params: { assistantName: updated.assistantName, via: actor.via },
           decisionSource: 'user',
           result: 'success',
         },
         trx
       )
 
-      return saved
+      return updated
     })
+
+    // K091 (RT-04): tell the owner's open pages the assistant identity
+    // changed (name/avatar ride the always-props on reload). Fires
+    // only after the transaction commits, and a broadcast failure
+    // must never fail the save that already landed.
+    try {
+      this.liveUpdates.assistantChanged(actor.userId)
+    } catch (error) {
+      logger
+        .use('app')
+        .warn(
+          { err: error, userId: actor.userId },
+          'Assistant-changed live broadcast failed after profile save'
+        )
+    }
+    return saved
   }
 
   private async requireUsablePreset(

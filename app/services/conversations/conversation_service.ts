@@ -11,6 +11,8 @@ import ConversationRepository, {
 import MessageRepository, {
   type MessageCursor,
 } from '#repositories/conversations/message_repository'
+import MessageReactionRepository from '#repositories/conversations/message_reaction_repository'
+import type MessageReaction from '#models/message_reaction'
 import RunRepository, {
   type NewStepRecord,
   type NewTaskRecord,
@@ -21,6 +23,7 @@ import type { PausedReason, TaskStatus } from '#models/task'
 import type { TaskStepKind, TaskStepStatus } from '#models/task_step'
 
 import type { Actor } from '#services/actor'
+import { LiveUpdates } from '#contracts/live_updates'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
@@ -175,7 +178,9 @@ export default class ConversationService {
     private messages: MessageRepository,
     private runRepository: RunRepository,
     private secretDetector: SecretTextDetector,
-    private spaceReferences: SpaceReferenceService
+    private spaceReferences: SpaceReferenceService,
+    private reactions: MessageReactionRepository,
+    private liveUpdates: LiveUpdates
   ) {}
 
   /**
@@ -513,6 +518,14 @@ export default class ConversationService {
         message.createdAt ?? DateTime.now(),
         client
       )
+      // K091 (RT-04): tell the owner's open pages after the storing
+      // transaction commits — never before the message exists, and
+      // never on rollback. Covers assistant replies, web sends, tasks,
+      // reminders and approvals; inbound channel messages have their
+      // own write path (ChannelMessageService) with the same hook.
+      client.after('commit', () => {
+        this.liveUpdates.conversationChanged(actor.userId, conversation.id)
+      })
       return message
     }
 
@@ -611,6 +624,41 @@ export default class ConversationService {
     return this.messages.findContextMessages(userId, limit)
   }
 
+  /**
+   * Records the channel's ID for an assistant message once its first
+   * chunk landed (K083, CH-08), so later replies and reactions on that
+   * channel message resolve to it. Owner-scoped; a no-op when the
+   * message is gone.
+   */
+  async recordChannelMessageId(
+    userId: string,
+    messageId: string,
+    createdAt: DateTime,
+    channel: string,
+    externalMessageId: string
+  ): Promise<boolean> {
+    return this.messages.setExternalMessageId(
+      userId,
+      messageId,
+      createdAt,
+      externalMessageId,
+      channel
+    )
+  }
+
+  /** Batch-loads messages by IDs for quote rendering (K083, T204). */
+  async getMessagesByIds(userId: string, ids: readonly string[]): Promise<Message[]> {
+    return this.messages.findManyByIds(userId, ids)
+  }
+
+  /** Batch-loads reactions for a page of messages (K084, T204). */
+  async getReactionsForMessages(
+    userId: string,
+    messageIds: readonly string[]
+  ): Promise<MessageReaction[]> {
+    return this.reactions.listForMessages(userId, messageIds)
+  }
+
   // --- K046 erasure / purge primitives (owner-scoped, tx-joining) ---
 
   /** Plain message summaries of one conversation (K046 preview). */
@@ -646,6 +694,8 @@ export default class ConversationService {
     trx: TransactionClientContract
   ): Promise<number> {
     await this.messages.deleteDedupeByMessageIdsForUser(userId, messageIds, trx)
+    // K084: reactions have no FK to the partitioned messages table.
+    await this.reactions.deleteByMessageIdsForUser(userId, messageIds, trx)
     return this.messages.deleteByIdsForUser(userId, messageIds, trx)
   }
 
@@ -693,6 +743,7 @@ export default class ConversationService {
         }
         const ids = chunk.map((row) => row.id)
         await this.messages.deleteDedupeByMessageIdsForUser(userId, ids, trx)
+        await this.reactions.deleteByMessageIdsForUser(userId, ids, trx)
         return this.messages.deleteByIdsForUser(userId, ids, trx)
       })
       total += deleted

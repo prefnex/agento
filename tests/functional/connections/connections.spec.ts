@@ -845,6 +845,7 @@ test.group('Connector framework (K062)', (group) => {
     const registry = new AssistantToolRegistry()
     registry.register({
       name: 'send_gmail',
+      category: 'gmail',
       description: 'fake gated sender',
       sensitive: false,
       execution: 'inline',
@@ -1279,6 +1280,7 @@ test.group('Connector framework (K062)', (group) => {
     const registry = new AssistantToolRegistry()
     registry.register({
       name: 'send_gated',
+      category: 'gmail',
       description: 'fake gated sender',
       sensitive: false,
       execution: 'inline',

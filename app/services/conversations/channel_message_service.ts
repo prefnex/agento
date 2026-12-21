@@ -2,11 +2,14 @@ import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
 import type { UnifiedInboundMessage } from '#contracts/channel_adapter'
 import ConversationRepository from '#repositories/conversations/conversation_repository'
 import MessageRepository from '#repositories/conversations/message_repository'
+import MessageReactionRepository from '#repositories/conversations/message_reaction_repository'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboxService from '#services/queue/outbox_service'
+import { LiveUpdates } from '#contracts/live_updates'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
 
 export type RecordChannelMessageOutcome = 'recorded' | 'duplicate'
@@ -36,7 +39,9 @@ export default class ChannelMessageService {
     private conversations: ConversationRepository,
     private messages: MessageRepository,
     private outbox: OutboxService,
-    private conversationService: ConversationService
+    private conversationService: ConversationService,
+    private reactions: MessageReactionRepository,
+    private liveUpdates: LiveUpdates
   ) {}
 
   /**
@@ -71,6 +76,77 @@ export default class ChannelMessageService {
           trx
         )
 
+        // K084 / OVR-52: inbound reactions replace the user's reaction set
+        // on the referenced message in one transaction, with no outbox job
+        // and no assistant run.
+        if (message.kind === 'reaction') {
+          const inserted = await this.messages.insertDedupeKey(
+            {
+              channel: message.channel,
+              externalChatId: message.externalChatId,
+              externalMessageId: `reaction:${message.updateId ?? message.externalMessageId ?? ''}`,
+              userId,
+              conversationId: conversation.id,
+              messageId: null,
+            },
+            trx
+          )
+          if (!inserted) {
+            throw new DuplicateUpdateSignal()
+          }
+          if (!message.externalMessageId) {
+            return
+          }
+          const target = await this.messages.findByExternalId(
+            userId,
+            message.channel,
+            message.externalMessageId,
+            trx
+          )
+          if (!target) {
+            // K084-R5: a reaction on a message we never stored (sent before the
+            // account was linked, or already purged) is dropped, but visibly.
+            logger.info(
+              { userId, channel: message.channel, externalMessageId: message.externalMessageId },
+              'Reaction target message not found; reaction dropped'
+            )
+            return
+          }
+          await this.reactions.replaceForActor(
+            userId,
+            target.conversationId,
+            target.id,
+            target.createdAt,
+            message.channel,
+            'user',
+            (message.reactions ?? []).map((item) =>
+              'emoji' in item
+                ? { emoji: item.emoji, fallback: item.emoji }
+                : { customEmojiId: item.customEmojiId, fallback: '✨' }
+            ),
+            trx
+          )
+          return
+        }
+
+        // K083 / OVR-50: resolve reply link to our stored message when known,
+        // otherwise retain the channel's excerpt in `reply_quote`.
+        let replyToMessageId: string | null = null
+        let replyQuote: string | null = null
+        if (message.kind !== 'callback' && message.replyTo) {
+          const replied = await this.messages.findByExternalId(
+            userId,
+            message.channel,
+            message.replyTo.externalMessageId,
+            trx
+          )
+          if (replied) {
+            replyToMessageId = replied.id
+          } else {
+            replyQuote = message.replyTo.quote ? message.replyTo.quote.slice(0, 500) : null
+          }
+        }
+
         // Callbacks are actions on an existing message, not chat turns, and
         // `messages.input_type` has no callback value (database.md section
         // 3): they record only the dedupe key + outbox descriptor below.
@@ -102,6 +178,8 @@ export default class ChannelMessageService {
                           file_unique_id: message.fileRef?.fileUniqueId ?? null,
                         }
                       : null,
+                  replyToMessageId,
+                  replyQuote,
                 },
                 trx
               )
@@ -130,6 +208,14 @@ export default class ChannelMessageService {
 
         if (stored) {
           await this.conversations.touchLastMessageAt(conversation.id, DateTime.now(), trx)
+          // K091 (RT-04): inbound channel messages reach the open
+          // site pages through the same post-commit event as every
+          // other write path (reactions/callbacks store no message
+          // and never reach this branch). A duplicate update throws
+          // below/above and rolls back, so no event fires for it.
+          trx.after('commit', () => {
+            this.liveUpdates.conversationChanged(userId, conversation.id)
+          })
         }
 
         // The outbox payload is the job's input snapshot, kept in full on

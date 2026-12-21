@@ -40,14 +40,22 @@ import {
 } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
+import { LiveUpdates } from '#contracts/live_updates'
 import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
 import type { AssistantTool } from '#contracts/assistant_tool'
 import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
 import ExecSettingsService from '#services/settings/exec_settings_service'
 import ActivityService from '#services/activity/activity_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import {
+  ReactToMessageTool,
+  resolveReactionToolDepsFromContainer,
+} from '#agent/tools/reaction_tools'
+import MessageReaction from '#models/message_reaction'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
+import InMemoryPinnedToolsStore from '#integrations/queue/in_memory_pinned_tools_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import RunRepository from '#repositories/conversations/run_repository'
@@ -221,6 +229,25 @@ class RecordingSender extends ChannelSender {
   async deleteMessage() {}
 }
 
+/** K089: records LiveUpdates broadcasts instead of touching Transmit. */
+class RecordingLiveUpdates extends LiveUpdates {
+  drafts: Array<{ conversationId: string; taskId: string; text: string }> = []
+  changed: Array<{ conversationId: string }> = []
+  assistantChangedCalls: string[] = []
+
+  conversationDraft(_userId: string, conversationId: string, taskId: string, text: string): void {
+    this.drafts.push({ conversationId, taskId, text })
+  }
+
+  conversationChanged(_userId: string, conversationId: string): void {
+    this.changed.push({ conversationId })
+  }
+
+  assistantChanged(userId: string): void {
+    this.assistantChangedCalls.push(userId)
+  }
+}
+
 interface EnqueueCall {
   jobName: string
   payload: Record<string, unknown>
@@ -283,6 +310,7 @@ interface RunSetup {
   enqueues: EnqueueCall[]
   registry: AssistantToolRegistry
   outbound: OutboundDeliveryService
+  liveUpdates: RecordingLiveUpdates
 }
 
 async function setupRun(
@@ -303,13 +331,18 @@ async function setupRun(
   app.container.swap(ChannelSender, () => sender)
   app.container.swap(OutboundStateStore, () => outboundStore)
   app.container.swap(ConversationLockStore, () => lockStore)
+  app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
   app.container.swap(AssistantToolRegistry, () => registry)
+  const liveUpdates = new RecordingLiveUpdates()
+  app.container.swap(LiveUpdates, () => liveUpdates)
   cleanup(() => {
     app.container.restore(AiGateway)
     app.container.restore(ChannelSender)
     app.container.restore(OutboundStateStore)
     app.container.restore(ConversationLockStore)
+    app.container.restore(PinnedToolsStore)
     app.container.restore(AssistantToolRegistry)
+    app.container.restore(LiveUpdates)
   })
 
   const outbound = await app.container.make(OutboundDeliveryService)
@@ -321,7 +354,7 @@ async function setupRun(
   cleanup(() => app.container.restore(OutboundDeliveryService))
 
   const enqueues = await recordEnqueues(cleanup)
-  return { gateway, sender, enqueues, registry, outbound }
+  return { gateway, sender, enqueues, registry, outbound, liveUpdates }
 }
 
 async function makeChannelUser(): Promise<{
@@ -421,6 +454,7 @@ class FakeExecTransport extends ExecTransport {
 function echoTool(onExecute: (args: Record<string, unknown>) => void): AssistantTool {
   return {
     name: 'echo_tool',
+    category: 'tasks',
     description: 'Echoes the given text back',
     sensitive: false,
     execution: 'inline',
@@ -752,6 +786,7 @@ test.group('AssistantRunService (K039)', (group) => {
   }) => {
     const sendEmailTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Fake sensitive email sender',
       sensitive: true,
       execution: 'inline',
@@ -937,6 +972,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const sensitiveTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Sends an email',
       sensitive: true,
       execution: 'inline',
@@ -1014,6 +1050,7 @@ test.group('AssistantRunService (K039)', (group) => {
     const executions: Array<Record<string, unknown>> = []
     const dynamicTool: AssistantTool = {
       name: 'calendar_create_event',
+      category: 'calendar',
       description: 'Create a calendar event',
       sensitive: true,
       classifierMayLowerSensitivity: true,
@@ -1098,6 +1135,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const unclassifiedTool: AssistantTool = {
       name: 'mystery_tool',
+      category: 'tasks',
       description: 'Not classified by its author',
       // sensitive intentionally omitted (AG-02/APR-11)
       parametersSchema: { type: 'object', properties: {} },
@@ -1363,6 +1401,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let sensitiveExecutions = 0
     const sensitiveTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Sends an email',
       sensitive: true,
       execution: 'inline',
@@ -1471,6 +1510,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const isolatedTool: AssistantTool = {
       name: 'iso_tool',
+      category: 'tasks',
       description: 'Runs in the isolated executor (T305)',
       sensitive: false,
       execution: 'isolated',
@@ -1535,6 +1575,7 @@ test.group('AssistantRunService (K039)', (group) => {
   }) => {
     const leakyTool: AssistantTool = {
       name: 'leaky_tool',
+      category: 'tasks',
       description: 'Always fails with a credentialed error',
       sensitive: false,
       execution: 'inline',
@@ -1695,6 +1736,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const hangingTool: AssistantTool = {
       name: 'hanging_tool',
+      category: 'tasks',
       description: 'Honors the abort signal but never finishes on its own',
       sensitive: false,
       execution: 'inline',
@@ -1886,6 +1928,7 @@ test.group('AssistantRunService (K039)', (group) => {
   }) => {
     const sensitiveTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Sends an email',
       sensitive: true,
       parametersSchema: { type: 'object', properties: { to: { type: 'string' } } },
@@ -2251,5 +2294,255 @@ test.group('Memory extraction enqueue (K044-R9)', (group) => {
       enqueues.filter((call) => call.jobName === 'memory.extract_from_turn'),
       0
     )
+  })
+})
+
+test.group('AssistantRunService reactions (K085-R1)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test("K085 end to end: the model calls react_to_message and the reaction is stored as the assistant's", async ({
+    assert,
+    cleanup,
+  }) => {
+    class ReactingSender extends RecordingSender {
+      async setReaction() {}
+      allowedReactions() {
+        return ['👍', '🔥']
+      }
+    }
+    const reactTool = new ReactToMessageTool(resolveReactionToolDepsFromContainer, {
+      telegram: ['👍', '🔥'],
+    })
+    const { gateway } = await setupRun(cleanup, [reactTool])
+    app.container.swap(ChannelSender, () => new ReactingSender())
+    gateway.legs.push(
+      {
+        chunks: [],
+        toolCalls: [{ id: 'react-1', name: 'react_to_message', args: { emoji: '👍' } }],
+      },
+      { chunks: ['Done'] }
+    )
+    const { user, identity, conversationId } = await makeChannelUser()
+    const message = await appendUser(user.id, conversationId, 'I finished the report')
+
+    const runService = await app.container.make(AssistantRunService)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity,
+      }),
+      'completed'
+    )
+
+    const reactions = await MessageReaction.query().where('message_id', message.id)
+    assert.deepEqual(
+      reactions.map((row) => [row.actor, row.emoji]),
+      [['assistant', '👍']]
+    )
+    const task = await Task.query().where('conversation_id', conversationId).firstOrFail()
+    const toolStep = await TaskStep.query()
+      .where('task_id', task.id)
+      .where('kind', 'tool')
+      .firstOrFail()
+    assert.equal(toolStep.status, 'succeeded')
+  })
+})
+
+/** K089: a dashboard-side (main conversation, no channel identity) user. */
+async function makeMainUser(): Promise<{ user: User; conversationId: string }> {
+  const suffix = Math.random().toString(36).slice(2)
+  const user = await User.create({
+    fullName: 'Web Chat User',
+    email: `webchat-${suffix}@k089-test.local`,
+    password: PASSWORD,
+    locale: 'en',
+    timezone: 'Europe/Berlin',
+  })
+  const conversations = await app.container.make(ConversationService)
+  const conversation = await conversations.getOrProvisionMain(user.id)
+  return { user, conversationId: conversation.id }
+}
+
+async function appendWebUser(userId: string, conversationId: string, content: string) {
+  const conversations = await app.container.make(ConversationService)
+  return conversations.appendMessage(
+    { userId, via: 'dashboard' },
+    { conversationId, role: 'user', inputType: 'text', content, channel: null }
+  )
+}
+
+test.group('Web chat live stream (K089)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('web turn drafts are throttled to 250ms and changed fires once after the stored reply', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, liveUpdates } = await setupRun(cleanup)
+    let now = 1_000_000
+    gateway.legs.push({
+      chunks: ['a', 'b', 'c', 'd', 'e'],
+      onChunk: () => {
+        now += 100
+      },
+    })
+    const { user, conversationId } = await makeMainUser()
+    const message = await appendWebUser(user.id, conversationId, 'hello?')
+    // K091: storing the user message itself fired changed; the turn's
+    // own events start from a clean slate.
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
+
+    const runService = await app.container.make(AssistantRunService)
+    runService.setClockForTesting(() => now)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity: null,
+      }),
+      'completed'
+    )
+
+    // Broadcasts at cumulative text after chunk 1 (clock start) and
+    // chunk 4 (+300ms); chunks 2/3/5 fall inside the 250ms throttle.
+    assert.deepEqual(
+      liveUpdates.drafts.map((draft) => draft.text),
+      ['a', 'abcd']
+    )
+    assert.equal(liveUpdates.drafts[0].conversationId, conversationId)
+    assert.isString(liveUpdates.drafts[0].taskId)
+    assert.deepEqual(liveUpdates.changed, [{ conversationId }])
+
+    const stored = await assistantMessages(conversationId)
+    assert.lengthOf(stored, 1)
+    assert.equal(stored[0].content, 'abcde')
+  })
+
+  test('fenced-out web turn broadcasts nothing after takeover and no changed event', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, liveUpdates } = await setupRun(cleanup)
+    let now = 1_000_000
+    const gate = Promise.withResolvers<void>()
+    gateway.legs.push({
+      chunks: ['Zom', 'bie'],
+      gateAfterFirstChunk: gate.promise,
+      onChunk: () => {
+        now += 300
+      },
+    })
+    const { user, conversationId } = await makeMainUser()
+    const message = await appendWebUser(user.id, conversationId, 'hello?')
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
+
+    const runService = await app.container.make(AssistantRunService)
+    runService.setClockForTesting(() => now)
+    const turn = runService.runTurn({
+      userId: user.id,
+      conversationId,
+      triggerMessageId: message.id,
+      identity: null,
+    })
+    await waitFor(() => gateway.inputs.length > 0 && liveUpdates.drafts.length > 0)
+
+    // A newer task fences this turn (lock takeover), as in K039 R1.
+    const runRepository = new RunRepository()
+    await runRepository.createTask({ userId: user.id, conversationId })
+    gate.resolve()
+
+    assert.equal(await turn, 'stale')
+    assert.deepEqual(
+      liveUpdates.drafts.map((draft) => draft.text),
+      ['Zom']
+    )
+    assert.lengthOf(liveUpdates.changed, 0)
+    assert.lengthOf(await assistantMessages(conversationId), 0)
+  })
+
+  test('telegram turn drafts stream to the site too, beside the snapshot queue (K091)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, sender, liveUpdates } = await setupRun(cleanup)
+    let now = 2_000_000
+    gateway.legs.push({
+      chunks: ['a', 'b', 'c', 'd', 'e'],
+      onChunk: () => {
+        now += 100
+      },
+    })
+    const { user, identity, conversationId } = await makeChannelUser()
+    const message = await appendUser(user.id, conversationId, 'hello tg')
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
+
+    const runService = await app.container.make(AssistantRunService)
+    runService.setClockForTesting(() => now)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity,
+      }),
+      'completed'
+    )
+
+    // Same 250ms throttle as web drafts; telegram delivery still ran.
+    assert.deepEqual(
+      liveUpdates.drafts.map((draft) => draft.text),
+      ['a', 'abcd']
+    )
+    assert.isTrue(sender.calls.length > 0)
+    // The stored telegram reply fires changed via appendMessage (K091).
+    assert.deepEqual(liveUpdates.changed, [{ conversationId }])
+  })
+
+  test('plain-reply finish (step limit) on a web turn fires changed once (K089-R2)', async ({
+    assert,
+    cleanup,
+  }) => {
+    await InstanceSetting.create({
+      key: 'assistant_run_limits',
+      value: { maxStepsPerTurn: 2 },
+      secretValueEncrypted: null,
+    })
+    const { gateway, liveUpdates } = await setupRun(cleanup, [echoTool(() => {})])
+    for (let index = 0; index < 6; index++) {
+      gateway.legs.push({
+        chunks: [],
+        toolCalls: [{ id: `web-loop-${index}`, name: 'echo_tool', args: { text: 'again' } }],
+      })
+    }
+    const { user, conversationId } = await makeMainUser()
+    const message = await appendWebUser(user.id, conversationId, 'echo forever')
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
+
+    const runService = await app.container.make(AssistantRunService)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity: null,
+      }),
+      'completed'
+    )
+
+    const replies = await assistantMessages(conversationId)
+    assert.lengthOf(replies, 1)
+    assert.include(replies[0].content ?? '', 'limit')
+    assert.deepEqual(liveUpdates.changed, [{ conversationId }])
   })
 })

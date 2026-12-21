@@ -36,6 +36,7 @@ import MemoryImportClassificationException from '#exceptions/memory/memory_impor
 import MemoryImportTooLargeException from '#exceptions/memory/memory_import_too_large_exception'
 import MemoryImportEmptySelectionException from '#exceptions/memory/memory_import_empty_selection_exception'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import SpaceNotFoundException from '#exceptions/spaces/space_not_found_exception'
@@ -106,6 +107,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'AI_UNAVAILABLE',
     'AI_REQUEST_REJECTED',
     'CONVERSATION_NOT_FOUND',
+    'INVALID_WEB_CHAT_FILE',
     'INVALID_MESSAGE',
     'INVALID_CONVERSATION_REQUEST',
     'SPACE_NOT_FOUND',
@@ -790,6 +792,27 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       }
 
       ctx.session?.flash('error', message)
+      return ctx.response.redirect().back()
+    }
+
+    if (error instanceof InvalidWebChatFileException) {
+      const message = this.translated(
+        ctx,
+        error.reason === 'file_required'
+          ? 'conversations.errors.fileRequired'
+          : error.reason === 'too_large'
+            ? 'conversations.errors.fileTooLarge'
+            : error.reason === 'type_mismatch'
+              ? 'conversations.errors.fileTypeMismatch'
+              : 'conversations.errors.fileUnsupported',
+        error.message
+      )
+
+      if (!this.isInertiaRequest(ctx) && this.acceptsJson(ctx)) {
+        return ctx.response.status(error.status).send({ errors: [{ message }] })
+      }
+
+      ctx.session?.flash('inputErrorsBag', { file: [message] })
       return ctx.response.redirect().back()
     }
 

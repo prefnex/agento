@@ -82,6 +82,8 @@ function isUnauthenticated(error: unknown): boolean {
  */
 abstract class GmailTool implements AssistantTool {
   abstract name: string
+  category = 'gmail' as const
+  abstract summary: string
   abstract description: string
   abstract sensitive: boolean
   abstract connectionPermission: string
@@ -231,6 +233,7 @@ const accountSchema = {
 /** `gmail_search` (K063, INT-30): trimmed headers + snippet, APR-30 framed. */
 export class GmailSearchTool extends GmailTool {
   name = 'gmail_search'
+  summary = 'Search Gmail messages by query'
   description =
     "Search the user's Gmail with a Gmail query (e.g. 'is:unread newer_than:7d'). Returns trimmed metadata (subject, sender, date, snippet) for each hit — framing included. Name a specific account via connectionId or accountRef when several are linked."
   sensitive = false
@@ -266,6 +269,7 @@ export class GmailSearchTool extends GmailTool {
 /** `gmail_read` (K063, INT-30): one message by id, bounded body excerpt. */
 export class GmailReadTool extends GmailTool {
   name = 'gmail_read'
+  summary = 'Read a Gmail message by id'
   description =
     'Read one Gmail message by id (from gmail_search): headers, a bounded plain-text body excerpt, and attachment names/sizes only (never downloads).'
   sensitive = false
@@ -292,6 +296,7 @@ export class GmailReadTool extends GmailTool {
 /** `gmail_create_draft` (K063, INT-30): free within the draft permission. */
 export class GmailCreateDraftTool extends GmailTool {
   name = 'gmail_create_draft'
+  summary = 'Create a Gmail draft'
   description =
     'Create a Gmail draft (to, subject, body). Drafts need the draft permission on the connection, no approval.'
   sensitive = false
@@ -330,6 +335,7 @@ export class GmailCreateDraftTool extends GmailTool {
 /** `gmail_archive` (K063, INT-30): remove INBOX label, no approval. */
 export class GmailArchiveTool extends GmailTool {
   name = 'gmail_archive'
+  summary = 'Archive a Gmail message'
   description =
     'Archive a Gmail message (removes it from the inbox). Needs write permission; no approval.'
   sensitive = false
@@ -360,6 +366,7 @@ export class GmailArchiveTool extends GmailTool {
 /** `gmail_label` (K063, INT-30): add/remove labels, no approval. */
 export class GmailLabelTool extends GmailTool {
   name = 'gmail_label'
+  summary = 'Add or remove Gmail labels'
   description =
     'Add and/or remove Gmail labels on a message (system labels like STAR, IMPORTANT, or user label ids). Needs write permission; no approval.'
   sensitive = false
@@ -409,6 +416,7 @@ export class GmailLabelTool extends GmailTool {
 /** `gmail_send` (K063, INT-30/INT-12): sensitive — approval always required on top of the send permission. */
 export class GmailSendTool extends GmailTool {
   name = 'gmail_send'
+  summary = 'Send an email (requires approval)'
   description =
     'Send an email from the user mailbox. Requires the send permission AND user approval (sensitive tool).'
   sensitive = true
@@ -452,6 +460,7 @@ export class GmailSendTool extends GmailTool {
 /** `gmail_delete` (K063, INT-30/INT-12): sensitive — approval always required; moves to trash. */
 export class GmailDeleteTool extends GmailTool {
   name = 'gmail_delete'
+  summary = 'Move a Gmail message to trash (requires approval)'
   description =
     'Move a Gmail message to trash. Requires the delete permission AND user approval (sensitive tool).'
   sensitive = true

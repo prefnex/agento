@@ -1,0 +1,205 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import type Conversation from '#models/conversation'
+import type Message from '#models/message'
+import ConversationService from '#services/conversations/conversation_service'
+import OutboxService from '#services/queue/outbox_service'
+import FileUnderstandingService, {
+  CHAT_ATTACHMENT_EXTRACT_JOB_NAME,
+  chatAttachmentTempPath,
+} from '#services/vault/file_understanding_service'
+import VaultService from '#services/vault/vault_service'
+import FileTypeMismatchException from '#exceptions/vault/file_type_mismatch_exception'
+import UnsupportedFileTypeException from '#exceptions/vault/unsupported_file_type_exception'
+import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
+import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
+import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import type { Actor } from '#services/actor'
+
+/** One uploaded file as handed over by the controller (plain data, ARC-02). */
+export interface WebChatUploadFile {
+  tmpPath: string
+  fileName: string
+  mimeType: string | null
+  size: number
+}
+
+/**
+ * Talking to the assistant from the site (K089, PRV-08): the dashboard
+ * twin of the Telegram ingest path. Only the user's own `main` and
+ * `side` conversations accept web messages — channel conversations are
+ * read-only here and `temporary` ones never take input this way.
+ * Anything else (foreign, channel, temporary) is refused as not-found,
+ * indistinguishable from a conversation that does not exist (IAM-12).
+ *
+ * The user message and the `assistant.turn` dispatch commit in ONE
+ * transaction through the outbox (QL-20), with the same burst debounce
+ * as Telegram (QL-12) so rapid sends merge into one turn exactly as on
+ * the channel.
+ */
+@inject()
+export default class WebChatService {
+  constructor(
+    private conversations: ConversationService,
+    private outbox: OutboxService,
+    private understanding: FileUnderstandingService,
+    private vault: VaultService
+  ) {}
+
+  /** The user's own main/side conversation, or a hiding 404 (PRV-08). */
+  private async loadWebConversation(actor: Actor, conversationId: string): Promise<Conversation> {
+    const conversation = await this.conversations.getConversationForUser(
+      actor.userId,
+      conversationId
+    )
+    if (conversation.kind !== 'main' && conversation.kind !== 'side') {
+      throw new ConversationNotFoundException()
+    }
+    return conversation
+  }
+
+  async sendText(actor: Actor, conversationId: string, text: string): Promise<Message> {
+    const conversation = await this.loadWebConversation(actor, conversationId)
+
+    return db.transaction(async (trx) => {
+      const message = await this.conversations.appendMessage(
+        actor,
+        {
+          conversationId: conversation.id,
+          role: 'user',
+          channel: null,
+          inputType: 'text',
+          content: text,
+        },
+        trx
+      )
+      await this.outbox.add(
+        actor.userId,
+        assistantTurnJob.name,
+        {
+          userId: actor.userId,
+          conversationId: conversation.id,
+          triggerMessageId: message.id,
+        },
+        trx,
+        { delay: BURST_DEBOUNCE_MS }
+      )
+      return message
+    })
+  }
+
+  /**
+   * Send a file from the site (K090, ACC-33): the dashboard twin of a
+   * Telegram file message. The upload is refused BEFORE anything is
+   * stored when its declared size exceeds the active cap
+   * (`min(vault max file size, maxInputBytes)` — the telegram ceiling
+   * does not apply here) or when its bytes do not sniff as the claimed
+   * type. On accept: the message, the persisted temp bytes, the
+   * extraction leg (immediately) and the debounced turn commit in one
+   * transaction, mirroring `telegram_inbound_job`. The file is NOT
+   * saved to the vault (VLT-02) — temp bytes only, deleted after the
+   * reply by the run loop's cleanup.
+   */
+  async sendFile(
+    actor: Actor,
+    conversationId: string,
+    file: WebChatUploadFile,
+    caption?: string | null
+  ): Promise<Message> {
+    const conversation = await this.loadWebConversation(actor, conversationId)
+
+    const limits = await this.understanding.limits()
+    const vaultCap = await this.vault.maxFileSizeBytes()
+    const cap = Math.min(vaultCap, limits.maxInputBytes)
+    if (file.size > cap) {
+      throw new InvalidWebChatFileException('too_large')
+    }
+
+    let bytes: Buffer
+    try {
+      bytes = await readFile(file.tmpPath)
+    } catch {
+      throw new InvalidWebChatFileException('file_required')
+    }
+    if (bytes.length > cap) {
+      throw new InvalidWebChatFileException('too_large')
+    }
+
+    let sniffedMime: string
+    try {
+      const sniffed = await this.understanding.sniffChatUpload({
+        bytes,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+      })
+      sniffedMime = sniffed.mimeType
+    } catch (error) {
+      if (error instanceof FileTypeMismatchException) {
+        throw new InvalidWebChatFileException('type_mismatch')
+      }
+      if (error instanceof UnsupportedFileTypeException) {
+        throw new InvalidWebChatFileException('unsupported_type')
+      }
+      throw error
+    }
+
+    const trimmedCaption = caption?.trim() ? caption.trim() : null
+
+    return db.transaction(async (trx) => {
+      const message = await this.conversations.appendMessage(
+        actor,
+        {
+          conversationId: conversation.id,
+          role: 'user',
+          channel: null,
+          inputType: 'file',
+          content: trimmedCaption,
+          attachmentSummary: {
+            file_name: file.fileName,
+            mime_type: sniffedMime,
+            source: 'upload',
+          },
+        },
+        trx
+      )
+
+      // Persist the bytes where the extraction leg will read them
+      // (request tmp files do not survive to the cpu job). Written
+      // inside this transaction, before the outbox commit can fire
+      // the leg; a rollback leaves only an orphan temp the sweeper
+      // reclaims.
+      const tempPath = chatAttachmentTempPath(message.id)
+      await mkdir(dirname(tempPath), { recursive: true })
+      await writeFile(tempPath, bytes)
+
+      await this.outbox.add(
+        actor.userId,
+        CHAT_ATTACHMENT_EXTRACT_JOB_NAME,
+        {
+          userId: actor.userId,
+          messageId: message.id,
+          source: 'upload',
+          fileName: file.fileName,
+          mimeType: sniffedMime,
+          fileSize: bytes.length,
+        },
+        trx,
+        { attempts: 2, jobId: `chat-extract-${message.id}` }
+      )
+      await this.outbox.add(
+        actor.userId,
+        assistantTurnJob.name,
+        {
+          userId: actor.userId,
+          conversationId: conversation.id,
+          triggerMessageId: message.id,
+        },
+        trx,
+        { delay: BURST_DEBOUNCE_MS }
+      )
+      return message
+    })
+  }
+}

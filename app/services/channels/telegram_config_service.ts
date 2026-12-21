@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import encryption from '@adonisjs/core/services/encryption'
 import app from '@adonisjs/core/services/app'
@@ -5,6 +6,10 @@ import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import env from '#start/env'
 import TelegramBotProbe, { TelegramProbeError } from '#contracts/telegram_bot_probe'
+import TelegramWebhookClient, {
+  TelegramWebhookError,
+  type TelegramWebhookFailureReason,
+} from '#contracts/telegram_webhook_client'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
@@ -16,6 +21,16 @@ const WEBHOOK_PATH = '/telegram/webhook'
 
 export type TelegramConfigSource = 'dashboard' | 'env'
 
+export type TelegramMode = 'webhook' | 'polling'
+
+export interface PublicTelegramWebhookStatus {
+  registeredUrl: string | null
+  matchesAppUrl: boolean
+  pendingUpdateCount: number
+  lastErrorMessage: string | null
+  lastErrorAt: string | null
+}
+
 export interface PublicTelegramSettings {
   configured: boolean
   hasBotToken: boolean
@@ -26,6 +41,35 @@ export interface PublicTelegramSettings {
   connectionStatus: 'ok' | 'failed' | null
   updatedAt: string | null
   webhookUrl: string
+  mode: TelegramMode
+  webhook: PublicTelegramWebhookStatus | null
+  webhookError: TelegramWebhookFailureReason | null
+}
+
+export type TelegramConnectResult =
+  | { ok: true; username: string | null; mode: TelegramMode }
+  | { ok: false; reason: 'invalid_token' | 'rejected' | 'network'; description?: string }
+
+export type TelegramRotateSecretResult =
+  | { ok: true; mode: TelegramMode }
+  | {
+      ok: false
+      reason: 'not_configured' | 'invalid_token' | 'rejected' | 'network'
+      description?: string
+    }
+
+export type TelegramReregisterResult =
+  | { ok: true; mode: TelegramMode; generatedSecret: boolean }
+  | {
+      ok: false
+      reason: 'not_configured' | 'invalid_token' | 'rejected' | 'network'
+      description?: string
+    }
+
+export interface TelegramDisconnectResult {
+  ok: true
+  webhookDeleted: boolean
+  warning: TelegramWebhookFailureReason | null
 }
 
 export type TelegramConnectionTestResult =
@@ -35,17 +79,12 @@ export type TelegramConnectionTestResult =
       reason: 'not_configured' | 'invalid_token' | 'network'
     }
 
-export interface SaveTelegramSettingsInput {
-  botToken?: string
-  webhookSecret?: string
-  clear?: boolean
-}
-
 export interface TelegramEnvOverrides {
   botToken?: string
   webhookSecret?: string
   botUsername?: string
   appUrl?: string
+  polling?: boolean
 }
 
 interface DashboardTelegramConfig {
@@ -62,7 +101,12 @@ function readProcessTelegramEnv(): TelegramEnvOverrides {
     webhookSecret: env.get('TELEGRAM_WEBHOOK_SECRET')?.release(),
     botUsername: env.get('TELEGRAM_BOT_USERNAME'),
     appUrl: env.get('APP_URL'),
+    polling: env.get('TELEGRAM_POLLING') === true ? true : undefined,
   }
+}
+
+function generateWebhookSecret(): string {
+  return randomBytes(32).toString('base64url')
 }
 
 function nonEmpty(value: unknown): string | null {
@@ -135,12 +179,42 @@ export default class TelegramConfigService {
     return dashboard.botUsername ?? nonEmpty(this.envReader().botUsername)
   }
 
+  isPollingMode(): boolean {
+    const override = this.envReader().polling
+    if (override !== undefined) {
+      return override
+    }
+    return env.get('TELEGRAM_POLLING') === true
+  }
+
   /** Public, secret-free status for the admin Channels page (WEB-52). */
   async getPublicStatus(): Promise<PublicTelegramSettings> {
     const dashboard = await this.readDashboard()
     const envValues = this.envReader()
     const envToken = nonEmpty(envValues.botToken)
     const envSecret = nonEmpty(envValues.webhookSecret)
+    const mode: TelegramMode = this.isPollingMode() ? 'polling' : 'webhook'
+    const webhookUrl = this.webhookUrl()
+    const token = dashboard.botToken ?? envToken
+
+    let webhook: PublicTelegramWebhookStatus | null = null
+    let webhookError: TelegramWebhookFailureReason | null = null
+    if (token && mode === 'webhook') {
+      try {
+        const client = await app.container.make(TelegramWebhookClient)
+        const info = await client.getWebhookInfo(token)
+        webhook = {
+          registeredUrl: info.url,
+          matchesAppUrl: info.url === webhookUrl,
+          pendingUpdateCount: info.pendingUpdateCount,
+          lastErrorMessage: info.lastErrorMessage,
+          lastErrorAt: info.lastErrorAt ? info.lastErrorAt.toISOString() : null,
+        }
+      } catch (error) {
+        webhook = null
+        webhookError = error instanceof TelegramWebhookError ? error.reason : 'network'
+      }
+    }
 
     return {
       configured: Boolean(dashboard.botToken ?? envToken),
@@ -151,7 +225,10 @@ export default class TelegramConfigService {
       botUsername: dashboard.botUsername ?? nonEmpty(envValues.botUsername),
       connectionStatus: dashboard.connectionStatus,
       updatedAt: dashboard.updatedAt,
-      webhookUrl: this.webhookUrl(),
+      webhookUrl,
+      mode,
+      webhook,
+      webhookError,
     }
   }
 
@@ -162,80 +239,236 @@ export default class TelegramConfigService {
   }
 
   /**
-   * Saves dashboard values (blank fields = unchanged, K041 rotate
-   * semantics). `clear: true` deletes the settings row so resolution
-   * falls back to env. Changing the token drops the cached bot
-   * username/status. Activity entries carry presence booleans only —
-   * never token material (P018, SCR-05).
+   * One-click connect (K080): validates the token with `getMe`,
+   * generates a hidden webhook secret server-side, registers the
+   * webhook with Telegram, and only then persists the encrypted
+   * pair. Any Telegram failure saves nothing. Network calls never
+   * run inside a transaction. Activity carries the mode only —
+   * never token or secret material (P018, SCR-05).
    */
-  async saveFromAdmin(actor: Actor, input: SaveTelegramSettingsInput): Promise<void> {
-    if (input.clear) {
-      await db.transaction(async (trx) => {
-        await this.instanceSettings.remove(TELEGRAM_SETTING_KEY, trx)
-        await this.activity.append(
-          actor,
-          {
-            action: 'telegram.config_saved',
-            service: 'telegram',
-            decisionSource: 'user',
-            result: 'success',
-            params: { cleared: true },
-          },
-          trx
-        )
-      })
-      this.clearCache()
-      return
+  async connect(actor: Actor, botToken: string): Promise<TelegramConnectResult> {
+    const token = botToken.trim()
+    if (!token) {
+      return { ok: false, reason: 'invalid_token' }
     }
 
-    const newToken = nonEmpty(input.botToken)
-    const newSecret = nonEmpty(input.webhookSecret)
+    let username: string | null
+    try {
+      const probe = await app.container.make(TelegramBotProbe)
+      const me = await probe.getMe(token)
+      username = me.username
+    } catch (error) {
+      if (error instanceof TelegramProbeError) {
+        return { ok: false, reason: error.reason }
+      }
+      return { ok: false, reason: 'network' }
+    }
+
+    const secret = generateWebhookSecret()
+    const mode: TelegramMode = this.isPollingMode() ? 'polling' : 'webhook'
+
+    if (mode === 'webhook') {
+      try {
+        const client = await app.container.make(TelegramWebhookClient)
+        await client.setWebhook(token, { url: this.webhookUrl(), secretToken: secret })
+      } catch (error) {
+        if (error instanceof TelegramWebhookError) {
+          return { ok: false, reason: error.reason, description: error.description }
+        }
+        return { ok: false, reason: 'network' }
+      }
+    }
 
     await db.transaction(async (trx) => {
-      const existing = await this.instanceSettings.read(TELEGRAM_SETTING_KEY, trx)
-      const existingSecrets = existing ? this.decryptSecrets(existing.secretValueEncrypted) : {}
-      const botToken = newToken ?? existingSecrets.botToken ?? null
-      const webhookSecret = newSecret ?? existingSecrets.webhookSecret ?? null
-
-      if (!existing && !botToken && !webhookSecret) {
-        // A blank submit against env-only config changes nothing.
-        return
-      }
-
-      const tokenChanged = newToken !== null && newToken !== (existingSecrets.botToken ?? null)
       const value: Record<string, unknown> = {
-        ...(tokenChanged
-          ? {}
-          : {
-              ...(existing?.value.botUsername ? { botUsername: existing.value.botUsername } : {}),
-              ...(existing?.value.connectionStatus
-                ? { connectionStatus: existing.value.connectionStatus }
-                : {}),
-            }),
+        ...(username ? { botUsername: username } : {}),
+        connectionStatus: 'ok',
         updatedAt: DateTime.now().toISO(),
       }
-
       await this.instanceSettings.upsert(
         TELEGRAM_SETTING_KEY,
         value,
-        this.encryptSecrets({ botToken, webhookSecret }),
+        this.encryptSecrets({ botToken: token, webhookSecret: secret }),
         trx
       )
-
       await this.activity.append(
         actor,
         {
-          action: 'telegram.config_saved',
+          action: 'telegram.connected',
           service: 'telegram',
           decisionSource: 'user',
           result: 'success',
-          params: { hasBotToken: Boolean(botToken), hasWebhookSecret: Boolean(webhookSecret) },
+          params: { mode },
         },
         trx
       )
     })
 
     this.clearCache()
+    return { ok: true, username, mode }
+  }
+
+  /**
+   * Rotates the webhook secret (K080): registers the new secret with
+   * Telegram first; on failure the stored secret is left unchanged.
+   */
+  async rotateSecret(actor: Actor): Promise<TelegramRotateSecretResult> {
+    const token = await this.getBotToken()
+    if (!token) {
+      return { ok: false, reason: 'not_configured' }
+    }
+
+    const newSecret = generateWebhookSecret()
+    const mode: TelegramMode = this.isPollingMode() ? 'polling' : 'webhook'
+
+    if (mode === 'webhook') {
+      try {
+        const client = await app.container.make(TelegramWebhookClient)
+        await client.setWebhook(token, { url: this.webhookUrl(), secretToken: newSecret })
+      } catch (error) {
+        if (error instanceof TelegramWebhookError) {
+          return { ok: false, reason: error.reason, description: error.description }
+        }
+        return { ok: false, reason: 'network' }
+      }
+    }
+
+    await db.transaction(async (trx) => {
+      const existing = await this.instanceSettings.read(TELEGRAM_SETTING_KEY, trx)
+      const existingSecrets = existing ? this.decryptSecrets(existing.secretValueEncrypted) : {}
+      const dashboardToken = existingSecrets.botToken ?? null
+      const value: Record<string, unknown> = {
+        ...(existing?.value ?? {}),
+        updatedAt: DateTime.now().toISO(),
+      }
+      await this.instanceSettings.upsert(
+        TELEGRAM_SETTING_KEY,
+        value,
+        this.encryptSecrets({ botToken: dashboardToken, webhookSecret: newSecret }),
+        trx
+      )
+      await this.activity.append(
+        actor,
+        {
+          action: 'telegram.webhook_registered',
+          service: 'telegram',
+          decisionSource: 'user',
+          result: 'success',
+          params: { reason: 'rotate' },
+        },
+        trx
+      )
+    })
+
+    this.clearCache()
+    return { ok: true, mode }
+  }
+
+  /**
+   * Re-registers the webhook with the resolved token and secret
+   * (K080). An env-only config without any secret gets one generated
+   * and persisted; the result reports only whether that happened —
+   * never the secret itself.
+   */
+  async reregisterWebhook(actor: Actor): Promise<TelegramReregisterResult> {
+    const token = await this.getBotToken()
+    if (!token) {
+      return { ok: false, reason: 'not_configured' }
+    }
+
+    let secret = await this.getWebhookSecret()
+    let generatedSecret = false
+    if (!secret) {
+      secret = generateWebhookSecret()
+      generatedSecret = true
+    }
+
+    const mode: TelegramMode = this.isPollingMode() ? 'polling' : 'webhook'
+
+    if (mode === 'webhook') {
+      try {
+        const client = await app.container.make(TelegramWebhookClient)
+        await client.setWebhook(token, { url: this.webhookUrl(), secretToken: secret })
+      } catch (error) {
+        if (error instanceof TelegramWebhookError) {
+          return { ok: false, reason: error.reason, description: error.description }
+        }
+        return { ok: false, reason: 'network' }
+      }
+    }
+
+    await db.transaction(async (trx) => {
+      if (generatedSecret) {
+        const existing = await this.instanceSettings.read(TELEGRAM_SETTING_KEY, trx)
+        const existingSecrets = existing ? this.decryptSecrets(existing.secretValueEncrypted) : {}
+        const dashboardToken = existingSecrets.botToken ?? null
+        const value: Record<string, unknown> = {
+          ...(existing?.value ?? {}),
+          updatedAt: DateTime.now().toISO(),
+        }
+        await this.instanceSettings.upsert(
+          TELEGRAM_SETTING_KEY,
+          value,
+          this.encryptSecrets({ botToken: dashboardToken, webhookSecret: secret }),
+          trx
+        )
+      }
+      await this.activity.append(
+        actor,
+        {
+          action: 'telegram.webhook_registered',
+          service: 'telegram',
+          decisionSource: 'user',
+          result: 'success',
+          params: { reason: 'reregister' },
+        },
+        trx
+      )
+    })
+
+    this.clearCache()
+    return { ok: true, mode, generatedSecret }
+  }
+
+  /**
+   * Disconnects the dashboard config (K080): best-effort webhook
+   * deletion for a dashboard token, then removal of the settings row
+   * so resolution falls back to env. A failed deletion never blocks
+   * the removal — it is reported as a warning instead.
+   */
+  async disconnect(actor: Actor): Promise<TelegramDisconnectResult> {
+    const dashboard = await this.readDashboard()
+    let webhookDeleted = false
+    let warning: TelegramWebhookFailureReason | null = null
+
+    if (dashboard.botToken && !this.isPollingMode()) {
+      try {
+        const client = await app.container.make(TelegramWebhookClient)
+        await client.deleteWebhook(dashboard.botToken)
+        webhookDeleted = true
+      } catch (error) {
+        webhookDeleted = false
+        warning = error instanceof TelegramWebhookError ? error.reason : 'network'
+      }
+    }
+
+    await db.transaction(async (trx) => {
+      await this.instanceSettings.remove(TELEGRAM_SETTING_KEY, trx)
+      await this.activity.append(
+        actor,
+        {
+          action: 'telegram.disconnected',
+          service: 'telegram',
+          decisionSource: 'user',
+          result: 'success',
+          params: { webhookDeleted },
+        },
+        trx
+      )
+    })
+
+    this.clearCache()
+    return { ok: true, webhookDeleted, warning }
   }
 
   /**

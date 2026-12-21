@@ -8,11 +8,35 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'event_stream': {
+    methods: ["GET","HEAD"],
+    pattern: '/__transmit/events',
+    tokens: [[0,"__transmit"],[0,"events"]],
+    types: placeholder as Registry['event_stream']['types'],
+  },
+  'subscribe': {
+    methods: ["POST"],
+    pattern: '/__transmit/subscribe',
+    tokens: [[0,"__transmit"],[0,"subscribe"]],
+    types: placeholder as Registry['subscribe']['types'],
+  },
+  'unsubscribe': {
+    methods: ["POST"],
+    pattern: '/__transmit/unsubscribe',
+    tokens: [[0,"__transmit"],[0,"unsubscribe"]],
+    types: placeholder as Registry['unsubscribe']['types'],
+  },
   'home': {
     methods: ["GET","HEAD"],
     pattern: '/',
     tokens: [[0,"/"]],
     types: placeholder as Registry['home']['types'],
+  },
+  'health': {
+    methods: ["GET","HEAD"],
+    pattern: '/health',
+    tokens: [[0,"health"]],
+    types: placeholder as Registry['health']['types'],
   },
   'telegram.webhook': {
     methods: ["POST"],
@@ -133,6 +157,18 @@ const routes = {
     pattern: '/chats/:id',
     tokens: [[0,"chats"],[1,"id"]],
     types: placeholder as Registry['chats.show']['types'],
+  },
+  'chats.messages.store': {
+    methods: ["POST"],
+    pattern: '/chats/:id/messages',
+    tokens: [[0,"chats"],[1,"id"],[0,"messages"]],
+    types: placeholder as Registry['chats.messages.store']['types'],
+  },
+  'chats.files.store': {
+    methods: ["POST"],
+    pattern: '/chats/:id/files',
+    tokens: [[0,"chats"],[1,"id"],[0,"files"]],
+    types: placeholder as Registry['chats.files.store']['types'],
   },
   'tasks.index': {
     methods: ["GET","HEAD"],
@@ -962,11 +998,11 @@ const routes = {
     tokens: [[0,"admin"],[0,"channels"]],
     types: placeholder as Registry['admin.channels.show']['types'],
   },
-  'admin.channels.update': {
-    methods: ["PATCH"],
-    pattern: '/admin/channels',
-    tokens: [[0,"admin"],[0,"channels"]],
-    types: placeholder as Registry['admin.channels.update']['types'],
+  'admin.channels.connect': {
+    methods: ["POST"],
+    pattern: '/admin/channels/telegram/connect',
+    tokens: [[0,"admin"],[0,"channels"],[0,"telegram"],[0,"connect"]],
+    types: placeholder as Registry['admin.channels.connect']['types'],
   },
   'admin.channels.test': {
     methods: ["POST"],
@@ -974,11 +1010,23 @@ const routes = {
     tokens: [[0,"admin"],[0,"channels"],[0,"test"]],
     types: placeholder as Registry['admin.channels.test']['types'],
   },
-  'admin.channels.clear': {
+  'admin.channels.rotateSecret': {
     methods: ["POST"],
-    pattern: '/admin/channels/clear',
-    tokens: [[0,"admin"],[0,"channels"],[0,"clear"]],
-    types: placeholder as Registry['admin.channels.clear']['types'],
+    pattern: '/admin/channels/telegram/rotate-secret',
+    tokens: [[0,"admin"],[0,"channels"],[0,"telegram"],[0,"rotate-secret"]],
+    types: placeholder as Registry['admin.channels.rotateSecret']['types'],
+  },
+  'admin.channels.reregister': {
+    methods: ["POST"],
+    pattern: '/admin/channels/telegram/reregister',
+    tokens: [[0,"admin"],[0,"channels"],[0,"telegram"],[0,"reregister"]],
+    types: placeholder as Registry['admin.channels.reregister']['types'],
+  },
+  'admin.channels.disconnect': {
+    methods: ["POST"],
+    pattern: '/admin/channels/telegram/disconnect',
+    tokens: [[0,"admin"],[0,"channels"],[0,"telegram"],[0,"disconnect"]],
+    types: placeholder as Registry['admin.channels.disconnect']['types'],
   },
   'settings.system.show': {
     methods: ["GET","HEAD"],

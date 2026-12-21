@@ -30,6 +30,12 @@ export interface PromptAssemblyInput {
    * Omitted entirely when empty — temporary conversations never get one.
    */
   memories?: readonly { type: string; content: string }[]
+  /**
+   * K085: lines from the tools offered on this turn (`promptHint`),
+   * e.g. when to react with an emoji. Stable per channel, so they sit
+   * in the cacheable prefix after the guardrails.
+   */
+  toolHints?: readonly string[]
   locale: string
   /** IANA timezone name from the user row; invalid values read as UTC. */
   timezone: string
@@ -99,6 +105,9 @@ export default class PromptAssembler {
 
     lines.push(i18n.t('common.assistant.system.ownerOnly'))
     lines.push(i18n.t('common.assistant.system.externalData'))
+    if (input.toolHints) {
+      lines.push(...input.toolHints)
+    }
 
     const zoned = this.zonedNow(input)
     lines.push(

@@ -7,6 +7,7 @@
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
 @import "@fontsource/ibm-plex-mono/400.css";
+@import "./landing.css" layer(components);
 
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 @custom-variant glass-off (&:where([data-glass="reduced"], [data-glass="reduced"] *));
@@ -171,9 +172,75 @@
     background: var(--card);
     backdrop-filter: none;
   }
-  @media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce) {
     background: var(--card);
     backdrop-filter: none;
+  }
+}
+
+/* ===== Rail icon hover animations (outside @utility glass-base) ===== */
+@keyframes rail-bell-ring {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(16deg) scale(1.16); }
+  40% { transform: rotate(-14deg) scale(1.16); }
+  60% { transform: rotate(10deg) scale(1.1); }
+  80% { transform: rotate(-6deg) scale(1.06); }
+}
+@keyframes rail-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-11deg) scale(1.16); }
+  55% { transform: rotate(10deg) scale(1.16); }
+  80% { transform: rotate(-4deg) scale(1.08); }
+}
+@keyframes rail-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-5px) scale(1.16); }
+  65% { transform: translateY(1px) scale(1.05); }
+}
+@keyframes rail-pulse-pop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.24); }
+  70% { transform: scale(1.06); }
+}
+@keyframes rail-tilt {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  40% { transform: rotate(-13deg) translateY(-3px) scale(1.18); }
+  75% { transform: rotate(7deg) scale(1.1); }
+}
+
+[data-slot="rail"] a:hover .rail-anim-bell,
+[data-slot="rail"] button:hover .rail-anim-bell {
+  animation: rail-bell-ring 0.65s ease-in-out;
+}
+[data-slot="rail"] a:hover .rail-anim-wiggle,
+[data-slot="rail"] button:hover .rail-anim-wiggle {
+  animation: rail-wiggle 0.55s ease-in-out;
+}
+[data-slot="rail"] a:hover .rail-anim-bounce,
+[data-slot="rail"] button:hover .rail-anim-bounce {
+  animation: rail-bounce 0.5s ease-out;
+}
+[data-slot="rail"] a:hover .rail-anim-pulse,
+[data-slot="rail"] button:hover .rail-anim-pulse {
+  animation: rail-pulse-pop 0.55s ease-in-out;
+}
+[data-slot="rail"] a:hover .rail-anim-tilt,
+[data-slot="rail"] button:hover .rail-anim-tilt {
+  animation: rail-tilt 0.55s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="rail"] a:hover .rail-anim-bell,
+  [data-slot="rail"] button:hover .rail-anim-bell,
+  [data-slot="rail"] a:hover .rail-anim-wiggle,
+  [data-slot="rail"] button:hover .rail-anim-wiggle,
+  [data-slot="rail"] a:hover .rail-anim-bounce,
+  [data-slot="rail"] button:hover .rail-anim-bounce,
+  [data-slot="rail"] a:hover .rail-anim-pulse,
+  [data-slot="rail"] button:hover .rail-anim-pulse,
+  [data-slot="rail"] a:hover .rail-anim-tilt,
+  [data-slot="rail"] button:hover .rail-anim-tilt {
+    animation: none;
   }
 }
 

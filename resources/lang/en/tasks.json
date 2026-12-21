@@ -1,11 +1,14 @@
 {
   "title": "Tasks & goals",
-  "subtitle": "Background tasks the assistant planned for you, and the goals they advance.",
+  "subtitle": "Track running work, personal goals, and upcoming reminders in one calm place.",
+  "emptyHint": "Start a new goal or schedule a reminder while your assistant handles background work.",
   "tabs": {
+    "tasks": "Tasks",
     "running": "Running",
     "waiting": "Waiting",
     "done": "Done",
-    "goals": "Goals"
+    "goals": "Goals",
+    "reminders": "Reminders"
   },
   "status": {
     "queued": "Queued",

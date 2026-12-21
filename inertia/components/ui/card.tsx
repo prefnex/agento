@@ -8,6 +8,7 @@ const cardVariants = cva('group/card flex flex-col gap-5 overflow-hidden rounded
       default: 'glass-card p-5 text-card-foreground',
       interactive:
         'press glass-card p-5 text-card-foreground hover:[--glass-shadow:var(--shadow-elevation-2)]',
+      solid: 'bg-card p-5 text-card-foreground shadow-elevation-1',
       inset: 'bg-muted p-5 text-foreground',
     },
   },

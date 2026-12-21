@@ -5,14 +5,16 @@ import Rail from '~/components/common/rail'
 import SystemProblemToast from '~/components/common/system_problem_toast'
 import UpdateAvailableToast from '~/components/common/update_available_toast'
 import SettingsOverlayProvider from '~/components/common/settings_overlay_provider'
+import { useLiveUpdates } from '~/hooks/use_live_updates'
 
 export default function AppLayout({ children }: { children: ReactNode }) {
+  useLiveUpdates()
   return (
     <SettingsOverlayProvider>
       <div className="flex min-h-dvh w-full">
         <Rail />
         <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
-          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-10">
+          <main className="flex w-full flex-1 flex-col gap-6 px-5 py-6 sm:px-8 lg:px-10 xl:px-12">
             {children}
           </main>
         </div>

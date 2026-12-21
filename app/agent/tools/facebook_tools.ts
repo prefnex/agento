@@ -162,6 +162,8 @@ async function resolvePage(
  */
 abstract class FacebookTool implements AssistantTool {
   abstract name: string
+  category = 'facebook' as const
+  abstract summary: string
   abstract description: string
   abstract sensitive: boolean
   abstract connectionPermission: string
@@ -328,6 +330,7 @@ const pageSchema = {
 /** `facebook_page_insights` (K066, INT-32): page stats + recent posts; with postId, that post's comments. CN-06 framed. */
 export class FacebookPageInsightsTool extends FacebookTool {
   name = 'facebook_page_insights'
+  summary = 'Read Facebook Page insights or post comments'
   description =
     "Read a Facebook Page's insights (followers, recent post excerpts). Pass postId to read that post's comments instead. Name the Page via pageId or pageRef when several are linked; with exactly one Page it is used by default. Needs the read permission."
   sensitive = false
@@ -374,6 +377,7 @@ export class FacebookPageInsightsTool extends FacebookTool {
 /** `facebook_prepare_post` (K066, INT-32): create an unpublished draft; returned to the model, not published. */
 export class FacebookPreparePostTool extends FacebookTool {
   name = 'facebook_prepare_post'
+  summary = 'Create an unpublished Facebook post draft'
   description =
     'Prepare a Facebook post as an unpublished draft on a Page (body, optional link). Needs the draft permission, no approval. Publish it later with facebook_publish_post by its postId.'
   sensitive = false
@@ -419,6 +423,7 @@ export class FacebookPreparePostTool extends FacebookTool {
 /** `facebook_publish_post` (K066, INT-32): publishing is sensitive — approval always required on top of the publish permission. */
 export class FacebookPublishPostTool extends FacebookTool {
   name = 'facebook_publish_post'
+  summary = 'Publish a Facebook Page post (requires approval)'
   description =
     'Publish a Facebook post on a Page immediately: give a prepared draft postId, or body text to publish directly. Requires the publish permission AND user approval (sensitive tool).'
   sensitive = true
@@ -472,6 +477,7 @@ export class FacebookPublishPostTool extends FacebookTool {
 /** `facebook_reply_comment` (K066, INT-32): a public reply is sensitive — approval always required. */
 export class FacebookReplyCommentTool extends FacebookTool {
   name = 'facebook_reply_comment'
+  summary = 'Reply publicly to a Facebook comment (requires approval)'
   description =
     'Reply publicly to a Facebook comment on a Page post. Requires the engage permission AND user approval (sensitive tool).'
   sensitive = true
@@ -517,6 +523,7 @@ export class FacebookReplyCommentTool extends FacebookTool {
 /** `facebook_delete_post` (K066, INT-32): deleting a post is sensitive — approval always required. */
 export class FacebookDeletePostTool extends FacebookTool {
   name = 'facebook_delete_post'
+  summary = 'Delete a Facebook Page post (requires approval)'
   description =
     'Delete a Facebook post from a Page. Requires the delete permission AND user approval (sensitive tool).'
   sensitive = true
@@ -564,6 +571,7 @@ export class FacebookDeletePostTool extends FacebookTool {
  */
 export class FacebookSchedulePostTool extends FacebookTool {
   name = 'facebook_schedule_post'
+  summary = 'Schedule a Facebook Page post (requires approval)'
   description =
     'Schedule a Facebook post on a Page for a future ISO publish time (body + publishAt). Requires the publish permission AND user approval of the exact page, body, and time (sensitive tool); nothing publishes before that time, and the approval is re-verified at publish time.'
   sensitive = true

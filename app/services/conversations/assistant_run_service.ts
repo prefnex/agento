@@ -14,10 +14,13 @@ import type {
 } from '#contracts/ai_gateway'
 import AiGateway from '#contracts/ai_gateway'
 import {
+  LOAD_TOOLS_TOOL_NAME,
   resolveToolSensitive,
   toolExecutionKind,
   type AssistantTool,
   type AssistantToolContext,
+  type AssistantToolTurn,
+  type AvailableAssistantPreset,
 } from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type Message from '#models/message'
@@ -32,6 +35,12 @@ import ConversationLockService, {
   type ConversationLockHandle,
 } from '#services/conversations/conversation_lock_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
+import PinnedToolsService from '#services/conversations/pinned_tools_service'
+import { LiveUpdates } from '#contracts/live_updates'
+import {
+  formatReactionMarker,
+  formatReplyContext,
+} from '#services/conversations/message_annotations'
 import MemoryRecallService from '#services/memory/memory_recall_service'
 import OutboundDeliveryService, {
   EmptyStreamError,
@@ -98,15 +107,24 @@ class DuplicateKeySignal extends Error {}
 /**
  * Cumulative-snapshot queue between the gateway stream and K036's
  * `streamReply`: the producer pushes each cumulative text, the
- * consumer (the Telegram edits) reads them in order.
+ * consumer (the Telegram drafts/edits) reads them.
+ *
+ * Coalescing: every snapshot is the whole text so far, so only the
+ * newest one matters. The queue keeps just the latest value and the
+ * consumer always receives the newest text available when it asks —
+ * intermediate snapshots pushed while it was waiting on the per-chat
+ * pacing slot are skipped. Without this the preview replayed every
+ * model chunk at one update per second and fell far behind the model.
  */
 class SnapshotQueue implements AsyncIterable<string> {
-  private values: string[] = []
+  private latest: string | null = null
+  private version = 0
   private waiters: Array<() => void> = []
   private finished = false
 
   push(value: string): void {
-    this.values.push(value)
+    this.latest = value
+    this.version++
     this.flush()
   }
 
@@ -123,10 +141,12 @@ class SnapshotQueue implements AsyncIterable<string> {
   }
 
   async *[Symbol.asyncIterator](): AsyncGenerator<string> {
-    let index = 0
+    let seen = 0
     for (;;) {
-      while (index < this.values.length) {
-        yield this.values[index++]
+      if (seen < this.version && this.latest !== null) {
+        seen = this.version
+        yield this.latest
+        continue
       }
       if (this.finished) {
         return
@@ -191,9 +211,12 @@ function attachmentSummaryText(message: {
   if (status === 'too_large' || status === 'unsupported') {
     return null
   }
-  // Pending marker only for real ingest stubs (file_id stamped at
-  // ingest); legacy/foreign shapes stay body-less.
-  return typeof summary.file_id === 'string' ? `${label} (still being understood)` : null
+  // Pending marker only for real ingest stubs (telegram file_id stamped
+  // at ingest; K090 web uploads carry `source: 'upload'` instead);
+  // legacy/foreign shapes stay body-less.
+  return typeof summary.file_id === 'string' || summary.source === 'upload'
+    ? `${label} (still being understood)`
+    : null
 }
 
 /**
@@ -282,6 +305,7 @@ interface LegResult {
   text: string
   toolCalls: AiToolCall[]
   usage: AiTokenUsage | null
+  externalMessageId?: string | null
 }
 
 interface ToolExecutionResult {
@@ -327,7 +351,9 @@ export default class AssistantRunService {
     private outbox: OutboxService,
     private understanding: FileUnderstandingService,
     private execDispatcher: ExecDispatcherService,
-    private spaces: SpaceService
+    private spaces: SpaceService,
+    private pinnedTools: PinnedToolsService,
+    private liveUpdates: LiveUpdates
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -506,10 +532,14 @@ export default class AssistantRunService {
       })
     }
 
-    const systemText = await this.assembleSystemText(userId, locale, recipient, conversationId, {
-      kind: conversation.kind,
-      queryText: through.content ?? '',
-    })
+    const { systemText, availableAssistantPresets } = await this.assembleSystemText(
+      userId,
+      locale,
+      recipient,
+      conversationId,
+      { kind: conversation.kind, queryText: through.content ?? '' },
+      identity?.channel ?? null
+    )
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
 
@@ -547,11 +577,17 @@ export default class AssistantRunService {
       messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
     }
 
-    const tools = this.toolRegistry.definitions()
+    const turn: AssistantToolTurn = {
+      channel: identity?.channel ?? null,
+      availableAssistantPresets,
+    }
+    const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
+    const loadedCategories = await this.seedLoadedCategories(userId, conversationId, task.id)
     let stepsUsed = 0
     let tokensUsed = 0
     let legIndex = 0
     let finalText: string | null = null
+    let finalExternalMessageId: string | null = null
     let failure: unknown = null
     let parkedToolName: string | null = null
     let refusedToolName: string | null = null
@@ -583,6 +619,7 @@ export default class AssistantRunService {
         return 'stale'
       }
 
+      const tools = this.toolRegistry.definitions(turn, loadedCategories, pinnedTools)
       let leg: LegResult
       try {
         leg = await this.streamLeg({
@@ -649,6 +686,7 @@ export default class AssistantRunService {
 
       if (leg.toolCalls.length === 0) {
         finalText = leg.text
+        finalExternalMessageId = leg.externalMessageId ?? null
         break
       }
 
@@ -759,6 +797,7 @@ export default class AssistantRunService {
                 output: { error: 'password_sharing_refused' },
               })
             } else {
+              this.absorbLoadedCategories(call.name, handled.output, loadedCategories)
               toolResults.push({
                 toolCallId: call.id,
                 toolName: call.name,
@@ -813,6 +852,7 @@ export default class AssistantRunService {
           if (result.unknownOutcome) {
             unknownToolName = call.name
           }
+          this.absorbLoadedCategories(call.name, result.output, loadedCategories)
           toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
         }
       } catch (error) {
@@ -970,6 +1010,7 @@ export default class AssistantRunService {
       finalText,
       conversationKind: conversation.kind,
       userMessageIds: pending.map((message) => message.id),
+      externalMessageId: finalExternalMessageId,
     })
   }
 
@@ -993,8 +1034,10 @@ export default class AssistantRunService {
     finalText: string
     conversationKind?: string | null
     userMessageIds?: readonly string[] | null
+    externalMessageId?: string | null
   }): Promise<RunTurnOutcome> {
     const { userId, conversationId, taskId, handle, actor, identity, finalText } = args
+    let sentMessage: Message | null = null
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
@@ -1009,6 +1052,17 @@ export default class AssistantRunService {
           },
           trx
         )
+        sentMessage = reply
+        if (args.externalMessageId) {
+          await this.messages.setExternalMessageId(
+            userId,
+            reply.id,
+            reply.createdAt,
+            args.externalMessageId,
+            identity?.channel ?? undefined,
+            trx
+          )
+        }
         const moved = await this.runRepository.transitionTask(
           userId,
           taskId,
@@ -1065,7 +1119,7 @@ export default class AssistantRunService {
 
     if (identity && identity.channel !== 'telegram') {
       await this.outbound
-        .send(identity, finalText, { kind: 'reply' })
+        .send(identity, finalText, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
         .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
     return 'completed'
@@ -1077,17 +1131,29 @@ export default class AssistantRunService {
     locale: string,
     recipient: { timezone: string } | null,
     conversationId: string,
-    recall?: { kind: string; queryText: string | null }
-  ): Promise<string> {
+    recall?: { kind: string; queryText: string | null },
+    channel: string | null = null
+  ): Promise<{ systemText: string; availableAssistantPresets: AvailableAssistantPreset[] }> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
     const presets = await this.personalization.listEnabledPresets()
+    const availableAssistantPresets: AvailableAssistantPreset[] = presets.flatMap((preset) =>
+      preset.kind === 'personality' || preset.kind === 'style'
+        ? [
+            {
+              id: preset.id,
+              kind: preset.kind,
+              label: this.presetText(preset, locale).label ?? preset.id,
+            },
+          ]
+        : []
+    )
     const persona = presets.find((preset) => preset.id === profile.personalityPresetId)
     const style = presets.find((preset) => preset.id === profile.stylePresetId)
     const personaText = this.presetText(persona, locale)
     const styleText = this.presetText(style, locale)
     const memories = recall ? await this.recallMemories(userId, recall) : []
     const spaceContext = await this.spaceContextLines(userId, conversationId)
-    return this.promptAssembler.assemble({
+    const systemText = this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       personaLabel: personaText.label,
       personaInstructions: personaText.instructions,
@@ -1095,10 +1161,12 @@ export default class AssistantRunService {
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
       spaceContext,
+      toolHints: this.toolRegistry.promptHints({ channel, availableAssistantPresets }),
       memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
+    return { systemText, availableAssistantPresets }
   }
 
   /**
@@ -1249,11 +1317,12 @@ export default class AssistantRunService {
   }): Promise<void> {
     const { handle, userId, conversationId, taskId, actor, identity, locale, toolName } = args
     const text = this.approvalText(locale, 'unknownNotice', { tool: toolName })
+    let sentMessage: Message | null = null
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
         const current = await this.runRepository.findTaskByIdForUser(userId, taskId, trx)
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -1291,7 +1360,7 @@ export default class AssistantRunService {
     }
     if (identity) {
       await this.outbound
-        .send(identity, text, { kind: 'reply' })
+        .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
         .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
   }
@@ -1599,7 +1668,15 @@ export default class AssistantRunService {
     }
     let validated: Record<string, unknown>
     try {
-      const raw = await tool.parametersValidator.validate(payload)
+      const validator = tool.parametersValidatorFor
+        ? tool.parametersValidatorFor({
+            channel: args.identity?.channel ?? null,
+            availableCategories: this.toolRegistry.availableCategories({
+              channel: args.identity?.channel ?? null,
+            }),
+          })
+        : tool.parametersValidator
+      const raw = await validator.validate(payload)
       validated = isPlainRecord(raw) ? raw : { value: raw }
     } catch {
       await this.recordStepOutcome({
@@ -1729,6 +1806,7 @@ export default class AssistantRunService {
             taskId,
             signal: controller.signal,
             attachmentMessageIds,
+            channel: args.identity?.channel ?? null,
             gatedConnectionId: gatedStep?.connectionId ?? undefined,
             approved: true,
           },
@@ -1972,6 +2050,7 @@ export default class AssistantRunService {
             ? 'withdrawnNotice'
             : 'expiredNotice'
       const text = this.approvalText(locale, key)
+      let sentMessage: Message | null = null
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
         await this.runRepository.transitionStep(
@@ -1981,7 +2060,7 @@ export default class AssistantRunService {
           { status: 'skipped', output: { approval: approval.status } },
           trx
         )
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -2006,7 +2085,7 @@ export default class AssistantRunService {
       })
       if (identity) {
         await this.outbound
-          .send(identity, text, { kind: 'reply' })
+          .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
           .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
       }
       return 'failed'
@@ -2040,10 +2119,11 @@ export default class AssistantRunService {
         bypassStanding: true,
       })
       const text = this.approvalText(locale, 'hashMismatchNotice')
+      let sentMessage: Message | null = null
       try {
         await db.transaction(async (trx) => {
           await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
-          await this.conversations.appendMessage(
+          sentMessage = await this.conversations.appendMessage(
             actor,
             {
               conversationId,
@@ -2064,7 +2144,7 @@ export default class AssistantRunService {
       }
       if (identity) {
         await this.outbound
-          .send(identity, text, { kind: 'reply' })
+          .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
           .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
       }
       return 'parked'
@@ -2134,6 +2214,7 @@ export default class AssistantRunService {
       // K040-R4: withdrawn/not-approved between the resume read and
       // the execution claim — never executed; land the honest stop.
       const text = this.approvalText(locale, 'withdrawnNotice')
+      let sentMessage: Message | null = null
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
         await this.runRepository.transitionStep(
@@ -2148,7 +2229,7 @@ export default class AssistantRunService {
           },
           trx
         )
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -2173,7 +2254,7 @@ export default class AssistantRunService {
       })
       if (identity) {
         await this.outbound
-          .send(identity, text, { kind: 'reply' })
+          .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
           .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
       }
       return 'failed'
@@ -2224,7 +2305,7 @@ export default class AssistantRunService {
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
-    const systemText = await this.assembleSystemText(
+    const { systemText, availableAssistantPresets } = await this.assembleSystemText(
       userId,
       locale,
       args.recipient,
@@ -2232,7 +2313,8 @@ export default class AssistantRunService {
       {
         kind: args.conversationKind,
         queryText: null,
-      }
+      },
+      identity?.channel ?? null
     )
     const messages = await this.buildMessages(
       userId,
@@ -2263,7 +2345,15 @@ export default class AssistantRunService {
       ],
     })
 
-    const tools = this.toolRegistry.definitions()
+    const turn: AssistantToolTurn = {
+      channel: identity?.channel ?? null,
+      availableAssistantPresets,
+    }
+    const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
+    const loadedCategories = await this.seedLoadedCategories(userId, conversationId, taskId, {
+      includeCurrentTaskSteps: true,
+      extraToolNames: [args.toolName],
+    })
     let stepsUsed = 0
     let tokensUsed = 0
     let legIndex = 0
@@ -2299,6 +2389,7 @@ export default class AssistantRunService {
         return 'stale'
       }
 
+      const tools = this.toolRegistry.definitions(turn, loadedCategories, pinnedTools)
       let leg: LegResult
       try {
         leg = await this.streamLeg({
@@ -2393,6 +2484,7 @@ export default class AssistantRunService {
           finalText: leg.text,
           conversationKind: args.conversationKind,
           userMessageIds: args.userMessageIds ?? null,
+          externalMessageId: leg.externalMessageId ?? null,
         })
       }
 
@@ -2500,6 +2592,7 @@ export default class AssistantRunService {
                 output: { error: 'password_sharing_refused' },
               })
             } else {
+              this.absorbLoadedCategories(call.name, handled.output, loadedCategories)
               toolResults.push({ toolCallId: call.id, toolName: call.name, output: handled.output })
             }
             continue
@@ -2521,6 +2614,7 @@ export default class AssistantRunService {
           if (result.unknownOutcome) {
             unknownName = call.name
           }
+          this.absorbLoadedCategories(call.name, result.output, loadedCategories)
           toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
         }
       } catch (error) {
@@ -2631,6 +2725,17 @@ export default class AssistantRunService {
     let text = ''
     let streamError: unknown = null
     let fencedOut = false
+    // K089 (RT-01..04): dashboard-side turns (no channel identity)
+    // stream their draft to the open page over LiveUpdates instead of
+    // the Telegram snapshot queue — throttled to one broadcast per
+    // 250ms, the fence check included in that throttle, and silent
+    // once fenced out. The page replaces the draft with the stored
+    // message on conversationChanged (fired at the final append).
+    let lastDraftAtMs = 0
+    let draftFencedOut = false
+    // K091: telegram turns stream drafts to the site too, beside the
+    // Telegram snapshot queue; other channels keep the queue only.
+    const draftEligible = args.identity === null || args.identity.channel === 'telegram'
     try {
       for await (const chunk of stream.textStream) {
         text += chunk
@@ -2647,15 +2752,36 @@ export default class AssistantRunService {
             fencedOut = true
           }
         }
+        if (draftEligible && !draftFencedOut) {
+          const nowMs = this.nowFn()
+          if (nowMs - lastDraftAtMs >= 250) {
+            lastDraftAtMs = nowMs
+            if (
+              await this.isFenceCurrent(args.handle, args.userId, args.conversationId, args.taskId)
+            ) {
+              this.liveUpdates.conversationDraft(
+                args.userId,
+                args.conversationId,
+                args.taskId,
+                text
+              )
+            } else {
+              draftFencedOut = true
+            }
+          }
+        }
       }
     } catch (error) {
       streamError = error
     }
     queue?.finish()
 
+    let deliveryExternalMessageId: string | null = null
     if (delivery) {
       const outcome = await delivery
-      if (!outcome.ok && !(outcome.error instanceof EmptyStreamError)) {
+      if (outcome.ok) {
+        deliveryExternalMessageId = outcome.value.externalMessageId || null
+      } else if (!(outcome.error instanceof EmptyStreamError)) {
         this.logDeliveryFailure(args.conversationId, args.taskId, outcome.error)
       }
     }
@@ -2681,7 +2807,7 @@ export default class AssistantRunService {
     if (streamError !== null) {
       throw streamError
     }
-    return { text, toolCalls, usage }
+    return { text, toolCalls, usage, externalMessageId: deliveryExternalMessageId }
   }
 
   /**
@@ -2750,7 +2876,15 @@ export default class AssistantRunService {
 
     let validated: Record<string, unknown>
     try {
-      const raw = await tool.parametersValidator.validate(call.args)
+      const validator = tool.parametersValidatorFor
+        ? tool.parametersValidatorFor({
+            channel: args.identity?.channel ?? null,
+            availableCategories: this.toolRegistry.availableCategories({
+              channel: args.identity?.channel ?? null,
+            }),
+          })
+        : tool.parametersValidator
+      const raw = await validator.validate(call.args)
       validated = isPlainRecord(raw) ? raw : { value: raw }
     } catch {
       await this.updateStepGuarded({
@@ -2880,6 +3014,7 @@ export default class AssistantRunService {
               taskId,
               signal: controller.signal,
               attachmentMessageIds,
+              channel: args.identity?.channel ?? null,
               gatedConnectionId: tool.connectionPermission
                 ? (step.connectionId ?? undefined)
                 : undefined,
@@ -2993,6 +3128,7 @@ export default class AssistantRunService {
     toStatus: 'completed' | 'failed' | null
     outcome: RunTurnOutcome
   }): Promise<RunTurnOutcome> {
+    let sentMessage: Message | null = null
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(
@@ -3002,7 +3138,7 @@ export default class AssistantRunService {
           args.conversationId,
           args.taskId
         )
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           args.actor,
           {
             conversationId: args.conversationId,
@@ -3039,7 +3175,7 @@ export default class AssistantRunService {
 
     if (args.identity) {
       await this.outbound
-        .send(args.identity, args.text, { kind: 'reply' })
+        .send(args.identity, args.text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
         .catch((error: unknown) => this.logDeliveryFailure(args.conversationId, args.taskId, error))
     }
     return args.outcome
@@ -3064,6 +3200,29 @@ export default class AssistantRunService {
         ? await this.conversations.getHistory(userId, conversationId, { limit: CONTEXT_LIMIT })
         : await this.conversations.getContextMessages(userId, { limit: CONTEXT_LIMIT })
 
+    const replyIds = [
+      ...new Set(
+        history
+          .map((m) => m.replyToMessageId)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      ),
+    ]
+    const messageIds = history.map((m) => m.id)
+    const [quotedRows, reactionRows] = await Promise.all([
+      this.conversations.getMessagesByIds(userId, replyIds),
+      this.conversations.getReactionsForMessages(userId, messageIds),
+    ])
+    const quotedById = new Map(quotedRows.map((row) => [row.id, row]))
+    const reactionsByMsg = new Map<
+      string,
+      Array<{ actor: string; emoji: string | null; fallback: string }>
+    >()
+    for (const row of reactionRows) {
+      const list = reactionsByMsg.get(row.messageId) ?? []
+      list.push({ actor: row.actor, emoji: row.emoji, fallback: row.fallback })
+      reactionsByMsg.set(row.messageId, list)
+    }
+
     const folded: string[] = []
     const messages: AiGatewayMessage[] = []
     for (const message of history) {
@@ -3076,6 +3235,32 @@ export default class AssistantRunService {
         if (summaryLine !== null) {
           content = content === '' ? summaryLine : `${content}\n${summaryLine}`
         }
+      }
+      // K083 / OVR-50: attach replied-to message context as data.
+      if (message.role === 'user' && content !== '') {
+        if (message.replyToMessageId) {
+          const quoted = quotedById.get(message.replyToMessageId)
+          if (quoted?.content) {
+            content = formatReplyContext({
+              role: quoted.role,
+              time: quoted.createdAt,
+              text: quoted.content,
+              userMessage: content,
+            })
+          }
+        } else if (message.replyQuote) {
+          content = formatReplyContext({
+            role: 'user',
+            time: null,
+            text: message.replyQuote,
+            userMessage: content,
+          })
+        }
+      }
+      // K084 / OVR-52: append reaction marker when present.
+      const msgReactions = reactionsByMsg.get(message.id)
+      if (msgReactions && msgReactions.length > 0 && content !== '') {
+        content = `${content}\n${formatReactionMarker(msgReactions)}`
       }
       if (content === '') {
         continue
@@ -3126,10 +3311,16 @@ export default class AssistantRunService {
    * once. On timeout the turn proceeds with the pending marker.
    */
   private async waitForAttachmentReadiness(userId: string, pending: Message[]): Promise<Message[]> {
-    const isWaiting = (message: Message): boolean =>
-      message.inputType === 'file' &&
-      typeof (message.attachmentSummary as Record<string, unknown> | null)?.file_id === 'string' &&
-      ATTACHMENT_TERMINAL_STATUSES[attachmentStatus(message) ?? ''] !== true
+    const isWaiting = (message: Message): boolean => {
+      if (message.inputType !== 'file') {
+        return false
+      }
+      const summary = message.attachmentSummary as Record<string, unknown> | null
+      // K090: web uploads carry `source: 'upload'` instead of a telegram
+      // file_id; both shapes wait for a terminal understanding status.
+      const isStaged = typeof summary?.file_id === 'string' || summary?.source === 'upload'
+      return isStaged && ATTACHMENT_TERMINAL_STATUSES[attachmentStatus(message) ?? ''] !== true
+    }
     if (!pending.some(isWaiting)) {
       return pending
     }
@@ -3187,7 +3378,7 @@ export default class AssistantRunService {
           ? knownIds
           : await this.attachmentIdsForTask(userId, conversationId, taskId)
       if (ids.length > 0) {
-        await this.understanding.cleanupChatAttachmentTemp(ids)
+        await this.understanding.cleanupChatAttachmentTemp(ids, userId)
       }
     } catch (error) {
       logger.use('app').warn(
@@ -3242,15 +3433,20 @@ export default class AssistantRunService {
     }
     let label: string | null = null
     if (typeof preset.label === 'string') {
-      label = preset.label
+      label = preset.label.trim() !== '' ? preset.label.trim() : null
     } else if (isPlainRecord(preset.label)) {
       const record = preset.label as Record<string, unknown>
-      const candidate = record[locale] ?? record.en
-      label = typeof candidate === 'string' ? candidate : null
+      const localized =
+        typeof record[locale] === 'string' && record[locale].trim() !== ''
+          ? record[locale].trim()
+          : null
+      const english =
+        typeof record.en === 'string' && record.en.trim() !== '' ? record.en.trim() : null
+      label = localized ?? english
       if (label === null) {
         for (const value of Object.values(record)) {
           if (typeof value === 'string' && value.trim() !== '') {
-            label = value
+            label = value.trim()
             break
           }
         }
@@ -3320,6 +3516,78 @@ export default class AssistantRunService {
         { conversationId, taskId, stage, reason: 'stale_turn_fenced' },
         'Stale assistant turn fenced off; its writes were rejected'
       )
+  }
+
+  /**
+   * K086 (AG-19): seeds a turn's loaded categories from the previous
+   * turn's `kind = 'tool'` steps in the same conversation (latest turn
+   * task excluding `currentTaskId`), plus any extra tool names (such as
+   * the parked tool on an approval-resumed turn) and any already-recorded
+   * tool steps on the current task when resuming.
+   */
+  private async seedLoadedCategories(
+    userId: string,
+    conversationId: string,
+    currentTaskId: string,
+    options: { includeCurrentTaskSteps?: boolean; extraToolNames?: readonly string[] } = {}
+  ): Promise<Set<string>> {
+    const loaded = new Set<string>()
+    const addToolCategory = (toolName: string | null | undefined) => {
+      if (!toolName) {
+        return
+      }
+      const category = this.toolRegistry.get(toolName)?.category
+      if (category) {
+        loaded.add(category)
+      }
+    }
+
+    const previousTask = await this.runRepository.findPreviousTaskForConversation(
+      userId,
+      conversationId,
+      currentTaskId
+    )
+    if (previousTask) {
+      const previousSteps = await this.runRepository.findStepsForTask(userId, previousTask.id)
+      for (const step of previousSteps) {
+        if (step.kind === 'tool') {
+          addToolCategory(step.toolName)
+        }
+      }
+    }
+
+    if (options.includeCurrentTaskSteps) {
+      const currentSteps = await this.runRepository.findStepsForTask(userId, currentTaskId)
+      for (const step of currentSteps) {
+        if (step.kind === 'tool') {
+          addToolCategory(step.toolName)
+        }
+      }
+    }
+
+    for (const toolName of options.extraToolNames ?? []) {
+      addToolCategory(toolName)
+    }
+    return loaded
+  }
+
+  /**
+   * K086 (AG-19): intercepts a validated `load_tools` execution result
+   * and adds its loaded category ids to the turn's loaded set so the
+   * next model leg receives those tools' full schemas.
+   */
+  private absorbLoadedCategories(toolName: string, output: unknown, loaded: Set<string>): void {
+    if (toolName !== LOAD_TOOLS_TOOL_NAME || !isPlainRecord(output)) {
+      return
+    }
+    if (output.outcome !== 'loaded' || !Array.isArray(output.categories)) {
+      return
+    }
+    for (const entry of output.categories) {
+      if (typeof entry === 'string' && entry.length > 0) {
+        loaded.add(entry)
+      }
+    }
   }
 
   private logDeliveryFailure(conversationId: string, taskId: string, error: unknown): void {

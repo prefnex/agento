@@ -107,6 +107,8 @@ const stepValidator = vine.object({
  */
 export class CreateGoalTool implements AssistantTool {
   name = 'create_goal'
+  category = 'tasks' as const
+  summary = 'Create a user goal under a category'
   description =
     'Create a goal under a ready category (health, relationships, finance, work, interests, productivity, other). The category is required; converse the details with the user around this call.'
   sensitive = false
@@ -162,6 +164,8 @@ export class CreateGoalTool implements AssistantTool {
  */
 export class CreateTaskTool implements AssistantTool {
   name = 'create_task'
+  category = 'tasks' as const
+  summary = 'Plan and persist a multi-step task'
   description =
     'Plan a multi-step task and persist it. Steps have kinds model|tool|input|approval; tool steps name a registered tool. Plans with sensitive steps, requiresReview=true, or an input step wait for the user to confirm (waiting_input); all-readonly plans start queued. Report simple assumptions in assumptions.'
   sensitive = false
@@ -226,6 +230,8 @@ export class CreateTaskTool implements AssistantTool {
 /** `task_status` (K052, TSK-08): owner-scoped status read. */
 export class TaskStatusTool implements AssistantTool {
   name = 'task_status'
+  category = 'tasks' as const
+  summary = 'Read a task status and current step'
   description = "Read a task's status, current step and step count."
   sensitive = false
   execution = 'inline' as const
@@ -267,6 +273,8 @@ export class TaskStatusTool implements AssistantTool {
 /** Shared shape of the three status-write tools (K052, TSK-08). */
 abstract class ManageTaskTool implements AssistantTool {
   abstract name: string
+  category = 'tasks' as const
+  abstract summary: string
   abstract description: string
   sensitive = false
   execution = 'inline' as const
@@ -307,6 +315,7 @@ abstract class ManageTaskTool implements AssistantTool {
 /** `pause_task` (K052, TSK-08): queued/waiting_input/running → paused. */
 export class PauseTaskTool extends ManageTaskTool {
   name = 'pause_task'
+  summary = 'Pause a task'
   description = 'Pause a task (queued, waiting_input or running → paused).'
   protected outcome = 'paused'
 
@@ -324,6 +333,7 @@ export class PauseTaskTool extends ManageTaskTool {
  */
 export class ResumeTaskTool extends ManageTaskTool {
   name = 'resume_task'
+  summary = 'Resume a paused or reviewed task'
   description =
     'Resume a paused task to queued. For a plan waiting for review (waiting_input), pass confirmPlan=true when the user confirmed the plan.'
   protected outcome = 'resumed'
@@ -353,6 +363,7 @@ export class ResumeTaskTool extends ManageTaskTool {
 /** `cancel_task` (K052, TSK-08): → cancelled; executed steps are never undone. */
 export class CancelTaskTool extends ManageTaskTool {
   name = 'cancel_task'
+  summary = 'Cancel a task'
   description = 'Cancel a task. Cancellation never un-executes steps that already ran.'
   protected outcome = 'cancelled'
 
@@ -370,6 +381,8 @@ export class CancelTaskTool extends ManageTaskTool {
  */
 export class UpdateTaskTool implements AssistantTool {
   name = 'update_task'
+  category = 'tasks' as const
+  summary = 'Edit a queued or waiting task plan'
   description =
     'Edit a queued or waiting_input task: replace its title and/or steps. Steps, caps and the plan-review rule are re-validated like create_task.'
   sensitive = false
@@ -431,6 +444,8 @@ export class UpdateTaskTool implements AssistantTool {
 /** `report_goal_progress` (K052, TSK-10): explicit percent 0..100. */
 export class ReportGoalProgressTool implements AssistantTool {
   name = 'report_goal_progress'
+  category = 'tasks' as const
+  summary = 'Report progress percent on a goal'
   description = "Report a goal's progress percent (0..100). 100 marks the goal done."
   sensitive = false
   execution = 'inline' as const

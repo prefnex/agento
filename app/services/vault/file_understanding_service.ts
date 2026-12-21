@@ -8,6 +8,7 @@ import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 import AiGateway from '#contracts/ai_gateway'
 import FileExtractor, {
+  type DetectedFileKind,
   type FileExtractionResult,
   type FileUnderstandingLimits,
 } from '#contracts/file_extractor'
@@ -168,13 +169,29 @@ export function understandingStagingPath(id: string): string {
   return join(fileURLToPath(app.appRoot), 'storage', 'understanding-staging', `${id}.enc`)
 }
 
+/**
+ * Where a chat attachment's bytes come from (K090): telegram downloads
+ * by file id; upload bytes were written to the message's temp path by
+ * the web send path at request time (request-scoped tmp files do not
+ * survive to the cpu job). `source` is optional for backward
+ * compatibility: payloads enqueued before K090 carry `fileId` and no
+ * source, and read as telegram.
+ */
+export type ChatAttachmentSource = 'telegram' | 'upload'
+
 export interface ChatAttachmentInput {
   userId: string
   messageId: string
-  fileId: string
+  source?: ChatAttachmentSource
+  fileId?: string | null
   fileName?: string | null
   mimeType?: string | null
   fileSize?: number | null
+}
+
+/** Effective source of an attachment input (pre-K090 payloads are telegram). */
+export function chatAttachmentSource(input: ChatAttachmentInput): ChatAttachmentSource {
+  return input.source ?? 'telegram'
 }
 
 interface StagedExtraction {
@@ -437,7 +454,14 @@ export default class FileUnderstandingService {
   async stageChatAttachment(input: ChatAttachmentInput): Promise<boolean> {
     const limits = await this.limits()
     const vaultCap = await this.vault.maxFileSizeBytes()
-    const cap = Math.min(vaultCap, TELEGRAM_MAX_FILE_BYTES, limits.maxInputBytes)
+    const source = chatAttachmentSource(input)
+    // K090: the telegram download ceiling applies only to telegram
+    // bytes; an upload is bounded by the vault per-file cap and the
+    // understanding input cap alone (ACC-33).
+    const cap =
+      source === 'telegram'
+        ? Math.min(vaultCap, TELEGRAM_MAX_FILE_BYTES, limits.maxInputBytes)
+        : Math.min(vaultCap, limits.maxInputBytes)
     const mergeSummary = async (patch: Record<string, unknown>) => {
       const message = await this.conversations.findMessageForUser(input.userId, input.messageId)
       const existing =
@@ -458,20 +482,33 @@ export default class FileUnderstandingService {
         return false
       }
 
-      const bytes = await this.withTimeout(
-        (signal) => this.telegramFiles.download(input.fileId, cap, signal),
-        limits.timeoutMs
-      )
+      const tempPath = chatAttachmentTempPath(input.messageId)
+      let bytes: Buffer
+      if (source === 'telegram') {
+        if (!input.fileId) {
+          throw new FileUnderstandingFailedException()
+        }
+        bytes = await this.withTimeout(
+          (signal) => this.telegramFiles.download(input.fileId as string, cap, signal),
+          limits.timeoutMs
+        )
+        await mkdir(join(fileURLToPath(app.appRoot), 'storage', 'chat-attachments'), {
+          recursive: true,
+        })
+        await writeFile(tempPath, bytes)
+      } else {
+        // Upload bytes were persisted at send time; a missing temp file
+        // (swept before the leg ran) can never be recovered by retrying.
+        try {
+          bytes = await readFile(tempPath)
+        } catch {
+          throw new FileUnderstandingFailedException()
+        }
+      }
       if (bytes.length > cap) {
         await mergeSummary({ status: 'too_large' })
         return false
       }
-
-      const tempPath = chatAttachmentTempPath(input.messageId)
-      await mkdir(join(fileURLToPath(app.appRoot), 'storage', 'chat-attachments'), {
-        recursive: true,
-      })
-      await writeFile(tempPath, bytes)
 
       const result = await this.withTimeout(
         (signal) =>
@@ -501,7 +538,8 @@ export default class FileUnderstandingService {
           {
             userId: input.userId,
             messageId: input.messageId,
-            fileId: input.fileId,
+            source,
+            ...(input.fileId ? { fileId: input.fileId } : {}),
             ...(input.fileName ? { fileName: input.fileName } : {}),
             ...(input.mimeType ? { mimeType: input.mimeType } : {}),
             ...(input.fileSize !== null && input.fileSize !== undefined
@@ -537,7 +575,8 @@ export default class FileUnderstandingService {
           {
             userId: input.userId,
             messageId: input.messageId,
-            fileId: input.fileId,
+            source: chatAttachmentSource(input),
+            ...(input.fileId ? { fileId: input.fileId } : {}),
             ...(input.fileName ? { fileName: input.fileName } : {}),
             ...(input.mimeType ? { mimeType: input.mimeType } : {}),
             ...(input.fileSize !== null && input.fileSize !== undefined
@@ -601,6 +640,20 @@ export default class FileUnderstandingService {
     }
   }
 
+  /**
+   * Content-only sniff for a not-yet-stored upload (K090): delegates
+   * to the extractor contract so services never import the sniffer
+   * integration directly (ARC-21 dependency rules). Throws the typed
+   * mismatch/unsupported exceptions.
+   */
+  async sniffChatUpload(input: {
+    bytes: Buffer
+    fileName: string
+    mimeType?: string | null
+  }): Promise<{ kind: DetectedFileKind; mimeType: string }> {
+    return this.extractor.sniff(input)
+  }
+
   /** Convenience sequencer (tests / sync callers): stage then summarize. */
   async understandChatAttachment(input: ChatAttachmentInput): Promise<void> {
     const staged = await this.stageChatAttachment(input)
@@ -614,8 +667,24 @@ export default class FileUnderstandingService {
    * the turn's attachment messages. Called by the run loop at turn
    * completion; the 24h sweeper below is only a crash backstop.
    */
-  async cleanupChatAttachmentTemp(messageIds: readonly string[]): Promise<void> {
+  async cleanupChatAttachmentTemp(messageIds: readonly string[], userId?: string): Promise<void> {
     for (const messageId of messageIds) {
+      // K090-R4: upload bytes are the ONLY copy until the extraction
+      // leg reads them (telegram re-downloads by file id). Deleting
+      // them at turn end while the cpu leg is still queued would lose
+      // the attachment forever, so an upload whose understanding has
+      // not reached a terminal status keeps its temp file here; the
+      // 24h sweeper remains the backstop.
+      if (userId) {
+        const message = await this.conversations.findMessageForUser(userId, messageId)
+        const summary = (message?.attachmentSummary ?? null) as Record<string, unknown> | null
+        const status = typeof summary?.status === 'string' ? summary.status : null
+        const terminal =
+          status !== null && ['ready', 'too_large', 'unsupported', 'failed'].includes(status)
+        if (summary?.source === 'upload' && !terminal) {
+          continue
+        }
+      }
       await unlink(chatAttachmentTempPath(messageId)).catch(() => undefined)
       await this.deleteStaging(messageId).catch(() => undefined)
     }

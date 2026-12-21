@@ -146,6 +146,28 @@ export default class RunRepository {
   }
 
   /**
+   * K086 (AG-19): the conversation's latest TURN task excluding
+   * `excludeTaskId` (the current turn's task), used to seed the
+   * follow-up turn's loaded categories from the previous turn's
+   * tool calls.
+   */
+  findPreviousTaskForConversation(
+    userId: string,
+    conversationId: string,
+    excludeTaskId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task | null> {
+    return Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+      .whereNot('id', excludeTaskId)
+      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .first()
+  }
+
+  /**
    * The newest task that consumed a turn's messages (terminal or
    * waiting): its plan's `throughMessageId` is the pending watermark.
    * A still-`running` zombie never advances the watermark, so a
@@ -577,6 +599,38 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('taskId', taskId)
       .orderBy('seq', 'asc')
+  }
+
+  /**
+   * K086 (AG-19): top `limit` (default 5) most-called tool names for
+   * one user over `created_at >= since`, filtered by `user_id` and
+   * `kind = 'tool'`, ordered by call count descending (then tool name
+   * ascending for deterministic ties).
+   */
+  async topToolNamesForUserSince(
+    userId: string,
+    since: DateTime,
+    options: { limit?: number; exclude?: readonly string[] } = {},
+    trx?: TransactionClientContract
+  ): Promise<string[]> {
+    const limit = options.limit ?? 5
+    const query = TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('kind', 'tool')
+      .whereNotNull('toolName')
+      .where('createdAt', '>=', since.toJSDate())
+    if (options.exclude && options.exclude.length > 0) {
+      query.whereNotIn('toolName', [...options.exclude])
+    }
+    const rows = await query
+      .groupBy('toolName')
+      .count('* as total')
+      .select('toolName')
+      .orderByRaw('count(*) DESC, tool_name ASC')
+      .limit(limit)
+    return rows
+      .map((row) => row.toolName)
+      .filter((name): name is string => typeof name === 'string' && name.length > 0)
   }
 
   /**

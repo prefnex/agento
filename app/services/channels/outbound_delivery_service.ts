@@ -1,8 +1,9 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import type { DateTime } from 'luxon'
 import type { OutboundButton } from '#contracts/channel_adapter'
 import {
   ChannelSender,
@@ -76,6 +77,12 @@ export interface SendOptions {
    */
   approvalId?: string
   deliveryId?: string
+  /**
+   * The stored message this send delivers (K083, CH-08): the first
+   * chunk's landed channel ID is written back onto it, so a later reply
+   * or reaction on that channel message resolves to it.
+   */
+  sourceMessage?: { id: string; createdAt: DateTime }
 }
 
 export type SendResult =
@@ -299,6 +306,50 @@ export default class OutboundDeliveryService {
     return { deliveryKey, delayMs }
   }
 
+  /**
+   * Queues the assistant's reaction on a channel message (K085, CH-15):
+   * one outbox row of kind `reaction`, with the same per-chat pacing
+   * reservation as `edit`, so a reaction never jumps the queue or
+   * ignores `retry_after`. Joins the caller's transaction when given,
+   * so the stored reaction and its delivery commit together.
+   */
+  async react(
+    identity: OutboundIdentity,
+    externalMessageId: string,
+    emoji: string,
+    options: { deliveryKey?: string; trx?: TransactionClientContract } = {}
+  ): Promise<{ deliveryKey: string; delayMs: number }> {
+    const deliveryKey = options.deliveryKey ?? randomUUID()
+    const chatKey = outboundChatKey(identity.channel, identity.externalId)
+    const enqueue = async (trx: TransactionClientContract): Promise<number> => {
+      const now = this.nowFn()
+      const slotMs = await this.store.reserveChatSlot(chatKey, now, PER_CHAT_SPACING_MS)
+      const delayMs = Math.max(0, slotMs - now)
+      await this.outbox.add(
+        identity.userId,
+        sendOutboundJob.name,
+        {
+          channel: identity.channel,
+          externalChatId: identity.externalId,
+          kind: 'reaction',
+          editMessageId: externalMessageId,
+          reactionEmoji: emoji,
+          deliveryKey,
+          reservedAt: slotMs,
+          userId: identity.userId,
+          identityId: identity.id,
+        },
+        trx,
+        { delay: delayMs, attempts: OUTBOUND_ATTEMPTS }
+      )
+      return delayMs
+    }
+    const delayMs = options.trx
+      ? await enqueue(options.trx)
+      : await db.transaction(async (trx) => enqueue(trx))
+    return { deliveryKey, delayMs }
+  }
+
   /** Test seam (MailService precedent): fake clock + sleeper, returns a restore fn. */
   setClockForTesting(nowFn: () => number, sleepFn: (ms: number) => Promise<void>): () => void {
     const previousNow = this.nowFn
@@ -392,6 +443,9 @@ export default class OutboundDeliveryService {
           identityId: identity.id,
           approvalId: isLast ? options.approvalId : undefined,
           deliveryId: isLast ? options.deliveryId : undefined,
+          sourceMessageId: index === 0 ? options.sourceMessage?.id : undefined,
+          sourceMessageCreatedAt:
+            index === 0 ? (options.sourceMessage?.createdAt.toISO() ?? undefined) : undefined,
         },
         trx,
         { delay: delayMs, attempts: OUTBOUND_ATTEMPTS }
@@ -528,10 +582,13 @@ export default class OutboundDeliveryService {
     assertValidButtons(options.buttons)
     const spacingMs = options.intervalMs ?? PER_CHAT_SPACING_MS
     const iterator = snapshots[Symbol.asyncIterator]()
+    const sendDraftFn = this.sender.sendDraft?.bind(this.sender)
+    const draftId = sendDraftFn ? randomInt(1, 2_147_483_647) : null
 
     let externalMessageId: string | null = null
     let lastSentText: string | null = null
     let latestText: string | null = null
+    let draftActive = Boolean(sendDraftFn)
     let producerError: unknown
     let producerFailed = false
 
@@ -567,7 +624,49 @@ export default class OutboundDeliveryService {
         latestText = snapshot
         const streamedText = splitMessageText(snapshot)[0]
 
+        // Native Telegram streaming preview (CH-17): animate ephemeral
+        // draft updates in place, then send ONE clean final message.
+        if (draftActive && sendDraftFn && draftId !== null) {
+          if (streamedText !== lastSentText) {
+            await this.waitForStreamSlot(identity, spacingMs)
+            try {
+              // No retry: a draft frame is disposable — a failed one is
+              // superseded by the next (newer) snapshot instead of being
+              // re-sent stale after a wait.
+              await sendDraftFn(identity.externalId, draftId, streamedText)
+              lastSentText = streamedText
+            } catch (error) {
+              // If drafts are rejected permanently (e.g. unsupported chat/client),
+              // drop back cleanly to typing + final single sendMessage.
+              if (error instanceof PermanentChannelError) {
+                draftActive = false
+              } else {
+                logger.use('app').warn(
+                  {
+                    identityId: identity.id,
+                    channel: identity.channel,
+                    reason: 'stream_draft_failed',
+                    errorCode: channelErrorCode(error) ?? null,
+                  },
+                  'Telegram draft preview update failed; will send final message'
+                )
+                // A 429 carries Telegram's `retry_after` (CH-15, QL-30):
+                // honor it before the next frame or the final message,
+                // without re-sending this stale frame.
+                if (error instanceof TransientChannelError && error.retryAfterMs) {
+                  await this.sleepFn(error.retryAfterMs)
+                }
+              }
+            }
+          }
+          continue
+        }
+
         if (externalMessageId === null) {
+          // If we already used drafts, wait until finalize to send ONE clean message.
+          if (sendDraftFn) {
+            continue
+          }
           await this.waitForStreamSlot(identity, spacingMs)
           const sent = await this.withTransientRetry(() =>
             this.sender.sendText(identity.externalId, streamedText, {
@@ -589,18 +688,49 @@ export default class OutboundDeliveryService {
         }
       }
 
-      if (externalMessageId === null) {
+      if (latestText === null) {
         if (producerFailed) {
           throw new StreamFailedError(producerError)
         }
         throw new EmptyStreamError()
       }
 
-      // Finalize: land the complete text — first chunk by edit (plus
-      // buttons when it is the only chunk), remaining chunks as
-      // follow-up messages, buttons on the last surface.
-      const chunks = splitMessageText(latestText as string)
+      const chunks = splitMessageText(latestText)
       const buttonsOnFirst = chunks.length === 1 && options.buttons !== undefined
+
+      // Draft path: finalize by sending the permanent message ONCE (no `edited` tag).
+      if (externalMessageId === null) {
+        try {
+          await this.waitForStreamSlot(identity, spacingMs)
+          const sent = await this.withTransientRetry(() =>
+            this.sender.sendText(identity.externalId, chunks[0], {
+              replyToExternalId: options.replyToExternalId,
+              buttons: buttonsOnFirst ? options.buttons : undefined,
+            })
+          )
+          externalMessageId = sent.externalMessageId
+          for (let index = 1; index < chunks.length; index++) {
+            await this.waitForStreamSlot(identity, spacingMs)
+            await this.withTransientRetry(() =>
+              this.sender.sendText(identity.externalId, chunks[index], {
+                buttons: index === chunks.length - 1 ? options.buttons : undefined,
+              })
+            )
+          }
+        } catch (error) {
+          if (!producerFailed) {
+            throw error
+          }
+          logFinalizeFailure(error)
+        }
+
+        if (producerFailed) {
+          throw new StreamFailedError(producerError)
+        }
+        return { externalMessageId: externalMessageId ?? '', chunkCount: chunks.length }
+      }
+
+      // Edit path (legacy / channels without drafts).
       try {
         if (chunks[0] !== lastSentText || buttonsOnFirst) {
           await this.waitForStreamSlot(identity, spacingMs)

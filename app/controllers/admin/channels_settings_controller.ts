@@ -7,8 +7,10 @@ import MailSettingsService from '#services/settings/mail_settings_service'
 import TelegramConfigService from '#services/channels/telegram_config_service'
 import AdminTelegramSettingsTransformer from '#transformers/channels/admin_telegram_settings_transformer'
 import {
-  telegramClearValidator,
-  telegramSettingsFormValidator,
+  telegramConnectValidator,
+  telegramDisconnectValidator,
+  telegramReregisterValidator,
+  telegramRotateSecretValidator,
   telegramTestConnectionValidator,
 } from '#validators/channels/telegram_settings_validators'
 
@@ -18,13 +20,40 @@ const TEST_ERROR_KEYS = {
   network: 'admin.channels.test.errors.network',
 } as const
 
+const CONNECT_ERROR_KEYS = {
+  invalid_token: 'admin.channels.connect.errors.invalidToken',
+  rejected: 'admin.channels.connect.errors.rejected',
+  network: 'admin.channels.connect.errors.network',
+} as const
+
+const ROTATE_ERROR_KEYS = {
+  not_configured: 'admin.channels.rotateSecret.errors.notConfigured',
+  invalid_token: 'admin.channels.rotateSecret.errors.invalidToken',
+  rejected: 'admin.channels.rotateSecret.errors.rejected',
+  network: 'admin.channels.rotateSecret.errors.network',
+} as const
+
+const REREGISTER_ERROR_KEYS = {
+  not_configured: 'admin.channels.reregister.errors.notConfigured',
+  invalid_token: 'admin.channels.reregister.errors.invalidToken',
+  rejected: 'admin.channels.reregister.errors.rejected',
+  network: 'admin.channels.reregister.errors.network',
+} as const
+
+const DISCONNECT_WARNING_KEYS = {
+  invalid_token: 'admin.channels.disconnect.warnings.invalidToken',
+  rejected: 'admin.channels.disconnect.warnings.rejected',
+  network: 'admin.channels.disconnect.warnings.network',
+} as const
+
 /**
- * Admin → Channels (K060): the instance Telegram bot token + webhook
- * secret, write-only — values arrive in the POST body, are encrypted
- * by the service, and are never rendered back (only presence, source
- * and the cached bot username leave the server). Instance-admin only
- * via the `middleware.admin()` route gate. Test-connection is
- * rate-limited at the route (it calls Telegram).
+ * Admin → Channels (K060, K080): one-click Telegram connect — the
+ * token is validated (`getMe`), the webhook secret is generated
+ * server-side and the webhook registered automatically. Values are
+ * write-only and never rendered back (only presence, source and live
+ * webhook status leave the server). Instance-admin only via the
+ * `middleware.admin()` route gate. Telegram-calling actions are
+ * rate-limited at the route.
  */
 @inject()
 export default class ChannelsSettingsController {
@@ -36,6 +65,10 @@ export default class ChannelsSettingsController {
 
   private actor(ctx: HttpContext) {
     return { userId: ctx.auth.getUserOrFail().id, via: 'admin' as const }
+  }
+
+  private localized(ctx: HttpContext, key: string): string {
+    return i18nManager.locale(ctx.i18n.locale).t(key)
   }
 
   async show(ctx: HttpContext) {
@@ -55,13 +88,67 @@ export default class ChannelsSettingsController {
     })
   }
 
-  async update(ctx: HttpContext) {
-    const payload = await ctx.request.validateUsing(telegramSettingsFormValidator)
-    await this.telegramConfig.saveFromAdmin(this.actor(ctx), {
-      botToken: payload.botToken,
-      webhookSecret: payload.webhookSecret,
-    })
-    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+  async connect(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(telegramConnectValidator)
+    const result = await this.telegramConfig.connect(this.actor(ctx), payload.botToken)
+
+    if (result.ok) {
+      ctx.session.flash('success', this.localized(ctx, 'admin.channels.connect.success'))
+    } else {
+      let message = this.localized(ctx, CONNECT_ERROR_KEYS[result.reason])
+      if (result.reason === 'rejected' && result.description) {
+        message = `${message} ${result.description}`
+      }
+      ctx.session.flash('error', message)
+    }
+
+    return ctx.response.redirect().back()
+  }
+
+  async rotateSecret(ctx: HttpContext) {
+    await ctx.request.validateUsing(telegramRotateSecretValidator)
+    const result = await this.telegramConfig.rotateSecret(this.actor(ctx))
+
+    if (result.ok) {
+      ctx.session.flash('success', this.localized(ctx, 'admin.channels.rotateSecret.success'))
+    } else {
+      let message = this.localized(ctx, ROTATE_ERROR_KEYS[result.reason])
+      if (result.reason === 'rejected' && result.description) {
+        message = `${message} ${result.description}`
+      }
+      ctx.session.flash('error', message)
+    }
+
+    return ctx.response.redirect().back()
+  }
+
+  async reregister(ctx: HttpContext) {
+    await ctx.request.validateUsing(telegramReregisterValidator)
+    const result = await this.telegramConfig.reregisterWebhook(this.actor(ctx))
+
+    if (result.ok) {
+      ctx.session.flash('success', this.localized(ctx, 'admin.channels.reregister.success'))
+    } else {
+      let message = this.localized(ctx, REREGISTER_ERROR_KEYS[result.reason])
+      if (result.reason === 'rejected' && result.description) {
+        message = `${message} ${result.description}`
+      }
+      ctx.session.flash('error', message)
+    }
+
+    return ctx.response.redirect().back()
+  }
+
+  async disconnect(ctx: HttpContext) {
+    await ctx.request.validateUsing(telegramDisconnectValidator)
+    const result = await this.telegramConfig.disconnect(this.actor(ctx))
+
+    let message = this.localized(ctx, 'admin.channels.disconnect.success')
+    if (result.warning) {
+      message = `${message} ${this.localized(ctx, DISCONNECT_WARNING_KEYS[result.warning])}`
+    }
+    ctx.session.flash('success', message)
+
     return ctx.response.redirect().back()
   }
 
@@ -83,13 +170,6 @@ export default class ChannelsSettingsController {
       )
     }
 
-    return ctx.response.redirect().back()
-  }
-
-  async clear(ctx: HttpContext) {
-    await ctx.request.validateUsing(telegramClearValidator)
-    await this.telegramConfig.saveFromAdmin(this.actor(ctx), { clear: true })
-    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()
   }
 }

@@ -97,6 +97,9 @@ test.group('Chats read presenter (K042)', () => {
       content: 'hello',
       createdAt: '2026-01-01T00:00:00.000Z',
       card: resource.card,
+      // K083/K084: a message without a reply or reactions carries the empty values.
+      replyTo: null,
+      reactions: [],
     })
     assert.notProperty(data, 'userId')
   })

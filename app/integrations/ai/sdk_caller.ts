@@ -10,15 +10,23 @@ import {
   type Tool,
 } from 'ai'
 import { createAnthropic } from '@ai-sdk/anthropic'
+import { createGoogle } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   AI_PROVIDER_API_HOSTS,
   AI_SDK_EMBEDDING_SUPPORT,
+  PRESET_ENDPOINTS,
   type AiGatewayMessage,
+  type AiListedModel,
+  type AiProviderDescriptor,
+  type AiProviderPreset,
   type AiTokenUsage,
   type AiToolCall,
   type AiToolDefinition,
 } from '#contracts/ai_gateway'
+import type { AiCapability } from '#models/ai_model'
+import { createGuardedFetch } from '#integrations/http/guarded_fetch'
 
 /**
  * The slice of the AI SDK the gateway needs, behind one factory seam
@@ -50,11 +58,17 @@ export interface AiSdkCaller {
     dimensions?: number
   }): Promise<{ embeddings: number[][]; tokens: number }>
   listModelIds(): Promise<string[]>
+  listModels?(): Promise<AiListedModel[]>
 }
 
-export type AiSdkCallerFactory = (sdkProvider: string, apiKey: string) => AiSdkCaller
+export type AiSdkCallerFactory = (provider: AiProviderDescriptor, apiKey: string) => AiSdkCaller
 
-export const SUPPORTED_SDK_PROVIDERS = ['openai', 'anthropic'] as const
+export const SUPPORTED_SDK_PROVIDERS = [
+  'openai',
+  'anthropic',
+  'google',
+  'openai_compatible',
+] as const
 
 /** Hard per-call timeouts (R4): a hung provider must never hang a run. */
 export const AI_GENERATION_TIMEOUT_MS = 120_000
@@ -216,14 +230,58 @@ interface SdkProviderShape {
   embeddingModel(modelId: string): EmbeddingModel
 }
 
-function createSdkProvider(sdkProvider: string, apiKey: string): SdkProviderShape {
-  if (sdkProvider === 'openai') {
+function resolveCompatibleEndpoints(provider: AiProviderDescriptor): {
+  chatBaseUrl: string
+  modelsUrl: string
+  name: string
+  isCustom: boolean
+} {
+  if (provider.preset && provider.preset in PRESET_ENDPOINTS) {
+    const preset = provider.preset as AiProviderPreset
+    const entry = PRESET_ENDPOINTS[preset]
+    return {
+      chatBaseUrl: entry.chatBaseUrl,
+      modelsUrl: entry.modelsUrl,
+      name: preset,
+      isCustom: false,
+    }
+  }
+  const base = (provider.baseUrl ?? '').trim().replace(/\/+$/, '')
+  if (!base) {
+    throw new UnsupportedAiSdkProviderError('openai_compatible (missing baseUrl)')
+  }
+  return {
+    chatBaseUrl: base,
+    modelsUrl: `${base}/models`,
+    name: 'custom',
+    isCustom: true,
+  }
+}
+
+function createSdkProvider(
+  provider: AiProviderDescriptor,
+  apiKey: string,
+  fetchFn: typeof fetch
+): SdkProviderShape {
+  if (provider.sdkProvider === 'openai') {
     return createOpenAI({ apiKey }) as unknown as SdkProviderShape
   }
-  if (sdkProvider === 'anthropic') {
+  if (provider.sdkProvider === 'anthropic') {
     return createAnthropic({ apiKey }) as unknown as SdkProviderShape
   }
-  throw new UnsupportedAiSdkProviderError(sdkProvider)
+  if (provider.sdkProvider === 'google') {
+    return createGoogle({ apiKey }) as unknown as SdkProviderShape
+  }
+  if (provider.sdkProvider === 'openai_compatible') {
+    const endpoint = resolveCompatibleEndpoints(provider)
+    return createOpenAICompatible({
+      name: endpoint.name,
+      baseURL: endpoint.chatBaseUrl,
+      apiKey,
+      fetch: fetchFn,
+    }) as unknown as SdkProviderShape
+  }
+  throw new UnsupportedAiSdkProviderError(provider.sdkProvider)
 }
 
 class ProviderHttpError extends Error {
@@ -243,12 +301,99 @@ class ProviderHttpError extends Error {
  * OpenAI `GET /v1/models`, Anthropic `GET /v1/models` (paginated).
  * Error bodies are never read into our errors — they can echo key material.
  */
-async function listModelIdsViaRest(
-  sdkProvider: string,
+/**
+ * Infers catalog capabilities (`chat`, `vision`, `embedding`, `transcribe`,
+ * `speech`) from a provider's model-list metadata when available (e.g.
+ * Pollinations/OpenRouter `input_modalities`, `output_modalities`,
+ * `supported_endpoints`, `category`), with a conservative ID fallback.
+ */
+export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiCapability[] {
+  const caps = new Set<AiCapability>()
+  const id = typeof row.id === 'string' ? row.id.toLowerCase() : ''
+  const category = typeof row.category === 'string' ? row.category.toLowerCase() : ''
+  const inMods = Array.isArray(row.input_modalities)
+    ? row.input_modalities
+        .filter((m): m is string => typeof m === 'string')
+        .map((m) => m.toLowerCase())
+    : []
+  const outMods = Array.isArray(row.output_modalities)
+    ? row.output_modalities
+        .filter((m): m is string => typeof m === 'string')
+        .map((m) => m.toLowerCase())
+    : []
+  const endpoints = Array.isArray(row.supported_endpoints)
+    ? row.supported_endpoints
+        .filter((e): e is string => typeof e === 'string')
+        .map((e) => e.toLowerCase())
+    : []
+
+  const hasEndpoint = (needle: string) => endpoints.some((e) => e.includes(needle))
+  const metaCaps = Array.isArray(row.capabilities)
+    ? row.capabilities.filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
+    : []
+
+  const isImageGen =
+    category === 'image' ||
+    hasEndpoint('/images/generations') ||
+    hasEndpoint('/images/edits') ||
+    (outMods.includes('image') && !outMods.includes('text')) ||
+    /\bflux\b|dall-e|imagen|stable-diffusion|sdxl/.test(id)
+  if (isImageGen) {
+    caps.add('image')
+  }
+
+  if (
+    hasEndpoint('/embeddings') ||
+    category === 'embedding' ||
+    outMods.includes('embedding') ||
+    /\bembed(ding)?\b|text-embedding/.test(id)
+  ) {
+    caps.add('embedding')
+  }
+  if (hasEndpoint('/audio/transcriptions') || /whisper|transcribe|stt\b/.test(id)) {
+    caps.add('transcribe')
+  }
+  if (
+    hasEndpoint('/audio/speech') ||
+    (category === 'audio' && outMods.includes('audio')) ||
+    /\btts\b|speech-/.test(id)
+  ) {
+    caps.add('speech')
+  }
+
+  const isNonChatCategory = category === 'image' || category === 'video' || category === '3d'
+  const isChatModel =
+    !isNonChatCategory &&
+    !isImageGen &&
+    (hasEndpoint('/chat/completions') ||
+      category === 'text' ||
+      (outMods.includes('text') && !caps.has('transcribe')))
+  if (isChatModel) {
+    caps.add('chat')
+    if (inMods.includes('image') || inMods.includes('video')) {
+      caps.add('vision')
+    }
+  }
+
+  if (row.tools === true || metaCaps.includes('tool_calling') || metaCaps.includes('tools')) {
+    caps.add('tools')
+  }
+  if (row.reasoning === true || metaCaps.includes('reasoning')) {
+    caps.add('reasoning')
+  }
+
+  if (caps.size === 0 && !isNonChatCategory && !isImageGen) {
+    caps.add('chat')
+  }
+  return [...caps]
+}
+
+async function listModelsViaRest(
+  provider: AiProviderDescriptor,
   apiKey: string,
   fetchFn: typeof fetch
-): Promise<string[]> {
-  if (sdkProvider === 'openai') {
+): Promise<AiListedModel[]> {
+  if (provider.sdkProvider === 'openai') {
     const response = await fetchFn(`https://${AI_PROVIDER_API_HOSTS.openai}/v1/models`, {
       headers: { authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(AI_MODEL_LISTING_TIMEOUT_MS),
@@ -256,12 +401,16 @@ async function listModelIdsViaRest(
     if (!response.ok) {
       throw new ProviderHttpError(response.status)
     }
-    const body = (await response.json()) as { data?: Array<{ id?: unknown }> }
-    return (body.data ?? []).flatMap((row) => (typeof row.id === 'string' ? [row.id] : []))
+    const body = (await response.json()) as { data?: Array<Record<string, unknown>> }
+    return (body.data ?? []).flatMap((row) =>
+      typeof row.id === 'string'
+        ? [{ id: row.id, capabilities: inferCapabilitiesFromMetadata(row) }]
+        : []
+    )
   }
 
-  if (sdkProvider === 'anthropic') {
-    const ids: string[] = []
+  if (provider.sdkProvider === 'anthropic') {
+    const models: AiListedModel[] = []
     let afterId: string | undefined
     for (let page = 0; page < AI_MODEL_LISTING_MAX_PAGES; page += 1) {
       const url = afterId
@@ -284,32 +433,111 @@ async function listModelIdsViaRest(
       }
       for (const row of body.data ?? []) {
         if (typeof row.id === 'string') {
-          ids.push(row.id)
+          models.push({ id: row.id, capabilities: ['chat'] })
         }
       }
       if (body.has_more !== true || typeof body.last_id !== 'string') {
-        return ids
+        return models
       }
-      // Unchanged-cursor break: a misbehaving pager that repeats the same
-      // cursor must stop instead of looping (the page cap is the backstop).
       if (body.last_id === afterId) {
-        return ids
+        return models
       }
       afterId = body.last_id
     }
-    return ids
+    return models
   }
 
-  throw new UnsupportedAiSdkProviderError(sdkProvider)
+  if (provider.sdkProvider === 'google') {
+    const models: AiListedModel[] = []
+    let pageToken: string | undefined
+    for (let page = 0; page < AI_MODEL_LISTING_MAX_PAGES; page += 1) {
+      const url = pageToken
+        ? `https://${AI_PROVIDER_API_HOSTS.google}/v1beta/models?pageSize=100&pageToken=${encodeURIComponent(pageToken)}`
+        : `https://${AI_PROVIDER_API_HOSTS.google}/v1beta/models?pageSize=100`
+      const response = await fetchFn(url, {
+        headers: { 'x-goog-api-key': apiKey },
+        signal: AbortSignal.timeout(AI_MODEL_LISTING_TIMEOUT_MS),
+      })
+      if (!response.ok) {
+        throw new ProviderHttpError(response.status)
+      }
+      const body = (await response.json()) as {
+        models?: Array<{ name?: unknown; supportedGenerationMethods?: unknown }>
+        nextPageToken?: unknown
+      }
+      for (const row of body.models ?? []) {
+        if (typeof row.name !== 'string') {
+          continue
+        }
+        const methods = Array.isArray(row.supportedGenerationMethods)
+          ? row.supportedGenerationMethods
+          : []
+        const canGenerate = methods.includes('generateContent')
+        const canEmbed = methods.includes('embedContent')
+        if (!canGenerate && !canEmbed) {
+          continue
+        }
+        const capabilities: AiCapability[] = []
+        if (canGenerate) {
+          capabilities.push('chat', 'vision')
+        }
+        if (canEmbed) {
+          capabilities.push('embedding')
+        }
+        models.push({ id: row.name.replace(/^models\//, ''), capabilities })
+      }
+      if (typeof body.nextPageToken !== 'string' || !body.nextPageToken) {
+        return models
+      }
+      if (body.nextPageToken === pageToken) {
+        return models
+      }
+      pageToken = body.nextPageToken
+    }
+    return models
+  }
+
+  if (provider.sdkProvider === 'openai_compatible') {
+    const endpoint = resolveCompatibleEndpoints(provider)
+    const response = await fetchFn(endpoint.modelsUrl, {
+      headers: { authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(AI_MODEL_LISTING_TIMEOUT_MS),
+    })
+    if (!response.ok) {
+      throw new ProviderHttpError(response.status)
+    }
+    const body = (await response.json()) as { data?: Array<Record<string, unknown>> }
+    return (body.data ?? []).flatMap((row) =>
+      typeof row.id === 'string'
+        ? [{ id: row.id, capabilities: inferCapabilitiesFromMetadata(row) }]
+        : []
+    )
+  }
+
+  throw new UnsupportedAiSdkProviderError(provider.sdkProvider)
 }
+
+async function listModelIdsViaRest(
+  provider: AiProviderDescriptor,
+  apiKey: string,
+  fetchFn: typeof fetch
+): Promise<string[]> {
+  const models = await listModelsViaRest(provider, apiKey, fetchFn)
+  return models.map((model) => model.id)
+}
+
+const defaultGuardedFetch = createGuardedFetch()
 
 /** The production caller factory: real AI SDK + REST model listing. */
 export function createAiSdkCaller(
-  sdkProvider: string,
+  providerInput: AiProviderDescriptor,
   apiKey: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn?: typeof fetch
 ): AiSdkCaller {
-  const provider = createSdkProvider(sdkProvider, apiKey)
+  const isCustomCompatible =
+    providerInput.sdkProvider === 'openai_compatible' && !providerInput.preset
+  const effectiveFetch = fetchFn ?? (isCustomCompatible ? defaultGuardedFetch : fetch)
+  const provider = createSdkProvider(providerInput, apiKey, effectiveFetch)
 
   return {
     async generateText({ modelKey, messages, tools }) {
@@ -349,8 +577,8 @@ export function createAiSdkCaller(
     },
 
     async embed({ modelKey, texts, dimensions }) {
-      if (AI_SDK_EMBEDDING_SUPPORT[sdkProvider] !== true) {
-        throw new UnsupportedEmbeddingProviderError(sdkProvider)
+      if (AI_SDK_EMBEDDING_SUPPORT[providerInput.sdkProvider] !== true) {
+        throw new UnsupportedEmbeddingProviderError(providerInput.sdkProvider)
       }
       const result = await embedMany({
         model: provider.embeddingModel(modelKey),
@@ -362,7 +590,11 @@ export function createAiSdkCaller(
     },
 
     listModelIds() {
-      return listModelIdsViaRest(sdkProvider, apiKey, fetchFn)
+      return listModelIdsViaRest(providerInput, apiKey, effectiveFetch)
+    },
+
+    listModels() {
+      return listModelsViaRest(providerInput, apiKey, effectiveFetch)
     },
   }
 }

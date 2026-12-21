@@ -774,6 +774,7 @@ test.group('Gmail connector (K063)', (group) => {
     let executed = 0
     const recorder = {
       name: 'gmail_send',
+      category: 'gmail' as const,
       description: 'recording gated tool',
       sensitive: false,
       execution: 'inline' as const,

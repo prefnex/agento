@@ -36,6 +36,7 @@ async function ensureSensitiveFake(): Promise<void> {
   if (!registry.get('send_email')) {
     registry.register({
       name: 'send_email',
+      category: 'gmail',
       description: 'fake sensitive email sender',
       sensitive: true,
       execution: 'inline',

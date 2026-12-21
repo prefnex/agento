@@ -299,10 +299,25 @@
     "missing": "Missing from provider",
     "noProviders": "No providers yet. Add one to configure the models this instance can use.",
     "noModels": "No models fetched yet. Use Fetch models to load the provider's list.",
+    "noMatches": "No models match your search or filters.",
+    "clearFilters": "Clear filters",
+    "searchPlaceholder": "Search models…",
+    "modelsEnabled": "{enabled} of {total} enabled",
+    "missingCount": "{count} missing",
+    "ready": "Ready",
     "fetched": "Model list updated: {addedCount} added, {missingCount} marked missing, {restoredCount} restored, {totalCount} listed.",
     "modelsFor": "Models",
+    "filters": {
+      "all": "All",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "missing": "Missing"
+    },
     "providerEditor": {
       "createTitle": "New AI provider",
+      "pickTitle": "Choose a provider",
+      "pickSubtitle": "Pick a built-in provider, a preset, or any OpenAI-compatible HTTPS endpoint.",
+      "back": "Back",
       "editTitle": "Edit AI provider",
       "name": {
         "label": "Name"
@@ -310,23 +325,41 @@
       "sdkProvider": {
         "label": "Provider type",
         "openai": "OpenAI",
-        "anthropic": "Anthropic"
+        "anthropic": "Anthropic",
+        "google": "Gemini",
+        "pollinations": "Pollinations",
+        "opencode": "OpenCode",
+        "custom": "Custom (OpenAI-compatible)"
+      },
+      "baseUrl": {
+        "label": "Base URL",
+        "placeholder": "https://api.example.com/v1",
+        "hint": "Public HTTPS endpoint speaking the OpenAI chat-completions format.",
+        "presetHint": "Fixed by the preset and cannot be edited."
       },
       "apiKey": {
         "label": "API key",
         "placeholder": "Enter the provider API key",
         "keptPlaceholder": "Leave blank to keep the current key",
-        "hint": "Stored encrypted and never shown again."
+        "hint": "Stored encrypted and never shown again.",
+        "getKey": "Get an API key"
       },
+      "byokHint": "Users can also add their own key (BYOK) for this provider.",
       "enabled": {
         "label": "Enabled",
         "hint": "Disabled providers are skipped when picking a model."
       },
       "save": "Save provider",
+      "saveAndFetch": "Save and fetch models",
       "cancel": "Cancel"
     },
     "modelEditor": {
       "editTitle": "Edit model",
+      "sections": {
+        "capabilities": "Capabilities",
+        "cost": "Cost",
+        "routing": "Routing"
+      },
       "capabilities": {
         "label": "Capabilities"
       },
@@ -335,7 +368,10 @@
         "vision": "Vision",
         "embedding": "Embedding",
         "transcribe": "Transcribe",
-        "speech": "Speech"
+        "speech": "Speech",
+        "tools": "Tools",
+        "reasoning": "Reasoning",
+        "image": "Image"
       },
       "priceTier": {
         "label": "Price tier",
@@ -379,9 +415,8 @@
   },
   "channels": {
     "title": "Channels",
-    "subtitle": "Configure the Telegram bot for this instance. Saving takes effect immediately, without a restart.",
-    "save": "Save",
-    "saving": "Saving…",
+    "subtitle": "Connect the Telegram bot for this instance in one click. The webhook is registered automatically.",
+    "telegram": "Telegram",
     "status": {
       "title": "Status",
       "configured": "Configured",
@@ -392,44 +427,99 @@
       "connection": "Connection test",
       "connectionOk": "Last test succeeded",
       "connectionFailed": "Last test failed",
-      "connectionUntested": "Not tested yet"
+      "connectionUntested": "Not tested yet",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "error": "Error"
     },
     "botToken": {
       "label": "Bot token",
-      "hint": "From BotFather. Leave blank to keep the current value."
+      "hint": "From BotFather. It is validated and stored encrypted — never shown again."
     },
-    "webhookSecret": {
-      "label": "Webhook secret",
-      "hint": "Must match the secret token registered with Telegram. Leave blank to keep the current value.",
-      "generate": "Generate a new secret"
+    "connect": {
+      "button": "Connect Telegram",
+      "dialogTitle": "Connect Telegram",
+      "step1": "Open @BotFather in Telegram and start a chat with it.",
+      "step2": "Create a new bot with /newbot and follow its prompts.",
+      "step3": "Copy the token BotFather gives you and paste it below.",
+      "submitting": "Connecting…",
+      "cancel": "Cancel",
+      "success": "Telegram connected. The webhook was registered automatically.",
+      "errors": {
+        "invalidToken": "Telegram rejected this token. Check it and try again.",
+        "rejected": "Telegram rejected the webhook registration:",
+        "network": "Could not reach Telegram. Check the server connection and try again."
+      }
+    },
+    "mode": {
+      "label": "Mode",
+      "webhook": "Webhook",
+      "polling": "Polling"
+    },
+    "tokenSource": {
+      "label": "Token source"
     },
     "webhookUrl": {
-      "label": "Webhook URL",
-      "hint": "Register this URL with Telegram together with the webhook secret above.",
-      "copy": "Copy",
-      "copied": "Copied"
+      "label": "Registered webhook URL",
+      "expectedLabel": "Expected webhook URL",
+      "matches": "Matches this app",
+      "mismatch": "Does not match this app",
+      "noneRegistered": "No webhook is registered with Telegram yet."
+    },
+    "pendingUpdates": "Pending updates",
+    "lastError": {
+      "title": "Last webhook delivery error"
+    },
+    "webhookError": {
+      "title": "Could not read the webhook status from Telegram.",
+      "invalidToken": "Telegram rejected the saved token. Reconnect the bot to fix this.",
+      "rejected": "Telegram rejected the webhook status request.",
+      "network": "Could not reach Telegram to read the webhook status."
     },
     "test": {
-      "title": "Test connection",
-      "tokenLabel": "Bot token (optional)",
-      "hint": "Tests the saved token — or the one above, if you typed a new one and have not saved yet. The test token is never stored.",
       "button": "Test connection",
       "testing": "Testing…",
       "success": "Connected as @{bot}.",
       "errors": {
-        "notConfigured": "No bot token is configured yet. Save a token first.",
+        "notConfigured": "No bot token is configured yet. Connect a bot first.",
         "invalidToken": "Telegram rejected this token. Check it and try again.",
         "network": "Could not reach Telegram. Check the server connection and try again."
       }
     },
-    "clear": {
-      "title": "Use the environment values",
-      "hint": "Remove the dashboard values and fall back to the TELEGRAM_BOT_TOKEN / TELEGRAM_WEBHOOK_SECRET environment variables. This takes effect immediately.",
-      "button": "Clear dashboard values",
-      "confirmTitle": "Clear dashboard values?",
-      "confirmBody": "The saved bot token and webhook secret will be removed and the environment values will be used instead. The saved values cannot be recovered.",
+    "rotateSecret": {
+      "button": "Rotate secret",
+      "rotating": "Rotating…",
+      "success": "Webhook secret rotated and re-registered with Telegram.",
+      "errors": {
+        "notConfigured": "No bot token is configured yet. Connect a bot first.",
+        "invalidToken": "Telegram rejected this token. Check it and try again.",
+        "rejected": "Telegram rejected the webhook registration:",
+        "network": "Could not reach Telegram. Check the server connection and try again."
+      }
+    },
+    "reregister": {
+      "button": "Re-register webhook",
+      "registering": "Re-registering…",
+      "success": "Webhook re-registered with Telegram.",
+      "errors": {
+        "notConfigured": "No bot token is configured yet. Connect a bot first.",
+        "invalidToken": "Telegram rejected this token. Check it and try again.",
+        "rejected": "Telegram rejected the webhook registration:",
+        "network": "Could not reach Telegram. Check the server connection and try again."
+      }
+    },
+    "disconnect": {
+      "button": "Disconnect",
+      "confirmTitle": "Disconnect Telegram?",
+      "confirmBody": "The saved bot token will be removed and the webhook unregistered. The bot will stop receiving messages until you connect it again. The environment values will be used instead, if any.",
       "cancel": "Cancel",
-      "confirm": "Clear values"
+      "confirm": "Disconnect",
+      "success": "Telegram disconnected.",
+      "warnings": {
+        "invalidToken": "Telegram rejected the saved token, so the webhook could not be removed from Telegram.",
+        "rejected": "Telegram rejected the webhook removal request, so the webhook may still be registered.",
+        "network": "Could not reach Telegram to remove the webhook. It may still be registered."
+      }
     }
   },
   "storageBackends": {

@@ -50,14 +50,16 @@ export default class AiProvidersController {
 
   async store(ctx: HttpContext) {
     const payload = await ctx.request.validateUsing(createAiProviderValidator)
-    await this.catalog.createProvider(this.actor(ctx), {
+    const provider = await this.catalog.createProvider(this.actor(ctx), {
       name: payload.name,
       sdkProvider: payload.sdkProvider,
+      preset: payload.preset,
+      baseUrl: payload.baseUrl,
       apiKey: payload.apiKey,
       enabled: payload.enabled ?? true,
     })
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
-    return ctx.response.redirect().back()
+    return ctx.response.redirect().toPath(`/admin/ai-providers?provider=${provider.id}`)
   }
 
   async update(ctx: HttpContext) {
@@ -65,6 +67,8 @@ export default class AiProvidersController {
     await this.catalog.updateProvider(this.actor(ctx), ctx.params.id as string, {
       name: payload.name,
       sdkProvider: payload.sdkProvider,
+      preset: payload.preset,
+      baseUrl: payload.baseUrl,
       apiKey: payload.apiKey,
       enabled: payload.enabled,
     })

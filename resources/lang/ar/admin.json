@@ -299,10 +299,25 @@
     "missing": "مختفٍ من المزود",
     "noProviders": "لا يوجد أي مزود بعد. أضف واحدًا لتكوين الموديلات التي يمكن لهذه النسخة استخدامها.",
     "noModels": "لم تُجلب أي موديلات بعد. استخدم زر جلب الموديلات لتحميل قائمة المزود.",
+    "noMatches": "لا توجد موديلات تطابق البحث أو التصفية.",
+    "clearFilters": "مسح التصفية",
+    "searchPlaceholder": "ابحث عن موديل…",
+    "modelsEnabled": "{enabled} من {total} مفعّل",
+    "missingCount": "{count} مختفٍ",
+    "ready": "جاهز",
     "fetched": "تم تحديث قائمة الموديلات: أُضيف {addedCount}، وعُلّم {missingCount} كمختفٍ، واسترجع {restoredCount}، وإجمالي المعروض {totalCount}.",
     "modelsFor": "الموديلات",
+    "filters": {
+      "all": "الكل",
+      "enabled": "المفعّلة",
+      "disabled": "المعطّلة",
+      "missing": "المختفية"
+    },
     "providerEditor": {
       "createTitle": "مزود ذكاء اصطناعي جديد",
+      "pickTitle": "اختر مزودًا",
+      "pickSubtitle": "اختر مزودًا جاهزًا، أو إعدادًا مسبقًا، أو أي رابط HTTPS متوافق مع OpenAI.",
+      "back": "رجوع",
       "editTitle": "تعديل مزود الذكاء الاصطناعي",
       "name": {
         "label": "الاسم"
@@ -310,23 +325,41 @@
       "sdkProvider": {
         "label": "نوع المزود",
         "openai": "OpenAI",
-        "anthropic": "Anthropic"
+        "anthropic": "Anthropic",
+        "google": "Gemini",
+        "pollinations": "Pollinations",
+        "opencode": "OpenCode",
+        "custom": "مخصّص (متوافق مع OpenAI)"
+      },
+      "baseUrl": {
+        "label": "الرابط الأساسي (Base URL)",
+        "placeholder": "https://api.example.com/v1",
+        "hint": "رابط HTTPS عام يدعم صيغة OpenAI chat-completions.",
+        "presetHint": "ثابت من الإعداد المسبق ولا يمكن تعديله."
       },
       "apiKey": {
         "label": "مفتاح الخدمة",
         "placeholder": "أدخل مفتاح المزود",
         "keptPlaceholder": "اتركه فارغًا للاحتفاظ بالمفتاح الحالي",
-        "hint": "يُحفظ مشفّرًا ولا يظهر مرة أخرى أبدًا."
+        "hint": "يُحفظ مشفّرًا ولا يظهر مرة أخرى أبدًا.",
+        "getKey": "احصل على مفتاح"
       },
+      "byokHint": "يمكن للمستخدمين أيضًا إضافة مفتاحهم الخاص (BYOK) لهذا المزود.",
       "enabled": {
         "label": "مفعّل",
         "hint": "المزود المعطّل يتم تخطيه عند اختيار الموديل."
       },
       "save": "حفظ المزود",
+      "saveAndFetch": "حفظ وجلب الموديلات",
       "cancel": "إلغاء"
     },
     "modelEditor": {
       "editTitle": "تعديل الموديل",
+      "sections": {
+        "capabilities": "الإمكانات",
+        "cost": "التكلفة",
+        "routing": "التوجيه"
+      },
       "capabilities": {
         "label": "الإمكانات"
       },
@@ -335,7 +368,10 @@
         "vision": "رؤية",
         "embedding": "تضمين",
         "transcribe": "تفريغ صوتي",
-        "speech": "صوت"
+        "speech": "صوت",
+        "tools": "أدوات (Tools)",
+        "reasoning": "تفكير عميق",
+        "image": "توليد صور"
       },
       "priceTier": {
         "label": "فئة السعر",
@@ -379,9 +415,8 @@
   },
   "channels": {
     "title": "القنوات",
-    "subtitle": "هيّئ بوت تيليجرام لهذه النسخة. الحفظ بيسري فورًا من غير إعادة تشغيل.",
-    "save": "احفظ",
-    "saving": "جارٍ الحفظ…",
+    "subtitle": "وصّل بوت تيليجرام لهذه النسخة بضغطة واحدة. الـ webhook بيتسجل تلقائيًا.",
+    "telegram": "تيليجرام",
     "status": {
       "title": "الحالة",
       "configured": "مهيّأ",
@@ -392,44 +427,99 @@
       "connection": "اختبار الاتصال",
       "connectionOk": "آخر اختبار نجح",
       "connectionFailed": "آخر اختبار فشل",
-      "connectionUntested": "لسه ما اتجربش"
+      "connectionUntested": "لسه ما اتجربش",
+      "connected": "متصل",
+      "notConnected": "مش متصل",
+      "error": "خطأ"
     },
     "botToken": {
       "label": "توكن البوت",
-      "hint": "من BotFather. سيبها فاضية عشان تفضل القيمة الحالية."
+      "hint": "من BotFather. بيتم التحقق منه وتخزينه مشفّر — ومش بيظهر تاني أبدًا."
     },
-    "webhookSecret": {
-      "label": "سر الـ Webhook",
-      "hint": "لازم يطابق الـ secret token المسجل عند تيليجرام. سيبها فاضية عشان تفضل القيمة الحالية.",
-      "generate": "أنشئ سرًا جديدًا"
+    "connect": {
+      "button": "وصّل تيليجرام",
+      "dialogTitle": "توصيل تيليجرام",
+      "step1": "افتح @BotFather في تيليجرام وابدأ محادثة معاه.",
+      "step2": "اعمل بوت جديد بـ /newbot وامشِ مع التعليمات.",
+      "step3": "انسخ التوكن اللي BotFather هيديهولك والصقه تحت.",
+      "submitting": "جارٍ التوصيل…",
+      "cancel": "إلغاء",
+      "success": "تم توصيل تيليجرام. الـ webhook اتسجل تلقائيًا.",
+      "errors": {
+        "invalidToken": "تيليجرام رفض التوكن ده. راجعه وحاول تاني.",
+        "rejected": "تيليجرام رفض تسجيل الـ webhook:",
+        "network": "ما قدرناش نوصل لتيليجرام. راجع اتصال السيرفر وحاول تاني."
+      }
+    },
+    "mode": {
+      "label": "الوضع",
+      "webhook": "Webhook",
+      "polling": "تجميع دوري (Polling)"
+    },
+    "tokenSource": {
+      "label": "مصدر التوكن"
     },
     "webhookUrl": {
-      "label": "رابط الـ Webhook",
-      "hint": "سجّل الرابط ده عند تيليجرام مع سر الـ webhook اللي فوق.",
-      "copy": "انسخ",
-      "copied": "اتنسخ"
+      "label": "رابط الـ Webhook المسجل",
+      "expectedLabel": "رابط الـ Webhook المتوقع",
+      "matches": "مطابق للتطبيق ده",
+      "mismatch": "مش مطابق للتطبيق ده",
+      "noneRegistered": "لسه مفيش webhook مسجل عند تيليجرام."
+    },
+    "pendingUpdates": "التحديثات المعلّقة",
+    "lastError": {
+      "title": "آخر خطأ في تسليم الـ webhook"
+    },
+    "webhookError": {
+      "title": "ما قدرناش نقرأ حالة الـ webhook من تيليجرام.",
+      "invalidToken": "تيليجرام رفض التوكن المحفوظ. وصّل البوت من جديد عشان تصلح ده.",
+      "rejected": "تيليجرام رفض طلب حالة الـ webhook.",
+      "network": "ما قدرناش نوصل لتيليجرام عشان نقرأ حالة الـ webhook."
     },
     "test": {
-      "title": "جرّب الاتصال",
-      "tokenLabel": "توكن البوت (اختياري)",
-      "hint": "بيجرّب التوكن المحفوظ — أو اللي كتبته فوق لو حطيت توكن جديد ولسه ما حفظتوش. توكن الاختبار عمره ما بيتحفظ.",
       "button": "جرّب الاتصال",
       "testing": "جارٍ التجربة…",
       "success": "اتصلنا بنجاح بالبوت @{bot}.",
       "errors": {
-        "notConfigured": "لسه مفيش توكن بوت مهيّأ. احفظ توكن الأول.",
+        "notConfigured": "لسه مفيش توكن بوت مهيّأ. وصّل بوت الأول.",
         "invalidToken": "تيليجرام رفض التوكن ده. راجعه وحاول تاني.",
         "network": "ما قدرناش نوصل لتيليجرام. راجع اتصال السيرفر وحاول تاني."
       }
     },
-    "clear": {
-      "title": "استخدم قيم البيئة",
-      "hint": "احذف قيم لوحة التحكم وارجع لمتغيرات البيئة TELEGRAM_BOT_TOKEN / TELEGRAM_WEBHOOK_SECRET. ده بيسري فورًا.",
-      "button": "امسح قيم لوحة التحكم",
-      "confirmTitle": "تمسح قيم لوحة التحكم؟",
-      "confirmBody": "توكن البوت وسر الـ webhook المحفوظين هيتمسحوا وهيتم استخدام قيم البيئة بدلهم. القيم المحفوظة ما ينفعش تترجع.",
+    "rotateSecret": {
+      "button": "بدّل السر",
+      "rotating": "جارٍ التبديل…",
+      "success": "اتبدل سر الـ webhook واتسجل من جديد عند تيليجرام.",
+      "errors": {
+        "notConfigured": "لسه مفيش توكن بوت مهيّأ. وصّل بوت الأول.",
+        "invalidToken": "تيليجرام رفض التوكن ده. راجعه وحاول تاني.",
+        "rejected": "تيليجرام رفض تسجيل الـ webhook:",
+        "network": "ما قدرناش نوصل لتيليجرام. راجع اتصال السيرفر وحاول تاني."
+      }
+    },
+    "reregister": {
+      "button": "سجّل الـ Webhook من تاني",
+      "registering": "جارٍ التسجيل من تاني…",
+      "success": "اتسجل الـ webhook من تاني عند تيليجرام.",
+      "errors": {
+        "notConfigured": "لسه مفيش توكن بوت مهيّأ. وصّل بوت الأول.",
+        "invalidToken": "تيليجرام رفض التوكن ده. راجعه وحاول تاني.",
+        "rejected": "تيليجرام رفض تسجيل الـ webhook:",
+        "network": "ما قدرناش نوصل لتيليجرام. راجع اتصال السيرفر وحاول تاني."
+      }
+    },
+    "disconnect": {
+      "button": "افصل",
+      "confirmTitle": "تفصل تيليجرام؟",
+      "confirmBody": "توكن البوت المحفوظ هيتمسح والـ webhook هيتلغي تسجيله. البوت هيبطل يستقبل رسائل لحد ما توصّله من تاني. قيم البيئة هتتستخدم بدلها لو موجودة.",
       "cancel": "إلغاء",
-      "confirm": "امسح القيم"
+      "confirm": "افصل",
+      "success": "اتنصل تيليجرام.",
+      "warnings": {
+        "invalidToken": "تيليجرام رفض التوكن المحفوظ، فما قدرناش نمسح الـ webhook من تيليجرام.",
+        "rejected": "تيليجرام رفض طلب مسح الـ webhook، فممكن يكون لسه مسجل.",
+        "network": "ما قدرناش نوصل لتيليجرام عشان نمسح الـ webhook. ممكن يكون لسه مسجل."
+      }
     }
   },
   "storageBackends": {

@@ -2,7 +2,11 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
+  eventStream: typeof routes['event_stream']
+  subscribe: typeof routes['subscribe']
+  unsubscribe: typeof routes['unsubscribe']
   home: typeof routes['home']
+  health: typeof routes['health']
   telegram: {
     webhook: typeof routes['telegram.webhook']
   }
@@ -46,6 +50,12 @@ export interface ApiDefinition {
   chats: {
     index: typeof routes['chats.index']
     show: typeof routes['chats.show']
+    messages: {
+      store: typeof routes['chats.messages.store']
+    }
+    files: {
+      store: typeof routes['chats.files.store']
+    }
   }
   tasks: {
     index: typeof routes['tasks.index']
@@ -231,9 +241,11 @@ export interface ApiDefinition {
     }
     channels: {
       show: typeof routes['admin.channels.show']
-      update: typeof routes['admin.channels.update']
+      connect: typeof routes['admin.channels.connect']
       test: typeof routes['admin.channels.test']
-      clear: typeof routes['admin.channels.clear']
+      rotateSecret: typeof routes['admin.channels.rotateSecret']
+      reregister: typeof routes['admin.channels.reregister']
+      disconnect: typeof routes['admin.channels.disconnect']
     }
     appearance: {
       show: typeof routes['admin.appearance.show']

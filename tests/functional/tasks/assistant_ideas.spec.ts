@@ -72,6 +72,7 @@ class FakeGateway extends AiGateway {
 function fakeTool(name: string, sensitive: boolean): AssistantTool {
   return {
     name,
+    category: 'gmail',
     description: `fake ${name}`,
     sensitive,
     execution: 'inline',

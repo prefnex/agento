@@ -2,7 +2,11 @@
   "errors": {
     "notFound": "The conversation was not found.",
     "invalidMessage": "The message is invalid.",
-    "invalidRequest": "The conversation request is invalid."
+    "invalidRequest": "The conversation request is invalid.",
+    "fileRequired": "A file is required.",
+    "fileTooLarge": "The file is larger than the maximum allowed size.",
+    "fileTypeMismatch": "The file content does not match its type.",
+    "fileUnsupported": "This file type is not supported."
   },
   "chats": {
     "title": "Chats",
@@ -13,6 +17,10 @@
     "sideUntitled": "Side chat",
     "noPreview": "No messages yet",
     "readOnlyNotice": "This chat is read-only on the web. Replies happen in your channel app.",
+    "composerPlaceholder": "Message your assistant…",
+    "composerSend": "Send",
+    "composerAttachFile": "Attach a file",
+    "composerRemoveFile": "Remove file",
     "emptyConversation": "No messages yet.",
     "loadOlder": "Load older messages",
     "back": "Back to chats",
@@ -64,6 +72,10 @@
       "cancelled": "Cancelled",
       "applied": "Forgotten",
       "purged": "Purged"
-    }
+    },
+    "replyYou": "You",
+    "replyUnknown": "Reply",
+    "reactionByAssistant": "{name} reacted",
+    "reactionByYou": "Your reaction"
   }
 }

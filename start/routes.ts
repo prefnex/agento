@@ -9,6 +9,7 @@
 
 import { middleware } from '#start/kernel'
 import {
+  aiFetchModelsLimiter,
   authLoginLimiter,
   authSignupLimiter,
   emailVerificationResendLimiter,
@@ -21,7 +22,16 @@ import {
 } from '#start/limiter'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
-import { webhookLimiter } from '#start/limiter'
+import transmit from '@adonisjs/transmit/services/main'
+import { webhookLimiter, assistantMessageLimiter } from '#start/limiter'
+
+// Live site updates (T108 RT-02): every Transmit route sits behind auth —
+// the SSE stream and the subscribe/unsubscribe posts carry the session
+// cookie, and channel authorization (start/transmit.ts) then scopes each
+// user to their own channel.
+transmit.registerRoutes((route) => {
+  route.middleware(middleware.auth())
+})
 
 router.get('/', [controllers.Home, 'index']).as('home')
 
@@ -105,6 +115,20 @@ router
       .as('chats.show')
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
+    router
+      .post('/chats/:id/messages', [controllers.chats.Chats, 'storeMessage'])
+      .as('chats.messages.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(assistantMessageLimiter)
+    router
+      .post('/chats/:id/files', [controllers.chats.Chats, 'storeFile'])
+      .as('chats.files.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.vaultBodyParser())
+      .use(assistantMessageLimiter)
+      .use(vaultUploadLimiter)
     router
       .get('/tasks', [controllers.tasks.Tasks, 'index'])
       .as('tasks.index')
@@ -787,10 +811,11 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
-      .patch('/admin/channels', [controllers.admin.ChannelsSettings, 'update'])
-      .as('admin.channels.update')
+      .post('/admin/channels/telegram/connect', [controllers.admin.ChannelsSettings, 'connect'])
+      .as('admin.channels.connect')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+      .use(telegramTestLimiter)
     router
       .post('/admin/channels/test', [controllers.admin.ChannelsSettings, 'test'])
       .as('admin.channels.test')
@@ -798,10 +823,32 @@ router
       .use(middleware.admin())
       .use(telegramTestLimiter)
     router
-      .post('/admin/channels/clear', [controllers.admin.ChannelsSettings, 'clear'])
-      .as('admin.channels.clear')
+      .post('/admin/channels/telegram/rotate-secret', [
+        controllers.admin.ChannelsSettings,
+        'rotateSecret',
+      ])
+      .as('admin.channels.rotateSecret')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+      .use(telegramTestLimiter)
+    router
+      .post('/admin/channels/telegram/reregister', [
+        controllers.admin.ChannelsSettings,
+        'reregister',
+      ])
+      .as('admin.channels.reregister')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+      .use(telegramTestLimiter)
+    router
+      .post('/admin/channels/telegram/disconnect', [
+        controllers.admin.ChannelsSettings,
+        'disconnect',
+      ])
+      .as('admin.channels.disconnect')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+      .use(telegramTestLimiter)
     router
       .get('/settings/system', [controllers.settings.SystemSettings, 'show'])
       .as('settings.system.show')
@@ -961,6 +1008,7 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
+      .use(aiFetchModelsLimiter)
     router
       .patch('/admin/ai-providers/:id/models/:modelId', [
         controllers.admin.AiProviders,

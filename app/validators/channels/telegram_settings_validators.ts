@@ -14,9 +14,9 @@ const blankToUndefined = () =>
     .optional()
     .transform((value) => (value ? value : undefined))
 
-export const telegramSettingsFormValidator = vine.create({
-  botToken: blankToUndefined(),
-  webhookSecret: blankToUndefined(),
+/** One-click connect (K080): the BotFather token is the only input. */
+export const telegramConnectValidator = vine.create({
+  botToken: vine.string().trim().minLength(1).maxLength(512),
 })
 
 /** Test-before-save: an optional in-memory token override, blank = saved/env token. */
@@ -24,6 +24,8 @@ export const telegramTestConnectionValidator = vine.create({
   botToken: blankToUndefined(),
 })
 
-export const telegramClearValidator = vine.create({
-  clear: vine.boolean().optional(),
-})
+export const telegramRotateSecretValidator = vine.create({})
+
+export const telegramReregisterValidator = vine.create({})
+
+export const telegramDisconnectValidator = vine.create({})

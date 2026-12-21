@@ -51,7 +51,10 @@ async function guardLeg(
 const chatPayload = {
   userId: vine.string().uuid(),
   messageId: vine.string().uuid(),
-  fileId: vine.string().trim().minLength(1),
+  // K090: additive-optional fields — pre-K090 payloads (telegram
+  // fileId, no source) still validate, so the job version stays 1.
+  source: vine.enum(['telegram', 'upload'] as const).optional(),
+  fileId: vine.string().trim().minLength(1).optional(),
   fileName: vine.string().optional(),
   mimeType: vine.string().optional(),
   fileSize: vine.number().optional(),

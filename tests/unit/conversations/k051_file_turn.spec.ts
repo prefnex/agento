@@ -21,9 +21,11 @@ import AiGateway, {
 import { ChannelSender } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import AssistantToolRegistry from '#agent/tools/registry'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
+import InMemoryPinnedToolsStore from '#integrations/queue/in_memory_pinned_tools_store'
 import OutboundDeliveryService, {
   type OutboundIdentity,
 } from '#services/channels/outbound_delivery_service'
@@ -174,12 +176,14 @@ async function setup(cleanup: Cleanup): Promise<Harness> {
   app.container.swap(ChannelSender, () => sender)
   app.container.swap(OutboundStateStore, () => new InMemoryOutboundStateStore())
   app.container.swap(ConversationLockStore, () => new InMemoryConversationLockStore())
+  app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
   app.container.swap(AssistantToolRegistry, () => registry)
   cleanup(() => {
     app.container.restore(AiGateway)
     app.container.restore(ChannelSender)
     app.container.restore(OutboundStateStore)
     app.container.restore(ConversationLockStore)
+    app.container.restore(PinnedToolsStore)
     app.container.restore(AssistantToolRegistry)
   })
 

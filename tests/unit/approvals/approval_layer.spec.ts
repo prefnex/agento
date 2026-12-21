@@ -37,10 +37,12 @@ import {
 } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import type { AssistantTool } from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
+import InMemoryPinnedToolsStore from '#integrations/queue/in_memory_pinned_tools_store'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import { assistantResumeJob } from '#jobs/conversations/assistant_resume_job'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
@@ -274,12 +276,14 @@ async function setupApprovals(
   app.container.swap(ChannelSender, () => sender)
   app.container.swap(OutboundStateStore, () => outboundStore)
   app.container.swap(ConversationLockStore, () => new InMemoryConversationLockStore())
+  app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
   app.container.swap(AssistantToolRegistry, () => registry)
   cleanup(() => {
     app.container.restore(AiGateway)
     app.container.restore(ChannelSender)
     app.container.restore(OutboundStateStore)
     app.container.restore(ConversationLockStore)
+    app.container.restore(PinnedToolsStore)
     app.container.restore(AssistantToolRegistry)
   })
 
@@ -363,6 +367,7 @@ function sensitiveTool(
 ): AssistantTool {
   return {
     name,
+    category: 'gmail',
     description: `Fake sensitive tool ${name}`,
     sensitive: true,
     execution: 'inline',
@@ -918,7 +923,10 @@ test.group('Approval layer (K040)', (group) => {
 
     // Outside the constraints window (a weekday that is not today).
     const otherUser = await makeChannelUser()
-    const otherWeekday = (DateTime.now().weekday % 7) + 1
+    // The window is read in the user's timezone (see makeChannelUser), so
+    // "today" is too: a UTC weekday made this test fail near midnight.
+    const today = DateTime.now().setZone('Europe/Berlin').weekday
+    const otherWeekday = (today % 7) + 1
     await approvals.createStandingApproval(
       { userId: otherUser.user.id, via: 'dashboard' },
       {
@@ -946,7 +954,7 @@ test.group('Approval layer (K040)', (group) => {
       counterparty: 'a@example.test',
       amountCapMinor: null,
       currency: null,
-      constraints: { weekdays: [DateTime.now().weekday] },
+      constraints: { weekdays: [today] },
       expiresAt: DateTime.now().minus({ days: 1 }),
       revokedAt: null,
     })
