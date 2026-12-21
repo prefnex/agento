@@ -211,9 +211,12 @@ function attachmentSummaryText(message: {
   if (status === 'too_large' || status === 'unsupported') {
     return null
   }
-  // Pending marker only for real ingest stubs (file_id stamped at
-  // ingest); legacy/foreign shapes stay body-less.
-  return typeof summary.file_id === 'string' ? `${label} (still being understood)` : null
+  // Pending marker only for real ingest stubs (telegram file_id stamped
+  // at ingest; K090 web uploads carry `source: 'upload'` instead);
+  // legacy/foreign shapes stay body-less.
+  return typeof summary.file_id === 'string' || summary.source === 'upload'
+    ? `${label} (still being understood)`
+    : null
 }
 
 /**
@@ -3331,10 +3334,16 @@ export default class AssistantRunService {
    * once. On timeout the turn proceeds with the pending marker.
    */
   private async waitForAttachmentReadiness(userId: string, pending: Message[]): Promise<Message[]> {
-    const isWaiting = (message: Message): boolean =>
-      message.inputType === 'file' &&
-      typeof (message.attachmentSummary as Record<string, unknown> | null)?.file_id === 'string' &&
-      ATTACHMENT_TERMINAL_STATUSES[attachmentStatus(message) ?? ''] !== true
+    const isWaiting = (message: Message): boolean => {
+      if (message.inputType !== 'file') {
+        return false
+      }
+      const summary = message.attachmentSummary as Record<string, unknown> | null
+      // K090: web uploads carry `source: 'upload'` instead of a telegram
+      // file_id; both shapes wait for a terminal understanding status.
+      const isStaged = typeof summary?.file_id === 'string' || summary?.source === 'upload'
+      return isStaged && ATTACHMENT_TERMINAL_STATUSES[attachmentStatus(message) ?? ''] !== true
+    }
     if (!pending.some(isWaiting)) {
       return pending
     }
@@ -3392,7 +3401,7 @@ export default class AssistantRunService {
           ? knownIds
           : await this.attachmentIdsForTask(userId, conversationId, taskId)
       if (ids.length > 0) {
-        await this.understanding.cleanupChatAttachmentTemp(ids)
+        await this.understanding.cleanupChatAttachmentTemp(ids, userId)
       }
     } catch (error) {
       logger.use('app').warn(

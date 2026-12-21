@@ -53,6 +53,9 @@ export interface ApiDefinition {
     messages: {
       store: typeof routes['chats.messages.store']
     }
+    files: {
+      store: typeof routes['chats.files.store']
+    }
   }
   tasks: {
     index: typeof routes['tasks.index']

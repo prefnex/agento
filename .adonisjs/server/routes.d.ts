@@ -30,6 +30,7 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'chats.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
@@ -332,6 +333,7 @@ export type ScannedRoutes = {
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'chats.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
     'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

@@ -13,8 +13,9 @@ import ChatSummaryTransformer from '#transformers/chats/chat_summary_transformer
 import ChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import ChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import { chatHistoryQueryValidator } from '#validators/chats/chat_validators'
-import { webChatTextValidator } from '#validators/conversations/web_chat'
+import { webChatTextValidator, webChatFileValidator } from '#validators/conversations/web_chat'
 import WebChatService from '#services/conversations/web_chat_service'
+import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
 
 export type ChatSidebarReminder = {
   id: string
@@ -250,6 +251,37 @@ export default class ChatsController {
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(webChatTextValidator)
     await this.webChat.sendText({ userId: user.id, via: 'dashboard' }, params.id, payload.text)
+    return response.redirect().back()
+  }
+
+  /**
+   * Send a file from the site (K090, ACC-33): the multipart file and
+   * its optional caption go to {@link WebChatService}, which refuses
+   * over-cap or content-mismatched uploads before storing anything
+   * (the exception handler flashes the localized reason). Behind
+   * `assistantMessageLimiter` + `vaultUploadLimiter` on the route;
+   * the 100mb body parser (vaultBodyParser) is scoped to this route
+   * in config/bodyparser.ts processManually.
+   */
+  async storeFile({ auth, bouncer, params, request, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    const file = request.file('file')
+    if (!file || !file.tmpPath) {
+      throw new InvalidWebChatFileException('file_required')
+    }
+    const payload = await request.validateUsing(webChatFileValidator)
+    await this.webChat.sendFile(
+      { userId: user.id, via: 'dashboard' },
+      params.id,
+      {
+        tmpPath: file.tmpPath,
+        fileName: file.clientName,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+      },
+      payload.caption ?? null
+    )
     return response.redirect().back()
   }
 }

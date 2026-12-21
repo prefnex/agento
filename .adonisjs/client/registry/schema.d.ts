@@ -346,6 +346,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['storeMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'chats.files.store': {
+    methods: ["POST"]
+    pattern: '/chats/:id/files'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/conversations/web_chat').webChatFileValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/conversations/web_chat').webChatFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['storeFile']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['storeFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['storeFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'tasks.index': {
     methods: ["GET","HEAD"]
     pattern: '/tasks'

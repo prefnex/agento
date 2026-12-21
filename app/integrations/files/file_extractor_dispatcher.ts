@@ -41,6 +41,9 @@ async function defaultRenderPage(bytes: Buffer, page: number): Promise<Uint8Arra
  * that would duplicate a paid call for content already transcribed.
  */
 export default class FileExtractorDispatcher extends FileExtractor {
+  async sniff(input: FileExtractInput) {
+    return sniffFileKind(input)
+  }
   private vision: VisionExtractor
 
   constructor(

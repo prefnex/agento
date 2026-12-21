@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { existsSync } from 'node:fs'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
@@ -8,6 +9,9 @@ import ChannelIdentity from '#models/channel_identity'
 import Message from '#models/message'
 import DeviceService from '#services/account/device_service'
 import ConversationService from '#services/conversations/conversation_service'
+import FileUnderstandingService, {
+  chatAttachmentTempPath,
+} from '#services/vault/file_understanding_service'
 
 async function authSessionFor(user: User): Promise<Record<string, string | number>> {
   const devices = await app.container.make(DeviceService)
@@ -36,6 +40,89 @@ async function makeIdentity(user: User, externalId: string): Promise<ChannelIden
 }
 
 test.group('Web chat endpoint (K089)', (group) => {
+  test('POST file stores a file message with its caption and persists temp bytes (K090)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('webchat-file-post@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const main = await conversations.getOrProvisionMain(user.id)
+
+    const response = await client
+      .post(`/chats/${main.id}/files`)
+      .withSession(await authSessionFor(user))
+      .file('file', Buffer.from('file body text'), {
+        filename: 'note.txt',
+        contentType: 'text/plain',
+      })
+      .field('caption', 'اقرأ ده')
+      .withCsrfToken()
+      .redirects(0)
+    response.assertStatus(302)
+
+    const messages = await Message.query().where('conversation_id', main.id)
+    assert.lengthOf(messages, 1)
+    assert.equal(messages[0].inputType, 'file')
+    assert.equal(messages[0].content, 'اقرأ ده')
+    const summary = (messages[0].attachmentSummary ?? {}) as Record<string, unknown>
+    assert.equal(summary.file_name, 'note.txt')
+    assert.equal(summary.source, 'upload')
+
+    const understanding = await app.container.make(FileUnderstandingService)
+    try {
+      assert.isTrue(existsSync(chatAttachmentTempPath(messages[0].id)))
+    } finally {
+      await understanding.cleanupChatAttachmentTemp([messages[0].id])
+    }
+  })
+
+  test('POST a fake .jpg by content is refused before storing (K090)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('webchat-file-fake@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const main = await conversations.getOrProvisionMain(user.id)
+
+    const response = await client
+      .post(`/chats/${main.id}/files`)
+      .withSession(await authSessionFor(user))
+      .file('file', Buffer.from('definitely not a jpeg'), {
+        filename: 'صورة.jpg',
+        contentType: 'image/jpeg',
+      })
+      .withCsrfToken()
+      .redirects(0)
+    // The handler flashes the localized reason and redirects back.
+    response.assertStatus(302)
+
+    assert.lengthOf(await Message.query().where('conversation_id', main.id), 0)
+  })
+
+  test('POST a file to a channel conversation is refused (404) (K090)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('webchat-file-channel@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const identity = await makeIdentity(user, 'webchat-file-channel-post-1')
+    const channel = await db.transaction((trx) =>
+      conversations.getOrCreateChannelConversation(user.id, identity.id, trx)
+    )
+
+    const response = await client
+      .post(`/chats/${channel.id}/files`)
+      .withSession(await authSessionFor(user))
+      .file('file', Buffer.from('note body'), {
+        filename: 'note.txt',
+        contentType: 'text/plain',
+      })
+      .withCsrfToken()
+      .redirects(0)
+    response.assertStatus(404)
+
+    assert.lengthOf(await Message.query().where('conversation_id', channel.id), 0)
+  })
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
   test('show page carries canSend=true for main and false for channel conversations', async ({

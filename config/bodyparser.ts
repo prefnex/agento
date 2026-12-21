@@ -64,7 +64,7 @@ const bodyParserConfig = defineConfig({
      * `vaultBodyParser` route middleware (K049-R9); the global
      * limit below stays the default for every other route.
      */
-    processManually: ['/vault/files'],
+    processManually: ['/vault/files', '/chats/:id/files'],
 
     /**
      * Maximum accepted payload size for multipart requests.

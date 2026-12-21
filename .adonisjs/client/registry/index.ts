@@ -164,6 +164,12 @@ const routes = {
     tokens: [[0,"chats"],[1,"id"],[0,"messages"]],
     types: placeholder as Registry['chats.messages.store']['types'],
   },
+  'chats.files.store': {
+    methods: ["POST"],
+    pattern: '/chats/:id/files',
+    tokens: [[0,"chats"],[1,"id"],[0,"files"]],
+    types: placeholder as Registry['chats.files.store']['types'],
+  },
   'tasks.index': {
     methods: ["GET","HEAD"],
     pattern: '/tasks',

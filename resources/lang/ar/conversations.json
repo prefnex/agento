@@ -2,7 +2,11 @@
   "errors": {
     "notFound": "لم يتم العثور على المحادثة.",
     "invalidMessage": "الرسالة غير صالحة.",
-    "invalidRequest": "طلب المحادثة غير صالح."
+    "invalidRequest": "طلب المحادثة غير صالح.",
+    "fileRequired": "الملف مطلوب.",
+    "fileTooLarge": "الملف أكبر من الحد الأقصى المسموح به.",
+    "fileTypeMismatch": "محتوى الملف لا يطابق نوعه.",
+    "fileUnsupported": "نوع هذا الملف غير مدعوم."
   },
   "chats": {
     "title": "المحادثات",
@@ -15,6 +19,8 @@
     "readOnlyNotice": "هذه المحادثة للعرض فقط على الويب. الردود تتم من تطبيق القناة الخاص بك.",
     "composerPlaceholder": "راسل مساعدك…",
     "composerSend": "إرسال",
+    "composerAttachFile": "إرفاق ملف",
+    "composerRemoveFile": "إزالة الملف",
     "emptyConversation": "لا توجد رسائل بعد.",
     "loadOlder": "تحميل رسائل أقدم",
     "back": "الرجوع إلى المحادثات",

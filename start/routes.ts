@@ -122,6 +122,14 @@ router
       .use(middleware.requireTerms())
       .use(assistantMessageLimiter)
     router
+      .post('/chats/:id/files', [controllers.chats.Chats, 'storeFile'])
+      .as('chats.files.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.vaultBodyParser())
+      .use(assistantMessageLimiter)
+      .use(vaultUploadLimiter)
+    router
       .get('/tasks', [controllers.tasks.Tasks, 'index'])
       .as('tasks.index')
       .use(middleware.requireTerms())
