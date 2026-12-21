@@ -116,6 +116,17 @@ export const telegramTestLimiter = limiter.define('telegram_test', (ctx) => {
 })
 
 /**
+ * AI provider model-list sync (K081, IAM-21): 10 per minute per account.
+ * Each fetch calls an external provider endpoint (or custom HTTPS URL).
+ */
+export const aiFetchModelsLimiter = limiter.define('ai_fetch_models', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 minute')
+    .usingKey(`ai_fetch_models:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Vault key export and rotation (K048, IAM-21): 10 per hour per account.
  * Export hands out the raw user key, so it stays tightly bounded even
  * for an authenticated session.

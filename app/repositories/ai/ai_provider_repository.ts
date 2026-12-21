@@ -4,6 +4,8 @@ import AiProvider from '#models/ai_provider'
 export interface CreateAiProviderData {
   name: string
   sdkProvider: string
+  baseUrl?: string | null
+  preset?: string | null
   apiKeyEncrypted: Buffer | null
   enabled: boolean
 }
@@ -31,6 +33,8 @@ export default class AiProviderRepository {
       {
         name: data.name,
         sdkProvider: data.sdkProvider,
+        baseUrl: data.baseUrl ?? null,
+        preset: data.preset ?? null,
         apiKeyEncrypted: data.apiKeyEncrypted,
         enabled: data.enabled,
       },

@@ -1,23 +1,21 @@
-import { useState } from 'react'
-import { Head } from '@inertiajs/react'
+import { useMemo, useState } from 'react'
+import { Head, router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
+import { AlertTriangle, ExternalLink, Loader2, Plus, RefreshCw, Search, Server } from 'lucide-react'
 import AdminLayout from '~/layouts/admin'
+import { AiProviderBrandIcon } from '~/components/common/brand_icons'
+import EmptyState from '~/components/common/empty_state'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { Card, CardContent } from '~/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
 import { useTranslation } from '~/hooks/use_translation'
+import { cn } from '~/lib/utils'
 import type { Data } from '@generated/data'
 
 type Provider = Data.Admin.AiProviders['providers'][number]
@@ -26,10 +24,101 @@ type AiModel = Provider['models'][number]
 const CAPABILITIES = ['chat', 'vision', 'embedding', 'transcribe', 'speech'] as const
 type Capability = (typeof CAPABILITIES)[number]
 
+type StatusFilter = 'all' | 'enabled' | 'disabled' | 'missing'
+
+type ProviderKindOption = {
+  id: 'openai' | 'anthropic' | 'google' | 'pollinations' | 'opencode' | 'custom'
+  sdkProvider: 'openai' | 'anthropic' | 'google' | 'openai_compatible'
+  preset: 'pollinations' | 'opencode' | null
+  defaultName: string
+  keyUrl: string | null
+  supportsByok: boolean
+  fixedBaseUrl: string | null
+}
+
+const PROVIDER_KIND_OPTIONS: readonly ProviderKindOption[] = [
+  {
+    id: 'openai',
+    sdkProvider: 'openai',
+    preset: null,
+    defaultName: 'OpenAI',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    supportsByok: true,
+    fixedBaseUrl: null,
+  },
+  {
+    id: 'anthropic',
+    sdkProvider: 'anthropic',
+    preset: null,
+    defaultName: 'Anthropic',
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+    supportsByok: true,
+    fixedBaseUrl: null,
+  },
+  {
+    id: 'google',
+    sdkProvider: 'google',
+    preset: null,
+    defaultName: 'Gemini',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    supportsByok: true,
+    fixedBaseUrl: null,
+  },
+  {
+    id: 'pollinations',
+    sdkProvider: 'openai_compatible',
+    preset: 'pollinations',
+    defaultName: 'Pollinations',
+    keyUrl: 'https://enter.pollinations.ai',
+    supportsByok: true,
+    fixedBaseUrl: 'https://gen.pollinations.ai/v1',
+  },
+  {
+    id: 'opencode',
+    sdkProvider: 'openai_compatible',
+    preset: 'opencode',
+    defaultName: 'OpenCode',
+    keyUrl: 'https://opencode.ai/docs/zen',
+    supportsByok: true,
+    fixedBaseUrl: 'https://opencode.ai/inference/openai/v1',
+  },
+  {
+    id: 'custom',
+    sdkProvider: 'openai_compatible',
+    preset: null,
+    defaultName: '',
+    keyUrl: null,
+    supportsByok: false,
+    fixedBaseUrl: null,
+  },
+]
+
+function kindOptionFor(sdkProvider: string, preset: string | null): ProviderKindOption {
+  if (sdkProvider === 'openai_compatible') {
+    if (preset === 'pollinations') return PROVIDER_KIND_OPTIONS[3]
+    if (preset === 'opencode') return PROVIDER_KIND_OPTIONS[4]
+    return PROVIDER_KIND_OPTIONS[5]
+  }
+  return (
+    PROVIDER_KIND_OPTIONS.find((item) => item.sdkProvider === sdkProvider) ??
+    PROVIDER_KIND_OPTIONS[0]
+  )
+}
+
+function hostFromUrl(url: string | null): string | null {
+  if (!url) return null
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
+}
+
 interface ProviderDraft {
   id: string | null
+  kind: ProviderKindOption
   name: string
-  sdkProvider: string
+  baseUrl: string
   apiKey: string
   hasKey: boolean
   enabled: boolean
@@ -38,6 +127,7 @@ interface ProviderDraft {
 interface ModelDraft {
   id: string
   providerId: string
+  modelKey: string
   capabilities: Capability[]
   priceTier: string
   priority: string
@@ -49,41 +139,89 @@ interface ModelDraft {
   enabled: boolean
 }
 
+function initialSelectedProviderId(providers: Provider[]): string | null {
+  if (providers.length === 0) return null
+  if (typeof window !== 'undefined') {
+    const param = new URLSearchParams(window.location.search).get('provider')
+    if (param && providers.some((p) => p.id === param)) {
+      return param
+    }
+  }
+  return providers[0].id
+}
+
 export default function AiProviders({ providers }: Data.Admin.AiProviders) {
   const { t } = useTranslation()
-  const [providerEditorOpen, setProviderEditorOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    initialSelectedProviderId(providers)
+  )
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [capFilter, setCapFilter] = useState<Capability | null>(null)
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({})
+
+  // Two-step Add provider dialog
+  const [addOpen, setAddOpen] = useState(false)
+  const [addStep, setAddStep] = useState<'pick' | 'form'>('pick')
   const [providerDraft, setProviderDraft] = useState<ProviderDraft | null>(null)
+  const [editOpen, setEditOpen] = useState(false)
+
+  // Model editor dialog
   const [modelEditorOpen, setModelEditorOpen] = useState(false)
   const [modelDraft, setModelDraft] = useState<ModelDraft | null>(null)
 
-  const openCreateProvider = () => {
+  const selectedProvider = providers.find((p) => p.id === selectedId) ?? providers[0] ?? null
+
+  const selectProvider = (id: string) => {
+    setSelectedId(id)
+    setSearch('')
+    setStatusFilter('all')
+    setCapFilter(null)
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.set('provider', id)
+      window.history.replaceState({}, '', url.toString())
+    }
+  }
+
+  const openAddDialog = () => {
+    setAddStep('pick')
+    setProviderDraft(null)
+    setAddOpen(true)
+  }
+
+  const pickKind = (option: ProviderKindOption) => {
     setProviderDraft({
       id: null,
-      name: '',
-      sdkProvider: 'openai',
+      kind: option,
+      name: option.defaultName,
+      baseUrl: option.fixedBaseUrl ?? '',
       apiKey: '',
       hasKey: false,
       enabled: true,
     })
-    setProviderEditorOpen(true)
+    setAddStep('form')
   }
 
   const openEditProvider = (provider: Provider) => {
+    const kind = kindOptionFor(provider.sdkProvider, provider.preset)
     setProviderDraft({
       id: provider.id,
+      kind,
       name: provider.name,
-      sdkProvider: provider.sdkProvider,
+      baseUrl: provider.baseUrl ?? kind.fixedBaseUrl ?? '',
       apiKey: '',
       hasKey: provider.hasKey,
       enabled: provider.enabled,
     })
-    setProviderEditorOpen(true)
+    setEditOpen(true)
   }
 
   const openEditModel = (model: AiModel) => {
     setModelDraft({
       id: model.id,
       providerId: model.providerId,
+      modelKey: model.modelKey,
       capabilities: model.capabilities.filter((capability): capability is Capability =>
         (CAPABILITIES as readonly string[]).includes(capability)
       ),
@@ -101,9 +239,7 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
 
   const toggleCapability = (capability: Capability, checked: boolean) => {
     setModelDraft((draft) => {
-      if (!draft) {
-        return draft
-      }
+      if (!draft) return draft
       const capabilities = checked
         ? [...new Set([...draft.capabilities, capability])]
         : draft.capabilities.filter((entry) => entry !== capability)
@@ -111,257 +247,676 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
     })
   }
 
-  const renderProvider = (provider: Provider) => (
-    <GroupedList key={provider.id} title={provider.name}>
-      <GroupedListRow>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge variant={provider.hasKey ? 'neutral' : 'warning'}>
-            {provider.hasKey ? t('admin.aiProviders.hasKey') : t('admin.aiProviders.noKey')}
-          </Badge>
-          {!provider.enabled ? (
-            <Badge variant="neutral">{t('admin.aiProviders.disabled')}</Badge>
-          ) : null}
-          <span className="text-sm text-muted-foreground" dir="ltr">
-            {provider.sdkProvider}
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Form
-            route="admin.aiProviders.fetchModels"
-            routeParams={{ id: provider.id }}
-            method="post"
-          >
-            {({ processing }) => (
-              <Button type="submit" variant="secondary" size="sm" disabled={processing}>
-                {processing ? t('admin.aiProviders.fetching') : t('admin.aiProviders.fetchModels')}
-              </Button>
-            )}
-          </Form>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => openEditProvider(provider)}
-          >
-            {t('admin.aiProviders.edit')}
-          </Button>
-        </div>
-      </GroupedListRow>
+  const setBusy = (key: string, value: boolean) => {
+    setBusyIds((prev) => ({ ...prev, [key]: value }))
+  }
 
-      {provider.models.length === 0 ? (
-        <GroupedListRow>
-          <p className="text-sm text-muted-foreground">{t('admin.aiProviders.noModels')}</p>
-        </GroupedListRow>
-      ) : (
-        provider.models.map((model) => (
-          <GroupedListRow key={model.id}>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                <span className="truncate" dir="ltr">
-                  {model.modelKey}
-                </span>
-                {model.missingSince ? (
-                  <Badge variant="warning">{t('admin.aiProviders.missing')}</Badge>
-                ) : null}
-                {!model.enabled ? (
-                  <Badge variant="neutral">{t('admin.aiProviders.disabled')}</Badge>
-                ) : null}
-              </span>
-              <span className="truncate text-sm text-muted-foreground" dir="ltr">
-                {model.capabilities
-                  .map((capability) => t(`admin.aiProviders.modelEditor.capability.${capability}`))
-                  .join(' · ')}
-                {` · ${model.priceTier} · #${model.priority}`}
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => openEditModel(model)}
-            >
-              {t('admin.aiProviders.edit')}
-            </Button>
-          </GroupedListRow>
-        ))
-      )}
-    </GroupedList>
-  )
+  const toggleProviderEnabled = (provider: Provider, next: boolean) => {
+    const key = `provider:${provider.id}`
+    setBusy(key, true)
+    router.patch(
+      `/admin/ai-providers/${provider.id}`,
+      { enabled: next },
+      { preserveScroll: true, onFinish: () => setBusy(key, false) }
+    )
+  }
+
+  const fetchProviderModels = (providerId: string) => {
+    const key = `fetch:${providerId}`
+    setBusy(key, true)
+    router.post(
+      `/admin/ai-providers/${providerId}/fetch-models`,
+      {},
+      { preserveScroll: true, onFinish: () => setBusy(key, false) }
+    )
+  }
+
+  const toggleModelEnabled = (model: AiModel, next: boolean) => {
+    const key = `model:${model.id}`
+    setBusy(key, true)
+    router.patch(
+      `/admin/ai-providers/${model.providerId}/models/${model.id}`,
+      { enabled: next },
+      { preserveScroll: true, onFinish: () => setBusy(key, false) }
+    )
+  }
+
+  const filteredModels = useMemo(() => {
+    if (!selectedProvider) return []
+    const q = search.trim().toLowerCase()
+    return selectedProvider.models.filter((model) => {
+      if (q && !model.modelKey.toLowerCase().includes(q)) return false
+      if (statusFilter === 'enabled' && !model.enabled) return false
+      if (statusFilter === 'disabled' && model.enabled) return false
+      if (statusFilter === 'missing' && model.missingSince === null) return false
+      if (capFilter && !model.capabilities.includes(capFilter)) return false
+      return true
+    })
+  }, [selectedProvider, search, statusFilter, capFilter])
+
+  const kindLabel = (provider: Provider) => {
+    const option = kindOptionFor(provider.sdkProvider, provider.preset)
+    const base = t(`admin.aiProviders.providerEditor.sdkProvider.${option.id}`)
+    if (option.id === 'custom') {
+      const host = hostFromUrl(provider.baseUrl)
+      return host ? `${base} · ${host}` : base
+    }
+    return base
+  }
+
+  const hasActiveFilters = search.trim() !== '' || statusFilter !== 'all' || capFilter !== null
 
   return (
     <>
       <Head title={t('admin.aiProviders.title')} />
 
-      <div className="flex flex-col gap-6">
-        <PageHeader title={t('admin.aiProviders.title')} />
-        <p className="text-sm text-muted-foreground">{t('admin.aiProviders.subtitle')}</p>
-
-        <div>
-          <Button type="button" onClick={openCreateProvider}>
-            {t('admin.aiProviders.addProvider')}
-          </Button>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <PageHeader title={t('admin.aiProviders.title')} />
+          <p className="text-sm text-muted-foreground">{t('admin.aiProviders.subtitle')}</p>
         </div>
-
-        {providers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('admin.aiProviders.noProviders')}</p>
-        ) : (
-          providers.map(renderProvider)
-        )}
+        <Button type="button" onClick={openAddDialog}>
+          <Plus className="size-4" aria-hidden="true" />
+          <span>{t('admin.aiProviders.addProvider')}</span>
+        </Button>
       </div>
 
-      <Dialog open={providerEditorOpen} onOpenChange={setProviderEditorOpen}>
+      {providers.length === 0 ? (
+        <EmptyState
+          icon={<Server className="size-6" aria-hidden="true" />}
+          title={t('admin.aiProviders.title')}
+          description={t('admin.aiProviders.noProviders')}
+        >
+          <Button type="button" onClick={openAddDialog}>
+            <Plus className="size-4" aria-hidden="true" />
+            <span>{t('admin.aiProviders.addProvider')}</span>
+          </Button>
+        </EmptyState>
+      ) : (
+        <div className="flex flex-col gap-8">
+          {/* Provider cards grid */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {providers.map((provider) => {
+              const selected = selectedProvider?.id === provider.id
+              const fetching = Boolean(busyIds[`fetch:${provider.id}`])
+              const toggling = Boolean(busyIds[`provider:${provider.id}`])
+              return (
+                <Card
+                  key={provider.id}
+                  className={cn(
+                    'cursor-pointer transition-all motion-reduce:transition-none',
+                    selected ? 'border-brand ring-brand/25 ring-2' : 'hover:border-border'
+                  )}
+                  onClick={() => selectProvider(provider.id)}
+                >
+                  <CardContent className="flex flex-col gap-4 p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="bg-muted/70 flex size-10 shrink-0 items-center justify-center rounded-xl">
+                          <AiProviderBrandIcon
+                            sdkProvider={provider.sdkProvider}
+                            preset={provider.preset}
+                            className="size-5"
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-foreground truncate text-sm font-semibold">
+                            {provider.name}
+                          </p>
+                          <p className="text-muted-foreground truncate text-xs">
+                            {kindLabel(provider)}
+                          </p>
+                        </div>
+                      </div>
+                      <div onClick={(event) => event.stopPropagation()} className="shrink-0">
+                        <Switch
+                          checked={provider.enabled}
+                          disabled={toggling}
+                          aria-label={provider.name}
+                          onCheckedChange={(checked) => toggleProviderEnabled(provider, checked)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!provider.enabled ? (
+                        <Badge variant="neutral">{t('admin.aiProviders.disabled')}</Badge>
+                      ) : provider.hasKey ? (
+                        <Badge variant="success">{t('admin.aiProviders.ready')}</Badge>
+                      ) : (
+                        <Badge variant="warning">{t('admin.aiProviders.noKey')}</Badge>
+                      )}
+                      {provider.missingModelCount > 0 ? (
+                        <Badge variant="warning">
+                          <AlertTriangle className="size-3" aria-hidden="true" />
+                          <span>
+                            {t('admin.aiProviders.missingCount', {
+                              count: provider.missingModelCount,
+                            })}
+                          </span>
+                        </Badge>
+                      ) : null}
+                    </div>
+
+                    <p className="text-muted-foreground text-xs tabular-nums">
+                      {t('admin.aiProviders.modelsEnabled', {
+                        enabled: provider.enabledModelCount,
+                        total: provider.modelCount,
+                      })}
+                    </p>
+
+                    <div
+                      className="flex flex-wrap items-center gap-2 pt-1"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={fetching || !provider.hasKey}
+                        onClick={() => fetchProviderModels(provider.id)}
+                      >
+                        {fetching ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {fetching
+                            ? t('admin.aiProviders.fetching')
+                            : t('admin.aiProviders.fetchModels')}
+                        </span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditProvider(provider)}
+                      >
+                        {t('admin.aiProviders.edit')}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+
+          {/* Selected provider models panel */}
+          {selectedProvider ? (
+            <section className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <AiProviderBrandIcon
+                    sdkProvider={selectedProvider.sdkProvider}
+                    preset={selectedProvider.preset}
+                    className="size-5 shrink-0"
+                  />
+                  <h2 className="text-foreground text-base font-semibold">
+                    {t('admin.aiProviders.modelsFor')} · {selectedProvider.name}
+                  </h2>
+                  <Badge variant="neutral" className="tabular-nums">
+                    {selectedProvider.modelCount}
+                  </Badge>
+                </div>
+
+                {selectedProvider.models.length > 0 ? (
+                  <div className="relative w-full sm:w-64">
+                    <Search
+                      className="text-muted-foreground pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder={t('admin.aiProviders.searchPlaceholder')}
+                      className="ps-9"
+                      dir="ltr"
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              {selectedProvider.models.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(['all', 'enabled', 'disabled', 'missing'] as const).map((status) => (
+                    <Button
+                      key={status}
+                      type="button"
+                      size="sm"
+                      variant={statusFilter === status ? 'default' : 'secondary'}
+                      onClick={() => setStatusFilter(status)}
+                    >
+                      {t(`admin.aiProviders.filters.${status}`)}
+                    </Button>
+                  ))}
+                  <span className="bg-border mx-1 h-4 w-px" aria-hidden="true" />
+                  {CAPABILITIES.map((capability) => {
+                    const count = selectedProvider.models.filter((model) =>
+                      model.capabilities.includes(capability)
+                    ).length
+                    return (
+                      <Button
+                        key={capability}
+                        type="button"
+                        size="sm"
+                        variant={capFilter === capability ? 'default' : 'ghost'}
+                        onClick={() =>
+                          setCapFilter((current) => (current === capability ? null : capability))
+                        }
+                      >
+                        <span>{t(`admin.aiProviders.modelEditor.capability.${capability}`)}</span>
+                        <span className="ms-1 text-[11px] opacity-70 tabular-nums">{count}</span>
+                      </Button>
+                    )
+                  })}
+                </div>
+              ) : null}
+
+              {selectedProvider.models.length === 0 ? (
+                <EmptyState
+                  icon={<RefreshCw className="size-5" aria-hidden="true" />}
+                  title={t('admin.aiProviders.modelsFor')}
+                  description={t('admin.aiProviders.noModels')}
+                >
+                  <Button
+                    type="button"
+                    disabled={
+                      Boolean(busyIds[`fetch:${selectedProvider.id}`]) || !selectedProvider.hasKey
+                    }
+                    onClick={() => fetchProviderModels(selectedProvider.id)}
+                  >
+                    {t('admin.aiProviders.fetchModels')}
+                  </Button>
+                </EmptyState>
+              ) : filteredModels.length === 0 ? (
+                <EmptyState
+                  icon={<Search className="size-5" aria-hidden="true" />}
+                  title={t('admin.aiProviders.noMatches')}
+                >
+                  {hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setSearch('')
+                        setStatusFilter('all')
+                        setCapFilter(null)
+                      }}
+                    >
+                      {t('admin.aiProviders.clearFilters')}
+                    </Button>
+                  ) : null}
+                </EmptyState>
+              ) : (
+                <GroupedList>
+                  {filteredModels.map((model) => {
+                    const toggling = Boolean(busyIds[`model:${model.id}`])
+                    return (
+                      <GroupedListRow key={model.id}>
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+                          <div className="flex min-w-0 flex-col gap-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                dir="ltr"
+                                className="text-foreground truncate font-mono text-sm font-medium"
+                              >
+                                {model.modelKey}
+                              </span>
+                              {model.missingSince ? (
+                                <Badge variant="warning">{t('admin.aiProviders.missing')}</Badge>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {model.capabilities.map((cap) => (
+                                <Badge key={cap} variant="neutral">
+                                  {t(`admin.aiProviders.modelEditor.capability.${cap}`)}
+                                </Badge>
+                              ))}
+                              <span className="text-muted-foreground ms-1 text-xs tabular-nums">
+                                tier {model.priceTier} · #{model.priority}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-3">
+                            <Switch
+                              checked={model.enabled}
+                              disabled={toggling}
+                              aria-label={model.modelKey}
+                              onCheckedChange={(checked) => toggleModelEnabled(model, checked)}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditModel(model)}
+                            >
+                              {t('admin.aiProviders.edit')}
+                            </Button>
+                          </div>
+                        </div>
+                      </GroupedListRow>
+                    )
+                  })}
+                </GroupedList>
+              )}
+            </section>
+          ) : null}
+        </div>
+      )}
+
+      {/* Two-step Add provider dialog */}
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {providerDraft?.id
-                ? t('admin.aiProviders.providerEditor.editTitle')
+              {addStep === 'pick'
+                ? t('admin.aiProviders.providerEditor.pickTitle')
                 : t('admin.aiProviders.providerEditor.createTitle')}
             </DialogTitle>
           </DialogHeader>
 
-          {providerDraft ? (
+          {addStep === 'pick' ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-muted-foreground text-sm">
+                {t('admin.aiProviders.providerEditor.pickSubtitle')}
+              </p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {PROVIDER_KIND_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => pickKind(option)}
+                    className="border-border hover:border-brand hover:bg-muted/50 flex flex-col items-center gap-2.5 rounded-xl border p-4 text-center transition-colors motion-reduce:transition-none"
+                  >
+                    <AiProviderBrandIcon
+                      sdkProvider={option.sdkProvider}
+                      preset={option.preset}
+                      className="size-6"
+                    />
+                    <span className="text-foreground text-xs font-medium">
+                      {t(`admin.aiProviders.providerEditor.sdkProvider.${option.id}`)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : providerDraft ? (
             <Form
-              {...(providerDraft.id
-                ? {
-                    route: 'admin.aiProviders.update' as const,
-                    routeParams: { id: providerDraft.id },
-                  }
-                : { route: 'admin.aiProviders.store' as const })}
-              onSuccess={() => setProviderEditorOpen(false)}
+              route="admin.aiProviders.store"
+              method="post"
+              onSuccess={(page) => {
+                setAddOpen(false)
+                const list = (page.props.providers ?? []) as Provider[]
+                const createdId = new URLSearchParams(window.location.search).get('provider')
+                const targetId = createdId ?? list[list.length - 1]?.id
+                if (targetId) {
+                  setSelectedId(targetId)
+                  fetchProviderModels(targetId)
+                }
+              }}
             >
-              {({ errors, processing }) => (
-                <div className="flex flex-col gap-4">
-                  <Field>
-                    <FieldLabel htmlFor="providerName">
-                      {t('admin.aiProviders.providerEditor.name.label')}
-                    </FieldLabel>
-                    <Input
-                      id="providerName"
-                      name="name"
-                      type="text"
-                      dir="auto"
-                      value={providerDraft.name}
-                      onChange={(event) =>
-                        setProviderDraft({ ...providerDraft, name: event.target.value })
-                      }
-                      aria-invalid={errors.name ? 'true' : 'false'}
-                      aria-describedby={errors.name ? 'providerName-error' : undefined}
-                    />
-                    {errors.name && <FieldError id="providerName-error">{errors.name}</FieldError>}
-                  </Field>
+              {({ errors, processing }) => {
+                const allErrors = errors as Record<string, string>
+                return (
+                  <div className="flex flex-col gap-4">
+                    <div className="bg-muted/50 flex items-center gap-2.5 rounded-xl px-3 py-2">
+                      <AiProviderBrandIcon
+                        sdkProvider={providerDraft.kind.sdkProvider}
+                        preset={providerDraft.kind.preset}
+                        className="size-5 shrink-0"
+                      />
+                      <span className="text-sm font-medium">
+                        {t(`admin.aiProviders.providerEditor.sdkProvider.${providerDraft.kind.id}`)}
+                      </span>
+                      <input
+                        type="hidden"
+                        name="sdkProvider"
+                        value={providerDraft.kind.sdkProvider}
+                      />
+                      {providerDraft.kind.preset ? (
+                        <input type="hidden" name="preset" value={providerDraft.kind.preset} />
+                      ) : null}
+                      <input type="hidden" name="enabled" value="true" />
+                    </div>
 
-                  <Field>
-                    <FieldLabel htmlFor="sdkProvider">
-                      {t('admin.aiProviders.providerEditor.sdkProvider.label')}
-                    </FieldLabel>
-                    <input type="hidden" name="sdkProvider" value={providerDraft.sdkProvider} />
-                    <Select
-                      value={providerDraft.sdkProvider}
-                      onValueChange={(next) =>
-                        setProviderDraft({
-                          ...providerDraft,
-                          sdkProvider: next ?? providerDraft.sdkProvider,
-                        })
-                      }
-                      items={[
-                        {
-                          value: 'openai',
-                          label: t('admin.aiProviders.providerEditor.sdkProvider.openai'),
-                        },
-                        {
-                          value: 'anthropic',
-                          label: t('admin.aiProviders.providerEditor.sdkProvider.anthropic'),
-                        },
-                      ]}
-                    >
-                      <SelectTrigger id="sdkProvider">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="openai">
-                          {t('admin.aiProviders.providerEditor.sdkProvider.openai')}
-                        </SelectItem>
-                        <SelectItem value="anthropic">
-                          {t('admin.aiProviders.providerEditor.sdkProvider.anthropic')}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                    <Field>
+                      <FieldLabel htmlFor="add-provider-name">
+                        {t('admin.aiProviders.providerEditor.name.label')}
+                      </FieldLabel>
+                      <Input
+                        id="add-provider-name"
+                        name="name"
+                        defaultValue={providerDraft.name}
+                        required
+                      />
+                      {allErrors.name ? <FieldError>{allErrors.name}</FieldError> : null}
+                    </Field>
 
-                  <Field>
-                    <FieldLabel htmlFor="apiKey">
-                      {t('admin.aiProviders.providerEditor.apiKey.label')}
-                    </FieldLabel>
-                    <Input
-                      id="apiKey"
-                      name="apiKey"
-                      type="password"
-                      autoComplete="off"
-                      dir="ltr"
-                      value={providerDraft.apiKey}
-                      placeholder={
-                        providerDraft.hasKey
-                          ? t('admin.aiProviders.providerEditor.apiKey.keptPlaceholder')
-                          : t('admin.aiProviders.providerEditor.apiKey.placeholder')
-                      }
-                      onChange={(event) =>
-                        setProviderDraft({ ...providerDraft, apiKey: event.target.value })
-                      }
-                      aria-invalid={errors.apiKey ? 'true' : 'false'}
-                      aria-describedby={errors.apiKey ? 'apiKey-error' : 'apiKey-hint'}
-                    />
-                    {errors.apiKey ? (
-                      <FieldError id="apiKey-error">{errors.apiKey}</FieldError>
-                    ) : (
-                      <FieldDescription id="apiKey-hint">
+                    {providerDraft.kind.id === 'custom' ? (
+                      <Field>
+                        <FieldLabel htmlFor="add-provider-url">
+                          {t('admin.aiProviders.providerEditor.baseUrl.label')}
+                        </FieldLabel>
+                        <Input
+                          id="add-provider-url"
+                          name="baseUrl"
+                          type="url"
+                          dir="ltr"
+                          required
+                          placeholder={t('admin.aiProviders.providerEditor.baseUrl.placeholder')}
+                        />
+                        <FieldDescription>
+                          {t('admin.aiProviders.providerEditor.baseUrl.hint')}
+                        </FieldDescription>
+                        {allErrors.baseUrl ? <FieldError>{allErrors.baseUrl}</FieldError> : null}
+                      </Field>
+                    ) : providerDraft.kind.fixedBaseUrl ? (
+                      <div className="text-muted-foreground flex flex-col gap-1 text-xs">
+                        <span className="font-medium text-foreground">
+                          {t('admin.aiProviders.providerEditor.baseUrl.label')}
+                        </span>
+                        <span dir="ltr" className="font-mono">
+                          {providerDraft.kind.fixedBaseUrl}
+                        </span>
+                        <span>{t('admin.aiProviders.providerEditor.baseUrl.presetHint')}</span>
+                      </div>
+                    ) : null}
+
+                    <Field>
+                      <div className="flex items-center justify-between gap-2">
+                        <FieldLabel htmlFor="add-provider-key">
+                          {t('admin.aiProviders.providerEditor.apiKey.label')}
+                        </FieldLabel>
+                        {providerDraft.kind.keyUrl ? (
+                          <a
+                            href={providerDraft.kind.keyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                          >
+                            <span>{t('admin.aiProviders.providerEditor.apiKey.getKey')}</span>
+                            <ExternalLink className="size-3" aria-hidden="true" />
+                          </a>
+                        ) : null}
+                      </div>
+                      <Input
+                        id="add-provider-key"
+                        name="apiKey"
+                        type="password"
+                        dir="ltr"
+                        autoComplete="off"
+                        required
+                        placeholder={t('admin.aiProviders.providerEditor.apiKey.placeholder')}
+                      />
+                      <FieldDescription>
                         {t('admin.aiProviders.providerEditor.apiKey.hint')}
                       </FieldDescription>
-                    )}
-                  </Field>
+                      {allErrors.apiKey ? <FieldError>{allErrors.apiKey}</FieldError> : null}
+                    </Field>
 
-                  <GroupedListRow className="px-0">
-                    <div className="flex flex-col gap-1">
-                      <FieldLabel htmlFor="providerEnabled">
-                        {t('admin.aiProviders.providerEditor.enabled.label')}
-                      </FieldLabel>
-                      <FieldDescription>
-                        {t('admin.aiProviders.providerEditor.enabled.hint')}
-                      </FieldDescription>
+                    {providerDraft.kind.supportsByok ? (
+                      <p className="text-muted-foreground text-xs">
+                        {t('admin.aiProviders.providerEditor.byokHint')}
+                      </p>
+                    ) : null}
+
+                    <div className="flex items-center justify-between gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={processing}
+                        onClick={() => setAddStep('pick')}
+                      >
+                        {t('admin.aiProviders.providerEditor.back')}
+                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={processing}
+                          onClick={() => setAddOpen(false)}
+                        >
+                          {t('admin.aiProviders.providerEditor.cancel')}
+                        </Button>
+                        <Button type="submit" disabled={processing} aria-busy={processing}>
+                          {processing ? <Loader2 className="size-4 animate-spin" /> : null}
+                          <span>{t('admin.aiProviders.providerEditor.saveAndFetch')}</span>
+                        </Button>
+                      </div>
                     </div>
-                    <input
-                      type="hidden"
-                      name="enabled"
-                      value={providerDraft.enabled ? 'true' : 'false'}
-                    />
-                    <Switch
-                      id="providerEnabled"
-                      checked={providerDraft.enabled}
-                      onCheckedChange={(checked) =>
-                        setProviderDraft({ ...providerDraft, enabled: checked })
-                      }
-                    />
-                  </GroupedListRow>
-
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setProviderEditorOpen(false)}
-                      disabled={processing}
-                    >
-                      {t('admin.aiProviders.providerEditor.cancel')}
-                    </Button>
-                    <Button type="submit" disabled={processing} aria-busy={processing}>
-                      {t('admin.aiProviders.providerEditor.save')}
-                    </Button>
                   </div>
-                </div>
-              )}
+                )
+              }}
             </Form>
           ) : null}
         </DialogContent>
       </Dialog>
 
+      {/* Edit provider dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('admin.aiProviders.providerEditor.editTitle')}</DialogTitle>
+          </DialogHeader>
+
+          {providerDraft?.id ? (
+            <Form
+              route="admin.aiProviders.update"
+              routeParams={{ id: providerDraft.id }}
+              method="patch"
+              onSuccess={() => setEditOpen(false)}
+            >
+              {({ errors, processing }) => {
+                const allErrors = errors as Record<string, string>
+                return (
+                  <div className="flex flex-col gap-4">
+                    <div className="bg-muted/50 flex items-center gap-2.5 rounded-xl px-3 py-2">
+                      <AiProviderBrandIcon
+                        sdkProvider={providerDraft.kind.sdkProvider}
+                        preset={providerDraft.kind.preset}
+                        className="size-5 shrink-0"
+                      />
+                      <span className="text-sm font-medium">
+                        {t(`admin.aiProviders.providerEditor.sdkProvider.${providerDraft.kind.id}`)}
+                      </span>
+                    </div>
+
+                    <Field>
+                      <FieldLabel htmlFor="edit-provider-name">
+                        {t('admin.aiProviders.providerEditor.name.label')}
+                      </FieldLabel>
+                      <Input
+                        id="edit-provider-name"
+                        name="name"
+                        defaultValue={providerDraft.name}
+                        required
+                      />
+                      {allErrors.name ? <FieldError>{allErrors.name}</FieldError> : null}
+                    </Field>
+
+                    {providerDraft.kind.id === 'custom' ? (
+                      <Field>
+                        <FieldLabel htmlFor="edit-provider-url">
+                          {t('admin.aiProviders.providerEditor.baseUrl.label')}
+                        </FieldLabel>
+                        <Input
+                          id="edit-provider-url"
+                          name="baseUrl"
+                          type="url"
+                          dir="ltr"
+                          defaultValue={providerDraft.baseUrl}
+                          required
+                        />
+                        <FieldDescription>
+                          {t('admin.aiProviders.providerEditor.baseUrl.hint')}
+                        </FieldDescription>
+                        {allErrors.baseUrl ? <FieldError>{allErrors.baseUrl}</FieldError> : null}
+                      </Field>
+                    ) : providerDraft.kind.fixedBaseUrl ? (
+                      <div className="text-muted-foreground flex flex-col gap-1 text-xs">
+                        <span className="font-medium text-foreground">
+                          {t('admin.aiProviders.providerEditor.baseUrl.label')}
+                        </span>
+                        <span dir="ltr" className="font-mono">
+                          {providerDraft.kind.fixedBaseUrl}
+                        </span>
+                        <span>{t('admin.aiProviders.providerEditor.baseUrl.presetHint')}</span>
+                      </div>
+                    ) : null}
+
+                    <Field>
+                      <FieldLabel htmlFor="edit-provider-key">
+                        {t('admin.aiProviders.providerEditor.apiKey.label')}
+                      </FieldLabel>
+                      <Input
+                        id="edit-provider-key"
+                        name="apiKey"
+                        type="password"
+                        dir="ltr"
+                        autoComplete="off"
+                        placeholder={
+                          providerDraft.hasKey
+                            ? t('admin.aiProviders.providerEditor.apiKey.keptPlaceholder')
+                            : t('admin.aiProviders.providerEditor.apiKey.placeholder')
+                        }
+                      />
+                      <FieldDescription>
+                        {t('admin.aiProviders.providerEditor.apiKey.hint')}
+                      </FieldDescription>
+                      {allErrors.apiKey ? <FieldError>{allErrors.apiKey}</FieldError> : null}
+                    </Field>
+
+                    {providerDraft.kind.supportsByok ? (
+                      <p className="text-muted-foreground text-xs">
+                        {t('admin.aiProviders.providerEditor.byokHint')}
+                      </p>
+                    ) : null}
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={processing}
+                        onClick={() => setEditOpen(false)}
+                      >
+                        {t('admin.aiProviders.providerEditor.cancel')}
+                      </Button>
+                      <Button type="submit" disabled={processing} aria-busy={processing}>
+                        {processing ? <Loader2 className="size-4 animate-spin" /> : null}
+                        <span>{t('admin.aiProviders.providerEditor.save')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                )
+              }}
+            </Form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit model dialog (grouped into Capabilities / Cost / Routing) */}
       <Dialog open={modelEditorOpen} onOpenChange={setModelEditorOpen}>
         <DialogContent>
           <DialogHeader>
@@ -375,215 +930,173 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
               method="patch"
               onSuccess={() => setModelEditorOpen(false)}
             >
-              {({ errors, processing }) => (
-                <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto">
-                  <Field>
-                    <FieldLabel>{t('admin.aiProviders.modelEditor.capabilities.label')}</FieldLabel>
-                    <div className="flex flex-wrap gap-4">
-                      {CAPABILITIES.map((capability) => (
-                        <label
-                          key={capability}
-                          className="flex items-center gap-2 text-sm"
-                          htmlFor={`capability-${capability}`}
-                        >
-                          <input
-                            id={`capability-${capability}`}
-                            type="checkbox"
-                            name="capabilities[]"
-                            value={capability}
-                            checked={modelDraft.capabilities.includes(capability)}
-                            onChange={(event) => toggleCapability(capability, event.target.checked)}
+              {({ errors, processing }) => {
+                const allErrors = errors as Record<string, string>
+                return (
+                  <div className="flex flex-col gap-5">
+                    <p dir="ltr" className="text-muted-foreground font-mono text-xs">
+                      {modelDraft.modelKey}
+                    </p>
+
+                    {/* Capabilities */}
+                    <section className="flex flex-col gap-2">
+                      <h3 className="text-foreground text-xs font-semibold uppercase tracking-wide">
+                        {t('admin.aiProviders.modelEditor.sections.capabilities')}
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {CAPABILITIES.map((capability) => {
+                          const checked = modelDraft.capabilities.includes(capability)
+                          return (
+                            <label
+                              key={capability}
+                              className={cn(
+                                'inline-flex cursor-pointer items-center gap-2 rounded-pill border px-3 py-1.5 text-xs transition-colors',
+                                checked
+                                  ? 'border-brand bg-brand/10 text-foreground'
+                                  : 'border-border text-muted-foreground'
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                name="capabilities"
+                                value={capability}
+                                checked={checked}
+                                onChange={(event) =>
+                                  toggleCapability(capability, event.target.checked)
+                                }
+                                className="sr-only"
+                              />
+                              <span>
+                                {t(`admin.aiProviders.modelEditor.capability.${capability}`)}
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                      {allErrors.capabilities ? (
+                        <FieldError>{allErrors.capabilities}</FieldError>
+                      ) : null}
+                    </section>
+
+                    {/* Routing */}
+                    <section className="flex flex-col gap-3">
+                      <h3 className="text-foreground text-xs font-semibold uppercase tracking-wide">
+                        {t('admin.aiProviders.modelEditor.sections.routing')}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field>
+                          <FieldLabel htmlFor="model-tier">
+                            {t('admin.aiProviders.modelEditor.priceTier.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-tier"
+                            name="priceTier"
+                            defaultValue={modelDraft.priceTier}
+                            required
                           />
-                          {t(`admin.aiProviders.modelEditor.capability.${capability}`)}
-                        </label>
-                      ))}
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor="model-priority">
+                            {t('admin.aiProviders.modelEditor.priority.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-priority"
+                            name="priority"
+                            type="number"
+                            defaultValue={modelDraft.priority}
+                            required
+                          />
+                        </Field>
+                      </div>
+                      {modelDraft.capabilities.includes('embedding') ? (
+                        <Field>
+                          <FieldLabel htmlFor="model-embedding-dims">
+                            {t('admin.aiProviders.modelEditor.embeddingDims.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-embedding-dims"
+                            name="embeddingDims"
+                            type="number"
+                            defaultValue={modelDraft.embeddingDims}
+                          />
+                        </Field>
+                      ) : null}
+                    </section>
+
+                    {/* Cost */}
+                    <section className="flex flex-col gap-3">
+                      <h3 className="text-foreground text-xs font-semibold uppercase tracking-wide">
+                        {t('admin.aiProviders.modelEditor.sections.cost')}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field>
+                          <FieldLabel htmlFor="model-cost-in">
+                            {t('admin.aiProviders.modelEditor.costInput.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-cost-in"
+                            name="costInputPerMtok"
+                            type="number"
+                            step="any"
+                            defaultValue={modelDraft.costInputPerMtok}
+                          />
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor="model-cost-out">
+                            {t('admin.aiProviders.modelEditor.costOutput.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-cost-out"
+                            name="costOutputPerMtok"
+                            type="number"
+                            step="any"
+                            defaultValue={modelDraft.costOutputPerMtok}
+                          />
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor="model-cost-cache">
+                            {t('admin.aiProviders.modelEditor.costCache.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-cost-cache"
+                            name="costCachePerMtok"
+                            type="number"
+                            step="any"
+                            defaultValue={modelDraft.costCachePerMtok}
+                          />
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor="model-cost-min">
+                            {t('admin.aiProviders.modelEditor.costPerMinute.label')}
+                          </FieldLabel>
+                          <Input
+                            id="model-cost-min"
+                            name="costPerMinute"
+                            type="number"
+                            step="any"
+                            defaultValue={modelDraft.costPerMinute}
+                          />
+                        </Field>
+                      </div>
+                    </section>
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={processing}
+                        onClick={() => setModelEditorOpen(false)}
+                      >
+                        {t('admin.aiProviders.modelEditor.cancel')}
+                      </Button>
+                      <Button type="submit" disabled={processing} aria-busy={processing}>
+                        {processing ? <Loader2 className="size-4 animate-spin" /> : null}
+                        <span>{t('admin.aiProviders.modelEditor.save')}</span>
+                      </Button>
                     </div>
-                    {errors.capabilities && (
-                      <FieldError id="capabilities-error">{errors.capabilities}</FieldError>
-                    )}
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="priceTier">
-                      {t('admin.aiProviders.modelEditor.priceTier.label')}
-                    </FieldLabel>
-                    <Input
-                      id="priceTier"
-                      name="priceTier"
-                      type="text"
-                      dir="ltr"
-                      value={modelDraft.priceTier}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, priceTier: event.target.value })
-                      }
-                      aria-describedby="priceTier-hint"
-                    />
-                    <FieldDescription id="priceTier-hint">
-                      {t('admin.aiProviders.modelEditor.priceTier.hint')}
-                    </FieldDescription>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="priority">
-                      {t('admin.aiProviders.modelEditor.priority.label')}
-                    </FieldLabel>
-                    <Input
-                      id="priority"
-                      name="priority"
-                      type="number"
-                      dir="ltr"
-                      value={modelDraft.priority}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, priority: event.target.value })
-                      }
-                      aria-describedby="priority-hint"
-                    />
-                    <FieldDescription id="priority-hint">
-                      {t('admin.aiProviders.modelEditor.priority.hint')}
-                    </FieldDescription>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="costInputPerMtok">
-                      {t('admin.aiProviders.modelEditor.costInput.label')}
-                    </FieldLabel>
-                    <Input
-                      id="costInputPerMtok"
-                      name="costInputPerMtok"
-                      type="number"
-                      dir="ltr"
-                      min={0}
-                      step="any"
-                      value={modelDraft.costInputPerMtok}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, costInputPerMtok: event.target.value })
-                      }
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="costOutputPerMtok">
-                      {t('admin.aiProviders.modelEditor.costOutput.label')}
-                    </FieldLabel>
-                    <Input
-                      id="costOutputPerMtok"
-                      name="costOutputPerMtok"
-                      type="number"
-                      dir="ltr"
-                      min={0}
-                      step="any"
-                      value={modelDraft.costOutputPerMtok}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, costOutputPerMtok: event.target.value })
-                      }
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="costCachePerMtok">
-                      {t('admin.aiProviders.modelEditor.costCache.label')}
-                    </FieldLabel>
-                    <input
-                      type="hidden"
-                      name="costCachePerMtok"
-                      value={
-                        modelDraft.costCachePerMtok === '' ? 'null' : modelDraft.costCachePerMtok
-                      }
-                    />
-                    <Input
-                      id="costCachePerMtok"
-                      type="number"
-                      dir="ltr"
-                      min={0}
-                      step="any"
-                      value={modelDraft.costCachePerMtok}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, costCachePerMtok: event.target.value })
-                      }
-                      aria-describedby="costCache-hint"
-                    />
-                    <FieldDescription id="costCache-hint">
-                      {t('admin.aiProviders.modelEditor.costCache.hint')}
-                    </FieldDescription>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="costPerMinute">
-                      {t('admin.aiProviders.modelEditor.costPerMinute.label')}
-                    </FieldLabel>
-                    <input
-                      type="hidden"
-                      name="costPerMinute"
-                      value={modelDraft.costPerMinute === '' ? 'null' : modelDraft.costPerMinute}
-                    />
-                    <Input
-                      id="costPerMinute"
-                      type="number"
-                      dir="ltr"
-                      min={0}
-                      step="any"
-                      value={modelDraft.costPerMinute}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, costPerMinute: event.target.value })
-                      }
-                    />
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="embeddingDims">
-                      {t('admin.aiProviders.modelEditor.embeddingDims.label')}
-                    </FieldLabel>
-                    <Input
-                      id="embeddingDims"
-                      name="embeddingDims"
-                      type="number"
-                      dir="ltr"
-                      min={1}
-                      value={modelDraft.embeddingDims}
-                      onChange={(event) =>
-                        setModelDraft({ ...modelDraft, embeddingDims: event.target.value })
-                      }
-                    />
-                  </Field>
-
-                  <GroupedListRow className="px-0">
-                    <div className="flex flex-col gap-1">
-                      <FieldLabel htmlFor="modelEnabled">
-                        {t('admin.aiProviders.modelEditor.enabled.label')}
-                      </FieldLabel>
-                      <FieldDescription>
-                        {t('admin.aiProviders.modelEditor.enabled.hint')}
-                      </FieldDescription>
-                    </div>
-                    <input
-                      type="hidden"
-                      name="enabled"
-                      value={modelDraft.enabled ? 'true' : 'false'}
-                    />
-                    <Switch
-                      id="modelEnabled"
-                      checked={modelDraft.enabled}
-                      onCheckedChange={(checked) =>
-                        setModelDraft({ ...modelDraft, enabled: checked })
-                      }
-                    />
-                  </GroupedListRow>
-
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setModelEditorOpen(false)}
-                      disabled={processing}
-                    >
-                      {t('admin.aiProviders.modelEditor.cancel')}
-                    </Button>
-                    <Button type="submit" disabled={processing} aria-busy={processing}>
-                      {t('admin.aiProviders.modelEditor.save')}
-                    </Button>
                   </div>
-                </div>
-              )}
+                )
+              }}
             </Form>
           ) : null}
         </DialogContent>

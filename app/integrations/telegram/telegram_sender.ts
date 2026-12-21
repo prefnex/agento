@@ -149,6 +149,15 @@ export default class TelegramSender extends ChannelSender {
     }
   }
 
+  async sendDraft(externalChatId: string, draftId: number, text: string): Promise<void> {
+    const api = await this.requireApi()
+    try {
+      await api.sendMessageDraft(Number(externalChatId), draftId, text)
+    } catch (error) {
+      throw asChannelError(error)
+    }
+  }
+
   async sendTyping(externalChatId: string): Promise<void> {
     const api = await this.requireApi()
     try {

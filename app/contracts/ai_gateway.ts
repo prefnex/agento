@@ -115,6 +115,58 @@ export interface AiByokOverride {
 export const AI_PROVIDER_API_HOSTS: Record<string, string> = {
   openai: 'api.openai.com',
   anthropic: 'api.anthropic.com',
+  google: 'generativelanguage.googleapis.com',
+}
+
+/** Built-in presets for `openai_compatible` providers (T300 AI-07). */
+export const AI_PROVIDER_PRESETS = ['pollinations', 'opencode'] as const
+export type AiProviderPreset = (typeof AI_PROVIDER_PRESETS)[number]
+
+export interface AiPresetEndpoint {
+  chatBaseUrl: string
+  modelsUrl: string
+  host: string
+}
+
+/**
+ * Fixed endpoints for OpenAI-compatible presets (K081): preset hosts
+ * come from code, never from an editable URL, so BYOK host binding
+ * (SCR-04) holds for them just like the native SDK providers.
+ */
+export const PRESET_ENDPOINTS: Record<AiProviderPreset, AiPresetEndpoint> = {
+  pollinations: {
+    chatBaseUrl: 'https://gen.pollinations.ai/v1',
+    modelsUrl: 'https://gen.pollinations.ai/v1/models',
+    host: 'gen.pollinations.ai',
+  },
+  opencode: {
+    chatBaseUrl: 'https://opencode.ai/inference/openai/v1',
+    modelsUrl: 'https://opencode.ai/inference/v1/models',
+    host: 'opencode.ai',
+  },
+}
+
+/** Provider descriptor passed to the SDK caller factory (K081). */
+export interface AiProviderDescriptor {
+  sdkProvider: string
+  baseUrl?: string | null
+  preset?: string | null
+}
+
+/**
+ * Single source of truth for BYOK host binding (SCR-04, K081-Q1):
+ * native SDK kinds and built-in presets return their fixed host;
+ * custom `openai_compatible` providers (no preset) return `null` so
+ * user BYOK keys are never sent to an admin-typed URL.
+ */
+export function resolveAiProviderHost(provider: AiProviderDescriptor): string | null {
+  if (provider.sdkProvider === 'openai_compatible') {
+    if (provider.preset && provider.preset in PRESET_ENDPOINTS) {
+      return PRESET_ENDPOINTS[provider.preset as AiProviderPreset].host
+    }
+    return null
+  }
+  return AI_PROVIDER_API_HOSTS[provider.sdkProvider] ?? null
 }
 
 /**
@@ -128,6 +180,8 @@ export const AI_PROVIDER_API_HOSTS: Record<string, string> = {
 export const AI_SDK_EMBEDDING_SUPPORT: Record<string, boolean> = {
   openai: true,
   anthropic: false,
+  google: true,
+  openai_compatible: true,
 }
 
 /**
@@ -197,6 +251,14 @@ export interface AiListProviderModelsInput {
   sdkProvider: string
   /** Decrypted provider key, in memory for this call only. */
   apiKey: string
+  baseUrl?: string | null
+  preset?: string | null
+}
+
+/** One model discovered from a provider listing endpoint (AIM-02). */
+export interface AiListedModel {
+  id: string
+  capabilities?: AiCapability[]
 }
 
 /** Information handed to the admin-alert hook on fallback exhaustion. */
@@ -211,4 +273,9 @@ export default abstract class AiGateway {
   abstract embed(input: AiEmbedInput): Promise<AiEmbedResult>
   /** Lists a provider's live model ids for the admin fetch-models sync (AIM-02). */
   abstract listProviderModelIds(input: AiListProviderModelsInput): Promise<string[]>
+  /** Optional rich model listing with inferred capabilities (e.g. vision/embedding/audio). */
+  async listProviderModels(input: AiListProviderModelsInput): Promise<AiListedModel[]> {
+    const ids = await this.listProviderModelIds(input)
+    return ids.map((id) => ({ id }))
+  }
 }

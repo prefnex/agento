@@ -157,6 +157,13 @@ export abstract class ChannelSender {
     text: string,
     options?: EditTextOptions
   ): Promise<void>
+  /**
+   * Streams an ephemeral preview draft in place (Telegram Bot API
+   * `sendMessageDraft`, CH-17): smooth LLM streaming without repeatedly
+   * editing a posted message. Optional so channels without draft
+   * support (e.g. WhatsApp) stay unchanged.
+   */
+  sendDraft?(externalChatId: string, draftId: number, text: string): Promise<void>
   /** Shows the channel's "typing…" indicator in the chat (QL-41). */
   abstract sendTyping(externalChatId: string): Promise<void>
   /**

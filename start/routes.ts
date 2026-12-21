@@ -9,6 +9,7 @@
 
 import { middleware } from '#start/kernel'
 import {
+  aiFetchModelsLimiter,
   authLoginLimiter,
   authSignupLimiter,
   emailVerificationResendLimiter,
@@ -984,6 +985,7 @@ router
       .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
+      .use(aiFetchModelsLimiter)
     router
       .patch('/admin/ai-providers/:id/models/:modelId', [
         controllers.admin.AiProviders,

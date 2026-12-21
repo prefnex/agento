@@ -1,14 +1,32 @@
 import vine from '@vinejs/vine'
 import { AI_CAPABILITIES } from '#models/ai_model'
+import { AI_PROVIDER_PRESETS } from '#contracts/ai_gateway'
 
-/** SDK provider ids with a shipped AI SDK package (AI-06): adding another
+/** SDK provider ids with a shipped AI SDK package (AI-06, AI-07): adding another
  * provider later is a new package, a new entry here, and a catalog row. */
-export const AI_SDK_PROVIDERS = ['openai', 'anthropic'] as const
+export const AI_SDK_PROVIDERS = ['openai', 'anthropic', 'google', 'openai_compatible'] as const
 export type AiSdkProviderId = (typeof AI_SDK_PROVIDERS)[number]
+
+const optionalTrimmed = () =>
+  vine
+    .string()
+    .trim()
+    .maxLength(2048)
+    .optional()
+    .transform((value) => (value ? value : undefined))
+
+const optionalPreset = () =>
+  vine
+    .enum(AI_PROVIDER_PRESETS)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null))
 
 export const createAiProviderValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120),
   sdkProvider: vine.enum(AI_SDK_PROVIDERS),
+  preset: optionalPreset(),
+  baseUrl: optionalTrimmed(),
   // Write-only secret (AIM-01): optional so a provider can be created
   // before its key is at hand; blank on update keeps the stored key
   // (same blank-to-undefined transform as the mail secret, EML-10).
@@ -23,6 +41,8 @@ export const createAiProviderValidator = vine.create({
 export const updateAiProviderValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120).optional(),
   sdkProvider: vine.enum(AI_SDK_PROVIDERS).optional(),
+  preset: optionalPreset(),
+  baseUrl: optionalTrimmed(),
   apiKey: vine
     .string()
     .maxLength(4096)

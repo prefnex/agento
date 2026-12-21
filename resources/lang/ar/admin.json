@@ -299,10 +299,25 @@
     "missing": "مختفٍ من المزود",
     "noProviders": "لا يوجد أي مزود بعد. أضف واحدًا لتكوين الموديلات التي يمكن لهذه النسخة استخدامها.",
     "noModels": "لم تُجلب أي موديلات بعد. استخدم زر جلب الموديلات لتحميل قائمة المزود.",
+    "noMatches": "لا توجد موديلات تطابق البحث أو التصفية.",
+    "clearFilters": "مسح التصفية",
+    "searchPlaceholder": "ابحث عن موديل…",
+    "modelsEnabled": "{enabled} من {total} مفعّل",
+    "missingCount": "{count} مختفٍ",
+    "ready": "جاهز",
     "fetched": "تم تحديث قائمة الموديلات: أُضيف {addedCount}، وعُلّم {missingCount} كمختفٍ، واسترجع {restoredCount}، وإجمالي المعروض {totalCount}.",
     "modelsFor": "الموديلات",
+    "filters": {
+      "all": "الكل",
+      "enabled": "المفعّلة",
+      "disabled": "المعطّلة",
+      "missing": "المختفية"
+    },
     "providerEditor": {
       "createTitle": "مزود ذكاء اصطناعي جديد",
+      "pickTitle": "اختر مزودًا",
+      "pickSubtitle": "اختر مزودًا جاهزًا، أو إعدادًا مسبقًا، أو أي رابط HTTPS متوافق مع OpenAI.",
+      "back": "رجوع",
       "editTitle": "تعديل مزود الذكاء الاصطناعي",
       "name": {
         "label": "الاسم"
@@ -310,23 +325,41 @@
       "sdkProvider": {
         "label": "نوع المزود",
         "openai": "OpenAI",
-        "anthropic": "Anthropic"
+        "anthropic": "Anthropic",
+        "google": "Gemini",
+        "pollinations": "Pollinations",
+        "opencode": "OpenCode",
+        "custom": "مخصّص (متوافق مع OpenAI)"
+      },
+      "baseUrl": {
+        "label": "الرابط الأساسي (Base URL)",
+        "placeholder": "https://api.example.com/v1",
+        "hint": "رابط HTTPS عام يدعم صيغة OpenAI chat-completions.",
+        "presetHint": "ثابت من الإعداد المسبق ولا يمكن تعديله."
       },
       "apiKey": {
         "label": "مفتاح الخدمة",
         "placeholder": "أدخل مفتاح المزود",
         "keptPlaceholder": "اتركه فارغًا للاحتفاظ بالمفتاح الحالي",
-        "hint": "يُحفظ مشفّرًا ولا يظهر مرة أخرى أبدًا."
+        "hint": "يُحفظ مشفّرًا ولا يظهر مرة أخرى أبدًا.",
+        "getKey": "احصل على مفتاح"
       },
+      "byokHint": "يمكن للمستخدمين أيضًا إضافة مفتاحهم الخاص (BYOK) لهذا المزود.",
       "enabled": {
         "label": "مفعّل",
         "hint": "المزود المعطّل يتم تخطيه عند اختيار الموديل."
       },
       "save": "حفظ المزود",
+      "saveAndFetch": "حفظ وجلب الموديلات",
       "cancel": "إلغاء"
     },
     "modelEditor": {
       "editTitle": "تعديل الموديل",
+      "sections": {
+        "capabilities": "الإمكانات",
+        "cost": "التكلفة",
+        "routing": "التوجيه"
+      },
       "capabilities": {
         "label": "الإمكانات"
       },

@@ -10,6 +10,8 @@ export interface AiProviderCatalogRow {
   id: string
   name: string
   sdkProvider: string
+  baseUrl: string | null
+  preset: string | null
   enabled: boolean
   apiKeyEncrypted: unknown
 }
@@ -50,9 +52,16 @@ export interface AdminAiProviderResource {
   id: string
   name: string
   sdkProvider: string
+  baseUrl: string | null
+  preset: string | null
+  /** Derived display kind (K081/K082): openai | anthropic | google | pollinations | opencode | custom. */
+  kind: string
   enabled: boolean
   /** Whether a key is stored; the key itself never leaves the server (AIM-01). */
   hasKey: boolean
+  modelCount: number
+  enabledModelCount: number
+  missingModelCount: number
   models: AdminAiModelResource[]
 }
 
@@ -86,17 +95,31 @@ function toModelResource(model: AiModelCatalogRow): AdminAiModelResource {
   }
 }
 
+function resolveProviderKind(provider: AiProviderCatalogRow): string {
+  if (provider.sdkProvider === 'openai_compatible') {
+    return provider.preset ?? 'custom'
+  }
+  return provider.sdkProvider
+}
+
 function toProviderResource(
   provider: AiProviderCatalogRow,
   models: AiModelCatalogRow[]
 ): AdminAiProviderResource {
+  const modelResources = models.map(toModelResource)
   return {
     id: provider.id,
     name: provider.name,
     sdkProvider: provider.sdkProvider,
+    baseUrl: provider.baseUrl,
+    preset: provider.preset,
+    kind: resolveProviderKind(provider),
     enabled: provider.enabled,
     hasKey: provider.apiKeyEncrypted !== null,
-    models: models.map(toModelResource),
+    modelCount: modelResources.length,
+    enabledModelCount: modelResources.filter((m) => m.enabled).length,
+    missingModelCount: modelResources.filter((m) => m.missingSince !== null).length,
+    models: modelResources,
   }
 }
 

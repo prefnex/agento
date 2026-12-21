@@ -15,7 +15,7 @@ import AiGateway, {
   type AiToolCall,
   type AiByokResolver,
 } from '#contracts/ai_gateway'
-import { AI_PROVIDER_API_HOSTS, AI_SDK_EMBEDDING_SUPPORT } from '#contracts/ai_gateway'
+import { resolveAiProviderHost, AI_SDK_EMBEDDING_SUPPORT } from '#contracts/ai_gateway'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type AiModelRepository from '#repositories/ai/ai_model_repository'
@@ -258,8 +258,31 @@ export default class AiSdkGateway extends AiGateway {
   }
 
   async listProviderModelIds(input: AiListProviderModelsInput): Promise<string[]> {
-    const caller = this.callerFactory(input.sdkProvider, input.apiKey)
+    const caller = this.callerFactory(
+      {
+        sdkProvider: input.sdkProvider,
+        baseUrl: input.baseUrl ?? null,
+        preset: input.preset ?? null,
+      },
+      input.apiKey
+    )
     return caller.listModelIds()
+  }
+
+  async listProviderModels(input: AiListProviderModelsInput) {
+    const caller = this.callerFactory(
+      {
+        sdkProvider: input.sdkProvider,
+        baseUrl: input.baseUrl ?? null,
+        preset: input.preset ?? null,
+      },
+      input.apiKey
+    )
+    if (caller.listModels) {
+      return caller.listModels()
+    }
+    const ids = await caller.listModelIds()
+    return ids.map((id) => ({ id }))
   }
 
   async *#stream(
@@ -441,7 +464,11 @@ export default class AiSdkGateway extends AiGateway {
     if (!this.byokResolver) {
       return null
     }
-    const providerHost = AI_PROVIDER_API_HOSTS[provider.sdkProvider]
+    const providerHost = resolveAiProviderHost({
+      sdkProvider: provider.sdkProvider,
+      baseUrl: provider.baseUrl,
+      preset: provider.preset,
+    })
     if (!providerHost) {
       return null
     }
@@ -468,7 +495,14 @@ export default class AiSdkGateway extends AiGateway {
 
   #callerFor(candidate: UsableCandidate): AiSdkCaller | null {
     try {
-      return this.callerFactory(candidate.provider.sdkProvider, candidate.apiKey)
+      return this.callerFactory(
+        {
+          sdkProvider: candidate.provider.sdkProvider,
+          baseUrl: candidate.provider.baseUrl,
+          preset: candidate.provider.preset,
+        },
+        candidate.apiKey
+      )
     } catch (error) {
       if (error instanceof UnsupportedAiSdkProviderError) {
         return null

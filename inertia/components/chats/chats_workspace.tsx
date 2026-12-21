@@ -598,7 +598,7 @@ export default function ChatsWorkspace({
         </header>
 
         {/* Spacious centered message feed */}
-        <div className="flex-1 overflow-y-auto px-4 pb-24 pt-20 sm:px-8">
+        <div className="flex-1 overflow-y-auto px-4 pb-28 pt-20 sm:px-8">
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4">
             {nextCursor ? (
               <div className="flex justify-center pb-2">
@@ -677,8 +677,8 @@ export default function ChatsWorkspace({
                         className={cn(
                           'max-w-[82%] rounded-[20px] px-4 py-2.5 text-sm leading-relaxed sm:max-w-[74%]',
                           isUser
-                            ? 'bg-brand text-brand-foreground rounded-ee-[6px]'
-                            : 'bg-card/85 text-foreground rounded-es-[6px] shadow-elevation-1'
+                            ? 'bg-brand/15 text-foreground rounded-ee-[6px]'
+                            : 'bg-muted text-foreground rounded-es-[6px]'
                         )}
                       >
                         {message.content ? (

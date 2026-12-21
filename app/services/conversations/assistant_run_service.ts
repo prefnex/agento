@@ -98,15 +98,24 @@ class DuplicateKeySignal extends Error {}
 /**
  * Cumulative-snapshot queue between the gateway stream and K036's
  * `streamReply`: the producer pushes each cumulative text, the
- * consumer (the Telegram edits) reads them in order.
+ * consumer (the Telegram drafts/edits) reads them.
+ *
+ * Coalescing: every snapshot is the whole text so far, so only the
+ * newest one matters. The queue keeps just the latest value and the
+ * consumer always receives the newest text available when it asks —
+ * intermediate snapshots pushed while it was waiting on the per-chat
+ * pacing slot are skipped. Without this the preview replayed every
+ * model chunk at one update per second and fell far behind the model.
  */
 class SnapshotQueue implements AsyncIterable<string> {
-  private values: string[] = []
+  private latest: string | null = null
+  private version = 0
   private waiters: Array<() => void> = []
   private finished = false
 
   push(value: string): void {
-    this.values.push(value)
+    this.latest = value
+    this.version++
     this.flush()
   }
 
@@ -123,10 +132,12 @@ class SnapshotQueue implements AsyncIterable<string> {
   }
 
   async *[Symbol.asyncIterator](): AsyncGenerator<string> {
-    let index = 0
+    let seen = 0
     for (;;) {
-      while (index < this.values.length) {
-        yield this.values[index++]
+      if (seen < this.version && this.latest !== null) {
+        seen = this.version
+        yield this.latest
+        continue
       }
       if (this.finished) {
         return

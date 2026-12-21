@@ -299,10 +299,25 @@
     "missing": "Missing from provider",
     "noProviders": "No providers yet. Add one to configure the models this instance can use.",
     "noModels": "No models fetched yet. Use Fetch models to load the provider's list.",
+    "noMatches": "No models match your search or filters.",
+    "clearFilters": "Clear filters",
+    "searchPlaceholder": "Search models…",
+    "modelsEnabled": "{enabled} of {total} enabled",
+    "missingCount": "{count} missing",
+    "ready": "Ready",
     "fetched": "Model list updated: {addedCount} added, {missingCount} marked missing, {restoredCount} restored, {totalCount} listed.",
     "modelsFor": "Models",
+    "filters": {
+      "all": "All",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "missing": "Missing"
+    },
     "providerEditor": {
       "createTitle": "New AI provider",
+      "pickTitle": "Choose a provider",
+      "pickSubtitle": "Pick a built-in provider, a preset, or any OpenAI-compatible HTTPS endpoint.",
+      "back": "Back",
       "editTitle": "Edit AI provider",
       "name": {
         "label": "Name"
@@ -310,23 +325,41 @@
       "sdkProvider": {
         "label": "Provider type",
         "openai": "OpenAI",
-        "anthropic": "Anthropic"
+        "anthropic": "Anthropic",
+        "google": "Gemini",
+        "pollinations": "Pollinations",
+        "opencode": "OpenCode",
+        "custom": "Custom (OpenAI-compatible)"
+      },
+      "baseUrl": {
+        "label": "Base URL",
+        "placeholder": "https://api.example.com/v1",
+        "hint": "Public HTTPS endpoint speaking the OpenAI chat-completions format.",
+        "presetHint": "Fixed by the preset and cannot be edited."
       },
       "apiKey": {
         "label": "API key",
         "placeholder": "Enter the provider API key",
         "keptPlaceholder": "Leave blank to keep the current key",
-        "hint": "Stored encrypted and never shown again."
+        "hint": "Stored encrypted and never shown again.",
+        "getKey": "Get an API key"
       },
+      "byokHint": "Users can also add their own key (BYOK) for this provider.",
       "enabled": {
         "label": "Enabled",
         "hint": "Disabled providers are skipped when picking a model."
       },
       "save": "Save provider",
+      "saveAndFetch": "Save and fetch models",
       "cancel": "Cancel"
     },
     "modelEditor": {
       "editTitle": "Edit model",
+      "sections": {
+        "capabilities": "Capabilities",
+        "cost": "Cost",
+        "routing": "Routing"
+      },
       "capabilities": {
         "label": "Capabilities"
       },

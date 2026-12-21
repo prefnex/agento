@@ -1,5 +1,10 @@
 import type { AiSdkCaller, AiSdkCallerFactory } from '#integrations/ai/sdk_caller'
-import type { AiGatewayMessage, AiTokenUsage, AiToolCall } from '#contracts/ai_gateway'
+import type {
+  AiGatewayMessage,
+  AiProviderDescriptor,
+  AiTokenUsage,
+  AiToolCall,
+} from '#contracts/ai_gateway'
 
 export class FakeApiError extends Error {
   readonly statusCode: number
@@ -28,6 +33,8 @@ export interface FakeModelBehavior {
 
 export interface FakeCallerCall {
   sdkProvider: string
+  baseUrl?: string | null
+  preset?: string | null
   apiKey: string
   method: 'generateText' | 'streamText' | 'embed' | 'listModelIds'
   modelKey?: string
@@ -37,10 +44,21 @@ export class FakeAiSdkCaller implements AiSdkCaller {
   constructor(
     private behaviors: Map<string, FakeModelBehavior>,
     private record: FakeCallerCall[],
-    private sdkProvider: string,
+    private provider: AiProviderDescriptor,
     readonly apiKey: string,
     private listedModelIds: string[] = []
   ) {}
+
+  private pushCall(method: FakeCallerCall['method'], modelKey?: string) {
+    this.record.push({
+      sdkProvider: this.provider.sdkProvider,
+      baseUrl: this.provider.baseUrl ?? null,
+      preset: this.provider.preset ?? null,
+      apiKey: this.apiKey,
+      method,
+      ...(modelKey !== undefined ? { modelKey } : {}),
+    })
+  }
 
   private behaviorFor(modelKey: string): FakeModelBehavior {
     return this.behaviors.get(modelKey) ?? {}
@@ -50,12 +68,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
     modelKey: string
     messages: AiGatewayMessage[]
   }): Promise<{ text: string; usage: AiTokenUsage; toolCalls: AiToolCall[] }> {
-    this.record.push({
-      sdkProvider: this.sdkProvider,
-      apiKey: this.apiKey,
-      method: 'generateText',
-      modelKey: request.modelKey,
-    })
+    this.pushCall('generateText', request.modelKey)
     const behavior = this.behaviorFor(request.modelKey)
     if (behavior.generateError) {
       throw behavior.generateError
@@ -68,12 +81,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
   }
 
   streamText(request: { modelKey: string; messages: AiGatewayMessage[] }) {
-    this.record.push({
-      sdkProvider: this.sdkProvider,
-      apiKey: this.apiKey,
-      method: 'streamText',
-      modelKey: request.modelKey,
-    })
+    this.pushCall('streamText', request.modelKey)
     const behavior = this.behaviorFor(request.modelKey)
     const chunks = behavior.streamChunks ?? ['fake', '-chunk']
 
@@ -117,12 +125,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
   }
 
   async embed(request: { modelKey: string; texts: string[]; dimensions?: number }) {
-    this.record.push({
-      sdkProvider: this.sdkProvider,
-      apiKey: this.apiKey,
-      method: 'embed',
-      modelKey: request.modelKey,
-    })
+    this.pushCall('embed', request.modelKey)
     const behavior = this.behaviorFor(request.modelKey)
     if (behavior.embedError) {
       throw behavior.embedError
@@ -135,7 +138,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
   }
 
   async listModelIds(): Promise<string[]> {
-    this.record.push({ sdkProvider: this.sdkProvider, apiKey: this.apiKey, method: 'listModelIds' })
+    this.pushCall('listModelIds')
     return [...this.listedModelIds]
   }
 }
@@ -145,6 +148,6 @@ export function fakeCallerFactory(
   record: FakeCallerCall[],
   listedModelIds: string[] = []
 ): AiSdkCallerFactory {
-  return (sdkProvider, apiKey) =>
-    new FakeAiSdkCaller(behaviors, record, sdkProvider, apiKey, listedModelIds)
+  return (provider, apiKey) =>
+    new FakeAiSdkCaller(behaviors, record, provider, apiKey, listedModelIds)
 }

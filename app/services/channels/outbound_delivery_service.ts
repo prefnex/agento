@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
@@ -528,10 +528,13 @@ export default class OutboundDeliveryService {
     assertValidButtons(options.buttons)
     const spacingMs = options.intervalMs ?? PER_CHAT_SPACING_MS
     const iterator = snapshots[Symbol.asyncIterator]()
+    const sendDraftFn = this.sender.sendDraft?.bind(this.sender)
+    const draftId = sendDraftFn ? randomInt(1, 2_147_483_647) : null
 
     let externalMessageId: string | null = null
     let lastSentText: string | null = null
     let latestText: string | null = null
+    let draftActive = Boolean(sendDraftFn)
     let producerError: unknown
     let producerFailed = false
 
@@ -567,7 +570,49 @@ export default class OutboundDeliveryService {
         latestText = snapshot
         const streamedText = splitMessageText(snapshot)[0]
 
+        // Native Telegram streaming preview (CH-17): animate ephemeral
+        // draft updates in place, then send ONE clean final message.
+        if (draftActive && sendDraftFn && draftId !== null) {
+          if (streamedText !== lastSentText) {
+            await this.waitForStreamSlot(identity, spacingMs)
+            try {
+              // No retry: a draft frame is disposable — a failed one is
+              // superseded by the next (newer) snapshot instead of being
+              // re-sent stale after a wait.
+              await sendDraftFn(identity.externalId, draftId, streamedText)
+              lastSentText = streamedText
+            } catch (error) {
+              // If drafts are rejected permanently (e.g. unsupported chat/client),
+              // drop back cleanly to typing + final single sendMessage.
+              if (error instanceof PermanentChannelError) {
+                draftActive = false
+              } else {
+                logger.use('app').warn(
+                  {
+                    identityId: identity.id,
+                    channel: identity.channel,
+                    reason: 'stream_draft_failed',
+                    errorCode: channelErrorCode(error) ?? null,
+                  },
+                  'Telegram draft preview update failed; will send final message'
+                )
+                // A 429 carries Telegram's `retry_after` (CH-15, QL-30):
+                // honor it before the next frame or the final message,
+                // without re-sending this stale frame.
+                if (error instanceof TransientChannelError && error.retryAfterMs) {
+                  await this.sleepFn(error.retryAfterMs)
+                }
+              }
+            }
+          }
+          continue
+        }
+
         if (externalMessageId === null) {
+          // If we already used drafts, wait until finalize to send ONE clean message.
+          if (sendDraftFn) {
+            continue
+          }
           await this.waitForStreamSlot(identity, spacingMs)
           const sent = await this.withTransientRetry(() =>
             this.sender.sendText(identity.externalId, streamedText, {
@@ -589,18 +634,49 @@ export default class OutboundDeliveryService {
         }
       }
 
-      if (externalMessageId === null) {
+      if (latestText === null) {
         if (producerFailed) {
           throw new StreamFailedError(producerError)
         }
         throw new EmptyStreamError()
       }
 
-      // Finalize: land the complete text — first chunk by edit (plus
-      // buttons when it is the only chunk), remaining chunks as
-      // follow-up messages, buttons on the last surface.
-      const chunks = splitMessageText(latestText as string)
+      const chunks = splitMessageText(latestText)
       const buttonsOnFirst = chunks.length === 1 && options.buttons !== undefined
+
+      // Draft path: finalize by sending the permanent message ONCE (no `edited` tag).
+      if (externalMessageId === null) {
+        try {
+          await this.waitForStreamSlot(identity, spacingMs)
+          const sent = await this.withTransientRetry(() =>
+            this.sender.sendText(identity.externalId, chunks[0], {
+              replyToExternalId: options.replyToExternalId,
+              buttons: buttonsOnFirst ? options.buttons : undefined,
+            })
+          )
+          externalMessageId = sent.externalMessageId
+          for (let index = 1; index < chunks.length; index++) {
+            await this.waitForStreamSlot(identity, spacingMs)
+            await this.withTransientRetry(() =>
+              this.sender.sendText(identity.externalId, chunks[index], {
+                buttons: index === chunks.length - 1 ? options.buttons : undefined,
+              })
+            )
+          }
+        } catch (error) {
+          if (!producerFailed) {
+            throw error
+          }
+          logFinalizeFailure(error)
+        }
+
+        if (producerFailed) {
+          throw new StreamFailedError(producerError)
+        }
+        return { externalMessageId: externalMessageId ?? '', chunkCount: chunks.length }
+      }
+
+      // Edit path (legacy / channels without drafts).
       try {
         if (chunks[0] !== lastSentText || buttonsOnFirst) {
           await this.waitForStreamSlot(identity, spacingMs)
