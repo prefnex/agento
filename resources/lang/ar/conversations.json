@@ -64,6 +64,10 @@
       "cancelled": "ملغاة",
       "applied": "اتنسيت",
       "purged": "اتمسح نهائياً"
-    }
+    },
+    "replyYou": "أنت",
+    "replyUnknown": "رد على",
+    "reactionByAssistant": "تفاعل {name}",
+    "reactionByYou": "تفاعلك"
   }
 }

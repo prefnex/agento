@@ -32,6 +32,10 @@ import ConversationLockService, {
   type ConversationLockHandle,
 } from '#services/conversations/conversation_lock_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
+import {
+  formatReactionMarker,
+  formatReplyContext,
+} from '#services/conversations/message_annotations'
 import MemoryRecallService from '#services/memory/memory_recall_service'
 import OutboundDeliveryService, {
   EmptyStreamError,
@@ -293,6 +297,7 @@ interface LegResult {
   text: string
   toolCalls: AiToolCall[]
   usage: AiTokenUsage | null
+  externalMessageId?: string | null
 }
 
 interface ToolExecutionResult {
@@ -517,10 +522,14 @@ export default class AssistantRunService {
       })
     }
 
-    const systemText = await this.assembleSystemText(userId, locale, recipient, conversationId, {
-      kind: conversation.kind,
-      queryText: through.content ?? '',
-    })
+    const systemText = await this.assembleSystemText(
+      userId,
+      locale,
+      recipient,
+      conversationId,
+      { kind: conversation.kind, queryText: through.content ?? '' },
+      identity?.channel ?? null
+    )
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
 
@@ -558,11 +567,12 @@ export default class AssistantRunService {
       messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
     }
 
-    const tools = this.toolRegistry.definitions()
+    const tools = this.toolRegistry.definitions({ channel: identity?.channel ?? null })
     let stepsUsed = 0
     let tokensUsed = 0
     let legIndex = 0
     let finalText: string | null = null
+    let finalExternalMessageId: string | null = null
     let failure: unknown = null
     let parkedToolName: string | null = null
     let refusedToolName: string | null = null
@@ -660,6 +670,7 @@ export default class AssistantRunService {
 
       if (leg.toolCalls.length === 0) {
         finalText = leg.text
+        finalExternalMessageId = leg.externalMessageId ?? null
         break
       }
 
@@ -981,6 +992,7 @@ export default class AssistantRunService {
       finalText,
       conversationKind: conversation.kind,
       userMessageIds: pending.map((message) => message.id),
+      externalMessageId: finalExternalMessageId,
     })
   }
 
@@ -1004,8 +1016,10 @@ export default class AssistantRunService {
     finalText: string
     conversationKind?: string | null
     userMessageIds?: readonly string[] | null
+    externalMessageId?: string | null
   }): Promise<RunTurnOutcome> {
     const { userId, conversationId, taskId, handle, actor, identity, finalText } = args
+    let sentMessage: Message | null = null
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
@@ -1020,6 +1034,17 @@ export default class AssistantRunService {
           },
           trx
         )
+        sentMessage = reply
+        if (args.externalMessageId) {
+          await this.messages.setExternalMessageId(
+            userId,
+            reply.id,
+            reply.createdAt,
+            args.externalMessageId,
+            identity?.channel ?? undefined,
+            trx
+          )
+        }
         const moved = await this.runRepository.transitionTask(
           userId,
           taskId,
@@ -1076,7 +1101,7 @@ export default class AssistantRunService {
 
     if (identity && identity.channel !== 'telegram') {
       await this.outbound
-        .send(identity, finalText, { kind: 'reply' })
+        .send(identity, finalText, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
         .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
     return 'completed'
@@ -1088,7 +1113,8 @@ export default class AssistantRunService {
     locale: string,
     recipient: { timezone: string } | null,
     conversationId: string,
-    recall?: { kind: string; queryText: string | null }
+    recall?: { kind: string; queryText: string | null },
+    channel: string | null = null
   ): Promise<string> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
     const presets = await this.personalization.listEnabledPresets()
@@ -1106,6 +1132,7 @@ export default class AssistantRunService {
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
       spaceContext,
+      toolHints: this.toolRegistry.promptHints({ channel }),
       memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
@@ -1260,11 +1287,12 @@ export default class AssistantRunService {
   }): Promise<void> {
     const { handle, userId, conversationId, taskId, actor, identity, locale, toolName } = args
     const text = this.approvalText(locale, 'unknownNotice', { tool: toolName })
+    let sentMessage: Message | null = null
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, taskId)
         const current = await this.runRepository.findTaskByIdForUser(userId, taskId, trx)
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -1302,7 +1330,7 @@ export default class AssistantRunService {
     }
     if (identity) {
       await this.outbound
-        .send(identity, text, { kind: 'reply' })
+        .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
         .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
   }
@@ -1983,6 +2011,7 @@ export default class AssistantRunService {
             ? 'withdrawnNotice'
             : 'expiredNotice'
       const text = this.approvalText(locale, key)
+      let sentMessage: Message | null = null
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
         await this.runRepository.transitionStep(
@@ -1992,7 +2021,7 @@ export default class AssistantRunService {
           { status: 'skipped', output: { approval: approval.status } },
           trx
         )
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -2017,7 +2046,7 @@ export default class AssistantRunService {
       })
       if (identity) {
         await this.outbound
-          .send(identity, text, { kind: 'reply' })
+          .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
           .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
       }
       return 'failed'
@@ -2051,10 +2080,11 @@ export default class AssistantRunService {
         bypassStanding: true,
       })
       const text = this.approvalText(locale, 'hashMismatchNotice')
+      let sentMessage: Message | null = null
       try {
         await db.transaction(async (trx) => {
           await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
-          await this.conversations.appendMessage(
+          sentMessage = await this.conversations.appendMessage(
             actor,
             {
               conversationId,
@@ -2075,7 +2105,7 @@ export default class AssistantRunService {
       }
       if (identity) {
         await this.outbound
-          .send(identity, text, { kind: 'reply' })
+          .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
           .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
       }
       return 'parked'
@@ -2145,6 +2175,7 @@ export default class AssistantRunService {
       // K040-R4: withdrawn/not-approved between the resume read and
       // the execution claim — never executed; land the honest stop.
       const text = this.approvalText(locale, 'withdrawnNotice')
+      let sentMessage: Message | null = null
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(trx, handle, userId, conversationId, task.id)
         await this.runRepository.transitionStep(
@@ -2159,7 +2190,7 @@ export default class AssistantRunService {
           },
           trx
         )
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           actor,
           {
             conversationId,
@@ -2184,7 +2215,7 @@ export default class AssistantRunService {
       })
       if (identity) {
         await this.outbound
-          .send(identity, text, { kind: 'reply' })
+          .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
           .catch((error: unknown) => this.logDeliveryFailure(conversationId, task.id, error))
       }
       return 'failed'
@@ -2243,7 +2274,8 @@ export default class AssistantRunService {
       {
         kind: args.conversationKind,
         queryText: null,
-      }
+      },
+      identity?.channel ?? null
     )
     const messages = await this.buildMessages(
       userId,
@@ -2274,7 +2306,7 @@ export default class AssistantRunService {
       ],
     })
 
-    const tools = this.toolRegistry.definitions()
+    const tools = this.toolRegistry.definitions({ channel: identity?.channel ?? null })
     let stepsUsed = 0
     let tokensUsed = 0
     let legIndex = 0
@@ -2404,6 +2436,7 @@ export default class AssistantRunService {
           finalText: leg.text,
           conversationKind: args.conversationKind,
           userMessageIds: args.userMessageIds ?? null,
+          externalMessageId: leg.externalMessageId ?? null,
         })
       }
 
@@ -2664,9 +2697,12 @@ export default class AssistantRunService {
     }
     queue?.finish()
 
+    let deliveryExternalMessageId: string | null = null
     if (delivery) {
       const outcome = await delivery
-      if (!outcome.ok && !(outcome.error instanceof EmptyStreamError)) {
+      if (outcome.ok) {
+        deliveryExternalMessageId = outcome.value.externalMessageId || null
+      } else if (!(outcome.error instanceof EmptyStreamError)) {
         this.logDeliveryFailure(args.conversationId, args.taskId, outcome.error)
       }
     }
@@ -2692,7 +2728,7 @@ export default class AssistantRunService {
     if (streamError !== null) {
       throw streamError
     }
-    return { text, toolCalls, usage }
+    return { text, toolCalls, usage, externalMessageId: deliveryExternalMessageId }
   }
 
   /**
@@ -2891,6 +2927,7 @@ export default class AssistantRunService {
               taskId,
               signal: controller.signal,
               attachmentMessageIds,
+              channel: args.identity?.channel ?? null,
               gatedConnectionId: tool.connectionPermission
                 ? (step.connectionId ?? undefined)
                 : undefined,
@@ -3004,6 +3041,7 @@ export default class AssistantRunService {
     toStatus: 'completed' | 'failed' | null
     outcome: RunTurnOutcome
   }): Promise<RunTurnOutcome> {
+    let sentMessage: Message | null = null
     try {
       await db.transaction(async (trx) => {
         await this.assertFenceCurrent(
@@ -3013,7 +3051,7 @@ export default class AssistantRunService {
           args.conversationId,
           args.taskId
         )
-        await this.conversations.appendMessage(
+        sentMessage = await this.conversations.appendMessage(
           args.actor,
           {
             conversationId: args.conversationId,
@@ -3050,7 +3088,7 @@ export default class AssistantRunService {
 
     if (args.identity) {
       await this.outbound
-        .send(args.identity, args.text, { kind: 'reply' })
+        .send(args.identity, args.text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
         .catch((error: unknown) => this.logDeliveryFailure(args.conversationId, args.taskId, error))
     }
     return args.outcome
@@ -3075,6 +3113,29 @@ export default class AssistantRunService {
         ? await this.conversations.getHistory(userId, conversationId, { limit: CONTEXT_LIMIT })
         : await this.conversations.getContextMessages(userId, { limit: CONTEXT_LIMIT })
 
+    const replyIds = [
+      ...new Set(
+        history
+          .map((m) => m.replyToMessageId)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      ),
+    ]
+    const messageIds = history.map((m) => m.id)
+    const [quotedRows, reactionRows] = await Promise.all([
+      this.conversations.getMessagesByIds(userId, replyIds),
+      this.conversations.getReactionsForMessages(userId, messageIds),
+    ])
+    const quotedById = new Map(quotedRows.map((row) => [row.id, row]))
+    const reactionsByMsg = new Map<
+      string,
+      Array<{ actor: string; emoji: string | null; fallback: string }>
+    >()
+    for (const row of reactionRows) {
+      const list = reactionsByMsg.get(row.messageId) ?? []
+      list.push({ actor: row.actor, emoji: row.emoji, fallback: row.fallback })
+      reactionsByMsg.set(row.messageId, list)
+    }
+
     const folded: string[] = []
     const messages: AiGatewayMessage[] = []
     for (const message of history) {
@@ -3087,6 +3148,32 @@ export default class AssistantRunService {
         if (summaryLine !== null) {
           content = content === '' ? summaryLine : `${content}\n${summaryLine}`
         }
+      }
+      // K083 / OVR-50: attach replied-to message context as data.
+      if (message.role === 'user' && content !== '') {
+        if (message.replyToMessageId) {
+          const quoted = quotedById.get(message.replyToMessageId)
+          if (quoted?.content) {
+            content = formatReplyContext({
+              role: quoted.role,
+              time: quoted.createdAt,
+              text: quoted.content,
+              userMessage: content,
+            })
+          }
+        } else if (message.replyQuote) {
+          content = formatReplyContext({
+            role: 'user',
+            time: null,
+            text: message.replyQuote,
+            userMessage: content,
+          })
+        }
+      }
+      // K084 / OVR-52: append reaction marker when present.
+      const msgReactions = reactionsByMsg.get(message.id)
+      if (msgReactions && msgReactions.length > 0 && content !== '') {
+        content = `${content}\n${formatReactionMarker(msgReactions)}`
       }
       if (content === '') {
         continue

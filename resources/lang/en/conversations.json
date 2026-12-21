@@ -64,6 +64,10 @@
       "cancelled": "Cancelled",
       "applied": "Forgotten",
       "purged": "Purged"
-    }
+    },
+    "replyYou": "You",
+    "replyUnknown": "Reply",
+    "reactionByAssistant": "{name} reacted",
+    "reactionByYou": "Your reaction"
   }
 }

@@ -6,7 +6,11 @@ import ConversationService, {
 import ApprovalService from '#services/approvals/approval_service'
 import ChannelLinkService from '#services/channels/channel_link_service'
 import ApprovalTransformer from '#transformers/approvals/approval_transformer'
-import type { ChatCardResource } from '#transformers/chats/chat_message_transformer'
+import type {
+  ChatCardResource,
+  ChatReactionChip,
+  ChatReplyRef,
+} from '#transformers/chats/chat_message_transformer'
 import type { ChatSummaryResource } from '#transformers/chats/chat_summary_transformer'
 import type { ChatConversationResource } from '#transformers/chats/chat_conversation_transformer'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
@@ -47,6 +51,8 @@ interface MessageRow {
   role: string
   content: string | null
   card: unknown
+  replyToMessageId?: string | null
+  replyQuote?: string | null
   createdAt: { toISO(): string | null }
 }
 
@@ -58,6 +64,8 @@ export interface ChatHistoryPage {
     content: string | null
     createdAt: string | null
     card: ChatCardResource | null
+    replyTo: ChatReplyRef | null
+    reactions: ChatReactionChip[]
   }>
   nextCursor: { createdAt: string; id: string } | null
 }
@@ -179,11 +187,55 @@ export default class ChatsService {
     const hasOlder = fetched.length > CHAT_HISTORY_PAGE_SIZE
     const page = hasOlder ? fetched.slice(fetched.length - CHAT_HISTORY_PAGE_SIZE) : fetched
     const oldest = page[0]
+    const replyIds = [
+      ...new Set(
+        page
+          .map((m) => (m as MessageRow).replyToMessageId)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      ),
+    ]
+    const messageIds = page.map((m) => m.id)
 
-    const [header, messages] = await Promise.all([
+    const [header, rawMessages, quotedRows, reactionRows] = await Promise.all([
       this.toHeader(userId, conversation),
       Promise.all(page.map((message) => this.toMessage(userId, message))),
+      this.conversations.getMessagesByIds(userId, replyIds),
+      this.conversations.getReactionsForMessages(userId, messageIds),
     ])
+
+    const quotedById = new Map(quotedRows.map((row) => [row.id, row]))
+    const reactionsByMsg = new Map<string, ChatReactionChip[]>()
+    for (const row of reactionRows) {
+      const list = reactionsByMsg.get(row.messageId) ?? []
+      list.push({ actor: row.actor, emoji: row.emoji, fallback: row.fallback })
+      reactionsByMsg.set(row.messageId, list)
+    }
+
+    const messages = rawMessages.map((msg, idx) => {
+      const row = page[idx] as MessageRow
+      let replyTo: ChatReplyRef | null = null
+      if (row.replyToMessageId) {
+        const quoted = quotedById.get(row.replyToMessageId)
+        if (quoted) {
+          replyTo = {
+            id: quoted.id,
+            role: quoted.role,
+            excerpt: (quoted.content ?? '').slice(0, 200),
+          }
+        }
+      } else if (row.replyQuote) {
+        replyTo = {
+          id: null,
+          role: 'unknown',
+          excerpt: row.replyQuote.slice(0, 200),
+        }
+      }
+      return {
+        ...msg,
+        replyTo,
+        reactions: reactionsByMsg.get(msg.id) ?? [],
+      }
+    })
 
     return {
       conversation: header,
@@ -254,6 +306,8 @@ export default class ChatsService {
       content: message.content,
       createdAt: message.createdAt?.toISO() ?? null,
       card: await this.resolveCard(userId, message.card, message.id),
+      replyTo: null,
+      reactions: [],
     }
   }
 

@@ -53,13 +53,27 @@ export type ChatCardData = {
   kind?: string | null
 }
 
-/** Plain enriched message row produced by the chats read service (K042). */
+export interface ChatReplyRef {
+  id?: string | null
+  role: string
+  excerpt: string
+}
+
+export interface ChatReactionChip {
+  actor: string
+  emoji: string | null
+  fallback: string
+}
+
+/** Plain enriched message row produced by the chats read service (K042, K083, K084). */
 export interface ChatMessageResource {
   id: string
   role: string
   content: string | null
   createdAt: string | null
   card: ChatCardResource | null
+  replyTo?: ChatReplyRef | null
+  reactions?: ChatReactionChip[]
 }
 
 export type ChatMessageData = {
@@ -68,6 +82,8 @@ export type ChatMessageData = {
   content: string | null
   createdAt: string | null
   card: ChatCardData | null
+  replyTo: ChatReplyRef | null
+  reactions: ChatReactionChip[]
 }
 
 /** One bubble of the `/chats/:id` history, oldest→newest. */
@@ -76,6 +92,8 @@ export default class ChatMessageTransformer extends BaseTransformer<ChatMessageR
     return {
       ...this.pick(this.resource, ['id', 'role', 'content', 'createdAt']),
       card: this.resource.card ? { ...this.resource.card } : null,
+      replyTo: this.resource.replyTo ? { ...this.resource.replyTo } : null,
+      reactions: this.resource.reactions ? this.resource.reactions.map((r) => ({ ...r })) : [],
     }
   }
 }

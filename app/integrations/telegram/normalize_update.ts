@@ -1,7 +1,13 @@
 import type { Message, Update, User } from 'grammy/types'
-import type { UnifiedFileRef, UnifiedInboundMessage } from '#contracts/channel_adapter'
+import type {
+  InboundReactionItem,
+  InboundReplyRef,
+  UnifiedFileRef,
+  UnifiedInboundMessage,
+} from '#contracts/channel_adapter'
 
 const CHANNEL = 'telegram'
+const REPLY_QUOTE_MAX_CHARS = 500
 
 function senderDisplayName(from: User): string | undefined {
   const name = [from.first_name, from.last_name].filter((part) => part !== undefined).join(' ')
@@ -42,7 +48,52 @@ export function normalizeTelegramUpdate(update: Update): UnifiedInboundMessage |
   if (update.callback_query) {
     return normalizeCallbackQuery(update.callback_query)
   }
+  if (update.message_reaction) {
+    return normalizeMessageReaction(update.update_id, update.message_reaction)
+  }
   return null
+}
+
+function extractReplyRef(message: Message): InboundReplyRef | undefined {
+  const replied = message.reply_to_message
+  if (!replied) {
+    return undefined
+  }
+  const rawQuote = message.quote?.text ?? replied.text ?? replied.caption ?? null
+  const quote = rawQuote ? rawQuote.slice(0, REPLY_QUOTE_MAX_CHARS) : null
+  return {
+    externalMessageId: String(replied.message_id),
+    quote,
+  }
+}
+
+function normalizeMessageReaction(
+  updateId: number,
+  reaction: NonNullable<Update['message_reaction']>
+): UnifiedInboundMessage | null {
+  const from = reaction.user
+  if (!from || !reaction.chat) {
+    return null
+  }
+  const items: InboundReactionItem[] = []
+  for (const entry of reaction.new_reaction) {
+    if (entry.type === 'emoji') {
+      items.push({ emoji: entry.emoji })
+    } else if (entry.type === 'custom_emoji') {
+      items.push({ customEmojiId: entry.custom_emoji_id })
+    }
+    // `paid` reactions are ignored per K084.
+  }
+  return {
+    channel: CHANNEL,
+    externalUserId: String(from.id),
+    externalChatId: String(reaction.chat.id),
+    externalMessageId: String(reaction.message_id),
+    kind: 'reaction',
+    reactions: items,
+    updateId: String(updateId),
+    ...(senderDisplayName(from) ? { senderDisplayName: senderDisplayName(from) } : {}),
+  }
 }
 
 function normalizeMessage(message: Message): UnifiedInboundMessage | null {
@@ -51,11 +102,13 @@ function normalizeMessage(message: Message): UnifiedInboundMessage | null {
     return null
   }
 
+  const replyTo = extractReplyRef(message)
   const base = {
     channel: CHANNEL,
     externalUserId: String(from.id),
     externalChatId: String(message.chat.id),
     externalMessageId: String(message.message_id),
+    ...(replyTo ? { replyTo } : {}),
     ...(senderDisplayName(from) ? { senderDisplayName: senderDisplayName(from) } : {}),
   }
 

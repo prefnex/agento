@@ -7,6 +7,11 @@ import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import {
+  ReactToMessageTool,
+  resolveReactionToolDepsFromContainer,
+} from '#agent/tools/reaction_tools'
+import { TELEGRAM_ALLOWED_REACTIONS } from '#integrations/telegram/telegram_sender'
 import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
 import {
   FindVaultFilesTool,
@@ -156,6 +161,14 @@ export default class AiServiceProvider {
       )) {
         registry.register(tool)
       }
+      // K085: assistant reactions (OVR-53) — offered only on turns whose
+      // channel accepts bot reactions, with that channel's emoji list
+      // (CH-07). A new channel adds its list here from its adapter.
+      registry.register(
+        new ReactToMessageTool(resolveReactionToolDepsFromContainer, {
+          telegram: TELEGRAM_ALLOWED_REACTIONS,
+        })
+      )
       return registry
     })
   }

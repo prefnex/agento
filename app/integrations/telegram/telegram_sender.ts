@@ -76,6 +76,87 @@ function asChannelError(error: unknown): TransientChannelError | PermanentChanne
 }
 
 /**
+ * Standard emoji allowed in Telegram Bot API `ReactionTypeEmoji`.
+ * Source: https://core.telegram.org/bots/api#reactiontypeemoji
+ */
+export const TELEGRAM_ALLOWED_REACTIONS: readonly string[] = [
+  '👍',
+  '👎',
+  '❤',
+  '❤️',
+  '🔥',
+  '🥰',
+  '👏',
+  '😁',
+  '🤔',
+  '🤯',
+  '😱',
+  '🤬',
+  '😢',
+  '🎉',
+  '🤩',
+  '🤮',
+  '💩',
+  '🙏',
+  '👌',
+  '🕊',
+  '🤡',
+  '🥱',
+  '🥴',
+  '😍',
+  '🐳',
+  '❤‍🔥',
+  '🌚',
+  '🌭',
+  '💯',
+  '🤣',
+  '⚡',
+  '🍌',
+  '🏆',
+  '💔',
+  '🤨',
+  '😐',
+  '🍓',
+  '🍾',
+  '💋',
+  '🖕',
+  '😈',
+  '😴',
+  '😭',
+  '🤓',
+  '👻',
+  '👨‍💻',
+  '👀',
+  '🎃',
+  '🙈',
+  '😇',
+  '😨',
+  '🤝',
+  '✍',
+  '🤗',
+  '🫡',
+  '🎅',
+  '🎄',
+  '☃',
+  '💅',
+  '🤪',
+  '🗿',
+  '🆒',
+  '💘',
+  '🙉',
+  '🦄',
+  '😘',
+  '💊',
+  '🙊',
+  '😎',
+  '👾',
+  '🤷‍♂️',
+  '🤷',
+  '🤷‍♀️',
+  '😡',
+]
+
+/**
  * grammY-backed Telegram sender (CH-15..17, CH-20): `sendMessage` with
  * an inline keyboard built from the unified buttons, `sendChatAction`
  * for the typing indicator (QL-41), `editMessageText` for streaming
@@ -165,6 +246,38 @@ export default class TelegramSender extends ChannelSender {
     } catch (error) {
       throw asChannelError(error)
     }
+  }
+
+  async setReaction(
+    externalChatId: string,
+    externalMessageId: string,
+    emoji: string | null
+  ): Promise<void> {
+    const api = await this.requireApi()
+    try {
+      await api.setMessageReaction(
+        externalChatId,
+        Number(externalMessageId),
+        emoji
+          ? [
+              {
+                type: 'emoji',
+                emoji: emoji as Parameters<typeof api.setMessageReaction>[2] extends Array<infer R>
+                  ? R extends { type: 'emoji'; emoji: infer E }
+                    ? E
+                    : never
+                  : never,
+              },
+            ]
+          : []
+      )
+    } catch (error) {
+      throw asChannelError(error)
+    }
+  }
+
+  allowedReactions(): readonly string[] {
+    return TELEGRAM_ALLOWED_REACTIONS
   }
 
   async deleteMessage(externalChatId: string, externalMessageId: string): Promise<void> {

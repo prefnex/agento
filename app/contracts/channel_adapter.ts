@@ -3,7 +3,14 @@
  * T500): the assistant side never knows which channel a message came from.
  * A new channel is a new adapter producing this shape (CH-04).
  */
-export type InboundMessageKind = 'text' | 'voice' | 'file' | 'callback'
+export type InboundMessageKind = 'text' | 'voice' | 'file' | 'callback' | 'reaction'
+
+export interface InboundReplyRef {
+  externalMessageId: string
+  quote: string | null
+}
+
+export type InboundReactionItem = { emoji: string } | { customEmojiId: string }
 
 /**
  * A file reference carried by a `file` (or `voice`) message. Only the
@@ -35,6 +42,12 @@ export interface UnifiedInboundMessage {
   callbackData?: string
   /** The callback query id (callbacks only); the dedupe key for callbacks. */
   callbackId?: string
+  /** The channel's reply reference when the user replied to a message (K083, CH-06). */
+  replyTo?: InboundReplyRef
+  /** Full new reaction set for `kind: 'reaction'` updates (K084, CH-06). */
+  reactions?: InboundReactionItem[]
+  /** Dedupe key for non-message updates such as reactions (`update_id`, CH-11). */
+  updateId?: string
   senderDisplayName?: string
 }
 

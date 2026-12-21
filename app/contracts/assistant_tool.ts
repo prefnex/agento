@@ -39,6 +39,17 @@ export interface AssistantToolContext {
    * it only ever confirms the approval already happened.
    */
   approved?: boolean
+  /**
+   * K085: the channel this turn is delivered on (`telegram`, ...), or
+   * null for dashboard-side turns. Channel-bound tools (reactions)
+   * act only on that channel.
+   */
+  channel?: string | null
+}
+
+/** The per-turn facts a tool's availability may depend on (K085). */
+export interface AssistantToolTurn {
+  channel: string | null
 }
 
 export interface AssistantTool {
@@ -109,6 +120,23 @@ export interface AssistantTool {
    * module owns a deterministic rule may set this.
    */
   classifierMayLowerSensitivity?: boolean
+  /**
+   * K085: when set, the tool is offered to the model only on turns
+   * for which this returns true (for example reactions, offered only
+   * on a channel that supports them). A tool with this hook is never
+   * offered where the turn is unknown.
+   */
+  isAvailable?(turn: AssistantToolTurn): boolean
+  /** K085: a per-turn description override (e.g. the channel's allowed emoji). */
+  describeFor?(turn: AssistantToolTurn): string
+  /** K085: a per-turn parameters schema override (e.g. a closed list of allowed emoji). */
+  parametersSchemaFor?(turn: AssistantToolTurn): Record<string, unknown>
+  /**
+   * K085: a line added to the system prompt on turns where the tool is
+   * offered, for tools the model should use on its own initiative
+   * (a reaction), not only when the user asks.
+   */
+  promptHint?(turn: AssistantToolTurn): string
   /**
    * Runs the tool with already-validated arguments. The return value is
    * fed back to the model as a JSON tool result, so it must be

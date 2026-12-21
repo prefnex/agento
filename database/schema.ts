@@ -573,8 +573,35 @@ export class MessageDedupeKeySchema extends BaseModel {
   declare userId: string
 }
 
+export class MessageReactionSchema extends BaseModel {
+  static $columns = ['actor', 'channel', 'conversationId', 'createdAt', 'customEmojiId', 'emoji', 'fallback', 'id', 'messageCreatedAt', 'messageId', 'userId'] as const
+  $columns = MessageReactionSchema.$columns
+  @column()
+  declare actor: string
+  @column()
+  declare channel: string
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare customEmojiId: string | null
+  @column()
+  declare emoji: string | null
+  @column()
+  declare fallback: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare messageCreatedAt: DateTime
+  @column()
+  declare messageId: string
+  @column()
+  declare userId: string
+}
+
 export class MessageSchema extends BaseModel {
-  static $columns = ['attachmentSummary', 'card', 'channel', 'content', 'conversationId', 'createdAt', 'externalMessageId', 'id', 'inputType', 'role', 'userId'] as const
+  static $columns = ['attachmentSummary', 'card', 'channel', 'content', 'conversationId', 'createdAt', 'externalMessageId', 'id', 'inputType', 'replyQuote', 'replyToMessageId', 'role', 'userId'] as const
   $columns = MessageSchema.$columns
   @column()
   declare attachmentSummary: any | null
@@ -594,6 +621,10 @@ export class MessageSchema extends BaseModel {
   declare id: string
   @column()
   declare inputType: string
+  @column()
+  declare replyQuote: string | null
+  @column()
+  declare replyToMessageId: string | null
   @column()
   declare role: string
   @column()

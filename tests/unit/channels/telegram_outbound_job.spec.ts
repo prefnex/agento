@@ -10,6 +10,8 @@ import { DeferredJobError, PermanentJobError, type JobContext } from '#jobs/defi
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
 import ActivityService from '#services/activity/activity_service'
 import ChannelIdentity from '#models/channel_identity'
+import Conversation from '#models/conversation'
+import Message from '#models/message'
 import { DateTime } from 'luxon'
 import {
   ChannelSender,
@@ -25,7 +27,7 @@ const CONTEXT: JobContext = { version: 1, attempt: 1, maxAttempts: 5, isFinalAtt
 const MESSAGE_TEXT = 'your linking code worked'
 
 interface SenderCall {
-  method: 'sendText' | 'editText' | 'sendTyping' | 'deleteMessage'
+  method: 'sendText' | 'editText' | 'sendTyping' | 'deleteMessage' | 'setReaction'
   externalChatId: string
   text?: string
   externalMessageId?: string
@@ -74,6 +76,19 @@ class FakeSender extends ChannelSender {
 
   async deleteMessage(externalChatId: string, externalMessageId: string) {
     this.calls.push({ method: 'deleteMessage', externalChatId, externalMessageId, at: Date.now() })
+    if (this.sendError) {
+      throw this.sendError
+    }
+  }
+
+  async setReaction(externalChatId: string, externalMessageId: string, emoji: string | null) {
+    this.calls.push({
+      method: 'setReaction',
+      externalChatId,
+      externalMessageId,
+      text: emoji ?? undefined,
+      at: Date.now(),
+    })
     if (this.sendError) {
       throw this.sendError
     }
@@ -302,6 +317,219 @@ test.group('Telegram outbound job (K036)', (group) => {
     )
     assert.lengthOf(sender.calls, 1)
     assert.equal(sender.calls[0].text, 'on time')
+  })
+
+  test('K085/CH-15: reaction kind sets the reaction on the target; a missing target dead-letters', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { sender } = installFakes(cleanup)
+
+    await sendOutboundJob.handle(
+      {
+        channel: 'telegram',
+        externalChatId: '555',
+        kind: 'reaction',
+        editMessageId: '9911',
+        reactionEmoji: '👍',
+      },
+      CONTEXT
+    )
+    assert.equal(sender.calls[0].method, 'setReaction')
+    assert.equal(sender.calls[0].externalMessageId, '9911')
+    assert.equal(sender.calls[0].text, '👍')
+
+    const error = await handleError({
+      channel: 'telegram',
+      externalChatId: '666',
+      kind: 'reaction',
+      editMessageId: '9912',
+    })
+    assert.instanceOf(error, PermanentJobError)
+    assert.lengthOf(sender.calls, 1)
+  })
+
+  test('K085/CH-15: a 429 on a reaction surfaces retry_after like any send', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { sender } = installFakes(cleanup)
+    sender.sendError = new TransientChannelError({ retryAfterMs: 5000, code: 429 })
+
+    const error = await handleError({
+      channel: 'telegram',
+      externalChatId: '555',
+      kind: 'reaction',
+      editMessageId: '9911',
+      reactionEmoji: '🔥',
+    })
+
+    assert.instanceOf(error, TransientChannelError)
+    assert.equal((error as TransientChannelError).retryAfterMs, 5000)
+  })
+
+  test('K085/CH-15: OutboundDeliveryService.react queues a paced reaction outbox row', async ({
+    assert,
+    cleanup,
+  }) => {
+    installFakes(cleanup)
+    const user = await User.create({
+      fullName: 'React Owner',
+      email: 'react@k085-test.local',
+      password: 'secret-password',
+    })
+    const identity = await ChannelIdentity.create({
+      userId: user.id,
+      channel: 'telegram',
+      externalId: '777',
+      displayName: null,
+      notificationsEnabled: true,
+      approvalsEnabled: true,
+      linkedAt: DateTime.now(),
+    })
+    const calls: Array<{
+      jobName: string
+      payload: Record<string, unknown>
+      options: Record<string, unknown>
+    }> = []
+    const queue = await app.container.make('queue')
+    const originalEnqueue = queue.enqueue.bind(queue)
+    queue.enqueue = (async (
+      jobName: string,
+      payload: unknown,
+      options?: Record<string, unknown>
+    ) => {
+      calls.push({ jobName, payload: payload as Record<string, unknown>, options: options ?? {} })
+      return { id: 'recorded-job' } as never
+    }) as typeof queue.enqueue
+    cleanup(() => {
+      queue.enqueue = originalEnqueue
+    })
+
+    const service = await app.container.make(OutboundDeliveryService)
+    const outbound = await service.findOutboundIdentityById(user.id, identity.id)
+    assert.exists(outbound)
+
+    const result = await service.react(outbound!, '4242', '🎉')
+
+    assert.lengthOf(calls, 1)
+    const payload = calls[0].payload
+    assert.equal(payload.kind, 'reaction')
+    assert.equal(payload.editMessageId, '4242')
+    assert.equal(payload.reactionEmoji, '🎉')
+    assert.equal(payload.deliveryKey, result.deliveryKey)
+    assert.isNumber(payload.reservedAt)
+    assert.isNumber(calls[0].options.attempts)
+  })
+
+  async function storedAssistantMessage(email: string) {
+    const user = await User.create({ fullName: 'Queued Reply', email, password: 'secret-password' })
+    const conversation = await Conversation.create({ userId: user.id, kind: 'main' })
+    const message = await Message.create({
+      userId: user.id,
+      conversationId: conversation.id,
+      role: 'assistant',
+      inputType: 'text',
+      channel: 'telegram',
+      content: 'unavailable notice',
+      attachmentSummary: null,
+    })
+    return { user, message }
+  }
+
+  test('K083 AC3: a queued reply writes its landed Telegram ID back onto the stored message', async ({
+    assert,
+    cleanup,
+  }) => {
+    installFakes(cleanup)
+    const { user, message } = await storedAssistantMessage('queued-reply@k083-test.local')
+
+    await sendOutboundJob.handle(
+      {
+        channel: 'telegram',
+        externalChatId: '555',
+        text: MESSAGE_TEXT,
+        kind: 'reply',
+        deliveryKey: randomUUID(),
+        userId: user.id,
+        sourceMessageId: message.id,
+        sourceMessageCreatedAt: message.createdAt.toISO()!,
+      },
+      CONTEXT
+    )
+
+    const stored = await Message.findOrFail(message.id)
+    assert.equal(stored.externalMessageId, '9911')
+    assert.equal(stored.channel, 'telegram')
+  })
+
+  test("K083 AC3: the write-back is owner-scoped: another user's payload cannot tag the message", async ({
+    assert,
+    cleanup,
+  }) => {
+    installFakes(cleanup)
+    const { message } = await storedAssistantMessage('owner@k083-test.local')
+    const other = await User.create({
+      fullName: 'Other',
+      email: 'other@k083-test.local',
+      password: 'secret-password',
+    })
+
+    await sendOutboundJob.handle(
+      {
+        channel: 'telegram',
+        externalChatId: '555',
+        text: MESSAGE_TEXT,
+        kind: 'reply',
+        deliveryKey: randomUUID(),
+        userId: other.id,
+        sourceMessageId: message.id,
+        sourceMessageCreatedAt: message.createdAt.toISO()!,
+      },
+      CONTEXT
+    )
+
+    const stored = await Message.findOrFail(message.id)
+    assert.isNull(stored.externalMessageId)
+  })
+
+  test('K083 AC3: a long queued reply carries the stored message on its first chunk only', async ({
+    assert,
+    cleanup,
+  }) => {
+    installFakes(cleanup)
+    const calls: Array<Record<string, unknown>> = []
+    const queue = await app.container.make('queue')
+    const originalEnqueue = queue.enqueue.bind(queue)
+    queue.enqueue = (async (_jobName: string, payload: unknown) => {
+      calls.push(payload as Record<string, unknown>)
+      return { id: 'recorded-job' } as never
+    }) as typeof queue.enqueue
+    cleanup(() => {
+      queue.enqueue = originalEnqueue
+    })
+    const { user, message } = await storedAssistantMessage('chunks@k083-test.local')
+    const identity = await ChannelIdentity.create({
+      userId: user.id,
+      channel: 'telegram',
+      externalId: '556',
+      displayName: null,
+      notificationsEnabled: true,
+      approvalsEnabled: true,
+      linkedAt: DateTime.now(),
+    })
+    const service = await app.container.make(OutboundDeliveryService)
+    const outbound = await service.findOutboundIdentityById(user.id, identity.id)
+
+    await service.send(outbound!, 'x'.repeat(5000), {
+      kind: 'reply',
+      sourceMessage: { id: message.id, createdAt: message.createdAt },
+    })
+
+    assert.lengthOf(calls, 2)
+    assert.equal(calls[0].sourceMessageId, message.id)
+    assert.isString(calls[0].sourceMessageCreatedAt)
+    assert.isUndefined(calls[1].sourceMessageId)
   })
 
   test('AC2: a 429 surfaces as transient with retry_after for the delayed retry', async ({

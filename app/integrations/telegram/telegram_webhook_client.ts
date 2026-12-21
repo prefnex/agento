@@ -3,6 +3,7 @@ import TelegramWebhookClient, {
   TelegramWebhookError,
   type TelegramWebhookInfo,
 } from '#contracts/telegram_webhook_client'
+import { TELEGRAM_ALLOWED_UPDATES } from '#integrations/telegram/allowed_updates'
 
 function toWebhookError(error: unknown): TelegramWebhookError {
   if (error instanceof GrammyError) {
@@ -29,10 +30,18 @@ function toWebhookError(error: unknown): TelegramWebhookError {
  * (SCR-05). Bounded with `timeoutSeconds: 10` like the probe.
  */
 export default class GrammyTelegramWebhookClient extends TelegramWebhookClient {
+  /** One throwaway bot per call; a seam so tests can observe the API request. */
+  protected createBot(token: string): Bot {
+    return new Bot(token, { client: { timeoutSeconds: 10 } })
+  }
+
   async setWebhook(token: string, options: { url: string; secretToken: string }): Promise<void> {
     try {
-      const bot = new Bot(token, { client: { timeoutSeconds: 10 } })
-      await bot.api.setWebhook(options.url, { secret_token: options.secretToken })
+      const bot = this.createBot(token)
+      await bot.api.setWebhook(options.url, {
+        secret_token: options.secretToken,
+        allowed_updates: [...TELEGRAM_ALLOWED_UPDATES],
+      })
     } catch (error) {
       throw toWebhookError(error)
     }
@@ -40,7 +49,7 @@ export default class GrammyTelegramWebhookClient extends TelegramWebhookClient {
 
   async deleteWebhook(token: string): Promise<void> {
     try {
-      const bot = new Bot(token, { client: { timeoutSeconds: 10 } })
+      const bot = this.createBot(token)
       await bot.api.deleteWebhook()
     } catch (error) {
       throw toWebhookError(error)
@@ -49,7 +58,7 @@ export default class GrammyTelegramWebhookClient extends TelegramWebhookClient {
 
   async getWebhookInfo(token: string): Promise<TelegramWebhookInfo> {
     try {
-      const bot = new Bot(token, { client: { timeoutSeconds: 10 } })
+      const bot = this.createBot(token)
       const info = await bot.api.getWebhookInfo()
       return {
         url: info.url || null,

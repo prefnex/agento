@@ -3,6 +3,7 @@ import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import type { DateTime } from 'luxon'
 import type { OutboundButton } from '#contracts/channel_adapter'
 import {
   ChannelSender,
@@ -76,6 +77,12 @@ export interface SendOptions {
    */
   approvalId?: string
   deliveryId?: string
+  /**
+   * The stored message this send delivers (K083, CH-08): the first
+   * chunk's landed channel ID is written back onto it, so a later reply
+   * or reaction on that channel message resolves to it.
+   */
+  sourceMessage?: { id: string; createdAt: DateTime }
 }
 
 export type SendResult =
@@ -299,6 +306,50 @@ export default class OutboundDeliveryService {
     return { deliveryKey, delayMs }
   }
 
+  /**
+   * Queues the assistant's reaction on a channel message (K085, CH-15):
+   * one outbox row of kind `reaction`, with the same per-chat pacing
+   * reservation as `edit`, so a reaction never jumps the queue or
+   * ignores `retry_after`. Joins the caller's transaction when given,
+   * so the stored reaction and its delivery commit together.
+   */
+  async react(
+    identity: OutboundIdentity,
+    externalMessageId: string,
+    emoji: string,
+    options: { deliveryKey?: string; trx?: TransactionClientContract } = {}
+  ): Promise<{ deliveryKey: string; delayMs: number }> {
+    const deliveryKey = options.deliveryKey ?? randomUUID()
+    const chatKey = outboundChatKey(identity.channel, identity.externalId)
+    const enqueue = async (trx: TransactionClientContract): Promise<number> => {
+      const now = this.nowFn()
+      const slotMs = await this.store.reserveChatSlot(chatKey, now, PER_CHAT_SPACING_MS)
+      const delayMs = Math.max(0, slotMs - now)
+      await this.outbox.add(
+        identity.userId,
+        sendOutboundJob.name,
+        {
+          channel: identity.channel,
+          externalChatId: identity.externalId,
+          kind: 'reaction',
+          editMessageId: externalMessageId,
+          reactionEmoji: emoji,
+          deliveryKey,
+          reservedAt: slotMs,
+          userId: identity.userId,
+          identityId: identity.id,
+        },
+        trx,
+        { delay: delayMs, attempts: OUTBOUND_ATTEMPTS }
+      )
+      return delayMs
+    }
+    const delayMs = options.trx
+      ? await enqueue(options.trx)
+      : await db.transaction(async (trx) => enqueue(trx))
+    return { deliveryKey, delayMs }
+  }
+
   /** Test seam (MailService precedent): fake clock + sleeper, returns a restore fn. */
   setClockForTesting(nowFn: () => number, sleepFn: (ms: number) => Promise<void>): () => void {
     const previousNow = this.nowFn
@@ -392,6 +443,9 @@ export default class OutboundDeliveryService {
           identityId: identity.id,
           approvalId: isLast ? options.approvalId : undefined,
           deliveryId: isLast ? options.deliveryId : undefined,
+          sourceMessageId: index === 0 ? options.sourceMessage?.id : undefined,
+          sourceMessageCreatedAt:
+            index === 0 ? (options.sourceMessage?.createdAt.toISO() ?? undefined) : undefined,
         },
         trx,
         { delay: delayMs, attempts: OUTBOUND_ATTEMPTS }

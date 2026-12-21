@@ -1,5 +1,5 @@
 import type { AiToolDefinition } from '#contracts/ai_gateway'
-import type { AssistantTool } from '#contracts/assistant_tool'
+import type { AssistantTool, AssistantToolTurn } from '#contracts/assistant_tool'
 
 /**
  * The assistant tool registry (K039, AG-02): collects the tool modules
@@ -26,12 +26,42 @@ export default class AssistantToolRegistry {
     return [...this.tools.values()]
   }
 
-  /** Gateway definitions (JSON Schema form) for one model call. */
-  definitions(): AiToolDefinition[] {
-    return this.list().map((tool) => ({
+  /**
+   * Gateway definitions (JSON Schema form) for one model call. With a
+   * `turn`, tools declaring `isAvailable` are offered only when it
+   * returns true, and `describeFor` overrides the description. Without
+   * a turn, such tools are left out (K085).
+   */
+  definitions(turn?: AssistantToolTurn): AiToolDefinition[] {
+    return this.offered(turn).map((tool) => ({
       name: tool.name,
-      description: tool.description,
-      parametersSchema: tool.parametersSchema,
+      description: turn && tool.describeFor ? tool.describeFor(turn) : tool.description,
+      parametersSchema:
+        turn && tool.parametersSchemaFor ? tool.parametersSchemaFor(turn) : tool.parametersSchema,
     }))
+  }
+
+  /**
+   * System-prompt lines from the tools offered on this turn that
+   * declare a `promptHint` (K085), in registration order.
+   */
+  promptHints(turn: AssistantToolTurn): string[] {
+    return this.offered(turn).flatMap((tool) => (tool.promptHint ? [tool.promptHint(turn)] : []))
+  }
+
+  /**
+   * Tools offered on this turn. Tools with a `promptHint` (used on the
+   * model's own initiative, like a reaction) come first: measured on the
+   * live chat model, a reaction tool listed last among ~58 tools was
+   * never called, and listed first it was called every time (K085).
+   */
+  private offered(turn?: AssistantToolTurn): AssistantTool[] {
+    const available = this.list().filter(
+      (tool) => !tool.isAvailable || (turn !== undefined && tool.isAvailable(turn))
+    )
+    return [
+      ...available.filter((tool) => tool.promptHint),
+      ...available.filter((tool) => !tool.promptHint),
+    ]
   }
 }

@@ -13,6 +13,8 @@ export interface NewMessageRecord {
   content: string | null
   attachmentSummary: Record<string, unknown> | null
   card?: Record<string, unknown> | null
+  replyToMessageId?: string | null
+  replyQuote?: string | null
 }
 
 /**
@@ -126,9 +128,61 @@ export default class MessageRepository {
         content: record.content,
         attachmentSummary: record.attachmentSummary,
         card: record.card ?? null,
+        replyToMessageId: record.replyToMessageId ?? null,
+        replyQuote: record.replyQuote ?? null,
       },
       { client: trx }
     )
+  }
+
+  /** Looks up one message by its channel message ID, strictly user-scoped (K083, T102). */
+  findByExternalId(
+    userId: string,
+    channel: string,
+    externalMessageId: string,
+    trx?: TransactionClientContract
+  ): Promise<Message | null> {
+    return Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('channel', channel)
+      .where('externalMessageId', externalMessageId)
+      .first()
+  }
+
+  /** Stores the channel message ID on an outbound assistant message, user-scoped (K083, CH-08). */
+  async setExternalMessageId(
+    userId: string,
+    messageId: string,
+    createdAt: DateTime,
+    externalMessageId: string,
+    channel?: string,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    const patch: Record<string, unknown> = { externalMessageId }
+    if (channel !== undefined) {
+      patch.channel = channel
+    }
+    const rows = await Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('id', messageId)
+      .where('createdAt', createdAt.toJSDate())
+      .update(patch)
+    return Number(rows[0] ?? 0) === 1
+  }
+
+  /** Batch-loads messages by IDs for quote rendering, strictly user-scoped (K083, T204). */
+  findManyByIds(
+    userId: string,
+    ids: readonly string[],
+    trx?: TransactionClientContract
+  ): Promise<Message[]> {
+    if (ids.length === 0) {
+      return Promise.resolve([])
+    }
+    return Message.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereIn('id', [...ids])
+      .exec()
   }
 
   /**

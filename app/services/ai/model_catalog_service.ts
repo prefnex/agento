@@ -12,7 +12,7 @@ import {
   assertSafeProviderUrl,
   normalizeCustomProviderBaseUrl,
   UnsafeProviderUrlError,
-} from '#integrations/http/guarded_fetch'
+} from '#contracts/provider_url'
 import AiModelRepository, { type UpdateAiModelData } from '#repositories/ai/ai_model_repository'
 import AiProviderRepository, {
   type CreateAiProviderData,

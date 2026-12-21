@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePage } from '@inertiajs/react'
 import { Form, Link, useRouter } from '@adonisjs/inertia/react'
 import {
+  ArrowDown,
   Bell,
   CalendarClock,
   Check,
@@ -27,6 +28,7 @@ import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
 import { chatLabel } from '~/components/chats/chat_label'
+import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
@@ -194,6 +196,15 @@ export default function ChatsWorkspace({
   const [messages, setMessages] = useState<ChatMessage[]>(history?.messages ?? [])
   const [nextCursor, setNextCursor] = useState(history?.nextCursor ?? null)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const [showScrollBottom, setShowScrollBottom] = useState(false)
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+
+  const feedRef = useRef<HTMLDivElement | null>(null)
+  const messageRefs = useRef<Map<string, HTMLLIElement>>(new Map())
+  const pendingScrollRestoreRef = useRef<number | null>(null)
+  const lastScrolledConversationRef = useRef<string | null>(null)
+  const pendingJumpRef = useRef<string | null>(null)
+  const jumpAttemptsRef = useRef(0)
 
   const [prevHistory, setPrevHistory] = useState(history)
   const [prevConversationId, setPrevConversationId] = useState(conversation?.id)
@@ -203,6 +214,45 @@ export default function ChatsWorkspace({
     setMessages(history?.messages ?? [])
     setNextCursor(history?.nextCursor ?? null)
   }
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
+    const el = feedRef.current
+    if (!el) return
+    el.scrollTo({ top: el.scrollHeight, behavior })
+  }, [])
+
+  // Open every conversation directly at the latest message (WhatsApp style).
+  useEffect(() => {
+    const id = conversation?.id ?? null
+    if (!id || lastScrolledConversationRef.current === id) {
+      return
+    }
+    lastScrolledConversationRef.current = id
+    requestAnimationFrame(() => scrollToBottom('auto'))
+  }, [conversation?.id, messages.length, scrollToBottom])
+
+  // Preserve viewport position when older messages are prepended above.
+  useEffect(() => {
+    const prevHeight = pendingScrollRestoreRef.current
+    const el = feedRef.current
+    if (prevHeight !== null && el) {
+      el.scrollTop += el.scrollHeight - prevHeight
+      pendingScrollRestoreRef.current = null
+    }
+  }, [messages])
+
+  const focusMessage = useCallback((targetId: string) => {
+    const node = messageRefs.current.get(targetId)
+    if (!node) return false
+    node.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    window.setTimeout(() => {
+      setHighlightedId(targetId)
+      window.setTimeout(() => {
+        setHighlightedId((current) => (current === targetId ? null : current))
+      }, 2000)
+    }, 0)
+    return true
+  }, [])
 
   const filteredChats = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -220,9 +270,12 @@ export default function ChatsWorkspace({
   const showChannels = chatFilter === 'all' || chatFilter === 'channels'
   const showSide = chatFilter === 'all' || chatFilter === 'side'
 
-  const loadOlder = () => {
+  const loadOlder = useCallback(() => {
     if (!conversation || !nextCursor || loadingOlder) {
       return
+    }
+    if (feedRef.current) {
+      pendingScrollRestoreRef.current = feedRef.current.scrollHeight
     }
     setLoadingOlder(true)
     router.get(
@@ -250,7 +303,51 @@ export default function ChatsWorkspace({
         onFinish: () => setLoadingOlder(false),
       }
     )
-  }
+  }, [conversation, nextCursor, loadingOlder, router])
+
+  // If jumping to a message further back in history, complete or keep paging older.
+  useEffect(() => {
+    const targetId = pendingJumpRef.current
+    if (!targetId) return
+    if (focusMessage(targetId)) {
+      pendingJumpRef.current = null
+      jumpAttemptsRef.current = 0
+      return
+    }
+    if (loadingOlder) return
+    if (!nextCursor || jumpAttemptsRef.current >= 10) {
+      pendingJumpRef.current = null
+      jumpAttemptsRef.current = 0
+      return
+    }
+    jumpAttemptsRef.current += 1
+    loadOlder()
+  }, [messages, loadingOlder, nextCursor, focusMessage, loadOlder])
+
+  const jumpToReply = useCallback(
+    (replyId: string | null | undefined) => {
+      if (!replyId) return
+      if (focusMessage(replyId)) {
+        return
+      }
+      if (nextCursor) {
+        jumpAttemptsRef.current = 1
+        pendingJumpRef.current = replyId
+        loadOlder()
+      }
+    },
+    [focusMessage, nextCursor, loadOlder]
+  )
+
+  const handleFeedScroll = useCallback(() => {
+    const el = feedRef.current
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    setShowScrollBottom(distanceFromBottom > 180)
+    if (el.scrollTop < 80 && nextCursor && !loadingOlder) {
+      loadOlder()
+    }
+  }, [nextCursor, loadingOlder, loadOlder])
 
   const assistantName = assistantSummary?.name || 'Agento'
   const statusState = assistantSummary?.status.state ?? 'idle'
@@ -598,7 +695,11 @@ export default function ChatsWorkspace({
         </header>
 
         {/* Spacious centered message feed */}
-        <div className="flex-1 overflow-y-auto px-4 pb-28 pt-20 sm:px-8">
+        <div
+          ref={feedRef}
+          onScroll={handleFeedScroll}
+          className="flex-1 overflow-y-auto px-4 pb-28 pt-20 sm:px-8"
+        >
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4">
             {nextCursor ? (
               <div className="flex justify-center pb-2">
@@ -671,16 +772,36 @@ export default function ChatsWorkspace({
                   return (
                     <li
                       key={message.id}
-                      className={cn('flex flex-col gap-1', isUser ? 'items-end' : 'items-start')}
+                      ref={(node) => {
+                        if (node) messageRefs.current.set(message.id, node)
+                        else messageRefs.current.delete(message.id)
+                      }}
+                      className={cn(
+                        'flex flex-col gap-1 scroll-my-24',
+                        isUser ? 'items-end' : 'items-start'
+                      )}
                     >
                       <div
                         className={cn(
-                          'max-w-[82%] rounded-[20px] px-4 py-2.5 text-sm leading-relaxed sm:max-w-[74%]',
+                          'max-w-[82%] rounded-[20px] px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-300 motion-reduce:transition-none sm:max-w-[74%]',
                           isUser
                             ? 'bg-brand/15 text-foreground rounded-ee-[6px]'
-                            : 'bg-muted text-foreground rounded-es-[6px]'
+                            : 'bg-muted text-foreground rounded-es-[6px]',
+                          highlightedId === message.id && 'ring-brand/60 ring-2'
                         )}
                       >
+                        {message.replyTo ? (
+                          <ReplyQuote
+                            role={message.replyTo.role}
+                            excerpt={message.replyTo.excerpt}
+                            assistantName={assistantName}
+                            onJump={
+                              message.replyTo.id
+                                ? () => jumpToReply(message.replyTo?.id)
+                                : undefined
+                            }
+                          />
+                        ) : null}
                         {message.content ? (
                           <p dir="auto" className="break-words whitespace-pre-wrap">
                             {message.content}
@@ -692,6 +813,34 @@ export default function ChatsWorkspace({
                           </div>
                         ) : null}
                       </div>
+                      {message.reactions && message.reactions.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1 px-1">
+                          {message.reactions.map((reaction, idx) => (
+                            <span
+                              key={`${reaction.actor}-${reaction.emoji ?? reaction.fallback}-${idx}`}
+                              className={cn(
+                                'border-border/70 bg-background/80 inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-xs',
+                                reaction.actor === 'assistant' && 'border-brand/50'
+                              )}
+                              aria-label={
+                                reaction.actor === 'assistant'
+                                  ? t('conversations.chats.reactionByAssistant', {
+                                      name: assistantName,
+                                    })
+                                  : t('conversations.chats.reactionByYou')
+                              }
+                            >
+                              <span>{reaction.emoji ?? reaction.fallback}</span>
+                              {reaction.actor === 'assistant' ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="bg-brand size-1.5 rounded-full"
+                                />
+                              ) : null}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                       {time ? (
                         <time
                           dateTime={message.createdAt ?? undefined}
@@ -707,6 +856,19 @@ export default function ChatsWorkspace({
             )}
           </div>
         </div>
+
+        {/* Jump to latest message button (WhatsApp style) */}
+        {showScrollBottom ? (
+          <button
+            type="button"
+            onClick={() => scrollToBottom('smooth')}
+            aria-label={isAr ? 'الانتقال إلى آخر رسالة' : 'Jump to latest message'}
+            title={isAr ? 'الانتقال إلى آخر رسالة' : 'Jump to latest message'}
+            className="glass-thick text-foreground shadow-elevation-2 hover:bg-muted/80 absolute bottom-28 end-6 z-10 inline-flex size-10 items-center justify-center rounded-pill transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
+          >
+            <ArrowDown className="size-4.5" aria-hidden="true" />
+          </button>
+        ) : null}
 
         {/* Floating view-only channel pill (rich two-line proportions matching reference) */}
         <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
