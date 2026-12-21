@@ -6,6 +6,10 @@ import { LoadToolsTool } from '#agent/tools/load_tools'
 import { ReactToMessageTool, REACT_TO_MESSAGE_TOOL_NAME } from '#agent/tools/reaction_tools'
 import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
 import {
+  UpdateAssistantProfileTool,
+  resolvePersonalizationToolDepsFromContainer,
+} from '#agent/tools/personalization_tools'
+import {
   FindVaultFilesTool,
   ReadVaultFileTool,
   SaveAttachmentToVaultTool,
@@ -96,6 +100,7 @@ test.group('K086 tool categories and load_tools registry', () => {
     // and register them into a fresh registry to verify 100% of production tools.
     const allTools: AssistantTool[] = [
       new ForgetTool(resolveForgetToolDepsFromContainer),
+      new UpdateAssistantProfileTool(resolvePersonalizationToolDepsFromContainer),
       new FindVaultFilesTool(resolveVaultFileToolDepsFromContainer),
       new ReadVaultFileTool(resolveVaultFileToolDepsFromContainer),
       new SaveAttachmentToVaultTool(resolveVaultFileToolDepsFromContainer),
@@ -122,7 +127,7 @@ test.group('K086 tool categories and load_tools registry', () => {
     }
 
     const categorized = fullRegistry.list().filter((tool) => !isToolCategoryExempt(tool))
-    assert.equal(categorized.length, 57)
+    assert.equal(categorized.length, 58)
     for (const tool of categorized) {
       assert.isTrue(
         tool.category !== undefined && isKnownToolCategory(tool.category),

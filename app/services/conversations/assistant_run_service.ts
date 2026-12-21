@@ -19,6 +19,8 @@ import {
   toolExecutionKind,
   type AssistantTool,
   type AssistantToolContext,
+  type AssistantToolTurn,
+  type AvailableAssistantPreset,
 } from '#contracts/assistant_tool'
 import AssistantToolRegistry from '#agent/tools/registry'
 import type Message from '#models/message'
@@ -525,7 +527,7 @@ export default class AssistantRunService {
       })
     }
 
-    const systemText = await this.assembleSystemText(
+    const { systemText, availableAssistantPresets } = await this.assembleSystemText(
       userId,
       locale,
       recipient,
@@ -570,7 +572,10 @@ export default class AssistantRunService {
       messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
     }
 
-    const turn = { channel: identity?.channel ?? null }
+    const turn: AssistantToolTurn = {
+      channel: identity?.channel ?? null,
+      availableAssistantPresets,
+    }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
     const loadedCategories = await this.seedLoadedCategories(userId, conversationId, task.id)
     let stepsUsed = 0
@@ -1123,16 +1128,27 @@ export default class AssistantRunService {
     conversationId: string,
     recall?: { kind: string; queryText: string | null },
     channel: string | null = null
-  ): Promise<string> {
+  ): Promise<{ systemText: string; availableAssistantPresets: AvailableAssistantPreset[] }> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
     const presets = await this.personalization.listEnabledPresets()
+    const availableAssistantPresets: AvailableAssistantPreset[] = presets.flatMap((preset) =>
+      preset.kind === 'personality' || preset.kind === 'style'
+        ? [
+            {
+              id: preset.id,
+              kind: preset.kind,
+              label: this.presetText(preset, locale).label ?? preset.id,
+            },
+          ]
+        : []
+    )
     const persona = presets.find((preset) => preset.id === profile.personalityPresetId)
     const style = presets.find((preset) => preset.id === profile.stylePresetId)
     const personaText = this.presetText(persona, locale)
     const styleText = this.presetText(style, locale)
     const memories = recall ? await this.recallMemories(userId, recall) : []
     const spaceContext = await this.spaceContextLines(userId, conversationId)
-    return this.promptAssembler.assemble({
+    const systemText = this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       personaLabel: personaText.label,
       personaInstructions: personaText.instructions,
@@ -1140,11 +1156,12 @@ export default class AssistantRunService {
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
       spaceContext,
-      toolHints: this.toolRegistry.promptHints({ channel }),
+      toolHints: this.toolRegistry.promptHints({ channel, availableAssistantPresets }),
       memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
+    return { systemText, availableAssistantPresets }
   }
 
   /**
@@ -2283,7 +2300,7 @@ export default class AssistantRunService {
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
-    const systemText = await this.assembleSystemText(
+    const { systemText, availableAssistantPresets } = await this.assembleSystemText(
       userId,
       locale,
       args.recipient,
@@ -2323,7 +2340,10 @@ export default class AssistantRunService {
       ],
     })
 
-    const turn = { channel: identity?.channel ?? null }
+    const turn: AssistantToolTurn = {
+      channel: identity?.channel ?? null,
+      availableAssistantPresets,
+    }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
     const loadedCategories = await this.seedLoadedCategories(userId, conversationId, taskId, {
       includeCurrentTaskSteps: true,
@@ -3373,15 +3393,20 @@ export default class AssistantRunService {
     }
     let label: string | null = null
     if (typeof preset.label === 'string') {
-      label = preset.label
+      label = preset.label.trim() !== '' ? preset.label.trim() : null
     } else if (isPlainRecord(preset.label)) {
       const record = preset.label as Record<string, unknown>
-      const candidate = record[locale] ?? record.en
-      label = typeof candidate === 'string' ? candidate : null
+      const localized =
+        typeof record[locale] === 'string' && record[locale].trim() !== ''
+          ? record[locale].trim()
+          : null
+      const english =
+        typeof record.en === 'string' && record.en.trim() !== '' ? record.en.trim() : null
+      label = localized ?? english
       if (label === null) {
         for (const value of Object.values(record)) {
           if (typeof value === 'string' && value.trim() !== '') {
-            label = value
+            label = value.trim()
             break
           }
         }

@@ -15,6 +15,10 @@ import {
 import { TELEGRAM_ALLOWED_REACTIONS } from '#integrations/telegram/telegram_sender'
 import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
 import {
+  UpdateAssistantProfileTool,
+  resolvePersonalizationToolDepsFromContainer,
+} from '#agent/tools/personalization_tools'
+import {
   FindVaultFilesTool,
   ReadVaultFileTool,
   SaveAttachmentToVaultTool,
@@ -85,6 +89,9 @@ export default class AiServiceProvider {
       // lazily from the container at call time, so registering it
       // here never pulls the erasure graph into provider boot.
       registry.register(new ForgetTool(resolveForgetToolDepsFromContainer))
+      // K087: assistant personalization from chat (ACC-25) — non-sensitive
+      // inline; deps resolve lazily from the container at call time.
+      registry.register(new UpdateAssistantProfileTool(resolvePersonalizationToolDepsFromContainer))
       // K051 vault file tools: describe-to-find search + bounded read
       // (non-sensitive reads of the user's own files) and the
       // approval-gated save of a temp chat attachment into the vault.

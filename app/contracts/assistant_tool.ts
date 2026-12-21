@@ -19,6 +19,10 @@ export const LOAD_TOOLS_TOOL_NAME = 'load_tools'
  */
 export const TOOL_CATEGORY_CATALOG = [
   { id: 'memory', purpose: 'Forget stored memories, topics, conversations, or files' },
+  {
+    id: 'personalization',
+    purpose: 'Update the assistant name, personality, speaking style, or custom description',
+  },
   { id: 'vault', purpose: 'Find, read, save, and send files in the encrypted vault' },
   { id: 'tasks', purpose: 'Create and manage multi-step tasks and goals' },
   { id: 'reminders', purpose: 'Create, list, snooze, or cancel reminders and scheduled messages' },
@@ -118,7 +122,18 @@ export interface AssistantToolContext {
   channel?: string | null
 }
 
-/** The per-turn facts a tool's availability may depend on (K085, K086). */
+/**
+ * K087: one enabled assistant preset prefetched per turn by
+ * `AssistantRunService`, with its label already resolved to the user's
+ * locale (falling back to English, then any non-empty label).
+ */
+export interface AvailableAssistantPreset {
+  readonly id: string
+  readonly kind: 'personality' | 'style'
+  readonly label: string
+}
+
+/** The per-turn facts a tool's availability may depend on (K085, K086, K087). */
 export interface AssistantToolTurn {
   channel: string | null
   /**
@@ -127,6 +142,12 @@ export interface AssistantToolTurn {
    * description, schema, and validation.
    */
   availableCategories?: readonly AvailableToolCategory[]
+  /**
+   * K087: enabled personalization presets prefetched by the run
+   * service from the turn's `listEnabledPresets()` read, for
+   * `update_assistant_profile`'s synchronous `describeFor`.
+   */
+  availableAssistantPresets?: readonly AvailableAssistantPreset[]
 }
 
 export interface AssistantTool {
