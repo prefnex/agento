@@ -178,7 +178,7 @@ jobs:
   # K078: after CI passes on main, start the staging deploy in the private
   # prefnex/agento-ops repo (OPS-35). The token is a GitHub App installation token
   # that lives one hour and can only run workflows in prefnex/agento-ops; the App
-  # key lives in the `staging` environment, which only `main` can use.
+  # signs in through GitHub Actions OIDC with no stored key, and its client ID lives in the `staging` environment, which only `main` can use.
   trigger-staging:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ci, executor, docker-build]
@@ -186,6 +186,7 @@ jobs:
     environment: staging
     permissions:
       contents: read
+      id-token: write
 
     steps:
       - name: Create a GitHub App token for agento-ops
@@ -193,7 +194,6 @@ jobs:
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.STAGING_APP_CLIENT_ID }}
-          private-key: ${{ secrets.STAGING_APP_PRIVATE_KEY }}
           owner: prefnex
           repositories: agento-ops
 
