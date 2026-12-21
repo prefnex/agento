@@ -2,6 +2,9 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
+  eventStream: typeof routes['event_stream']
+  subscribe: typeof routes['subscribe']
+  unsubscribe: typeof routes['unsubscribe']
   home: typeof routes['home']
   health: typeof routes['health']
   telegram: {
@@ -47,6 +50,9 @@ export interface ApiDefinition {
   chats: {
     index: typeof routes['chats.index']
     show: typeof routes['chats.show']
+    messages: {
+      store: typeof routes['chats.messages.store']
+    }
   }
   tasks: {
     index: typeof routes['tasks.index']

@@ -68,6 +68,8 @@ Requirements: **Node 24**, **PostgreSQL 18 + pgvector**, **Redis** (`appendonly 
    ```
 6. Install the unit files from `deploy/systemd/` (`agento-web.service`, `agento-worker.service`, and optionally `agento-executor.service`), then enable and start them. Put Caddy (`deploy/Caddyfile`) or Nginx in front for HTTPS.
 
+> **Reverse proxy note (live chat updates):** the site streams assistant replies over Server-Sent Events (`text/event-stream`, T108). Your proxy must **not** compress that content type (disable gzip/brotli for `text/event-stream`, e.g. Nginx `gzip off` on the location or a `Cache-Control: no-transform` pass-through) and should allow long-lived connections to `/__transmit/*` — otherwise replies still arrive, just whole rather than streaming.
+
 ---
 
 ## Using Without a Domain (`http://IP:PORT`)
@@ -96,17 +98,17 @@ Requirements: **Node 24**, **PostgreSQL 18 + pgvector**, **Redis** (`appendonly 
 
 ## Key Environment Variables
 
-| Variable | Description |
-| --- | --- |
-| `APP_KEY` | AdonisJS encryption key (`node ace generate:key`) |
-| `APP_URL` | Public URL of this instance (`https://example.com` or `http://IP:3333`) |
-| `SESSION_SECURE_COOKIE` | Optional override for session cookie `secure` flag (derived from `APP_URL` when unset) |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` | PostgreSQL connection (`pgvector` required) |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB` | Queue Redis (`maxmemory-policy noeviction`, AOF enabled) |
-| `EXEC_REDIS_URL` | Optional dedicated Redis URL for isolated tool execution |
-| `KEY_PROVIDER`, `MASTER_KEY_PATH`, `MASTER_KEY` | Master key provider (`file` or `env`) |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_POLLING` | Telegram bot credentials and webhook/polling mode |
-| `UPDATE_CHECK_ENABLED` | Set `false` to disable background GitHub Releases update check (zero telemetry) |
+| Variable                                                            | Description                                                                            |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `APP_KEY`                                                           | AdonisJS encryption key (`node ace generate:key`)                                      |
+| `APP_URL`                                                           | Public URL of this instance (`https://example.com` or `http://IP:3333`)                |
+| `SESSION_SECURE_COOKIE`                                             | Optional override for session cookie `secure` flag (derived from `APP_URL` when unset) |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE`       | PostgreSQL connection (`pgvector` required)                                            |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB`            | Queue Redis (`maxmemory-policy noeviction`, AOF enabled)                               |
+| `EXEC_REDIS_URL`                                                    | Optional dedicated Redis URL for isolated tool execution                               |
+| `KEY_PROVIDER`, `MASTER_KEY_PATH`, `MASTER_KEY`                     | Master key provider (`file` or `env`)                                                  |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_POLLING` | Telegram bot credentials and webhook/polling mode                                      |
+| `UPDATE_CHECK_ENABLED`                                              | Set `false` to disable background GitHub Releases update check (zero telemetry)        |
 
 See [`.env.example`](.env.example) for the complete list.
 

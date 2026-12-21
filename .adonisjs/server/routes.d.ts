@@ -4,6 +4,9 @@ type ParamValue = string | number | bigint | boolean
 
 export type ScannedRoutes = {
   ALL: {
+    'event_stream': { paramsTuple?: []; params?: {} }
+    'subscribe': { paramsTuple?: []; params?: {} }
+    'unsubscribe': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'health': { paramsTuple?: []; params?: {} }
     'telegram.webhook': { paramsTuple?: []; params?: {} }
@@ -26,6 +29,7 @@ export type ScannedRoutes = {
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
@@ -204,6 +208,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
   }
   GET: {
+    'event_stream': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'health': { paramsTuple?: []; params?: {} }
     'email_verification.notice': { paramsTuple?: []; params?: {} }
@@ -259,6 +264,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
+    'event_stream': { paramsTuple?: []; params?: {} }
     'home': { paramsTuple?: []; params?: {} }
     'health': { paramsTuple?: []; params?: {} }
     'email_verification.notice': { paramsTuple?: []; params?: {} }
@@ -314,6 +320,8 @@ export type ScannedRoutes = {
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
+    'subscribe': { paramsTuple?: []; params?: {} }
+    'unsubscribe': { paramsTuple?: []; params?: {} }
     'telegram.webhook': { paramsTuple?: []; params?: {} }
     'locale.store': { paramsTuple?: []; params?: {} }
     'new_account.store': { paramsTuple?: []; params?: {} }
@@ -323,6 +331,7 @@ export type ScannedRoutes = {
     'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
+    'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
     'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

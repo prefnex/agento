@@ -13,6 +13,7 @@ import type { InertiaProps } from '~/types'
 type PageProps = InertiaProps<{
   chats: Data.Chats.ChatSummary[]
   conversation?: Data.Chats.ChatConversation | null
+  canSend?: boolean
   history?: ChatHistoryPage | null
   olderHistory?: ChatHistoryPage | null
   upcomingReminders?: ChatSidebarReminder[]
@@ -24,6 +25,7 @@ type PageProps = InertiaProps<{
 export default function ChatsIndex({
   chats,
   conversation = null,
+  canSend = false,
   history = null,
   upcomingReminders = [],
   recentActivity = [],
@@ -38,6 +40,7 @@ export default function ChatsIndex({
       <ChatsWorkspace
         chats={chats}
         conversation={conversation}
+        canSend={canSend}
         history={history}
         upcomingReminders={upcomingReminders}
         recentActivity={recentActivity}

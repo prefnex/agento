@@ -274,7 +274,9 @@ test.group('Web chats dashboard (K042)', (group) => {
       page.assertInertiaComponent('chats/show')
       assert.equal(page.inertiaProps.conversation.kind, conversation.kind)
       assert.notProperty(page.inertiaProps, 'composer')
-      assert.notInclude(JSON.stringify(page.inertiaProps), 'composer')
+      // K089: the composer is gated by canSend (main/side only, PRV-08) —
+      // the channel conversation stays composer-free, main gains it.
+      assert.equal(page.inertiaProps.canSend, conversation.kind !== 'channel')
     }
 
     const channelPage = await client

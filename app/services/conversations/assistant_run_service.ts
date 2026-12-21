@@ -36,6 +36,7 @@ import ConversationLockService, {
 } from '#services/conversations/conversation_lock_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
 import PinnedToolsService from '#services/conversations/pinned_tools_service'
+import { LiveUpdates } from '#contracts/live_updates'
 import {
   formatReactionMarker,
   formatReplyContext,
@@ -348,7 +349,8 @@ export default class AssistantRunService {
     private understanding: FileUnderstandingService,
     private execDispatcher: ExecDispatcherService,
     private spaces: SpaceService,
-    private pinnedTools: PinnedToolsService
+    private pinnedTools: PinnedToolsService,
+    private liveUpdates: LiveUpdates
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -1105,6 +1107,8 @@ export default class AssistantRunService {
       throw error
     }
 
+    this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
+
     await this.cleanupTurnAttachmentTemps(
       userId,
       conversationId,
@@ -1118,6 +1122,25 @@ export default class AssistantRunService {
         .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
     return 'completed'
+  }
+
+  /**
+   * K089 (RT-04): after a storing transaction commits on a
+   * dashboard-side turn (no channel identity), tell the open page to
+   * re-read its messages — this swaps the streamed draft for the
+   * stored message and surfaces plain/parked/limit notices that never
+   * streamed. Telegram turns are covered by K091. Broadcast failures
+   * are swallowed by the LiveUpdates implementation.
+   */
+  private notifyWebConversationChanged(
+    identity: OutboundIdentity | null,
+    userId: string,
+    conversationId: string,
+    sentMessage: Message | null
+  ): void {
+    if (identity === null && sentMessage) {
+      this.liveUpdates.conversationChanged(userId, conversationId)
+    }
   }
 
   /** System prompt assembly shared by the main loop and K040 resume. */
@@ -1353,6 +1376,7 @@ export default class AssistantRunService {
       }
       throw error
     }
+    this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
     if (identity) {
       await this.outbound
         .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2078,6 +2102,7 @@ export default class AssistantRunService {
           await this.appendTransitionRow(trx, userId, task.id, 'waiting_approval', 'failed')
         }
       })
+      this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
       if (identity) {
         await this.outbound
           .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2137,6 +2162,7 @@ export default class AssistantRunService {
         }
         throw error
       }
+      this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
       if (identity) {
         await this.outbound
           .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2247,6 +2273,7 @@ export default class AssistantRunService {
           await this.appendTransitionRow(trx, userId, task.id, 'running', 'failed')
         }
       })
+      this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
       if (identity) {
         await this.outbound
           .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2720,6 +2747,14 @@ export default class AssistantRunService {
     let text = ''
     let streamError: unknown = null
     let fencedOut = false
+    // K089 (RT-01..04): dashboard-side turns (no channel identity)
+    // stream their draft to the open page over LiveUpdates instead of
+    // the Telegram snapshot queue — throttled to one broadcast per
+    // 250ms, the fence check included in that throttle, and silent
+    // once fenced out. The page replaces the draft with the stored
+    // message on conversationChanged (fired at the final append).
+    let lastDraftAtMs = 0
+    let draftFencedOut = false
     try {
       for await (const chunk of stream.textStream) {
         text += chunk
@@ -2734,6 +2769,23 @@ export default class AssistantRunService {
             queue.push(text)
           } else {
             fencedOut = true
+          }
+        } else if (args.identity === null && !draftFencedOut) {
+          const nowMs = this.nowFn()
+          if (nowMs - lastDraftAtMs >= 250) {
+            lastDraftAtMs = nowMs
+            if (
+              await this.isFenceCurrent(args.handle, args.userId, args.conversationId, args.taskId)
+            ) {
+              this.liveUpdates.conversationDraft(
+                args.userId,
+                args.conversationId,
+                args.taskId,
+                text
+              )
+            } else {
+              draftFencedOut = true
+            }
           }
         }
       }
@@ -3138,6 +3190,8 @@ export default class AssistantRunService {
     }
 
     await this.cleanupTurnAttachmentTemps(args.userId, args.conversationId, args.taskId)
+
+    this.notifyWebConversationChanged(args.identity, args.userId, args.conversationId, sentMessage)
 
     if (args.identity) {
       await this.outbound

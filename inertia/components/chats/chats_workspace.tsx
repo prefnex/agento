@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePage } from '@inertiajs/react'
+import { usePage, router as inertiaRouter } from '@inertiajs/react'
 import { Form, Link, useRouter } from '@adonisjs/inertia/react'
 import {
   ArrowDown,
@@ -27,7 +27,9 @@ import {
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
-import MessageMarkdown from '~/components/chats/message_markdown'
+import ChatBubble from '~/components/chats/chat_bubble'
+import ChatComposer from '~/components/chats/chat_composer'
+import { Transmit } from '@adonisjs/transmit-client'
 import { chatLabel } from '~/components/chats/chat_label'
 import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
@@ -165,10 +167,16 @@ function formatRecurrence(recurrence: string | null, isAr: boolean): string {
   }
 }
 
+/** Mirrors `app/contracts/live_updates.ts` (K089/T108). */
+type LiveUpdateEvent =
+  | { type: 'conversation.draft'; conversationId: string; taskId: string; text: string }
+  | { type: 'conversation.changed'; conversationId: string }
+
 export default function ChatsWorkspace({
   chats,
   conversation,
   history,
+  canSend = false,
   upcomingReminders = [],
   recentActivity = [],
   pendingApprovalsCount = 0,
@@ -177,6 +185,8 @@ export default function ChatsWorkspace({
   chats: ChatSummary[]
   conversation: ChatConversation | null
   history: ChatHistoryPage | null
+  /** PRV-08 (K089): the composer shows only in main/side conversations. */
+  canSend?: boolean
   upcomingReminders?: ChatSidebarReminder[]
   recentActivity?: ChatSidebarActivity[]
   pendingApprovalsCount?: number
@@ -194,6 +204,7 @@ export default function ChatsWorkspace({
   const [search, setSearch] = useState('')
   const [chatFilter, setChatFilter] = useState<'all' | 'channels' | 'side'>('all')
 
+  const [draft, setDraft] = useState<{ conversationId: string; text: string } | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>(history?.messages ?? [])
   const [nextCursor, setNextCursor] = useState(history?.nextCursor ?? null)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -210,10 +221,24 @@ export default function ChatsWorkspace({
   const [prevHistory, setPrevHistory] = useState(history)
   const [prevConversationId, setPrevConversationId] = useState(conversation?.id)
   if (history !== prevHistory || conversation?.id !== prevConversationId) {
+    const sameConversation =
+      conversation?.id !== undefined && conversation?.id === prevConversationId
     setPrevHistory(history)
     setPrevConversationId(conversation?.id)
-    setMessages(history?.messages ?? [])
-    setNextCursor(history?.nextCursor ?? null)
+    const incoming = history?.messages ?? []
+    if (sameConversation && messages.length > 0) {
+      // A live partial reload returns only the newest page; keep any
+      // older pages the user already loaded (K089-R3) by merging on id.
+      const incomingIds = new Set(incoming.map((m) => m.id))
+      const older = messages.filter((m) => !incomingIds.has(m.id))
+      setMessages(older.length > 0 ? [...older, ...incoming] : incoming)
+      if (older.length === 0) {
+        setNextCursor(history?.nextCursor ?? null)
+      }
+    } else {
+      setMessages(incoming)
+      setNextCursor(history?.nextCursor ?? null)
+    }
   }
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
@@ -241,6 +266,73 @@ export default function ChatsWorkspace({
       pendingScrollRestoreRef.current = null
     }
   }, [messages])
+
+  // Live reply stream (K089, T108): while this page is open, subscribe to
+  // the user's own live channel. A draft event grows an assistant bubble
+  // through the same ChatBubble as stored messages; the changed event
+  // (fired after the storing transaction commits) swaps the draft for
+  // the stored message via a partial reload. Any subscription failure
+  // is silent — the reply still arrives on the next reload (RT-04).
+  // K091 moves this subscription to the app layouts.
+  const currentUserId = (page.props.user as { id?: string } | undefined)?.id
+  const openConversationId = conversation?.id ?? null
+  useEffect(() => {
+    if (!currentUserId || !openConversationId) {
+      return
+    }
+    let cancelled = false
+    let transmit: Transmit | null = null
+    let dispose: (() => void) | null = null
+    let subscriptionRef: { delete: () => Promise<void> } | null = null
+    try {
+      transmit = new Transmit({ baseUrl: window.location.origin })
+      const subscription = transmit.subscription(`users/${currentUserId}/live`)
+      subscriptionRef = subscription
+      dispose = subscription.onMessage((message: LiveUpdateEvent) => {
+        if (cancelled || message.conversationId !== openConversationId) {
+          return
+        }
+        if (message.type === 'conversation.draft') {
+          setDraft({ conversationId: message.conversationId, text: message.text })
+        } else {
+          // Keep the draft until the reload lands (no visible gap);
+          // the stored message replaces it via the history sync below.
+          inertiaRouter.reload({
+            only: ['history'],
+            onSuccess: () => setDraft(null),
+          })
+        }
+      })
+      subscription
+        .create()
+        .catch(() => {})
+        .then(() => {
+          if (cancelled) {
+            subscription.delete().catch(() => {})
+          }
+        })
+    } catch {
+      // No live connection: the page stays correct via reload (RT-04).
+    }
+    return () => {
+      cancelled = true
+      dispose?.()
+      subscriptionRef?.delete().catch(() => {})
+      transmit?.close()
+    }
+  }, [currentUserId, openConversationId])
+
+  // The draft only ever shows for the conversation it belongs to; a
+  // stale draft from a previous conversation is invisible here.
+  const draftText =
+    draft !== null && draft.conversationId === openConversationId ? draft.text : null
+
+  // Keep the growing draft in view while it streams.
+  useEffect(() => {
+    if (draftText !== null && !showScrollBottom) {
+      scrollToBottom('auto')
+    }
+  }, [draftText, showScrollBottom, scrollToBottom])
 
   const focusMessage = useCallback((targetId: string) => {
     const node = messageRefs.current.get(targetId)
@@ -782,42 +874,32 @@ export default function ChatsWorkspace({
                         isUser ? 'items-end' : 'items-start'
                       )}
                     >
-                      <div
-                        className={cn(
-                          'max-w-[82%] rounded-xl px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-300 motion-reduce:transition-none sm:max-w-[74%]',
-                          isUser
-                            ? 'bg-brand/15 text-foreground rounded-ee-[6px]'
-                            : 'bg-muted text-foreground rounded-es-[6px]',
-                          highlightedId === message.id && 'ring-brand/60 ring-2'
-                        )}
-                      >
-                        {message.replyTo ? (
-                          <ReplyQuote
-                            role={message.replyTo.role}
-                            excerpt={message.replyTo.excerpt}
-                            assistantName={assistantName}
-                            onJump={
-                              message.replyTo.id
-                                ? () => jumpToReply(message.replyTo?.id)
-                                : undefined
-                            }
-                          />
-                        ) : null}
-                        {message.content ? (
-                          isUser ? (
-                            <p dir="auto" className="break-words whitespace-pre-wrap">
-                              {message.content}
-                            </p>
-                          ) : (
-                            <MessageMarkdown text={message.content} />
-                          )
-                        ) : null}
-                        {message.card ? (
-                          <div className="mt-2">
-                            <MessageCard card={message.card} />
-                          </div>
-                        ) : null}
-                      </div>
+                      <ChatBubble
+                        isUser={isUser}
+                        text={message.content}
+                        highlighted={highlightedId === message.id}
+                        header={
+                          message.replyTo ? (
+                            <ReplyQuote
+                              role={message.replyTo.role}
+                              excerpt={message.replyTo.excerpt}
+                              assistantName={assistantName}
+                              onJump={
+                                message.replyTo.id
+                                  ? () => jumpToReply(message.replyTo?.id)
+                                  : undefined
+                              }
+                            />
+                          ) : undefined
+                        }
+                        footer={
+                          message.card ? (
+                            <div className="mt-2">
+                              <MessageCard card={message.card} />
+                            </div>
+                          ) : undefined
+                        }
+                      />
                       {message.reactions && message.reactions.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 px-1">
                           {message.reactions.map((reaction, idx) => (
@@ -857,6 +939,11 @@ export default function ChatsWorkspace({
                     </li>
                   )
                 })}
+                {draftText !== null ? (
+                  <li className="flex flex-col items-start gap-1">
+                    <ChatBubble isUser={false} text={draftText} />
+                  </li>
+                ) : null}
               </ol>
             )}
           </div>
@@ -875,42 +962,51 @@ export default function ChatsWorkspace({
           </button>
         ) : null}
 
-        {/* Floating view-only channel pill (rich two-line proportions matching reference) */}
-        <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
-          <div className="bg-card/95 border-border/60 shadow-elevation-2 pointer-events-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-2xl border px-6 py-4 backdrop-blur-xl">
-            <div className="flex min-w-0 items-center gap-3.5">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-muted-foreground size-6 shrink-0"
-                aria-hidden="true"
-              >
-                <path d="M21.6 4.4 2.9 11.7c-.7.3-.7 1.3 0 1.6l4.6 1.7 1.8 5.5c.2.6.9.8 1.4.4l2.6-2.1 4.6 3.4c.6.4 1.4.1 1.5-.6l3.3-15.6c.2-.9-.5-1.6-1.1-1.6Z" />
-                <path d="M7.5 15 17.8 8.3" />
-              </svg>
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-foreground text-sm font-semibold">
-                  {isAr ? 'عرض فقط' : 'View only'}
-                </span>
-                <span className="text-muted-foreground truncate text-xs sm:text-[13px]">
-                  {isAr
-                    ? 'تتم مزامنة الرسائل من تيليجرام. يمكنك متابعة هذه المحادثة هنا.'
-                    : 'Messages sync from Telegram. You can follow this conversation here.'}
-                </span>
-              </div>
+        {/* Composer (main/side only, PRV-08) or the floating view-only
+            channel pill (rich two-line proportions matching reference) */}
+        {canSend && conversation ? (
+          <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
+            <div className="pointer-events-auto w-full max-w-2xl">
+              <ChatComposer conversationId={conversation.id} />
             </div>
-            <Link
-              route="settings.channels.show"
-              className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}
-            >
-              {isAr ? 'إعدادات القناة' : 'Channel settings'}
-            </Link>
           </div>
-        </div>
+        ) : (
+          <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
+            <div className="bg-card/95 border-border/60 shadow-elevation-2 pointer-events-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-2xl border px-6 py-4 backdrop-blur-xl">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-muted-foreground size-6 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M21.6 4.4 2.9 11.7c-.7.3-.7 1.3 0 1.6l4.6 1.7 1.8 5.5c.2.6.9.8 1.4.4l2.6-2.1 4.6 3.4c.6.4 1.4.1 1.5-.6l3.3-15.6c.2-.9-.5-1.6-1.1-1.6Z" />
+                  <path d="M7.5 15 17.8 8.3" />
+                </svg>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-foreground text-sm font-semibold">
+                    {isAr ? 'عرض فقط' : 'View only'}
+                  </span>
+                  <span className="text-muted-foreground truncate text-xs sm:text-[13px]">
+                    {isAr
+                      ? 'تتم مزامنة الرسائل من تيليجرام. يمكنك متابعة هذه المحادثة هنا.'
+                      : 'Messages sync from Telegram. You can follow this conversation here.'}
+                  </span>
+                </div>
+              </div>
+              <Link
+                route="settings.channels.show"
+                className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}
+              >
+                {isAr ? 'إعدادات القناة' : 'Channel settings'}
+              </Link>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Column 3: Assistant panel flush on the end edge */}

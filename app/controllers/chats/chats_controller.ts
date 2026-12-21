@@ -13,6 +13,8 @@ import ChatSummaryTransformer from '#transformers/chats/chat_summary_transformer
 import ChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import ChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import { chatHistoryQueryValidator } from '#validators/chats/chat_validators'
+import { webChatTextValidator } from '#validators/conversations/web_chat'
+import WebChatService from '#services/conversations/web_chat_service'
 
 export type ChatSidebarReminder = {
   id: string
@@ -55,7 +57,8 @@ export default class ChatsController {
     private reminders: ReminderService,
     private activity: ActivityService,
     private tasksDashboard: TasksDashboardService,
-    private memory: MemoryService
+    private memory: MemoryService,
+    private webChat: WebChatService
   ) {}
 
   private async loadSidebarData(userId: string) {
@@ -181,6 +184,9 @@ export default class ChatsController {
     return inertia.render('chats/index', {
       chats: chatList.map((chat) => new ChatSummaryTransformer(chat).toObject()),
       conversation,
+      // PRV-08 (K089): the composer shows only in main/side conversations.
+      canSend:
+        conversation !== null && (conversation.kind === 'main' || conversation.kind === 'side'),
       history,
       olderHistory: null,
       ...sidebar,
@@ -223,10 +229,27 @@ export default class ChatsController {
     return inertia.render('chats/show', {
       chats: chatList.map((chat) => new ChatSummaryTransformer(chat).toObject()),
       conversation: new ChatConversationTransformer(page.conversation).toObject(),
+      // PRV-08 (K089): the composer shows only in main/side conversations.
+      canSend: page.conversation.kind === 'main' || page.conversation.kind === 'side',
       history,
       olderHistory: hasCursor ? history : null,
       ...sidebar,
       ...pageMessages(i18n, 'conversations'),
     })
+  }
+
+  /**
+   * Send a text message from the site (K089, PRV-08): validates, hands
+   * the text to {@link WebChatService} (which refuses anything but the
+   * user's own main/side conversations as a 404), and redirects back so
+   * the page re-reads its props with the new message. Rate-limited by
+   * `assistantMessageLimiter` on the route.
+   */
+  async storeMessage({ auth, bouncer, params, request, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    const payload = await request.validateUsing(webChatTextValidator)
+    await this.webChat.sendText({ userId: user.id, via: 'dashboard' }, params.id, payload.text)
+    return response.redirect().back()
   }
 }

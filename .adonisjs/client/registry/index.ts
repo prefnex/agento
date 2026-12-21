@@ -8,6 +8,24 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'event_stream': {
+    methods: ["GET","HEAD"],
+    pattern: '/__transmit/events',
+    tokens: [[0,"__transmit"],[0,"events"]],
+    types: placeholder as Registry['event_stream']['types'],
+  },
+  'subscribe': {
+    methods: ["POST"],
+    pattern: '/__transmit/subscribe',
+    tokens: [[0,"__transmit"],[0,"subscribe"]],
+    types: placeholder as Registry['subscribe']['types'],
+  },
+  'unsubscribe': {
+    methods: ["POST"],
+    pattern: '/__transmit/unsubscribe',
+    tokens: [[0,"__transmit"],[0,"unsubscribe"]],
+    types: placeholder as Registry['unsubscribe']['types'],
+  },
   'home': {
     methods: ["GET","HEAD"],
     pattern: '/',
@@ -139,6 +157,12 @@ const routes = {
     pattern: '/chats/:id',
     tokens: [[0,"chats"],[1,"id"]],
     types: placeholder as Registry['chats.show']['types'],
+  },
+  'chats.messages.store': {
+    methods: ["POST"],
+    pattern: '/chats/:id/messages',
+    tokens: [[0,"chats"],[1,"id"],[0,"messages"]],
+    types: placeholder as Registry['chats.messages.store']['types'],
   },
   'tasks.index': {
     methods: ["GET","HEAD"],

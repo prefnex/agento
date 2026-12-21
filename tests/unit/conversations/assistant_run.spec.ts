@@ -41,6 +41,7 @@ import {
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import { PinnedToolsStore } from '#contracts/pinned_tools_store'
+import { LiveUpdates } from '#contracts/live_updates'
 import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
 import type { AssistantTool } from '#contracts/assistant_tool'
 import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
@@ -228,6 +229,20 @@ class RecordingSender extends ChannelSender {
   async deleteMessage() {}
 }
 
+/** K089: records LiveUpdates broadcasts instead of touching Transmit. */
+class RecordingLiveUpdates extends LiveUpdates {
+  drafts: Array<{ conversationId: string; taskId: string; text: string }> = []
+  changed: Array<{ conversationId: string }> = []
+
+  conversationDraft(_userId: string, conversationId: string, taskId: string, text: string): void {
+    this.drafts.push({ conversationId, taskId, text })
+  }
+
+  conversationChanged(_userId: string, conversationId: string): void {
+    this.changed.push({ conversationId })
+  }
+}
+
 interface EnqueueCall {
   jobName: string
   payload: Record<string, unknown>
@@ -290,6 +305,7 @@ interface RunSetup {
   enqueues: EnqueueCall[]
   registry: AssistantToolRegistry
   outbound: OutboundDeliveryService
+  liveUpdates: RecordingLiveUpdates
 }
 
 async function setupRun(
@@ -312,6 +328,8 @@ async function setupRun(
   app.container.swap(ConversationLockStore, () => lockStore)
   app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
   app.container.swap(AssistantToolRegistry, () => registry)
+  const liveUpdates = new RecordingLiveUpdates()
+  app.container.swap(LiveUpdates, () => liveUpdates)
   cleanup(() => {
     app.container.restore(AiGateway)
     app.container.restore(ChannelSender)
@@ -319,6 +337,7 @@ async function setupRun(
     app.container.restore(ConversationLockStore)
     app.container.restore(PinnedToolsStore)
     app.container.restore(AssistantToolRegistry)
+    app.container.restore(LiveUpdates)
   })
 
   const outbound = await app.container.make(OutboundDeliveryService)
@@ -330,7 +349,7 @@ async function setupRun(
   cleanup(() => app.container.restore(OutboundDeliveryService))
 
   const enqueues = await recordEnqueues(cleanup)
-  return { gateway, sender, enqueues, registry, outbound }
+  return { gateway, sender, enqueues, registry, outbound, liveUpdates }
 }
 
 async function makeChannelUser(): Promise<{
@@ -2323,5 +2342,151 @@ test.group('AssistantRunService reactions (K085-R1)', (group) => {
       .where('kind', 'tool')
       .firstOrFail()
     assert.equal(toolStep.status, 'succeeded')
+  })
+})
+
+/** K089: a dashboard-side (main conversation, no channel identity) user. */
+async function makeMainUser(): Promise<{ user: User; conversationId: string }> {
+  const suffix = Math.random().toString(36).slice(2)
+  const user = await User.create({
+    fullName: 'Web Chat User',
+    email: `webchat-${suffix}@k089-test.local`,
+    password: PASSWORD,
+    locale: 'en',
+    timezone: 'Europe/Berlin',
+  })
+  const conversations = await app.container.make(ConversationService)
+  const conversation = await conversations.getOrProvisionMain(user.id)
+  return { user, conversationId: conversation.id }
+}
+
+async function appendWebUser(userId: string, conversationId: string, content: string) {
+  const conversations = await app.container.make(ConversationService)
+  return conversations.appendMessage(
+    { userId, via: 'dashboard' },
+    { conversationId, role: 'user', inputType: 'text', content, channel: null }
+  )
+}
+
+test.group('Web chat live stream (K089)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('web turn drafts are throttled to 250ms and changed fires once after the stored reply', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, liveUpdates } = await setupRun(cleanup)
+    let now = 1_000_000
+    gateway.legs.push({
+      chunks: ['a', 'b', 'c', 'd', 'e'],
+      onChunk: () => {
+        now += 100
+      },
+    })
+    const { user, conversationId } = await makeMainUser()
+    const message = await appendWebUser(user.id, conversationId, 'hello?')
+
+    const runService = await app.container.make(AssistantRunService)
+    runService.setClockForTesting(() => now)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity: null,
+      }),
+      'completed'
+    )
+
+    // Broadcasts at cumulative text after chunk 1 (clock start) and
+    // chunk 4 (+300ms); chunks 2/3/5 fall inside the 250ms throttle.
+    assert.deepEqual(
+      liveUpdates.drafts.map((draft) => draft.text),
+      ['a', 'abcd']
+    )
+    assert.equal(liveUpdates.drafts[0].conversationId, conversationId)
+    assert.isString(liveUpdates.drafts[0].taskId)
+    assert.deepEqual(liveUpdates.changed, [{ conversationId }])
+
+    const stored = await assistantMessages(conversationId)
+    assert.lengthOf(stored, 1)
+    assert.equal(stored[0].content, 'abcde')
+  })
+
+  test('fenced-out web turn broadcasts nothing after takeover and no changed event', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, liveUpdates } = await setupRun(cleanup)
+    let now = 1_000_000
+    const gate = Promise.withResolvers<void>()
+    gateway.legs.push({
+      chunks: ['Zom', 'bie'],
+      gateAfterFirstChunk: gate.promise,
+      onChunk: () => {
+        now += 300
+      },
+    })
+    const { user, conversationId } = await makeMainUser()
+    const message = await appendWebUser(user.id, conversationId, 'hello?')
+
+    const runService = await app.container.make(AssistantRunService)
+    runService.setClockForTesting(() => now)
+    const turn = runService.runTurn({
+      userId: user.id,
+      conversationId,
+      triggerMessageId: message.id,
+      identity: null,
+    })
+    await waitFor(() => gateway.inputs.length > 0 && liveUpdates.drafts.length > 0)
+
+    // A newer task fences this turn (lock takeover), as in K039 R1.
+    const runRepository = new RunRepository()
+    await runRepository.createTask({ userId: user.id, conversationId })
+    gate.resolve()
+
+    assert.equal(await turn, 'stale')
+    assert.deepEqual(
+      liveUpdates.drafts.map((draft) => draft.text),
+      ['Zom']
+    )
+    assert.lengthOf(liveUpdates.changed, 0)
+    assert.lengthOf(await assistantMessages(conversationId), 0)
+  })
+
+  test('plain-reply finish (step limit) on a web turn fires changed once (K089-R2)', async ({
+    assert,
+    cleanup,
+  }) => {
+    await InstanceSetting.create({
+      key: 'assistant_run_limits',
+      value: { maxStepsPerTurn: 2 },
+      secretValueEncrypted: null,
+    })
+    const { gateway, liveUpdates } = await setupRun(cleanup, [echoTool(() => {})])
+    for (let index = 0; index < 6; index++) {
+      gateway.legs.push({
+        chunks: [],
+        toolCalls: [{ id: `web-loop-${index}`, name: 'echo_tool', args: { text: 'again' } }],
+      })
+    }
+    const { user, conversationId } = await makeMainUser()
+    const message = await appendWebUser(user.id, conversationId, 'echo forever')
+
+    const runService = await app.container.make(AssistantRunService)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity: null,
+      }),
+      'completed'
+    )
+
+    const replies = await assistantMessages(conversationId)
+    assert.lengthOf(replies, 1)
+    assert.include(replies[0].content ?? '', 'limit')
+    assert.deepEqual(liveUpdates.changed, [{ conversationId }])
   })
 })

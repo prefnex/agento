@@ -13,6 +13,8 @@
     "sideUntitled": "Side chat",
     "noPreview": "No messages yet",
     "readOnlyNotice": "This chat is read-only on the web. Replies happen in your channel app.",
+    "composerPlaceholder": "Message your assistant…",
+    "composerSend": "Send",
     "emptyConversation": "No messages yet.",
     "loadOlder": "Load older messages",
     "back": "Back to chats",

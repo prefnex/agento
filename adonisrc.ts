@@ -84,6 +84,8 @@ export default defineConfig({
     () => import('@adonisjs/bouncer/bouncer_provider'),
     () => import('@adonisjs/ally/ally_provider'),
     () => import('#providers/connections_provider'),
+    () => import('@adonisjs/transmit/transmit_provider'),
+    () => import('#providers/live_updates_provider'),
   ],
 
   /*
@@ -100,6 +102,7 @@ export default defineConfig({
     () => import('#start/validator'),
     () => import('#start/queue'),
     () => import('#start/events'),
+    () => import('#start/transmit'),
   ],
 
   /*
