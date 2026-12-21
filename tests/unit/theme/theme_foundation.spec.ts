@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { access, readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import app from '@adonisjs/core/services/app'
 import { themeDefaults } from '#theme/defaults'
@@ -110,74 +110,72 @@ test('K009 review fixes: error icon, touch targets, glass-thick auth, reactive t
   assert.isFalse(edgeLayout.includes('AdonisJS'))
 })
 
-test('K012: public landing page uses tokens, shared components, and zero Cloud pricing copy', async ({
-  assert,
-}) => {
-  const publicLayout = await readFile(app.makePath('inertia/layouts/public.tsx'), 'utf8')
-  const heroPreview = await readFile(
-    app.makePath('inertia/components/landing/hero_preview.tsx'),
-    'utf8'
-  )
-  const keyPoints = await readFile(
-    app.makePath('inertia/components/landing/key_points.tsx'),
-    'utf8'
-  )
+test('K092: the core landing copy has no Cloud plans, prices or waitlist', async ({ assert }) => {
   const arHome = await readFile(app.makePath('resources/lang/ar/home.json'), 'utf8')
   const enHome = await readFile(app.makePath('resources/lang/en/home.json'), 'utf8')
 
-  assert.include(publicLayout, 'glass-regular')
-  assert.include(heroPreview, 'glass-thick')
-  assert.isFalse(keyPoints.includes('glass-'), 'the key points card must stay flat (UI-31)')
   assert.isFalse(
-    /\b(plans|pricing|subscription|billing|waitlist|invites)\b/i.test(enHome),
+    /\b(plans|pricing|prices?|subscriptions?|billing|waitlist|invites?)\b/i.test(enHome),
     'core landing copy must stay free of Cloud pricing/waitlist terms (OSS-02)'
   )
+  // "الدفع" alone is allowed: the page says the assistant asks before paying.
   assert.isFalse(
-    /(باقات|اشتراك|تسعير|قائمة انتظار|دعوات|دفع)/.test(arHome),
+    /(باقات|باقة|اشتراك|تسعير|أسعار|قائمة انتظار|دعوات)/.test(arHome),
     'Arabic core landing copy must stay free of Cloud pricing/waitlist terms (OSS-02)'
   )
 })
 
-test('K013-AC1: the top bar holds only the logo and the two sign-in links; switchers live in the footer', async ({
-  assert,
-}) => {
-  const source = await readFile(app.makePath('inertia/layouts/public.tsx'), 'utf8')
-  const header = source.slice(
-    source.indexOf('<header'),
-    source.indexOf('</header>') + '</header>'.length
+test('K092: header has the section links, switchers stay in the footer', async ({ assert }) => {
+  const layout = await readFile(app.makePath('inertia/layouts/public.tsx'), 'utf8')
+  const header = await readFile(
+    app.makePath('inertia/components/landing/landing_header.tsx'),
+    'utf8'
   )
-  const footer = source.slice(
-    source.indexOf('<footer'),
-    source.indexOf('</footer>') + '</footer>'.length
-  )
+  const footer = layout.slice(layout.indexOf('<footer'), layout.indexOf('</footer>'))
+  const landingDir = app.makePath('inertia/components/landing')
+  const landingFiles = await sourceFiles(landingDir)
+  const landingSources = await Promise.all(landingFiles.map((file) => readFile(file, 'utf8')))
+  const sections = landingSources.join('\n')
 
-  assert.isFalse(header.includes('LocaleSwitcher'), 'top bar must not hold LocaleSwitcher')
-  assert.isFalse(header.includes('ModeSwitcher'), 'top bar must not hold ModeSwitcher')
-  assert.isFalse(header.includes('href="#'), 'top bar must not hold section links')
+  for (const id of ['try', 'services', 'channels', 'ideas', 'faq']) {
+    assert.include(header, `href: '#${id}'`)
+    assert.include(sections, `id="${id}"`, `the header links to #${id}, which no section has`)
+  }
+  assert.isFalse(header.includes('LocaleSwitcher'), 'header must not hold LocaleSwitcher')
+  assert.isFalse(header.includes('ModeSwitcher'), 'header must not hold ModeSwitcher')
   assert.include(footer, 'LocaleSwitcher')
   assert.include(footer, 'ModeSwitcher')
 })
 
-test('K013-AC3: no badge outside the hero preview, no theme strip, removed section files are gone', async ({
+test('K092: every start button goes through StartLink, which sends signed-in users to chats', async ({
   assert,
 }) => {
-  const home = await readFile(app.makePath('inertia/pages/home.tsx'), 'utf8')
-  const keyPoints = await readFile(
-    app.makePath('inertia/components/landing/key_points.tsx'),
-    'utf8'
-  )
+  const landing = 'inertia/components/landing'
+  const startLink = await readFile(app.makePath(`${landing}/start_link.tsx`), 'utf8')
+  assert.match(startLink, /if \(signedIn\) \{\s*return \(\s*<Link route="chats\.index"/)
 
-  assert.isFalse(home.includes("from '~/components/ui/badge'"), 'home page must not import Badge')
-  assert.isFalse(
-    keyPoints.includes("from '~/components/ui/badge'"),
-    'key points must not import Badge'
-  )
-
-  for (const deleted of ['theme_taste_bar.tsx', 'feature_grid.tsx', 'trust_section.tsx']) {
-    await assert.rejects(async () => {
-      await access(app.makePath(`inertia/components/landing/${deleted}`))
-    })
+  for (const file of ['landing_header', 'hero', 'closing_section']) {
+    const source = await readFile(app.makePath(`${landing}/${file}.tsx`), 'utf8')
+    assert.include(source, '<StartLink')
+    assert.isFalse(source.includes('new_account.create'), `${file} bypasses StartLink`)
   }
+  const header = await readFile(app.makePath(`${landing}/landing_header.tsx`), 'utf8')
+  assert.include(header, 'const showSignIn = !signedIn && registrationOpen')
+})
+
+test('K092: the landing motion stops with reduced motion and its CSS has no hex color', async ({
+  assert,
+}) => {
+  const css = await readFile(app.makePath('inertia/css/landing.css'), 'utf8')
+
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.sphere-wave \{ animation: none !important; \}/
+  )
+  assert.include(css, '[data-motion="reduced"] .landing-sphere .sphere-flow')
+  assert.include(css, '[data-glass="reduced"] .landing-header::before { backdrop-filter: none;')
+  assert.isFalse(/#[0-9a-fA-F]{3,8}\b/.test(css), 'landing.css uses a raw hex color')
+  assert.isFalse(/https?:\/\//.test(css), 'landing.css references an outside host')
 })
 
 test('K013-AC5: home.json has the same keys in ar and en and every key is used', async ({

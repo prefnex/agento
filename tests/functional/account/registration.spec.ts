@@ -89,6 +89,34 @@ test.group('Registration availability (K014)', (group) => {
     assert.isFalse(home.inertiaProps.registrationOpen)
   })
 
+  test('K092: a signed-in visitor gets their session on the landing page, and a guest page sends them to chats', async ({
+    assert,
+    client,
+  }) => {
+    const user = await User.create({
+      fullName: 'Signed In Visitor',
+      email: 'visitor@test.local',
+      password: 'secret-password',
+      role: 'user',
+    })
+
+    const home = await client
+      .get('/')
+      .withSession(await authSessionFor(user))
+      .withInertia()
+    home.assertStatus(200)
+    home.assertInertiaComponent('home')
+    const shared = home.inertiaProps.user as { email: string } | undefined
+    assert.equal(shared?.email, 'visitor@test.local')
+
+    const login = await client
+      .get('/login')
+      .withSession(await authSessionFor(user))
+      .redirects(0)
+    login.assertStatus(302)
+    login.assertHeader('location', '/chats')
+  })
+
   test('AC4: opening registration lets a second user register as user and logs the setting change', async ({
     assert,
     client,

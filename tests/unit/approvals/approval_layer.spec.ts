@@ -923,7 +923,10 @@ test.group('Approval layer (K040)', (group) => {
 
     // Outside the constraints window (a weekday that is not today).
     const otherUser = await makeChannelUser()
-    const otherWeekday = (DateTime.now().weekday % 7) + 1
+    // The window is read in the user's timezone (see makeChannelUser), so
+    // "today" is too: a UTC weekday made this test fail near midnight.
+    const today = DateTime.now().setZone('Europe/Berlin').weekday
+    const otherWeekday = (today % 7) + 1
     await approvals.createStandingApproval(
       { userId: otherUser.user.id, via: 'dashboard' },
       {
@@ -951,7 +954,7 @@ test.group('Approval layer (K040)', (group) => {
       counterparty: 'a@example.test',
       amountCapMinor: null,
       currency: null,
-      constraints: { weekdays: [DateTime.now().weekday] },
+      constraints: { weekdays: [today] },
       expiresAt: DateTime.now().minus({ days: 1 }),
       revokedAt: null,
     })

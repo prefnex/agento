@@ -1,52 +1,305 @@
 {
-  "title": "Your Personal AI Assistant",
-  "description": "One personal assistant working in the background on Telegram, asking your approval before any sensitive step.",
+  "title": "Your personal AI assistant",
+  "description": "One personal assistant that works for you in the background, from the website or Telegram, and asks before every sensitive step.",
+  "nav": {
+    "label": "Page sections",
+    "menu": "Menu",
+    "how": "How it works",
+    "services": "Apps",
+    "channels": "Channels",
+    "ideas": "Ideas",
+    "faq": "Questions"
+  },
   "actions": {
     "signIn": "Sign in",
-    "createAccount": "Get started"
+    "createAccount": "Get started",
+    "openChats": "Open your chats"
   },
   "hero": {
-    "title": "A personal assistant that works for you, while you stay in control",
-    "description": "Message your assistant on Telegram by text or voice. It handles tasks, reminders, and files in the background, and never takes a sensitive action without your explicit approval."
-  },
-  "points": {
-    "label": "Why Agento",
-    "background": {
-      "title": "Works in the background",
-      "description": "Tasks, reminders and files keep moving after you close the chat."
-    },
+    "titleStart": "An assistant that",
+    "titleMiddle": "works for you,",
+    "titleEnd": "while you decide",
+    "description": "It keeps your tasks, files and calendar in order in the background, from the website or Telegram, and takes no sensitive step before you approve it.",
+    "seeHow": "See how it works",
+    "worksWith": "Works with",
+    "worksWithList": "Gmail, Google Calendar, Google Drive, Notion and Telegram",
+    "ask": "Tell Karim the offer works for us.",
     "approval": {
-      "title": "Asks before acting",
-      "description": "Nothing sensitive happens until you approve it, and every step is logged."
+      "title": "Send an email to Karim",
+      "body": "Hi Karim, I went through the offer and it works for us. Let us start next week."
+    }
+  },
+  "approval": {
+    "pending": "Waiting for you",
+    "editing": "You are editing",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "approve": "Approve",
+    "edit": "Edit",
+    "reject": "Reject",
+    "again": "Try again"
+  },
+  "demo": {
+    "label": "Interactive example: one request from start to log",
+    "askTitle": "You ask on Telegram",
+    "ask": "Check my inbox and confirm the meeting with the project team tomorrow.",
+    "reply": "Laila wrote and suggests 11:00. I drafted the reply. Shall I send it?",
+    "afterApprove": "I sent the reply to Laila. I will remind you tomorrow, half an hour before.",
+    "afterReject": "All right, I sent nothing.",
+    "approveTitle": "You approve",
+    "actionLabel": "Action",
+    "action": "Send an email",
+    "fromLabel": "From",
+    "from": "Work account on Gmail",
+    "toLabel": "To",
+    "to": "Laila Mansour",
+    "draftLabel": "Message",
+    "draft": "Hi Laila, 11:00 tomorrow works for us. See you then.",
+    "saveDraft": "Show the new request",
+    "logTitle": "Everything stays in the log",
+    "log": {
+      "read": "Read the new messages in Gmail",
+      "prepared": "Drafted a reply to Laila Mansour",
+      "now": "Now",
+      "pending": "Waiting for your decision",
+      "editing": "Waiting for the edited request",
+      "approved": "You approved, and the email was sent",
+      "rejected": "You rejected it, and nothing was sent"
+    }
+  },
+  "asks": {
+    "title": "Ask the way you would ask someone you trust",
+    "description": "A plain sentence is enough. If something important is missing, it asks you.",
+    "label": "Example requests",
+    "reminders": {
+      "title": "Reminders",
+      "line": "Once, or every month.",
+      "ask": "Remind me to pay the rent on the first of every month.",
+      "reply": "I will remind you on the 1st of every month at 9:00 AM."
     },
-    "ownership": {
-      "title": "Your data is yours",
-      "description": "Never used to train models, and the code is open for you to run yourself."
+    "files": {
+      "title": "Files",
+      "line": "Describe the file. No need for its name.",
+      "ask": "Where is the apartment contract?",
+      "reply": "Found it. Here is the contract:",
+      "fileName": "Apartment contract.pdf",
+      "fileSource": "From your encrypted vault"
+    },
+    "followUp": {
+      "title": "Follow-up",
+      "line": "Watches the dates you forget.",
+      "ask": "My passport expires on May 20. Warn me a month before.",
+      "reply": "I am watching the date, and I will tell you on April 20."
+    },
+    "tasks": {
+      "title": "Long tasks",
+      "line": "Prepares the steps and carries on after you close the chat.",
+      "ask": "Summarize the meetings of this week and send the summary to the team.",
+      "reply": "I started on it. I will tell you when it is ready.",
+      "stepRead": "Read the calendar and messages",
+      "stepWrite": "Write the summary",
+      "stepSend": "Send it to the team",
+      "stateDone": "Done",
+      "stateWorking": "Working on it",
+      "stateWaiting": "Needs your approval"
+    }
+  },
+  "services": {
+    "title": "Works with your apps, and has tools of its own",
+    "description": "Connect your email, calendar, files and pages, and choose what the assistant sees in each account and what it may do there. It also has a vault for your files, reminders, tasks, memory, and a log of everything it does.",
+    "later": "Later",
+    "laterText": "If your task needs a service that is not here, the assistant builds the connection itself.",
+    "iconsLabel": "Icons of Gmail, the website chat, Google Calendar, Google Drive, Telegram and Notion, and of the assistant tools: vault, reminders, tasks, memory, log and approvals",
+    "pick": "Pick a service to see what it does there, and what it shows you first",
+    "pickLabel": "Services",
+    "firstTitle": "Shows you first",
+    "gmail": {
+      "name": "Gmail",
+      "ask": "What matters in my inbox today?",
+      "alone": "Reads, summarizes and sorts messages, and writes drafts.",
+      "first": "Sending or deleting any message."
+    },
+    "calendar": {
+      "name": "Google Calendar",
+      "ask": "Add a dentist appointment tomorrow at 1:00.",
+      "alone": "Shows your events, reminds you of them, and adds your personal ones.",
+      "first": "Any event with other people: creating, changing or canceling it."
+    },
+    "drive": {
+      "name": "Google Drive",
+      "ask": "Open my travel budget.",
+      "alone": "Searches and reads your files, and creates new ones.",
+      "first": "Changing, sharing or deleting an existing file."
+    },
+    "notion": {
+      "name": "Notion",
+      "ask": "Turn the meeting notes into a to-do list.",
+      "alone": "Searches and reads your pages, and creates and updates them.",
+      "first": "Archiving any page."
+    }
+  },
+  "preview": {
+    "mail": {
+      "title": "Your inbox today",
+      "oneFrom": "Laila Mansour",
+      "oneText": "Suggests moving the meeting to 11:00",
+      "oneTag": "Needs a reply",
+      "twoFrom": "Power company",
+      "twoText": "December bill, due on the 28th",
+      "twoTag": "Due date",
+      "threeFrom": "Karim Fouad",
+      "threeText": "Sent the final offer for review",
+      "threeTag": "To read",
+      "draftTitle": "Draft reply to Laila",
+      "draft": "11:00 works for us, thank you."
+    },
+    "calendar": {
+      "title": "Wednesday, December 23",
+      "call": "Call with Karim",
+      "team": "Project team",
+      "teamNote": "Confirmed by Laila",
+      "dentist": "Dentist",
+      "dentistNote": "Added by the assistant"
+    },
+    "drive": {
+      "title": "Results for “travel budget”",
+      "sheet": "Trip budget",
+      "sheetNote": "Closest to your request",
+      "doc": "Trip schedule",
+      "docNote": "Changed last week"
+    },
+    "notion": {
+      "title": "Project space",
+      "page": "Sunday meeting decisions",
+      "pageNote": "Created by the assistant from your notes",
+      "one": "Approve the new design",
+      "two": "Send the contract to the supplier",
+      "three": "Set the launch date"
+    }
+  },
+  "rules": {
+    "title": "Knows when to act, and when to ask",
+    "aloneTitle": "Does on its own",
+    "alone": {
+      "read": "Reading and summarizing your messages",
+      "search": "Searching your files",
+      "draft": "Preparing drafts",
+      "remind": "Reminding you and following up"
+    },
+    "approvalTitle": "Never does before you approve",
+    "approval": {
+      "send": "Sending an email or a message",
+      "booking": "Changing an event or a booking",
+      "edit": "Editing an existing file",
+      "pay": "Paying or buying",
+      "share": "Sharing a file with someone",
+      "delete": "Deleting from your accounts"
+    },
+    "exact": "Your approval covers exactly what you were shown. If the recipient, the text or the date changes, it asks again."
+  },
+  "memory": {
+    "title": "Remembers what helps you, forgets when you ask",
+    "cardTitle": "What I remember about you",
+    "one": "Prefers meetings after 10:00",
+    "oneKind": "Preference",
+    "two": "Sara has her birthday on March 14",
+    "twoKind": "People in your life",
+    "three": "Passport renewal in May",
+    "threeKind": "Date",
+    "forget": "Forget",
+    "forgetItem": "Forget: {memory}",
+    "hint": "Press “Forget” and try it.",
+    "empty": "I forgot everything in this example.",
+    "restore": "Restore the example",
+    "facts": {
+      "private": "Your data is not sold, and models are not trained on it",
+      "privateText": "It is not shared for advertising either.",
+      "vault": "Your files are in an encrypted vault",
+      "vaultText": "A file you send is kept there only if you ask.",
+      "readOnly": "Every account you connect starts read-only",
+      "readOnlyText": "You are the one who gives more access, and you can disconnect it anytime."
+    }
+  },
+  "channels": {
+    "title": "One assistant, wherever you write",
+    "description": "Start on the website and carry on from Telegram. The memory is the same in both, so you say things once.",
+    "available": "Available now",
+    "site": {
+      "name": "Website chat",
+      "text": "Right from your dashboard, nothing to install",
+      "ask": "Remember that I do not eat nuts.",
+      "reply": "Got it, saved."
+    },
+    "telegram": {
+      "name": "Telegram",
+      "text": "Chat, approval requests and alerts",
+      "ask": "Suggest a dinner for Thursday.",
+      "reply": "Fish with lemon and rice, and no nuts."
+    }
+  },
+  "ideas": {
+    "title": "Ideas for a first request",
+    "label": "Kind of ideas",
+    "work": {
+      "name": "Work",
+      "one": "Summarize my morning inbox, starting with what needs a reply",
+      "two": "Prepare me for the meeting tomorrow: who is coming, and what we said last",
+      "three": "Turn these notes of mine into a page of tasks",
+      "four": "Find the latest version of the offer and summarize it"
+    },
+    "homeLife": {
+      "name": "Home",
+      "one": "Remind me to pay the rent on the first of every month",
+      "two": "Keep the apartment contract in my vault",
+      "three": "Remind me of the birthday of Sara a week before",
+      "four": "Add the school appointment to my calendar"
+    },
+    "project": {
+      "name": "Your project",
+      "one": "Collect the client files from Drive into one summary",
+      "two": "Which appointments did clients confirm this week?",
+      "three": "Write a reply to the client, but do not send it yet",
+      "four": "Record the decisions of today on the project page"
+    },
+    "you": {
+      "name": "You",
+      "one": "I want to read 12 books this year, keep me on track",
+      "two": "What do you remember about me?",
+      "three": "When is my lightest day this week?",
+      "four": "Remind me to walk every day at 7:00 PM"
+    }
+  },
+  "openSource": {
+    "title": "Open source",
+    "text": "The code is public under the AGPL license. You can run your own copy on your own server, with the models you choose."
+  },
+  "faq": {
+    "title": "Questions before you start",
+    "app": {
+      "question": "Do I need a new app?",
+      "answer": "No. You talk to it on the website or on Telegram, and manage your tasks, its memory and your files from your dashboard."
+    },
+    "expiry": {
+      "question": "What if I do not answer an approval request?",
+      "answer": "The request expires by itself, and nothing is done."
+    },
+    "wait": {
+      "question": "Do I have to wait for a long task to finish?",
+      "answer": "No. The task carries on in the background, and you can ask about anything else or stop it at any time."
+    },
+    "language": {
+      "question": "Which language do I use?",
+      "answer": "Whichever suits you. It answers in the language you write in."
     }
   },
   "closing": {
-    "title": "Ready to meet your personal assistant?"
-  },
-  "preview": {
-    "assistantName": "Agento Assistant",
-    "assistantRole": "Running in background · Activity log on",
-    "channelBadge": "Telegram",
-    "userMessage": "Check my inbox this morning and send a polite reply confirming tomorrow's 11 AM meeting.",
-    "assistantReply": "I read the thread and drafted your reply. Waiting for your approval before sending via Gmail.",
-    "approval": {
-      "title": "Approval required",
-      "statusPending": "Waiting for you",
-      "statusApproved": "Approved",
-      "statusRejected": "Rejected",
-      "summary": "Send an email to the project team confirming tomorrow's meeting at 11:00 AM.",
-      "approve": "Approve",
-      "reject": "Reject",
-      "loggedApproved": "Action executed and recorded in your activity log.",
-      "loggedRejected": "Action cancelled and your decision recorded in the activity log.",
-      "reset": "Try again"
-    }
+    "title": "Start with one request",
+    "text": "Create your account and write the first thing you want done. Connect Telegram whenever you like.",
+    "closedText": "Sign in and write the first thing you want done.",
+    "signedInTitle": "Pick up where you left off",
+    "signedInText": "Your chats are where you left them. Write what you want done now."
   },
   "footer": {
-    "tagline": "The open-source core for your personal AI assistant."
+    "tagline": "Your personal assistant, open source"
   }
 }
