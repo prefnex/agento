@@ -23,6 +23,13 @@ export abstract class LiveUpdates {
 
   /** A stored message changed the conversation; the page re-reads it. */
   abstract conversationChanged(userId: string, conversationId: string): void
+
+  /**
+   * The assistant's saved identity changed (name/avatar/preset/description,
+   * K091): the event carries no profile fields (RT-03) — the page
+   * re-reads them from its always-props.
+   */
+  abstract assistantChanged(userId: string): void
 }
 
 export type ConversationDraftEvent = {
@@ -37,7 +44,12 @@ export type ConversationChangedEvent = {
   conversationId: string
 }
 
-export type LiveUpdateEvent = ConversationDraftEvent | ConversationChangedEvent
+export type AssistantChangedEvent = {
+  type: 'assistant.changed'
+}
+
+export type LiveUpdateEvent =
+  ConversationDraftEvent | ConversationChangedEvent | AssistantChangedEvent
 
 export function liveChannelForUser(userId: string): string {
   return `users/${userId}/live`

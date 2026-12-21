@@ -9,6 +9,7 @@ import MessageRepository from '#repositories/conversations/message_repository'
 import MessageReactionRepository from '#repositories/conversations/message_reaction_repository'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboxService from '#services/queue/outbox_service'
+import { LiveUpdates } from '#contracts/live_updates'
 import { telegramInboundJob } from '#jobs/channels/telegram_inbound_job'
 
 export type RecordChannelMessageOutcome = 'recorded' | 'duplicate'
@@ -39,7 +40,8 @@ export default class ChannelMessageService {
     private messages: MessageRepository,
     private outbox: OutboxService,
     private conversationService: ConversationService,
-    private reactions: MessageReactionRepository
+    private reactions: MessageReactionRepository,
+    private liveUpdates: LiveUpdates
   ) {}
 
   /**
@@ -206,6 +208,14 @@ export default class ChannelMessageService {
 
         if (stored) {
           await this.conversations.touchLastMessageAt(conversation.id, DateTime.now(), trx)
+          // K091 (RT-04): inbound channel messages reach the open
+          // site pages through the same post-commit event as every
+          // other write path (reactions/callbacks store no message
+          // and never reach this branch). A duplicate update throws
+          // below/above and rolls back, so no event fires for it.
+          trx.after('commit', () => {
+            this.liveUpdates.conversationChanged(userId, conversation.id)
+          })
         }
 
         // The outbox payload is the job's input snapshot, kept in full on

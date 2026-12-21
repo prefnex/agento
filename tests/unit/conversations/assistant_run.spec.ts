@@ -233,6 +233,7 @@ class RecordingSender extends ChannelSender {
 class RecordingLiveUpdates extends LiveUpdates {
   drafts: Array<{ conversationId: string; taskId: string; text: string }> = []
   changed: Array<{ conversationId: string }> = []
+  assistantChangedCalls: string[] = []
 
   conversationDraft(_userId: string, conversationId: string, taskId: string, text: string): void {
     this.drafts.push({ conversationId, taskId, text })
@@ -240,6 +241,10 @@ class RecordingLiveUpdates extends LiveUpdates {
 
   conversationChanged(_userId: string, conversationId: string): void {
     this.changed.push({ conversationId })
+  }
+
+  assistantChanged(userId: string): void {
+    this.assistantChangedCalls.push(userId)
   }
 }
 
@@ -2385,6 +2390,11 @@ test.group('Web chat live stream (K089)', (group) => {
     })
     const { user, conversationId } = await makeMainUser()
     const message = await appendWebUser(user.id, conversationId, 'hello?')
+    // K091: storing the user message itself fired changed; the turn's
+    // own events start from a clean slate.
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
 
     const runService = await app.container.make(AssistantRunService)
     runService.setClockForTesting(() => now)
@@ -2429,6 +2439,9 @@ test.group('Web chat live stream (K089)', (group) => {
     })
     const { user, conversationId } = await makeMainUser()
     const message = await appendWebUser(user.id, conversationId, 'hello?')
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
 
     const runService = await app.container.make(AssistantRunService)
     runService.setClockForTesting(() => now)
@@ -2454,6 +2467,46 @@ test.group('Web chat live stream (K089)', (group) => {
     assert.lengthOf(await assistantMessages(conversationId), 0)
   })
 
+  test('telegram turn drafts stream to the site too, beside the snapshot queue (K091)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway, sender, liveUpdates } = await setupRun(cleanup)
+    let now = 2_000_000
+    gateway.legs.push({
+      chunks: ['a', 'b', 'c', 'd', 'e'],
+      onChunk: () => {
+        now += 100
+      },
+    })
+    const { user, identity, conversationId } = await makeChannelUser()
+    const message = await appendUser(user.id, conversationId, 'hello tg')
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
+
+    const runService = await app.container.make(AssistantRunService)
+    runService.setClockForTesting(() => now)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity,
+      }),
+      'completed'
+    )
+
+    // Same 250ms throttle as web drafts; telegram delivery still ran.
+    assert.deepEqual(
+      liveUpdates.drafts.map((draft) => draft.text),
+      ['a', 'abcd']
+    )
+    assert.isTrue(sender.calls.length > 0)
+    // The stored telegram reply fires changed via appendMessage (K091).
+    assert.deepEqual(liveUpdates.changed, [{ conversationId }])
+  })
+
   test('plain-reply finish (step limit) on a web turn fires changed once (K089-R2)', async ({
     assert,
     cleanup,
@@ -2472,6 +2525,9 @@ test.group('Web chat live stream (K089)', (group) => {
     }
     const { user, conversationId } = await makeMainUser()
     const message = await appendWebUser(user.id, conversationId, 'echo forever')
+    await waitFor(() => liveUpdates.changed.length > 0)
+    liveUpdates.changed.length = 0
+    liveUpdates.drafts.length = 0
 
     const runService = await app.container.make(AssistantRunService)
     assert.equal(

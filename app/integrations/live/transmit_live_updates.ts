@@ -33,6 +33,12 @@ export default class TransmitLiveUpdates implements LiveUpdates {
     })
   }
 
+  assistantChanged(userId: string): void {
+    this.broadcast(userId, {
+      type: 'assistant.changed',
+    })
+  }
+
   private broadcast(userId: string, payload: Record<string, unknown>): void {
     try {
       this.transmit.broadcast(liveChannelForUser(userId), payload)

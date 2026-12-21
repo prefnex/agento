@@ -1110,8 +1110,6 @@ export default class AssistantRunService {
       throw error
     }
 
-    this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
-
     await this.cleanupTurnAttachmentTemps(
       userId,
       conversationId,
@@ -1125,25 +1123,6 @@ export default class AssistantRunService {
         .catch((error: unknown) => this.logDeliveryFailure(conversationId, taskId, error))
     }
     return 'completed'
-  }
-
-  /**
-   * K089 (RT-04): after a storing transaction commits on a
-   * dashboard-side turn (no channel identity), tell the open page to
-   * re-read its messages — this swaps the streamed draft for the
-   * stored message and surfaces plain/parked/limit notices that never
-   * streamed. Telegram turns are covered by K091. Broadcast failures
-   * are swallowed by the LiveUpdates implementation.
-   */
-  private notifyWebConversationChanged(
-    identity: OutboundIdentity | null,
-    userId: string,
-    conversationId: string,
-    sentMessage: Message | null
-  ): void {
-    if (identity === null && sentMessage) {
-      this.liveUpdates.conversationChanged(userId, conversationId)
-    }
   }
 
   /** System prompt assembly shared by the main loop and K040 resume. */
@@ -1379,7 +1358,6 @@ export default class AssistantRunService {
       }
       throw error
     }
-    this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
     if (identity) {
       await this.outbound
         .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2105,7 +2083,6 @@ export default class AssistantRunService {
           await this.appendTransitionRow(trx, userId, task.id, 'waiting_approval', 'failed')
         }
       })
-      this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
       if (identity) {
         await this.outbound
           .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2165,7 +2142,6 @@ export default class AssistantRunService {
         }
         throw error
       }
-      this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
       if (identity) {
         await this.outbound
           .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2276,7 +2252,6 @@ export default class AssistantRunService {
           await this.appendTransitionRow(trx, userId, task.id, 'running', 'failed')
         }
       })
-      this.notifyWebConversationChanged(identity, userId, conversationId, sentMessage)
       if (identity) {
         await this.outbound
           .send(identity, text, { kind: 'reply', sourceMessage: sentMessage ?? undefined })
@@ -2758,6 +2733,9 @@ export default class AssistantRunService {
     // message on conversationChanged (fired at the final append).
     let lastDraftAtMs = 0
     let draftFencedOut = false
+    // K091: telegram turns stream drafts to the site too, beside the
+    // Telegram snapshot queue; other channels keep the queue only.
+    const draftEligible = args.identity === null || args.identity.channel === 'telegram'
     try {
       for await (const chunk of stream.textStream) {
         text += chunk
@@ -2773,7 +2751,8 @@ export default class AssistantRunService {
           } else {
             fencedOut = true
           }
-        } else if (args.identity === null && !draftFencedOut) {
+        }
+        if (draftEligible && !draftFencedOut) {
           const nowMs = this.nowFn()
           if (nowMs - lastDraftAtMs >= 250) {
             lastDraftAtMs = nowMs
@@ -3193,8 +3172,6 @@ export default class AssistantRunService {
     }
 
     await this.cleanupTurnAttachmentTemps(args.userId, args.conversationId, args.taskId)
-
-    this.notifyWebConversationChanged(args.identity, args.userId, args.conversationId, sentMessage)
 
     if (args.identity) {
       await this.outbound

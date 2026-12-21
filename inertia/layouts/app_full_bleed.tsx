@@ -5,6 +5,7 @@ import Rail from '~/components/common/rail'
 import SystemProblemToast from '~/components/common/system_problem_toast'
 import UpdateAvailableToast from '~/components/common/update_available_toast'
 import SettingsOverlayProvider from '~/components/common/settings_overlay_provider'
+import { useLiveUpdates } from '~/hooks/use_live_updates'
 
 /**
  * Full-bleed app shell for split-view workspaces (Chats): keeps the Rail,
@@ -12,6 +13,7 @@ import SettingsOverlayProvider from '~/components/common/settings_overlay_provid
  * columns span `100dvh` edge-to-edge like a native desktop app.
  */
 export default function AppFullBleedLayout({ children }: { children: ReactNode }) {
+  useLiveUpdates()
   return (
     <SettingsOverlayProvider>
       <div className="flex h-dvh w-full overflow-hidden">

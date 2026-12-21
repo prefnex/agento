@@ -29,7 +29,7 @@ import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
 import ChatComposer from '~/components/chats/chat_composer'
-import { Transmit } from '@adonisjs/transmit-client'
+import { subscribeLiveEvents } from '~/hooks/use_live_updates'
 import { chatLabel } from '~/components/chats/chat_label'
 import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
@@ -167,11 +167,6 @@ function formatRecurrence(recurrence: string | null, isAr: boolean): string {
   }
 }
 
-/** Mirrors `app/contracts/live_updates.ts` (K089/T108). */
-type LiveUpdateEvent =
-  | { type: 'conversation.draft'; conversationId: string; taskId: string; text: string }
-  | { type: 'conversation.changed'; conversationId: string }
-
 export default function ChatsWorkspace({
   chats,
   conversation,
@@ -267,60 +262,38 @@ export default function ChatsWorkspace({
     }
   }, [messages])
 
-  // Live reply stream (K089, T108): while this page is open, subscribe to
-  // the user's own live channel. A draft event grows an assistant bubble
-  // through the same ChatBubble as stored messages; the changed event
-  // (fired after the storing transaction commits) swaps the draft for
-  // the stored message via a partial reload. Any subscription failure
-  // is silent — the reply still arrives on the next reload (RT-04).
-  // K091 moves this subscription to the app layouts.
-  const currentUserId = (page.props.user as { id?: string } | undefined)?.id
+  // Live updates (K091): the app layout owns the one Transmit
+  // subscription; this workspace consumes its events. A draft event
+  // grows an assistant bubble through the same ChatBubble as stored
+  // messages (web AND telegram conversations alike); a changed event
+  // for the open conversation reloads its history (the draft clears
+  // when the reload lands), and a changed event for another
+  // conversation refreshes the list on the index page. A failed/absent
+  // live connection never breaks the page (RT-04).
   const openConversationId = conversation?.id ?? null
   useEffect(() => {
-    if (!currentUserId || !openConversationId) {
-      return
-    }
-    let cancelled = false
-    let transmit: Transmit | null = null
-    let dispose: (() => void) | null = null
-    let subscriptionRef: { delete: () => Promise<void> } | null = null
-    try {
-      transmit = new Transmit({ baseUrl: window.location.origin })
-      const subscription = transmit.subscription(`users/${currentUserId}/live`)
-      subscriptionRef = subscription
-      dispose = subscription.onMessage((message: LiveUpdateEvent) => {
-        if (cancelled || message.conversationId !== openConversationId) {
-          return
-        }
-        if (message.type === 'conversation.draft') {
-          setDraft({ conversationId: message.conversationId, text: message.text })
+    return subscribeLiveEvents((event) => {
+      if (event.type === 'assistant.changed') {
+        return
+      }
+      if (openConversationId && event.conversationId === openConversationId) {
+        if (event.type === 'conversation.draft') {
+          setDraft({ conversationId: event.conversationId, text: event.text })
         } else {
-          // Keep the draft until the reload lands (no visible gap);
-          // the stored message replaces it via the history sync below.
+          // Both the open history and this conversation's own sidebar
+          // preview refresh (K091-R1).
           inertiaRouter.reload({
-            only: ['history'],
+            only: ['history', 'chats'],
             onSuccess: () => setDraft(null),
           })
         }
-      })
-      subscription
-        .create()
-        .catch(() => {})
-        .then(() => {
-          if (cancelled) {
-            subscription.delete().catch(() => {})
-          }
-        })
-    } catch {
-      // No live connection: the page stays correct via reload (RT-04).
-    }
-    return () => {
-      cancelled = true
-      dispose?.()
-      subscriptionRef?.delete().catch(() => {})
-      transmit?.close()
-    }
-  }, [currentUserId, openConversationId])
+      } else if (event.type === 'conversation.changed') {
+        // Another conversation moved: refresh the sidebar list on
+        // both chats pages (index and show).
+        inertiaRouter.reload({ only: ['chats'] })
+      }
+    })
+  }, [openConversationId])
 
   // The draft only ever shows for the conversation it belongs to; a
   // stale draft from a previous conversation is invisible here.

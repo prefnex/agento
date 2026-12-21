@@ -23,6 +23,7 @@ import type { PausedReason, TaskStatus } from '#models/task'
 import type { TaskStepKind, TaskStepStatus } from '#models/task_step'
 
 import type { Actor } from '#services/actor'
+import { LiveUpdates } from '#contracts/live_updates'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import InvalidMessageException from '#exceptions/conversations/invalid_message_exception'
@@ -178,7 +179,8 @@ export default class ConversationService {
     private runRepository: RunRepository,
     private secretDetector: SecretTextDetector,
     private spaceReferences: SpaceReferenceService,
-    private reactions: MessageReactionRepository
+    private reactions: MessageReactionRepository,
+    private liveUpdates: LiveUpdates
   ) {}
 
   /**
@@ -516,6 +518,14 @@ export default class ConversationService {
         message.createdAt ?? DateTime.now(),
         client
       )
+      // K091 (RT-04): tell the owner's open pages after the storing
+      // transaction commits — never before the message exists, and
+      // never on rollback. Covers assistant replies, web sends, tasks,
+      // reminders and approvals; inbound channel messages have their
+      // own write path (ChannelMessageService) with the same hook.
+      client.after('commit', () => {
+        this.liveUpdates.conversationChanged(actor.userId, conversation.id)
+      })
       return message
     }
 
