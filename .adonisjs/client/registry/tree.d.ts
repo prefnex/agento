@@ -3,6 +3,7 @@ import type { routes } from './index.ts'
 
 export interface ApiDefinition {
   home: typeof routes['home']
+  health: typeof routes['health']
   telegram: {
     webhook: typeof routes['telegram.webhook']
   }

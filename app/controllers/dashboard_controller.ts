@@ -1,10 +1,12 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import { pageMessages } from '#services/i18n/page_messages'
 
+/**
+ * Chats is now the home workspace (owner decision, 2026-12-21).
+ * Redirecting `/dashboard` preserves every existing link, login redirect,
+ * email CTA, and toast target without breaking routes.
+ */
 export default class DashboardController {
-  async index({ inertia, i18n }: HttpContext) {
-    return inertia.render('dashboard', {
-      ...pageMessages(i18n, 'dashboard'),
-    })
+  async index({ response }: HttpContext) {
+    return response.redirect().toRoute('chats.index')
   }
 }

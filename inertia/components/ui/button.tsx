@@ -18,7 +18,7 @@ const buttonVariants = cva(
         sm: 'h-9 gap-1.5 px-4 text-xs',
         default: 'h-11 gap-2 px-5',
         lg: 'h-12 gap-2 px-6 text-base',
-        icon: 'size-11 rounded-full',
+        icon: 'size-11 rounded-pill',
       },
     },
     defaultVariants: {

@@ -5,6 +5,7 @@ type ParamValue = string | number | bigint | boolean
 export type ScannedRoutes = {
   ALL: {
     'home': { paramsTuple?: []; params?: {} }
+    'health': { paramsTuple?: []; params?: {} }
     'telegram.webhook': { paramsTuple?: []; params?: {} }
     'locale.store': { paramsTuple?: []; params?: {} }
     'email_verification.notice': { paramsTuple?: []; params?: {} }
@@ -202,6 +203,7 @@ export type ScannedRoutes = {
   }
   GET: {
     'home': { paramsTuple?: []; params?: {} }
+    'health': { paramsTuple?: []; params?: {} }
     'email_verification.notice': { paramsTuple?: []; params?: {} }
     'email_verification.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'email_change.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -256,6 +258,7 @@ export type ScannedRoutes = {
   }
   HEAD: {
     'home': { paramsTuple?: []; params?: {} }
+    'health': { paramsTuple?: []; params?: {} }
     'email_verification.notice': { paramsTuple?: []; params?: {} }
     'email_verification.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'email_change.confirm': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
