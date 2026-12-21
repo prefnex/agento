@@ -649,6 +649,89 @@ EOF
   done
 }
 
+# Isolated executor (K079, EX-11/EX-12): dedicated user, dedicated Redis
+# instance, and a dedicated env file holding only EXEC_* variables. The
+# password below is set by ensure_exec_redis and never printed.
+EXEC_REDIS_PASSWORD=""
+
+ensure_exec_user() {
+  if ! id agento-exec >/dev/null 2>&1; then
+    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin agento-exec
+    log_ok "Created system user agento-exec."
+  fi
+}
+
+ensure_exec_redis() {
+  local conf_file="/etc/redis/redis-exec.conf"
+
+  if [[ ! -f /usr/lib/systemd/system/redis-server@.service && ! -f /lib/systemd/system/redis-server@.service ]]; then
+    log_err "Manual mode requires the redis-server package (Debian/Ubuntu) for the dedicated exec Redis (redis-server@exec.service)."
+    exit 1
+  fi
+
+  if [[ -f "$conf_file" ]]; then
+    EXEC_REDIS_PASSWORD="$(awk '$1 == "requirepass" { print $2; exit }' "$conf_file")"
+    if [[ -z "$EXEC_REDIS_PASSWORD" ]]; then
+      log_err "Existing ${conf_file} has no requirepass; refusing to regenerate the exec Redis password."
+      exit 1
+    fi
+    log_info "Keeping existing exec Redis config ${conf_file}."
+  else
+    EXEC_REDIS_PASSWORD="$(openssl rand -hex 24)"
+    mkdir -p /etc/redis
+    cat > "$conf_file" <<EOF
+bind 127.0.0.1 -::1
+protected-mode yes
+port 6380
+requirepass ${EXEC_REDIS_PASSWORD}
+maxmemory-policy noeviction
+appendonly yes
+dir /var/lib/redis/exec
+dbfilename dump-exec.rdb
+appendfilename "appendonly-exec.aof"
+appenddirname "appendonlydir-exec"
+pidfile /run/redis-exec/redis-server.pid
+logfile /var/log/redis/redis-server-exec.log
+databases 1
+EOF
+  fi
+
+  install -d -o redis -g redis -m 0750 /var/lib/redis/exec
+  chown redis:redis "$conf_file"
+  chmod 0640 "$conf_file"
+
+  systemctl enable --now redis-server@exec.service
+
+  for _ in $(seq 1 15); do
+    if [[ "$(redis-cli -p 6380 --no-auth-warning -a "$EXEC_REDIS_PASSWORD" ping 2>/dev/null || true)" == "PONG" ]]; then
+      log_ok "Exec Redis is ready on 127.0.0.1:6380."
+      return 0
+    fi
+    sleep 1
+  done
+
+  log_err "Exec Redis (redis-server@exec.service) did not respond on 127.0.0.1:6380 within 15 seconds; check 'systemctl status redis-server@exec.service'."
+  exit 1
+}
+
+write_executor_env() {
+  if [[ -z "$EXEC_REDIS_PASSWORD" ]]; then
+    log_err "Exec Redis password is not set; run ensure_exec_redis first."
+    exit 1
+  fi
+
+  local tmp_file
+  tmp_file="$(mktemp "${SHARED_DIR}/.executor.env.XXXXXX")"
+  cat > "$tmp_file" <<EOF
+# Only EXEC_* variables belong here (EX-11).
+EXEC_REDIS_URL=redis://:${EXEC_REDIS_PASSWORD}@127.0.0.1:6380
+EOF
+  chown root:agento-exec "$tmp_file"
+  chmod 0640 "$tmp_file"
+  mv "$tmp_file" "${SHARED_DIR}/executor.env"
+  log_ok "Wrote ${SHARED_DIR}/executor.env (root:agento-exec, 0640)."
+}
+
 install_manual_mode() {
   log_info "Installing Agento ${VERSION} (pre-built tarball, zero build on server)..."
   mkdir -p "${RELEASES_DIR}/${VERSION}"
@@ -676,10 +759,16 @@ install_manual_mode() {
     useradd --system --home-dir "$INSTALL_ROOT" --shell /usr/sbin/nologin agento
   fi
 
+  ensure_exec_user
+  ensure_exec_redis
+
   # Switch DB/Redis defaults for local bare-metal services
   sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' "$ENV_FILE"
   sed -i 's/^REDIS_HOST=.*/REDIS_HOST=127.0.0.1/' "$ENV_FILE"
-  sed -i 's/^EXEC_REDIS_URL=.*/EXEC_REDIS_URL=redis:\/\/127.0.0.1:6379\/14/' "$ENV_FILE"
+  # Worker side of the exec queue: dedicated exec Redis only (EX-12).
+  # set_env_value uses '|' as its sed delimiter, so the hex password
+  # cannot clash with it, and it appends the line when it is missing.
+  set_env_value EXEC_REDIS_URL "redis://:${EXEC_REDIS_PASSWORD}@127.0.0.1:6380"
 
   log_info "Installing production Node dependencies (no TypeScript build)..."
   (cd "$CURRENT_LINK" && npm ci --omit=dev --no-audit --no-fund)
@@ -689,6 +778,8 @@ install_manual_mode() {
 
   chown -R agento:agento "$INSTALL_ROOT"
   chmod 600 "$ENV_FILE"
+  # After the chown -R above, so its root:agento-exec ownership is not clobbered.
+  write_executor_env
 
   cp "${CURRENT_LINK}/deploy/systemd/"*.service /etc/systemd/system/
   systemctl daemon-reload
@@ -696,8 +787,8 @@ install_manual_mode() {
   # shellcheck source=/dev/null
   (cd "$CURRENT_LINK" && set -a && source "$ENV_FILE" && set +a && node build/ace.js migration:run --force)
 
-  systemctl enable --now agento-web agento-worker
-  log_ok "systemd services agento-web and agento-worker started."
+  systemctl enable --now agento-web agento-worker agento-executor
+  log_ok "systemd services agento-web, agento-worker and agento-executor started."
 }
 
 install_cli_wrapper() {
@@ -732,6 +823,9 @@ print_summary() {
   echo "  Mode          : ${MODE}"
   echo "  Telegram mode : ${tg_desc}"
   echo "  Config file   : ${ENV_FILE}"
+  if [[ "$MODE" == "manual" ]]; then
+    echo "  Services      : agento-web, agento-worker, agento-executor"
+  fi
   echo ""
   printf '%b  IMPORTANT SECURITY WARNING (OSS-08 / OSS-09):%b\n' "$C_WARN$C_BOLD" "$C_RESET"
   echo "  The FIRST account registered becomes instance_admin and"
