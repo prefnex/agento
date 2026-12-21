@@ -13,7 +13,77 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fast lane: every push to `main` deploys to the staging server at once,
+  # without waiting for the checks below (they still run on it, in parallel).
+  # K078: the deploy runs in the private prefnex/agento-ops repo (OPS-35). The
+  # token is a GitHub App installation token that lives one hour and can only run
+  # workflows in prefnex/agento-ops; the App signs in through GitHub Actions OIDC
+  # with no stored key, and its client ID lives in the `staging` environment,
+  # which only `main` can use.
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Create a GitHub App token for agento-ops
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.STAGING_APP_CLIENT_ID }}
+          owner: prefnex
+          repositories: agento-ops
+
+      - name: Trigger staging deploy
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          COMMIT: ${{ github.sha }}
+        run: gh workflow run deploy-staging.yml --repo prefnex/agento-ops --ref main -f commit="$COMMIT"
+
+  # Which checks this change needs: docs-only changes skip the app checks, the
+  # executor checks run only when executor/ changed, the image build only when
+  # a Dockerfile or the dependency lists changed.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      executor: ${{ steps.diff.outputs.executor }}
+      docker: ${{ steps.diff.outputs.docker }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: List changed files
+        id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "No usable base commit; running every check."
+            { echo "code=true"; echo "executor=true"; echo "docker=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only "$BASE" HEAD)"
+          printf '%s\n' "$files"
+          has() { printf '%s\n' "$files" | grep -Eq "$1" && echo true || echo false; }
+          code=$(printf '%s\n' "$files" | grep -Evq '(\.md$|^$)' && echo true || echo false)
+          {
+            echo "code=${code}"
+            echo "executor=$(has '^executor/')"
+            echo "docker=$(has '(^|/)Dockerfile$|(^|/)\.dockerignore$|(^|/)package(-lock)?\.json$')"
+          } >> "$GITHUB_OUTPUT"
+
   ci:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -108,6 +178,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
 
   executor:
+    needs: changes
+    if: needs.changes.outputs.executor == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -144,6 +216,8 @@ jobs:
   # Dockerfile or .dockerignore fails CI, not the release. Images are
   # pushed by release.yml only (OPS-23, OPS-29).
   docker-build:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -174,31 +248,3 @@ jobs:
           push: false
           cache-from: type=gha,scope=ci-executor
           cache-to: type=gha,scope=ci-executor,mode=max
-
-  # K078: after CI passes on main, start the staging deploy in the private
-  # prefnex/agento-ops repo (OPS-35). The token is a GitHub App installation token
-  # that lives one hour and can only run workflows in prefnex/agento-ops; the App
-  # signs in through GitHub Actions OIDC with no stored key, and its client ID lives in the `staging` environment, which only `main` can use.
-  trigger-staging:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [ci, executor, docker-build]
-    runs-on: ubuntu-latest
-    environment: staging
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - name: Create a GitHub App token for agento-ops
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.STAGING_APP_CLIENT_ID }}
-          owner: prefnex
-          repositories: agento-ops
-
-      - name: Trigger staging deploy
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          COMMIT: ${{ github.sha }}
-        run: gh workflow run deploy-staging.yml --repo prefnex/agento-ops --ref main -f commit="$COMMIT"
