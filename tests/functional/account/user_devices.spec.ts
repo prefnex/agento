@@ -63,7 +63,7 @@ test.group('User devices over HTTP (K022)', (group) => {
       .withSession({ auth_web: user.id, deviceId })
       .withInertia()
     dashboard.assertStatus(200)
-    dashboard.assertInertiaComponent('dashboard')
+    dashboard.assertInertiaComponent('chats/index')
   })
 
   test('AC5: the security page lists devices with isCurrent and the DB-IP attribution', async ({
@@ -219,7 +219,7 @@ test.group('User devices over HTTP (K022)', (group) => {
       .withSession({ auth_web: user.id, deviceId: currentId })
       .withInertia()
     dashboard.assertStatus(200)
-    dashboard.assertInertiaComponent('dashboard')
+    dashboard.assertInertiaComponent('chats/index')
   })
 
   test('AC2: device sign-out requires a fresh re-authentication window', async ({

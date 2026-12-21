@@ -75,7 +75,7 @@ test.group('Global settings overlay (K031)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('dashboard')
+    page.assertInertiaComponent('chats/index')
     assert.isUndefined(page.inertiaProps.settingsSection)
     // K033: the plain dashboard carries every section's data in shared
     // props so the overlay can open in place with no visit.

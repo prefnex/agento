@@ -640,7 +640,7 @@ export default function ChatsWorkspace({
           </div>
 
           {/* Dead-center conversation title regardless of side button widths */}
-          <div className="pointer-events-auto absolute left-1/2 top-1/2 flex max-w-[45%] min-w-0 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-2">
+          <div className="pointer-events-auto absolute inset-x-0 top-1/2 mx-auto flex w-fit max-w-[45%] min-w-0 -translate-y-1/2 items-center justify-center gap-2">
             <h1 dir="auto" className="text-foreground truncate text-sm font-semibold sm:text-base">
               {conversation ? chatLabel(conversation, t) : t('conversations.chats.title')}
             </h1>
@@ -783,7 +783,7 @@ export default function ChatsWorkspace({
                     >
                       <div
                         className={cn(
-                          'max-w-[82%] rounded-[20px] px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-300 motion-reduce:transition-none sm:max-w-[74%]',
+                          'max-w-[82%] rounded-xl px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-300 motion-reduce:transition-none sm:max-w-[74%]',
                           isUser
                             ? 'bg-brand/15 text-foreground rounded-ee-[6px]'
                             : 'bg-muted text-foreground rounded-es-[6px]',
@@ -1028,8 +1028,8 @@ export default function ChatsWorkspace({
                   </div>
 
                   {upcomingReminders.length === 0 ? (
-                    <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-[14px] border px-3 py-2.5">
-                      <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                    <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
+                      <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
                         <Clock className="size-4" aria-hidden="true" />
                       </span>
                       <p className="text-muted-foreground text-xs leading-snug">
@@ -1043,9 +1043,9 @@ export default function ChatsWorkspace({
                         return (
                           <div
                             key={r.id}
-                            className="hover:bg-muted/45 -mx-2 flex items-start gap-3 rounded-[12px] px-2 py-1.5 transition-colors"
+                            className="hover:bg-muted/45 -mx-2 flex items-start gap-3 rounded-md px-2 py-1.5 transition-colors"
                           >
-                            <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-[11px]">
+                            <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
                               <RIcon className="size-4" aria-hidden="true" />
                             </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -1088,8 +1088,8 @@ export default function ChatsWorkspace({
                       <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
                         {isAr ? 'آخر النشاط' : 'Recent activity'}
                       </h3>
-                      <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-[14px] border px-3 py-2.5">
-                        <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                      <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
+                        <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
                           <Check className="size-4" aria-hidden="true" />
                         </span>
                         <p className="text-muted-foreground text-xs">
@@ -1122,9 +1122,9 @@ export default function ChatsWorkspace({
                               return (
                                 <div
                                   key={act.id}
-                                  className="hover:bg-muted/45 -mx-2 flex items-center gap-3 rounded-[12px] px-2 py-1.5 transition-colors"
+                                  className="hover:bg-muted/45 -mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors"
                                 >
-                                  <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-[11px]">
+                                  <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
                                     <AIcon className="size-4" aria-hidden="true" />
                                   </span>
                                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">

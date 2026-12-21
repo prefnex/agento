@@ -166,7 +166,7 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     dashboard.assertStatus(200)
-    dashboard.assertInertiaComponent('dashboard')
+    dashboard.assertInertiaComponent('chats/index')
 
     const acceptPageWhenCurrent = await client
       .get('/terms/accept')
@@ -230,7 +230,7 @@ test.group('Terms re-acceptance over HTTP (K015)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     restored.assertStatus(200)
-    restored.assertInertiaComponent('dashboard')
+    restored.assertInertiaComponent('chats/index')
   })
 
   test('K015-R4: GET /terms/accept for an Arabic-locale user renders RTL with the Arabic change summary', async ({

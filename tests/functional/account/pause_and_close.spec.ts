@@ -205,7 +205,7 @@ test.group('Assistant pause and account closure (K023)', (group) => {
       .withSession(await authSessionFor(user))
       .withInertia()
     page.assertStatus(200)
-    page.assertInertiaComponent('dashboard')
+    page.assertInertiaComponent('chats/index')
     const sharedUser = page.inertiaProps.user as { status: string }
     assert.equal(sharedUser.status, 'active')
 
@@ -367,7 +367,7 @@ test.group('Assistant pause and account closure (K023)', (group) => {
 
     const dashboard = await client.get('/dashboard').withSession(session).withInertia()
     dashboard.assertStatus(200)
-    dashboard.assertInertiaComponent('dashboard')
+    dashboard.assertInertiaComponent('chats/index')
 
     const logs = await ActivityLog.query()
       .where('user_id', user.id)

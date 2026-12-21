@@ -61,7 +61,8 @@ test.group('Pages render localized (K009)', (group) => {
         { url: '/', component: 'home', namespace: 'home.' },
         { url: '/login', component: 'auth/login', namespace: 'auth.' },
         { url: '/signup', component: 'auth/signup', namespace: 'auth.' },
-        { url: '/dashboard', component: 'dashboard', namespace: 'dashboard.', loginAs: true },
+        // `/dashboard` redirects to the chats home (owner decision, 2026-12-21).
+        { url: '/chats', component: 'chats/index', namespace: 'conversations.', loginAs: true },
         { url: '/no-such-page', component: 'errors/not_found', namespace: 'errors.', status: 404 },
       ]
 

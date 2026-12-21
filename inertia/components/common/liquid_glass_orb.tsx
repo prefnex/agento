@@ -8,7 +8,7 @@ const H = (hh: number, s: number, l: number, a = 1) =>
 
 /**
  * Sample the live computed `--brand` color from the document root using a
- * 1×1 canvas so CSS colors in any format (`#hex`, `rgb()`, `oklch()`) resolve
+ * 1×1 canvas so CSS colors in any format (hex, RGB or OKLCH) resolve
  * accurately to HSL hue and saturation for the orb (P022, UI-20).
  */
 function readThemeBrandHsl(): { hue: number; sat: number; isDark: boolean } {
@@ -17,7 +17,8 @@ function readThemeBrandHsl(): { hue: number; sat: number; isDark: boolean } {
   }
   const root = document.documentElement
   const isDark = root.getAttribute('data-scheme') === 'dark'
-  const raw = getComputedStyle(root).getPropertyValue('--brand').trim() || '#0a66d9'
+  const raw = getComputedStyle(root).getPropertyValue('--brand').trim()
+  if (!raw) return { hue: 215, sat: 90, isDark }
 
   // Resolve any CSS color (including oklch) through the browser canvas engine.
   const probe = document.createElement('canvas')
@@ -180,8 +181,20 @@ export default function LiquidGlassOrb({
       const emitScale = active ? 1.35 : 1.0
       const emitOffsets = [
         { ang: time * 0.55 + px * 0.6, dh: -18, dist: 0.76, size: 0.86, a: isDark ? 0.36 : 0.28 },
-        { ang: time * 0.48 + 2.1 - px * 0.5, dh: 10, dist: 0.74, size: 0.82, a: isDark ? 0.32 : 0.25 },
-        { ang: time * 0.42 + 4.2 + py * 0.5, dh: 32, dist: 0.78, size: 0.78, a: isDark ? 0.28 : 0.22 },
+        {
+          ang: time * 0.48 + 2.1 - px * 0.5,
+          dh: 10,
+          dist: 0.74,
+          size: 0.82,
+          a: isDark ? 0.32 : 0.25,
+        },
+        {
+          ang: time * 0.42 + 4.2 + py * 0.5,
+          dh: 32,
+          dist: 0.78,
+          size: 0.78,
+          a: isDark ? 0.28 : 0.22,
+        },
       ]
       for (const em of emitOffsets) {
         const ex = cx + Math.cos(em.ang) * rr * em.dist + px * rr * 0.14
