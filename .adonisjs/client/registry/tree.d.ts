@@ -232,9 +232,11 @@ export interface ApiDefinition {
     }
     channels: {
       show: typeof routes['admin.channels.show']
-      update: typeof routes['admin.channels.update']
+      connect: typeof routes['admin.channels.connect']
       test: typeof routes['admin.channels.test']
-      clear: typeof routes['admin.channels.clear']
+      rotateSecret: typeof routes['admin.channels.rotateSecret']
+      reregister: typeof routes['admin.channels.reregister']
+      disconnect: typeof routes['admin.channels.disconnect']
     }
     appearance: {
       show: typeof routes['admin.appearance.show']

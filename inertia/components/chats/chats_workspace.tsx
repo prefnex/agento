@@ -388,18 +388,21 @@ export default function ChatsWorkspace({
                         routeParams={{ id: chat.id }}
                         className={cn(
                           'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors',
-                          active
-                            ? 'bg-muted text-foreground'
-                            : 'text-foreground hover:bg-muted/50'
+                          active ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted/50'
                         )}
                       >
                         <svg
                           viewBox="0 0 24 24"
-                          fill="#229ED9"
-                          className="size-5 shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="text-muted-foreground size-5 shrink-0"
                           aria-hidden="true"
                         >
-                          <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+                          <path d="M21.6 4.4 2.9 11.7c-.7.3-.7 1.3 0 1.6l4.6 1.7 1.8 5.5c.2.6.9.8 1.4.4l2.6-2.1 4.6 3.4c.6.4 1.4.1 1.5-.6l3.3-15.6c.2-.9-.5-1.6-1.1-1.6Z" />
+                          <path d="M7.5 15 17.8 8.3" />
                         </svg>
                         <div className="flex min-w-0 flex-1 flex-col">
                           <span className="flex items-center justify-between gap-2">
@@ -426,11 +429,16 @@ export default function ChatsWorkspace({
                   >
                     <svg
                       viewBox="0 0 24 24"
-                      fill="#229ED9"
-                      className="size-5 shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-muted-foreground size-5 shrink-0"
                       aria-hidden="true"
                     >
-                      <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+                      <path d="M21.6 4.4 2.9 11.7c-.7.3-.7 1.3 0 1.6l4.6 1.7 1.8 5.5c.2.6.9.8 1.4.4l2.6-2.1 4.6 3.4c.6.4 1.4.1 1.5-.6l3.3-15.6c.2-.9-.5-1.6-1.1-1.6Z" />
+                      <path d="M7.5 15 17.8 8.3" />
                     </svg>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="text-foreground text-[13px] font-medium">
@@ -469,9 +477,7 @@ export default function ChatsWorkspace({
                         routeParams={{ id: chat.id }}
                         className={cn(
                           'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors',
-                          active
-                            ? 'bg-muted text-foreground'
-                            : 'text-foreground hover:bg-muted/50'
+                          active ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted/50'
                         )}
                       >
                         <FolderOpen
@@ -502,9 +508,7 @@ export default function ChatsWorkspace({
                   })
                 ) : (
                   <p className="text-muted-foreground px-2.5 py-2 text-xs leading-relaxed">
-                    {isAr
-                      ? 'لا توجد دردشات جانبية بعد.'
-                      : 'No side chats yet.'}
+                    {isAr ? 'لا توجد دردشات جانبية بعد.' : 'No side chats yet.'}
                   </p>
                 )}
               </div>
@@ -533,20 +537,14 @@ export default function ChatsWorkspace({
               <PanelLeft className="size-4" aria-hidden="true" />
               <span>{t('conversations.chats.title')}</span>
               {!panelOpen && chats.length > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="bg-brand size-2 rounded-pill"
-                />
+                <span aria-hidden="true" className="bg-brand size-2 rounded-pill" />
               ) : null}
             </button>
           </div>
 
           {/* Dead-center conversation title regardless of side button widths */}
           <div className="pointer-events-auto absolute left-1/2 top-1/2 flex max-w-[45%] min-w-0 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-2">
-            <h1
-              dir="auto"
-              className="text-foreground truncate text-sm font-semibold sm:text-base"
-            >
+            <h1 dir="auto" className="text-foreground truncate text-sm font-semibold sm:text-base">
               {conversation ? chatLabel(conversation, t) : t('conversations.chats.title')}
             </h1>
             {conversation?.spaces

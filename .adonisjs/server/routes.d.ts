@@ -164,9 +164,11 @@ export type ScannedRoutes = {
     'admin.instance.dataExport.update': { paramsTuple?: []; params?: {} }
     'admin.instance.taskCaps.update': { paramsTuple?: []; params?: {} }
     'admin.channels.show': { paramsTuple?: []; params?: {} }
-    'admin.channels.update': { paramsTuple?: []; params?: {} }
+    'admin.channels.connect': { paramsTuple?: []; params?: {} }
     'admin.channels.test': { paramsTuple?: []; params?: {} }
-    'admin.channels.clear': { paramsTuple?: []; params?: {} }
+    'admin.channels.rotateSecret': { paramsTuple?: []; params?: {} }
+    'admin.channels.reregister': { paramsTuple?: []; params?: {} }
+    'admin.channels.disconnect': { paramsTuple?: []; params?: {} }
     'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
@@ -391,8 +393,11 @@ export type ScannedRoutes = {
     'settings.reauth.passkey.options': { paramsTuple?: []; params?: {} }
     'settings.reauth.passkey.verify': { paramsTuple?: []; params?: {} }
     'admin.instance.mail.test': { paramsTuple?: []; params?: {} }
+    'admin.channels.connect': { paramsTuple?: []; params?: {} }
     'admin.channels.test': { paramsTuple?: []; params?: {} }
-    'admin.channels.clear': { paramsTuple?: []; params?: {} }
+    'admin.channels.rotateSecret': { paramsTuple?: []; params?: {} }
+    'admin.channels.reregister': { paramsTuple?: []; params?: {} }
+    'admin.channels.disconnect': { paramsTuple?: []; params?: {} }
     'settings.approvals.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
     'settings.privacy.export.request': { paramsTuple?: []; params?: {} }
@@ -432,7 +437,6 @@ export type ScannedRoutes = {
     'admin.instance.retentionOptions.update': { paramsTuple?: []; params?: {} }
     'admin.instance.dataExport.update': { paramsTuple?: []; params?: {} }
     'admin.instance.taskCaps.update': { paramsTuple?: []; params?: {} }
-    'admin.channels.update': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
     'settings.appearance.update': { paramsTuple?: []; params?: {} }
     'settings.secrets.rotate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

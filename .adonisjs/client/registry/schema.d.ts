@@ -2088,17 +2088,17 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['show']>>>
     }
   }
-  'admin.channels.update': {
-    methods: ["PATCH"]
-    pattern: '/admin/channels'
+  'admin.channels.connect': {
+    methods: ["POST"]
+    pattern: '/admin/channels/telegram/connect'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramSettingsFormValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramConnectValidator)>>
       paramsTuple: []
       params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramSettingsFormValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['update']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramConnectValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['connect']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['connect']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['connect']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin.channels.test': {
@@ -2114,17 +2114,43 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['test']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'admin.channels.clear': {
+  'admin.channels.rotateSecret': {
     methods: ["POST"]
-    pattern: '/admin/channels/clear'
+    pattern: '/admin/channels/telegram/rotate-secret'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramClearValidator)>>
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramRotateSecretValidator)>>
       paramsTuple: []
       params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramClearValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['clear']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramRotateSecretValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['rotateSecret']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['rotateSecret']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['rotateSecret']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.channels.reregister': {
+    methods: ["POST"]
+    pattern: '/admin/channels/telegram/reregister'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramReregisterValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramReregisterValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['reregister']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['reregister']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['reregister']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.channels.disconnect': {
+    methods: ["POST"]
+    pattern: '/admin/channels/telegram/disconnect'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramDisconnectValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/channels/telegram_settings_validators').telegramDisconnectValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['disconnect']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['disconnect']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/channels_settings_controller').default['disconnect']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'settings.system.show': {

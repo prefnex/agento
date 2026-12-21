@@ -787,10 +787,11 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
-      .patch('/admin/channels', [controllers.admin.ChannelsSettings, 'update'])
-      .as('admin.channels.update')
+      .post('/admin/channels/telegram/connect', [controllers.admin.ChannelsSettings, 'connect'])
+      .as('admin.channels.connect')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+      .use(telegramTestLimiter)
     router
       .post('/admin/channels/test', [controllers.admin.ChannelsSettings, 'test'])
       .as('admin.channels.test')
@@ -798,10 +799,32 @@ router
       .use(middleware.admin())
       .use(telegramTestLimiter)
     router
-      .post('/admin/channels/clear', [controllers.admin.ChannelsSettings, 'clear'])
-      .as('admin.channels.clear')
+      .post('/admin/channels/telegram/rotate-secret', [
+        controllers.admin.ChannelsSettings,
+        'rotateSecret',
+      ])
+      .as('admin.channels.rotateSecret')
       .use(middleware.requireTerms())
       .use(middleware.admin())
+      .use(telegramTestLimiter)
+    router
+      .post('/admin/channels/telegram/reregister', [
+        controllers.admin.ChannelsSettings,
+        'reregister',
+      ])
+      .as('admin.channels.reregister')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+      .use(telegramTestLimiter)
+    router
+      .post('/admin/channels/telegram/disconnect', [
+        controllers.admin.ChannelsSettings,
+        'disconnect',
+      ])
+      .as('admin.channels.disconnect')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+      .use(telegramTestLimiter)
     router
       .get('/settings/system', [controllers.settings.SystemSettings, 'show'])
       .as('settings.system.show')

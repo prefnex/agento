@@ -1,6 +1,12 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type { AdminExtensionPage } from '#contracts/extensions/admin_extensions'
-import type { PublicTelegramSettings } from '#services/channels/telegram_config_service'
+import type {
+  PublicTelegramSettings,
+  PublicTelegramWebhookStatus,
+} from '#services/channels/telegram_config_service'
+import type { TelegramWebhookFailureReason } from '#contracts/telegram_webhook_client'
+
+export type { PublicTelegramWebhookStatus }
 
 export interface AdminTelegramSettingsResource {
   telegram: PublicTelegramSettings
@@ -18,6 +24,9 @@ export type AdminTelegramSettingsData = {
   connectionStatus: 'ok' | 'failed' | null
   updatedAt: string | null
   webhookUrl: string
+  mode: 'webhook' | 'polling'
+  webhook: PublicTelegramWebhookStatus | null
+  webhookError: TelegramWebhookFailureReason | null
   mailConfigured: boolean
   extensionPages: AdminExtensionPage[]
 }
@@ -42,6 +51,9 @@ export default class AdminTelegramSettingsTransformer extends BaseTransformer<Ad
       connectionStatus: telegram.connectionStatus,
       updatedAt: telegram.updatedAt,
       webhookUrl: telegram.webhookUrl,
+      mode: telegram.mode,
+      webhook: telegram.webhook ? { ...telegram.webhook } : null,
+      webhookError: telegram.webhookError,
       mailConfigured: this.resource.mailConfigured,
       extensionPages: this.resource.extensionPages.map((page) => ({ ...page })),
     }

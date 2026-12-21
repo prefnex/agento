@@ -5,7 +5,9 @@ import env from '#start/env'
 import { ChannelAdapter } from '#contracts/channel_adapter'
 import { ChannelSender } from '#contracts/channel_sender'
 import TelegramBotProbe from '#contracts/telegram_bot_probe'
+import TelegramWebhookClient from '#contracts/telegram_webhook_client'
 import GrammyTelegramBotProbe from '#integrations/telegram/telegram_bot_probe'
+import GrammyTelegramWebhookClient from '#integrations/telegram/telegram_webhook_client'
 import TelegramAdapter from '#integrations/telegram/telegram_adapter'
 import TelegramSender from '#integrations/telegram/telegram_sender'
 import TelegramIngestService from '#services/channels/telegram_ingest_service'
@@ -42,6 +44,8 @@ export default class TelegramProvider {
     })
 
     this.app.container.singleton(TelegramBotProbe, () => new GrammyTelegramBotProbe())
+
+    this.app.container.singleton(TelegramWebhookClient, () => new GrammyTelegramWebhookClient())
 
     this.app.container.singleton(ChannelAdapter, async () => {
       this.adapter = new TelegramAdapter(
