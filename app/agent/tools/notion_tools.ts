@@ -88,6 +88,8 @@ function activityIds(args: Record<string, unknown>): Record<string, string> {
  */
 abstract class NotionTool implements AssistantTool {
   abstract name: string
+  category = 'notion' as const
+  abstract summary: string
   abstract description: string
   abstract sensitive: boolean
   abstract connectionPermission: string
@@ -238,6 +240,7 @@ const accountSchema = {
 /** `notion_search` (K067, INT-40): trimmed metadata + title, APR-30 framed. */
 export class NotionSearchTool extends NotionTool {
   name = 'notion_search'
+  summary = 'Search Notion pages and databases'
   description =
     "Search the user's Notion workspace by title. Returns trimmed metadata (title, url, last edited) — framing included. filter 'database' searches databases/data sources, 'page' only pages. Name a specific account via connectionId or accountRef when several are linked. Only pages shared with the integration appear."
   sensitive = false
@@ -278,6 +281,7 @@ export class NotionSearchTool extends NotionTool {
 /** `notion_read_page` (K067, INT-40): properties + block text flattened and bounded (CN-07), framed. */
 export class NotionReadPageTool extends NotionTool {
   name = 'notion_read_page'
+  summary = 'Read a Notion page excerpt'
   description =
     'Read one Notion page by id (from notion_search): trimmed properties plus its blocks flattened to a bounded text excerpt, with framing. A page not shared with the integration returns a distinct unshared-page error.'
   sensitive = false
@@ -307,6 +311,7 @@ export class NotionReadPageTool extends NotionTool {
 /** `notion_query_database` (K067, INT-40): capped rows with flattened properties, framed. */
 export class NotionQueryDatabaseTool extends NotionTool {
   name = 'notion_query_database'
+  summary = 'Query rows from a Notion database'
   description =
     'Query one Notion database by id (from notion_search): up to maxResults rows per data source (max 25), querying ALL of the database data sources up to a bounded total (result discloses sourcesQueried and truncated) — framing included.'
   sensitive = false
@@ -348,6 +353,7 @@ export class NotionQueryDatabaseTool extends NotionTool {
 /** `notion_create_page` (K067, INT-40): new user-owned content at create permission, no approval. */
 export class NotionCreatePageTool extends NotionTool {
   name = 'notion_create_page'
+  summary = 'Create a new Notion page'
   description =
     'Create a new Notion page under a parent page (parentId, default), in a database/data source, or at workspace level, with a title and optional text content. For a database parent the title property is resolved from the database schema automatically (titleProperty only overrides it). Needs the create permission; no approval. The parent must be shared with the integration. Result discloses truncated/droppedBlocks when content exceeded the block cap.'
   sensitive = false
@@ -403,6 +409,7 @@ export class NotionCreatePageTool extends NotionTool {
 /** `notion_update_page` (K067, INT-40): appends content blocks at edit permission, no approval. */
 export class NotionUpdatePageTool extends NotionTool {
   name = 'notion_update_page'
+  summary = 'Append text blocks to a Notion page'
   description =
     'Append text content (paragraph blocks) to an existing Notion page. Needs the edit permission; no approval.'
   sensitive = false
@@ -443,6 +450,7 @@ export class NotionUpdatePageTool extends NotionTool {
 /** `notion_archive_page` (K067, INT-40/INT-12): sensitive — approval always required on top of delete permission. */
 export class NotionArchivePageTool extends NotionTool {
   name = 'notion_archive_page'
+  summary = 'Archive a Notion page (requires approval)'
   description =
     'Archive a Notion page (moves it to trash/archived). Requires the delete permission AND user approval (sensitive tool).'
   sensitive = true

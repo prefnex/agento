@@ -63,6 +63,7 @@ test.group('K085 react_to_message registration', () => {
     const registry = new AssistantToolRegistry()
     registry.register({
       name: 'create_reminder',
+      category: 'reminders',
       description: 'other',
       sensitive: false,
       execution: 'inline',

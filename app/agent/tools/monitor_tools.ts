@@ -63,6 +63,8 @@ function monitorSummary(monitor: Monitor): Record<string, unknown> {
  */
 export class CreateMonitorTool implements AssistantTool {
   name = 'create_monitor'
+  category = 'monitors' as const
+  summary = 'Create a change, date, or price watch'
   description =
     'Create a monitor that watches for a change and alerts only when something actually changes. kind is one of date|price|change. For date give condition {targetDate: ISO date, thresholdDays: days-before to start alerting, label}. For price give condition {threshold: number, label}. Optionally set checkEveryMinutes (floored at the instance minimum) and endsAt (ISO; default 30 days). A condition.action {title, steps?, payload?} routes a triggered action through approvals — never auto-executed without a standing pre-approval.'
   sensitive = false
@@ -110,6 +112,8 @@ export class CreateMonitorTool implements AssistantTool {
 /** `list_monitors` (K057, MON-01 chat half): the owner's watches with cadence, end and last state. */
 export class ListMonitorsTool implements AssistantTool {
   name = 'list_monitors'
+  category = 'monitors' as const
+  summary = 'List active and past monitors'
   description =
     "List the user's monitors (watches) with kind, condition, check cadence, end date and last observed state."
   sensitive = false
@@ -129,6 +133,8 @@ export class ListMonitorsTool implements AssistantTool {
 /** `stop_monitor` (K057, MON-03): stop a watch by id from `list_monitors`. */
 export class StopMonitorTool implements AssistantTool {
   name = 'stop_monitor'
+  category = 'monitors' as const
+  summary = 'Stop a monitor by id'
   description = 'Stop a monitor (watch) by its id (from list_monitors).'
   sensitive = false
   execution = 'inline' as const

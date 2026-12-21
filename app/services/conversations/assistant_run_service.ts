@@ -14,6 +14,7 @@ import type {
 } from '#contracts/ai_gateway'
 import AiGateway from '#contracts/ai_gateway'
 import {
+  LOAD_TOOLS_TOOL_NAME,
   resolveToolSensitive,
   toolExecutionKind,
   type AssistantTool,
@@ -32,6 +33,7 @@ import ConversationLockService, {
   type ConversationLockHandle,
 } from '#services/conversations/conversation_lock_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
+import PinnedToolsService from '#services/conversations/pinned_tools_service'
 import {
   formatReactionMarker,
   formatReplyContext,
@@ -343,7 +345,8 @@ export default class AssistantRunService {
     private outbox: OutboxService,
     private understanding: FileUnderstandingService,
     private execDispatcher: ExecDispatcherService,
-    private spaces: SpaceService
+    private spaces: SpaceService,
+    private pinnedTools: PinnedToolsService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -567,7 +570,9 @@ export default class AssistantRunService {
       messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
     }
 
-    const tools = this.toolRegistry.definitions({ channel: identity?.channel ?? null })
+    const turn = { channel: identity?.channel ?? null }
+    const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
+    const loadedCategories = await this.seedLoadedCategories(userId, conversationId, task.id)
     let stepsUsed = 0
     let tokensUsed = 0
     let legIndex = 0
@@ -604,6 +609,7 @@ export default class AssistantRunService {
         return 'stale'
       }
 
+      const tools = this.toolRegistry.definitions(turn, loadedCategories, pinnedTools)
       let leg: LegResult
       try {
         leg = await this.streamLeg({
@@ -781,6 +787,7 @@ export default class AssistantRunService {
                 output: { error: 'password_sharing_refused' },
               })
             } else {
+              this.absorbLoadedCategories(call.name, handled.output, loadedCategories)
               toolResults.push({
                 toolCallId: call.id,
                 toolName: call.name,
@@ -835,6 +842,7 @@ export default class AssistantRunService {
           if (result.unknownOutcome) {
             unknownToolName = call.name
           }
+          this.absorbLoadedCategories(call.name, result.output, loadedCategories)
           toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
         }
       } catch (error) {
@@ -1638,7 +1646,15 @@ export default class AssistantRunService {
     }
     let validated: Record<string, unknown>
     try {
-      const raw = await tool.parametersValidator.validate(payload)
+      const validator = tool.parametersValidatorFor
+        ? tool.parametersValidatorFor({
+            channel: args.identity?.channel ?? null,
+            availableCategories: this.toolRegistry.availableCategories({
+              channel: args.identity?.channel ?? null,
+            }),
+          })
+        : tool.parametersValidator
+      const raw = await validator.validate(payload)
       validated = isPlainRecord(raw) ? raw : { value: raw }
     } catch {
       await this.recordStepOutcome({
@@ -1768,6 +1784,7 @@ export default class AssistantRunService {
             taskId,
             signal: controller.signal,
             attachmentMessageIds,
+            channel: args.identity?.channel ?? null,
             gatedConnectionId: gatedStep?.connectionId ?? undefined,
             approved: true,
           },
@@ -2306,7 +2323,12 @@ export default class AssistantRunService {
       ],
     })
 
-    const tools = this.toolRegistry.definitions({ channel: identity?.channel ?? null })
+    const turn = { channel: identity?.channel ?? null }
+    const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
+    const loadedCategories = await this.seedLoadedCategories(userId, conversationId, taskId, {
+      includeCurrentTaskSteps: true,
+      extraToolNames: [args.toolName],
+    })
     let stepsUsed = 0
     let tokensUsed = 0
     let legIndex = 0
@@ -2342,6 +2364,7 @@ export default class AssistantRunService {
         return 'stale'
       }
 
+      const tools = this.toolRegistry.definitions(turn, loadedCategories, pinnedTools)
       let leg: LegResult
       try {
         leg = await this.streamLeg({
@@ -2544,6 +2567,7 @@ export default class AssistantRunService {
                 output: { error: 'password_sharing_refused' },
               })
             } else {
+              this.absorbLoadedCategories(call.name, handled.output, loadedCategories)
               toolResults.push({ toolCallId: call.id, toolName: call.name, output: handled.output })
             }
             continue
@@ -2565,6 +2589,7 @@ export default class AssistantRunService {
           if (result.unknownOutcome) {
             unknownName = call.name
           }
+          this.absorbLoadedCategories(call.name, result.output, loadedCategories)
           toolResults.push({ toolCallId: call.id, toolName: call.name, output: result.output })
         }
       } catch (error) {
@@ -2797,7 +2822,15 @@ export default class AssistantRunService {
 
     let validated: Record<string, unknown>
     try {
-      const raw = await tool.parametersValidator.validate(call.args)
+      const validator = tool.parametersValidatorFor
+        ? tool.parametersValidatorFor({
+            channel: args.identity?.channel ?? null,
+            availableCategories: this.toolRegistry.availableCategories({
+              channel: args.identity?.channel ?? null,
+            }),
+          })
+        : tool.parametersValidator
+      const raw = await validator.validate(call.args)
       validated = isPlainRecord(raw) ? raw : { value: raw }
     } catch {
       await this.updateStepGuarded({
@@ -3418,6 +3451,78 @@ export default class AssistantRunService {
         { conversationId, taskId, stage, reason: 'stale_turn_fenced' },
         'Stale assistant turn fenced off; its writes were rejected'
       )
+  }
+
+  /**
+   * K086 (AG-19): seeds a turn's loaded categories from the previous
+   * turn's `kind = 'tool'` steps in the same conversation (latest turn
+   * task excluding `currentTaskId`), plus any extra tool names (such as
+   * the parked tool on an approval-resumed turn) and any already-recorded
+   * tool steps on the current task when resuming.
+   */
+  private async seedLoadedCategories(
+    userId: string,
+    conversationId: string,
+    currentTaskId: string,
+    options: { includeCurrentTaskSteps?: boolean; extraToolNames?: readonly string[] } = {}
+  ): Promise<Set<string>> {
+    const loaded = new Set<string>()
+    const addToolCategory = (toolName: string | null | undefined) => {
+      if (!toolName) {
+        return
+      }
+      const category = this.toolRegistry.get(toolName)?.category
+      if (category) {
+        loaded.add(category)
+      }
+    }
+
+    const previousTask = await this.runRepository.findPreviousTaskForConversation(
+      userId,
+      conversationId,
+      currentTaskId
+    )
+    if (previousTask) {
+      const previousSteps = await this.runRepository.findStepsForTask(userId, previousTask.id)
+      for (const step of previousSteps) {
+        if (step.kind === 'tool') {
+          addToolCategory(step.toolName)
+        }
+      }
+    }
+
+    if (options.includeCurrentTaskSteps) {
+      const currentSteps = await this.runRepository.findStepsForTask(userId, currentTaskId)
+      for (const step of currentSteps) {
+        if (step.kind === 'tool') {
+          addToolCategory(step.toolName)
+        }
+      }
+    }
+
+    for (const toolName of options.extraToolNames ?? []) {
+      addToolCategory(toolName)
+    }
+    return loaded
+  }
+
+  /**
+   * K086 (AG-19): intercepts a validated `load_tools` execution result
+   * and adds its loaded category ids to the turn's loaded set so the
+   * next model leg receives those tools' full schemas.
+   */
+  private absorbLoadedCategories(toolName: string, output: unknown, loaded: Set<string>): void {
+    if (toolName !== LOAD_TOOLS_TOOL_NAME || !isPlainRecord(output)) {
+      return
+    }
+    if (output.outcome !== 'loaded' || !Array.isArray(output.categories)) {
+      return
+    }
+    for (const entry of output.categories) {
+      if (typeof entry === 'string' && entry.length > 0) {
+        loaded.add(entry)
+      }
+    }
   }
 
   private logDeliveryFailure(conversationId: string, taskId: string, error: unknown): void {

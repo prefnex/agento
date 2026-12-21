@@ -7,6 +7,7 @@ import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import { LoadToolsTool, resolveLoadToolsDepsFromContainer } from '#agent/tools/load_tools'
 import {
   ReactToMessageTool,
   resolveReactionToolDepsFromContainer,
@@ -169,6 +170,9 @@ export default class AiServiceProvider {
           telegram: TELEGRAM_ALLOWED_REACTIONS,
         })
       )
+      // K086: meta-tool that loads tool categories on demand (AG-19);
+      // exempt from category assignment.
+      registry.register(new LoadToolsTool(resolveLoadToolsDepsFromContainer))
       return registry
     })
   }

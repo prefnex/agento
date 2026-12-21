@@ -185,6 +185,8 @@ async function assertWithinScope(
  */
 abstract class DriveTool implements AssistantTool {
   abstract name: string
+  category = 'drive' as const
+  abstract summary: string
   abstract description: string
   abstract sensitive: boolean
   abstract connectionPermission: string
@@ -350,6 +352,7 @@ const accountSchema = {
 /** `drive_search` (K065, INT-34 read side): trimmed metadata, folder-scoped when INT-14 grants exist. */
 export class DriveSearchTool extends DriveTool {
   name = 'drive_search'
+  summary = 'Search Google Drive files'
   description =
     "Search the user's Google Drive by name, mime type, and/or parent folder. Returns trimmed metadata (name, mime type, size, modified time, parents) for each hit — framing included. Name a specific account via connectionId or accountRef when several are linked."
   sensitive = false
@@ -408,6 +411,7 @@ export class DriveSearchTool extends DriveTool {
 /** `drive_read` (K065, INT-34 read side): metadata + bounded text excerpt (CN-07); binary stays metadata-only. */
 export class DriveReadTool extends DriveTool {
   name = 'drive_read'
+  summary = 'Read metadata and text excerpt of a Drive file'
   description =
     'Read one Google Drive file by id (from drive_search): trimmed metadata plus a bounded text excerpt for text files. Binary and Google-native files return metadata only, never full content.'
   sensitive = false
@@ -456,6 +460,7 @@ export class DriveReadTool extends DriveTool {
 /** `drive_create_file` (K065, INT-34): creating a new file needs no approval. */
 export class DriveCreateFileTool extends DriveTool {
   name = 'drive_create_file'
+  summary = 'Create a new Google Drive file'
   description =
     'Create a new Google Drive file (name, mime type, text content, optional parent folder). Needs the create permission on the connection, no approval.'
   sensitive = false
@@ -524,6 +529,7 @@ export class DriveCreateFileTool extends DriveTool {
 /** `drive_update_file` (K065, INT-34): editing an existing file is sensitive — approval always required. */
 export class DriveUpdateFileTool extends DriveTool {
   name = 'drive_update_file'
+  summary = 'Replace a Drive file content (requires approval)'
   description =
     'Replace the content of an existing Google Drive file. Requires the edit permission AND user approval (sensitive tool).'
   sensitive = true
@@ -579,6 +585,7 @@ export class DriveUpdateFileTool extends DriveTool {
 /** `drive_share_file` (K065, INT-34): sharing with a third party is sensitive — approval payload carries the recipient. */
 export class DriveShareFileTool extends DriveTool {
   name = 'drive_share_file'
+  summary = 'Share a Drive file by email (requires approval)'
   description =
     'Share a Google Drive file with a person by email (role reader, commenter, or writer). Requires the share permission AND user approval (sensitive tool); the approval shows the recipient and file.'
   sensitive = true
@@ -644,6 +651,7 @@ export class DriveShareFileTool extends DriveTool {
 /** `drive_delete_file` (K065, INT-34): deleting (trashing) a file is sensitive — approval always required. */
 export class DriveDeleteFileTool extends DriveTool {
   name = 'drive_delete_file'
+  summary = 'Trash a Drive file (requires approval)'
   description =
     'Move a Google Drive file to trash. Requires the delete permission AND user approval (sensitive tool).'
   sensitive = true
@@ -687,6 +695,7 @@ export class DriveDeleteFileTool extends DriveTool {
 /** `drive_list_permissions` (K065, INT-34 read side): who a file is shared with. */
 export class DriveListPermissionsTool extends DriveTool {
   name = 'drive_list_permissions'
+  summary = 'List who a Drive file is shared with'
   description =
     'List who a Google Drive file is shared with (type, role, email/display name). Needs the read permission.'
   sensitive = false

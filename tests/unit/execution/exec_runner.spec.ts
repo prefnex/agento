@@ -110,6 +110,7 @@ async function setup(
   const executions = { count: 0 }
   const echoTool: AssistantTool = {
     name: 'executor_echo',
+    category: 'tasks',
     description: 'Synthetic isolated echo (K068 test tool)',
     sensitive: false,
     ...(opts.unclassified ? {} : { execution: 'isolated' as const }),

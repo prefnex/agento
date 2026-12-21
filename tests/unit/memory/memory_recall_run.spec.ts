@@ -13,9 +13,11 @@ import AiGateway, {
   type AiTokenUsage,
 } from '#contracts/ai_gateway'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import { ChannelSender } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
+import InMemoryPinnedToolsStore from '#integrations/queue/in_memory_pinned_tools_store'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import ChannelIdentity from '#models/channel_identity'
 import { DateTime } from 'luxon'
@@ -85,9 +87,11 @@ async function setup(cleanup: Cleanup): Promise<RunRecordingGateway> {
   gateway.providerId = provider.id
   app.container.swap(AiGateway, () => gateway)
   app.container.swap(ConversationLockStore, () => new InMemoryConversationLockStore())
+  app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
   cleanup(() => {
     app.container.restore(AiGateway)
     app.container.restore(ConversationLockStore)
+    app.container.restore(PinnedToolsStore)
   })
   return gateway
 }

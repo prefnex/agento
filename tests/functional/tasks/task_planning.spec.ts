@@ -25,6 +25,7 @@ import type { Actor } from '#services/actor'
 function fakeTool(name: string, sensitive: boolean): AssistantTool {
   return {
     name,
+    category: 'gmail',
     description: `fake ${name}`,
     sensitive,
     execution: 'inline',

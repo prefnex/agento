@@ -40,6 +40,7 @@ import {
 } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
 import type { AssistantTool } from '#contracts/assistant_tool'
 import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
@@ -53,6 +54,7 @@ import {
 import MessageReaction from '#models/message_reaction'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
+import InMemoryPinnedToolsStore from '#integrations/queue/in_memory_pinned_tools_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import RunRepository from '#repositories/conversations/run_repository'
@@ -308,12 +310,14 @@ async function setupRun(
   app.container.swap(ChannelSender, () => sender)
   app.container.swap(OutboundStateStore, () => outboundStore)
   app.container.swap(ConversationLockStore, () => lockStore)
+  app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
   app.container.swap(AssistantToolRegistry, () => registry)
   cleanup(() => {
     app.container.restore(AiGateway)
     app.container.restore(ChannelSender)
     app.container.restore(OutboundStateStore)
     app.container.restore(ConversationLockStore)
+    app.container.restore(PinnedToolsStore)
     app.container.restore(AssistantToolRegistry)
   })
 
@@ -426,6 +430,7 @@ class FakeExecTransport extends ExecTransport {
 function echoTool(onExecute: (args: Record<string, unknown>) => void): AssistantTool {
   return {
     name: 'echo_tool',
+    category: 'tasks',
     description: 'Echoes the given text back',
     sensitive: false,
     execution: 'inline',
@@ -757,6 +762,7 @@ test.group('AssistantRunService (K039)', (group) => {
   }) => {
     const sendEmailTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Fake sensitive email sender',
       sensitive: true,
       execution: 'inline',
@@ -942,6 +948,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const sensitiveTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Sends an email',
       sensitive: true,
       execution: 'inline',
@@ -1019,6 +1026,7 @@ test.group('AssistantRunService (K039)', (group) => {
     const executions: Array<Record<string, unknown>> = []
     const dynamicTool: AssistantTool = {
       name: 'calendar_create_event',
+      category: 'calendar',
       description: 'Create a calendar event',
       sensitive: true,
       classifierMayLowerSensitivity: true,
@@ -1103,6 +1111,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const unclassifiedTool: AssistantTool = {
       name: 'mystery_tool',
+      category: 'tasks',
       description: 'Not classified by its author',
       // sensitive intentionally omitted (AG-02/APR-11)
       parametersSchema: { type: 'object', properties: {} },
@@ -1368,6 +1377,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let sensitiveExecutions = 0
     const sensitiveTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Sends an email',
       sensitive: true,
       execution: 'inline',
@@ -1476,6 +1486,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const isolatedTool: AssistantTool = {
       name: 'iso_tool',
+      category: 'tasks',
       description: 'Runs in the isolated executor (T305)',
       sensitive: false,
       execution: 'isolated',
@@ -1540,6 +1551,7 @@ test.group('AssistantRunService (K039)', (group) => {
   }) => {
     const leakyTool: AssistantTool = {
       name: 'leaky_tool',
+      category: 'tasks',
       description: 'Always fails with a credentialed error',
       sensitive: false,
       execution: 'inline',
@@ -1700,6 +1712,7 @@ test.group('AssistantRunService (K039)', (group) => {
     let executions = 0
     const hangingTool: AssistantTool = {
       name: 'hanging_tool',
+      category: 'tasks',
       description: 'Honors the abort signal but never finishes on its own',
       sensitive: false,
       execution: 'inline',
@@ -1891,6 +1904,7 @@ test.group('AssistantRunService (K039)', (group) => {
   }) => {
     const sensitiveTool: AssistantTool = {
       name: 'send_email',
+      category: 'gmail',
       description: 'Sends an email',
       sensitive: true,
       parametersSchema: { type: 'object', properties: { to: { type: 'string' } } },

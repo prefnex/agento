@@ -42,6 +42,8 @@ export async function resolveForgetToolDepsFromContainer(): Promise<ForgetToolDe
  */
 export class ForgetTool implements AssistantTool {
   name = 'forget'
+  category = 'memory' as const
+  summary = 'Forget a memory, topic, conversation, or file'
   description =
     'Make the assistant forget something (FGT-02): one memory (by memoryId, or by contentMatch text naming the fact), conversation, topic, or file. Topic and conversation only preview and wait for the user to confirm with the card buttons; a single item erases immediately. contentMatch with exactly one strong match erases that item; zero or several matches fall back to a confirm preview.'
   sensitive = false

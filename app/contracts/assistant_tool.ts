@@ -9,6 +9,77 @@ import type { VineValidator } from '@vinejs/vine'
  */
 export type ToolExecutionKind = 'inline' | 'isolated'
 
+/** Name of the K086 meta-tool that loads tool categories on demand. */
+export const LOAD_TOOLS_TOOL_NAME = 'load_tools'
+
+/**
+ * K086 (AG-19): the closed catalog of assistant tool categories.
+ * Every non-proactive, non-meta tool MUST declare one of these ids;
+ * registering a tool without one throws in `AssistantToolRegistry`.
+ */
+export const TOOL_CATEGORY_CATALOG = [
+  { id: 'memory', purpose: 'Forget stored memories, topics, conversations, or files' },
+  { id: 'vault', purpose: 'Find, read, save, and send files in the encrypted vault' },
+  { id: 'tasks', purpose: 'Create and manage multi-step tasks and goals' },
+  { id: 'reminders', purpose: 'Create, list, snooze, or cancel reminders and scheduled messages' },
+  { id: 'monitors', purpose: 'Create, list, and stop change, date, or price watches' },
+  { id: 'spaces', purpose: 'Create spaces and organize items into them' },
+  { id: 'connections', purpose: 'Inspect and select connected external accounts' },
+  { id: 'gmail', purpose: 'Search, read, draft, organize, send, and trash Gmail messages' },
+  { id: 'calendar', purpose: 'List, create, update, and delete Google Calendar events' },
+  { id: 'drive', purpose: 'Search, read, create, edit, share, and trash Google Drive files' },
+  { id: 'notion', purpose: 'Search, read, query, create, update, and archive Notion pages' },
+  {
+    id: 'facebook',
+    purpose: 'Read insights and draft, publish, reply, schedule, or delete Facebook Page posts',
+  },
+] as const
+
+export type ToolCategoryId = (typeof TOOL_CATEGORY_CATALOG)[number]['id']
+
+export interface ToolCategoryDefinition {
+  readonly id: ToolCategoryId
+  readonly purpose: string
+}
+
+export const TOOL_CATEGORIES_BY_ID: ReadonlyMap<ToolCategoryId, ToolCategoryDefinition> = new Map(
+  TOOL_CATEGORY_CATALOG.map((entry) => [entry.id, entry])
+)
+
+/**
+ * K086 (AG-19): fallback pinned tools for a user with no 30-day tool
+ * call history yet (3–5 everyday core tools, by exact registered name).
+ */
+export const DEFAULT_PINNED_TOOLS: readonly string[] = [
+  'create_reminder',
+  'find_vault_files',
+  'create_task',
+  'forget',
+]
+
+export function isKnownToolCategory(id: string): id is ToolCategoryId {
+  return TOOL_CATEGORIES_BY_ID.has(id as ToolCategoryId)
+}
+
+/**
+ * K086 (AG-19): proactive tools (`promptHint` set, e.g. reactions) and
+ * the `load_tools` meta-tool are exempt from declaring a category.
+ */
+export function isToolCategoryExempt(tool: Pick<AssistantTool, 'name' | 'promptHint'>): boolean {
+  return tool.name === LOAD_TOOLS_TOOL_NAME || typeof tool.promptHint === 'function'
+}
+
+export interface AvailableCategoryTool {
+  readonly name: string
+  readonly summary: string
+}
+
+export interface AvailableToolCategory {
+  readonly id: ToolCategoryId
+  readonly purpose: string
+  readonly tools: readonly AvailableCategoryTool[]
+}
+
 /** Per-call context handed to a tool execution. */
 export interface AssistantToolContext {
   userId: string
@@ -47,14 +118,31 @@ export interface AssistantToolContext {
   channel?: string | null
 }
 
-/** The per-turn facts a tool's availability may depend on (K085). */
+/** The per-turn facts a tool's availability may depend on (K085, K086). */
 export interface AssistantToolTurn {
   channel: string | null
+  /**
+   * K086: categories with at least one available tool on this turn,
+   * populated by `AssistantToolRegistry` for `load_tools`'s dynamic
+   * description, schema, and validation.
+   */
+  availableCategories?: readonly AvailableToolCategory[]
 }
 
 export interface AssistantTool {
   name: string
   description: string
+  /**
+   * K086 (AG-19): category id from {@link TOOL_CATEGORY_CATALOG}.
+   * Proactive tools (`promptHint` set) and `load_tools` are exempt;
+   * registering any other tool without a known category throws.
+   */
+  category?: ToolCategoryId
+  /**
+   * K086 (AG-19): short model-facing purpose (a few words) shown
+   * beside the tool name in `load_tools`'s category listing.
+   */
+  summary?: string
   /**
    * Sensitivity classification (AG-02, APR-11): `false` = non-sensitive
    * (may execute inline now); `true` = sensitive (approval required).
@@ -131,6 +219,8 @@ export interface AssistantTool {
   describeFor?(turn: AssistantToolTurn): string
   /** K085: a per-turn parameters schema override (e.g. a closed list of allowed emoji). */
   parametersSchemaFor?(turn: AssistantToolTurn): Record<string, unknown>
+  /** K086: a per-turn Vine validator override (e.g. categories available on this turn). */
+  parametersValidatorFor?(turn: AssistantToolTurn): VineValidator<any, any>
   /**
    * K085: a line added to the system prompt on turns where the tool is
    * offered, for tools the model should use on its own initiative

@@ -67,6 +67,8 @@ function reminderSummary(reminder: Reminder): Record<string, unknown> {
  */
 export class CreateReminderTool implements AssistantTool {
   name = 'create_reminder'
+  category = 'reminders' as const
+  summary = 'Create a one-shot or recurring reminder'
   description =
     'Create a reminder. For a one-shot, give fireAt as an ISO datetime (with offset when known, e.g. 2026-12-20T17:00:00+02:00). For a repeating reminder, translate the cadence into an RRULE string such as RRULE:FREQ=MONTHLY;BYDAY=1TH;BYHOUR=17;BYMINUTE=0 for "every first Thursday of the month at 5pm" (include BYHOUR/BYMINUTE for the local time of day). Give exactly one of fireAt/recurrence. Times are interpreted in the user timezone when no offset is given.'
   sensitive = false
@@ -112,6 +114,8 @@ export class CreateReminderTool implements AssistantTool {
 /** `list_reminders` (K055, SCH-03 chat half): the owner's reminders with next fires. */
 export class ListRemindersTool implements AssistantTool {
   name = 'list_reminders'
+  category = 'reminders' as const
+  summary = 'List the user reminders'
   description =
     "List the user's reminders (active first, with their next fire time and recurrence rule)."
   sensitive = false
@@ -131,6 +135,8 @@ export class ListRemindersTool implements AssistantTool {
 /** `cancel_reminder` (K055, SCH-03): cancel by id from `list_reminders`. */
 export class CancelReminderTool implements AssistantTool {
   name = 'cancel_reminder'
+  category = 'reminders' as const
+  summary = 'Cancel a reminder by id'
   description = 'Cancel a reminder by its id (from list_reminders).'
   sensitive = false
   execution = 'inline' as const
@@ -168,6 +174,8 @@ export class CancelReminderTool implements AssistantTool {
  */
 export class SnoozeReminderTool implements AssistantTool {
   name = 'snooze_reminder'
+  category = 'reminders' as const
+  summary = 'Snooze a reminder occurrence'
   description = 'Snooze a reminder by its id: defer its current occurrence by minutes (default 60).'
   sensitive = false
   execution = 'inline' as const
@@ -217,6 +225,8 @@ export class SnoozeReminderTool implements AssistantTool {
  */
 export class CreateScheduledMessageTool implements AssistantTool {
   name = 'create_scheduled_message'
+  category = 'reminders' as const
+  summary = 'Schedule an approval-gated message to another person'
   description =
     'Schedule a message to another person (a linked Telegram identity: give its channel and external id) at an exact time, or recurring via RRULE recurrence. The owner must approve the exact recipient, text and time before it can ever send; after scheduling, tell the user it is waiting for their approval. Give exactly one of fireAt/recurrence.'
   sensitive = false
@@ -283,6 +293,8 @@ export class CreateScheduledMessageTool implements AssistantTool {
  */
 export class SuggestRecurrenceTool implements AssistantTool {
   name = 'suggest_recurrence'
+  category = 'reminders' as const
+  summary = 'Offer a card to make a request recurring'
   description =
     'Offer a one-tap suggestion card to turn the current one-off request into a repeating reminder (kind reminder, with body + RRULE recurrence) or a recurring planned task (kind task, with title and optional steps). Call only when the user asked for something one-off that they clearly repeat; never for one-off requests, and never more than once for the same draft in a conversation. The user taps to accept — nothing is created by this call.'
   sensitive = false
