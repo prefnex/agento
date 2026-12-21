@@ -57,9 +57,7 @@ export default function BottomBar() {
       <Link
         route="chats.index"
         aria-label={t('common.nav.chats')}
-        aria-current={
-          isActive(url, '/chats') || isActive(url, '/dashboard') ? 'page' : undefined
-        }
+        aria-current={isActive(url, '/chats') || isActive(url, '/dashboard') ? 'page' : undefined}
         className={linkClassName(isActive(url, '/chats') || isActive(url, '/dashboard'))}
       >
         <MockupBottomIcon d={BOTTOM_PATHS.chats} />

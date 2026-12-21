@@ -98,9 +98,7 @@ export default function Rail() {
         <Link
           route="chats.index"
           aria-label={t('common.nav.chats')}
-          aria-current={
-            isActive(url, '/chats') || isActive(url, '/dashboard') ? 'page' : undefined
-          }
+          aria-current={isActive(url, '/chats') || isActive(url, '/dashboard') ? 'page' : undefined}
           className={linkClassName(isActive(url, '/chats') || isActive(url, '/dashboard'))}
         >
           <MockupIcon d={RAIL_PATHS.chats} anim="wiggle" />

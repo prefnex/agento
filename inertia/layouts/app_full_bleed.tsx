@@ -16,9 +16,7 @@ export default function AppFullBleedLayout({ children }: { children: ReactNode }
     <SettingsOverlayProvider>
       <div className="flex h-dvh w-full overflow-hidden">
         <Rail />
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden pb-18 md:pb-0">
-          {children}
-        </div>
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden pb-18 md:pb-0">{children}</div>
         <BottomBar />
         <FlashToasts />
         <SystemProblemToast />

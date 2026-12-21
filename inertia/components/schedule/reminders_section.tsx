@@ -146,138 +146,138 @@ export default function RemindersSection({
 
     const content = (
       <div className={`flex w-full items-center gap-4 ${isArchived ? 'opacity-65' : ''}`}>
-          {/* Tabular time column */}
-          <div className="flex w-20 shrink-0 flex-col items-start">
-            {when ? (
-              <>
-                <span className="text-foreground text-base leading-tight font-semibold tabular-nums">
-                  {when.time}
-                </span>
-                <span className="text-muted-foreground text-[11px] tabular-nums">{when.date}</span>
-              </>
-            ) : (
-              <span className="bg-muted text-muted-foreground flex size-9 items-center justify-center rounded-lg">
-                <Clock className="size-4" aria-hidden="true" />
+        {/* Tabular time column */}
+        <div className="flex w-20 shrink-0 flex-col items-start">
+          {when ? (
+            <>
+              <span className="text-foreground text-base leading-tight font-semibold tabular-nums">
+                {when.time}
               </span>
-            )}
-          </div>
-
-          <div aria-hidden="true" className="bg-border h-8 w-px shrink-0" />
-
-          {/* Body + quiet meta */}
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span dir="auto" className="text-foreground text-sm font-medium break-words">
-              {reminder.body}
+              <span className="text-muted-foreground text-[11px] tabular-nums">{when.date}</span>
+            </>
+          ) : (
+            <span className="bg-muted text-muted-foreground flex size-9 items-center justify-center rounded-lg">
+              <Clock className="size-4" aria-hidden="true" />
             </span>
-            <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-              <span>{reminder.recurrenceLabel}</span>
-              <span aria-hidden="true">·</span>
-              {reminder.kind === 'third_party' &&
-              reminder.recipientChannel &&
-              reminder.recipientExternalId ? (
-                <span dir="auto">
-                  {reminder.recipientChannel}: {reminder.recipientExternalId}
-                </span>
-              ) : (
-                <span>{channelLabel(reminder.channel)}</span>
-              )}
-              {reminder.kind === 'third_party' ? (
-                <Badge variant="neutral">{t('schedule.kind.third_party')}</Badge>
-              ) : null}
-              {isArchived ? <Badge variant="neutral">{statusLabel(reminder.status)}</Badge> : null}
-              {reminder.snoozedUntil ? (
-                <span className="text-brand">
-                  {t('schedule.snoozedUntil', {
-                    time: formatDate(reminder.snoozedUntil, locale, {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }),
-                  })}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Actions */}
-          {!isArchived ? (
-            <div className="flex shrink-0 items-center gap-1">
-              {reminder.kind !== 'third_party' ? (
-                <>
-                  <Form
-                    route="schedule.reminders.snooze"
-                    routeParams={{ id: reminder.id }}
-                    method="post"
-                    options={{ preserveScroll: true }}
-                  >
-                    <input type="hidden" name="minutes" value={60} />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="sm"
-                      className="text-muted-foreground hover:text-foreground h-8 px-2.5 text-xs"
-                    >
-                      {t('schedule.actions.snooze1h')}
-                    </Button>
-                  </Form>
-                  <Form
-                    route="schedule.reminders.snooze"
-                    routeParams={{ id: reminder.id }}
-                    method="post"
-                    options={{ preserveScroll: true }}
-                  >
-                    <input type="hidden" name="minutes" value={1440} />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="sm"
-                      className="text-muted-foreground hover:text-foreground hidden h-8 px-2.5 text-xs sm:inline-flex"
-                    >
-                      {t('schedule.actions.snooze1d')}
-                    </Button>
-                  </Form>
-                </>
-              ) : null}
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label={t('schedule.actions.menu')}
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-8 items-center justify-center rounded-pill transition-colors"
-                >
-                  <MoreHorizontal aria-hidden="true" className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem>
-                    <button
-                      type="button"
-                      className="w-full text-start"
-                      onClick={() => openEdit(reminder)}
-                    >
-                      {t('schedule.actions.edit')}
-                    </button>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem>
-                    <Form
-                      route="schedule.reminders.cancel"
-                      routeParams={{ id: reminder.id }}
-                      method="post"
-                      options={{ preserveScroll: true }}
-                    >
-                      <Button
-                        type="submit"
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive w-full justify-start px-0"
-                      >
-                        {t('schedule.actions.cancel')}
-                      </Button>
-                    </Form>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : null}
+          )}
         </div>
+
+        <div aria-hidden="true" className="bg-border h-8 w-px shrink-0" />
+
+        {/* Body + quiet meta */}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span dir="auto" className="text-foreground text-sm font-medium break-words">
+            {reminder.body}
+          </span>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span>{reminder.recurrenceLabel}</span>
+            <span aria-hidden="true">·</span>
+            {reminder.kind === 'third_party' &&
+            reminder.recipientChannel &&
+            reminder.recipientExternalId ? (
+              <span dir="auto">
+                {reminder.recipientChannel}: {reminder.recipientExternalId}
+              </span>
+            ) : (
+              <span>{channelLabel(reminder.channel)}</span>
+            )}
+            {reminder.kind === 'third_party' ? (
+              <Badge variant="neutral">{t('schedule.kind.third_party')}</Badge>
+            ) : null}
+            {isArchived ? <Badge variant="neutral">{statusLabel(reminder.status)}</Badge> : null}
+            {reminder.snoozedUntil ? (
+              <span className="text-brand">
+                {t('schedule.snoozedUntil', {
+                  time: formatDate(reminder.snoozedUntil, locale, {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Actions */}
+        {!isArchived ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {reminder.kind !== 'third_party' ? (
+              <>
+                <Form
+                  route="schedule.reminders.snooze"
+                  routeParams={{ id: reminder.id }}
+                  method="post"
+                  options={{ preserveScroll: true }}
+                >
+                  <input type="hidden" name="minutes" value={60} />
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-foreground h-8 px-2.5 text-xs"
+                  >
+                    {t('schedule.actions.snooze1h')}
+                  </Button>
+                </Form>
+                <Form
+                  route="schedule.reminders.snooze"
+                  routeParams={{ id: reminder.id }}
+                  method="post"
+                  options={{ preserveScroll: true }}
+                >
+                  <input type="hidden" name="minutes" value={1440} />
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-foreground hidden h-8 px-2.5 text-xs sm:inline-flex"
+                  >
+                    {t('schedule.actions.snooze1d')}
+                  </Button>
+                </Form>
+              </>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={t('schedule.actions.menu')}
+                className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-8 items-center justify-center rounded-pill transition-colors"
+              >
+                <MoreHorizontal aria-hidden="true" className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem>
+                  <button
+                    type="button"
+                    className="w-full text-start"
+                    onClick={() => openEdit(reminder)}
+                  >
+                    {t('schedule.actions.edit')}
+                  </button>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Form
+                    route="schedule.reminders.cancel"
+                    routeParams={{ id: reminder.id }}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                  >
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive w-full justify-start px-0"
+                    >
+                      {t('schedule.actions.cancel')}
+                    </Button>
+                  </Form>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
+      </div>
     )
 
     if (embedded) {
@@ -302,9 +302,7 @@ export default function RemindersSection({
         }
       >
         <div className="flex items-center gap-2">
-          <h2 className="text-foreground text-sm font-semibold">
-            {t('schedule.tabs.reminders')}
-          </h2>
+          <h2 className="text-foreground text-sm font-semibold">{t('schedule.tabs.reminders')}</h2>
           {activeReminders.length > 0 ? (
             <span className="text-muted-foreground text-xs tabular-nums">
               {activeReminders.length}

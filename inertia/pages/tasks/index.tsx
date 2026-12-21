@@ -240,7 +240,9 @@ export default function Tasks({
                             {t('tasks.currentStep')}:{' '}
                             {task.currentStepTitle ?? t('tasks.noCurrentStep')}
                           </span>
-                          {task.createdAt ? <span>{formatDate(task.createdAt, locale)}</span> : null}
+                          {task.createdAt ? (
+                            <span>{formatDate(task.createdAt, locale)}</span>
+                          ) : null}
                           <span
                             className="flex items-center gap-1"
                             aria-label={t('tasks.toolsLabel')}
@@ -310,140 +312,142 @@ export default function Tasks({
                 {t('tasks.goals.new')}
               </Button>
             </div>
-          {goals.length === 0 ? (
-            <p className="text-muted-foreground px-6 py-4 text-xs">{t('tasks.empty.goals')}</p>
-          ) : (
-            orderedGoalGroups.map(({ category, goals: groupGoals }) => (
-              <GroupedList
-                key={category?.key ?? '__none__'}
-                title={
-                  category
-                    ? categoryLabel(category.label, locale, category.key)
-                    : t('tasks.goals.uncategorized')
-                }
-              >
-                {groupGoals.map((goal) => {
-                  const Icon = category ? categoryIcon(category) : Shapes
-                  return (
-                    <GroupedListRow key={goal.id}>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <Icon aria-hidden="true" className="size-4 shrink-0" />
-                          <span className="font-medium">{goal.title}</span>
-                          <Badge variant="neutral">{goalStatusLabel(goal.status)}</Badge>
-                        </span>
-                        <span
-                          className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-muted"
-                          role="progressbar"
-                          aria-valuenow={goal.progressPercent}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-label={t('tasks.goals.progress')}
-                        >
+            {goals.length === 0 ? (
+              <p className="text-muted-foreground px-6 py-4 text-xs">{t('tasks.empty.goals')}</p>
+            ) : (
+              orderedGoalGroups.map(({ category, goals: groupGoals }) => (
+                <GroupedList
+                  key={category?.key ?? '__none__'}
+                  title={
+                    category
+                      ? categoryLabel(category.label, locale, category.key)
+                      : t('tasks.goals.uncategorized')
+                  }
+                >
+                  {groupGoals.map((goal) => {
+                    const Icon = category ? categoryIcon(category) : Shapes
+                    return (
+                      <GroupedListRow key={goal.id}>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <Icon aria-hidden="true" className="size-4 shrink-0" />
+                            <span className="font-medium">{goal.title}</span>
+                            <Badge variant="neutral">{goalStatusLabel(goal.status)}</Badge>
+                          </span>
                           <span
-                            className="block h-full rounded-full bg-brand"
-                            style={{ width: `${goal.progressPercent}%` }}
-                          />
-                        </span>
-                        <span className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                          <span>
-                            {t('tasks.goals.progress')}: {goal.progressPercent}%
-                          </span>
-                          <span>
-                            {t('tasks.goals.tasks')}: {goal.linkedTaskCount}
-                          </span>
-                          {goal.lastUpdateAt ? (
-                            <span>
-                              {t('tasks.goals.lastUpdate')}: {formatDate(goal.lastUpdateAt, locale)}
-                            </span>
-                          ) : null}
-                          {goal.nextReportAt ? (
-                            <span>
-                              {t('tasks.goals.nextReport')}: {formatDate(goal.nextReportAt, locale)}
-                            </span>
-                          ) : null}
-                        </span>
-                      </div>
-                      <span className="flex shrink-0 items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setReportingGoal(goal)}
-                        >
-                          {t('tasks.goals.reportProgress')}
-                        </Button>
-                        {goal.status !== 'done' ? (
-                          <Form
-                            route="tasks.goals.update"
-                            routeParams={{ id: goal.id }}
-                            method="patch"
-                            options={{ preserveScroll: true }}
+                            className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-muted"
+                            role="progressbar"
+                            aria-valuenow={goal.progressPercent}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={t('tasks.goals.progress')}
                           >
-                            <input type="hidden" name="status" value="done" />
-                            <Button type="submit" variant="ghost" size="sm">
-                              {t('tasks.goals.markDone')}
-                            </Button>
-                          </Form>
-                        ) : null}
-                        {goal.status !== 'archived' ? (
-                          <Form
-                            route="tasks.goals.update"
-                            routeParams={{ id: goal.id }}
-                            method="patch"
-                            options={{ preserveScroll: true }}
+                            <span
+                              className="block h-full rounded-full bg-brand"
+                              style={{ width: `${goal.progressPercent}%` }}
+                            />
+                          </span>
+                          <span className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                            <span>
+                              {t('tasks.goals.progress')}: {goal.progressPercent}%
+                            </span>
+                            <span>
+                              {t('tasks.goals.tasks')}: {goal.linkedTaskCount}
+                            </span>
+                            {goal.lastUpdateAt ? (
+                              <span>
+                                {t('tasks.goals.lastUpdate')}:{' '}
+                                {formatDate(goal.lastUpdateAt, locale)}
+                              </span>
+                            ) : null}
+                            {goal.nextReportAt ? (
+                              <span>
+                                {t('tasks.goals.nextReport')}:{' '}
+                                {formatDate(goal.nextReportAt, locale)}
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setReportingGoal(goal)}
                           >
-                            <input type="hidden" name="status" value="archived" />
-                            <Button type="submit" variant="ghost" size="sm">
-                              {t('tasks.goals.archive')}
-                            </Button>
-                          </Form>
-                        ) : null}
-                      </span>
-                    </GroupedListRow>
-                  )
-                })}
-              </GroupedList>
-            ))
-          )}
+                            {t('tasks.goals.reportProgress')}
+                          </Button>
+                          {goal.status !== 'done' ? (
+                            <Form
+                              route="tasks.goals.update"
+                              routeParams={{ id: goal.id }}
+                              method="patch"
+                              options={{ preserveScroll: true }}
+                            >
+                              <input type="hidden" name="status" value="done" />
+                              <Button type="submit" variant="ghost" size="sm">
+                                {t('tasks.goals.markDone')}
+                              </Button>
+                            </Form>
+                          ) : null}
+                          {goal.status !== 'archived' ? (
+                            <Form
+                              route="tasks.goals.update"
+                              routeParams={{ id: goal.id }}
+                              method="patch"
+                              options={{ preserveScroll: true }}
+                            >
+                              <input type="hidden" name="status" value="archived" />
+                              <Button type="submit" variant="ghost" size="sm">
+                                {t('tasks.goals.archive')}
+                              </Button>
+                            </Form>
+                          ) : null}
+                        </span>
+                      </GroupedListRow>
+                    )
+                  })}
+                </GroupedList>
+              ))
+            )}
 
-          {categories.length > 0 ? (
-            <div className="border-t border-border/60">
-              <p className="text-muted-foreground px-6 pb-1 pt-4 text-xs font-medium">
-                {t('tasks.goals.new')}
-              </p>
-              <div className="divide-y divide-border/40 pb-2">
-                {categories.map((category) => {
-                  const Icon = categoryIcon(category)
-                  return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      className="group flex w-full items-center gap-3.5 px-6 py-3 text-start transition-colors hover:bg-muted/50"
-                      onClick={() => {
-                        setPickedCategory(category)
-                        setCreating(true)
-                      }}
-                    >
-                      <Icon
-                        className="text-muted-foreground group-hover:text-brand size-4 shrink-0 transition-colors"
-                        aria-hidden="true"
-                      />
-                      <span className="text-foreground min-w-0 flex-1 text-sm font-medium">
-                        {categoryLabel(category.label, locale, category.key)}
-                      </span>
-                      <ChevronRight
-                        className="text-muted-foreground size-4 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  )
-                })}
+            {categories.length > 0 ? (
+              <div className="border-t border-border/60">
+                <p className="text-muted-foreground px-6 pb-1 pt-4 text-xs font-medium">
+                  {t('tasks.goals.new')}
+                </p>
+                <div className="divide-y divide-border/40 pb-2">
+                  {categories.map((category) => {
+                    const Icon = categoryIcon(category)
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        className="group flex w-full items-center gap-3.5 px-6 py-3 text-start transition-colors hover:bg-muted/50"
+                        onClick={() => {
+                          setPickedCategory(category)
+                          setCreating(true)
+                        }}
+                      >
+                        <Icon
+                          className="text-muted-foreground group-hover:text-brand size-4 shrink-0 transition-colors"
+                          aria-hidden="true"
+                        />
+                        <span className="text-foreground min-w-0 flex-1 text-sm font-medium">
+                          {categoryLabel(category.label, locale, category.key)}
+                        </span>
+                        <ChevronRight
+                          className="text-muted-foreground size-4 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ) : null}
-        </aside>
-      </div>
+            ) : null}
+          </aside>
+        </div>
       </div>
 
       <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelectedId(null)}>
