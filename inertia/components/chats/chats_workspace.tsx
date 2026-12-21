@@ -27,6 +27,7 @@ import {
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
+import MessageMarkdown from '~/components/chats/message_markdown'
 import { chatLabel } from '~/components/chats/chat_label'
 import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
@@ -803,9 +804,13 @@ export default function ChatsWorkspace({
                           />
                         ) : null}
                         {message.content ? (
-                          <p dir="auto" className="break-words whitespace-pre-wrap">
-                            {message.content}
-                          </p>
+                          isUser ? (
+                            <p dir="auto" className="break-words whitespace-pre-wrap">
+                              {message.content}
+                            </p>
+                          ) : (
+                            <MessageMarkdown text={message.content} />
+                          )
                         ) : null}
                         {message.card ? (
                           <div className="mt-2">

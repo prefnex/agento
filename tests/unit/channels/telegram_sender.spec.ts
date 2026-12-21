@@ -18,6 +18,10 @@ function fakeBot(calls: RecordedApiCall[]): Bot<Context> {
       calls.push({ method: 'editMessageText', args: [chatId, messageId, text, other] })
       return true
     },
+    async sendMessageDraft(chatId: unknown, draftId: unknown, text: unknown, other?: unknown) {
+      calls.push({ method: 'sendMessageDraft', args: [chatId, draftId, text, other] })
+      return true
+    },
     async sendChatAction(chatId: unknown, action: unknown) {
       calls.push({ method: 'sendChatAction', args: [chatId, action] })
       return true
@@ -30,13 +34,17 @@ function fakeBot(calls: RecordedApiCall[]): Bot<Context> {
   return { api } as unknown as Bot<Context>
 }
 
-function grammyError(errorCode: number, retryAfter?: number): GrammyError {
+function grammyError(
+  errorCode: number,
+  retryAfter?: number,
+  description = 'test description'
+): GrammyError {
   return new GrammyError(
     `Call failed (${errorCode})`,
     {
       ok: false,
       error_code: errorCode,
-      description: 'test description',
+      description,
       parameters: retryAfter !== undefined ? { retry_after: retryAfter } : undefined,
     },
     'sendMessage',
@@ -177,5 +185,164 @@ test.group('Telegram sender (K036)', () => {
 
     const network = classifyTelegramError(new HttpError('fetch failed', new Error('ECONNRESET')))
     assert.instanceOf(network, TransientChannelError)
+  })
+
+  test('K088: sendText, editText, and sendDraft send converted HTML with parse_mode HTML', async ({
+    assert,
+  }) => {
+    const calls: RecordedApiCall[] = []
+    const sender = new TelegramSender(fakeBot(calls))
+
+    await sender.sendText('777', '**Bold** and `code`', { replyToExternalId: '12' })
+    await sender.editText('777', '4242', '*Edited* [link](https://example.test)')
+    await sender.sendDraft('777', 9, 'Streaming **done**')
+
+    assert.deepEqual(
+      calls.map((call) => call.method),
+      ['sendMessage', 'editMessageText', 'sendMessageDraft']
+    )
+
+    assert.equal(calls[0].args[1], '<b>Bold</b> and <code>code</code>')
+    assert.equal((calls[0].args[2] as { parse_mode?: string }).parse_mode, 'HTML')
+    assert.equal((calls[0].args[2] as { reply_to_message_id?: number }).reply_to_message_id, 12)
+
+    assert.equal(calls[1].args[2], '<i>Edited</i> <a href="https://example.test">link</a>')
+    assert.equal((calls[1].args[3] as { parse_mode?: string }).parse_mode, 'HTML')
+
+    assert.deepEqual(calls[2].args, [777, 9, 'Streaming <b>done</b>', { parse_mode: 'HTML' }])
+  })
+
+  test('K088 (MDR-05): entity-parse rejection resends original plain text without parse_mode and logs warn', async ({
+    assert,
+  }) => {
+    const calls: RecordedApiCall[] = []
+    const warnings: Array<{ meta: Record<string, unknown>; message: string }> = []
+    const failOnce = new Set(['sendMessage', 'editMessageText', 'sendMessageDraft'])
+    const entityError = grammyError(
+      400,
+      undefined,
+      "Bad Request: can't parse entities: Can't find end tag"
+    )
+
+    const bot = {
+      api: {
+        async sendMessage(chatId: unknown, text: unknown, other?: unknown) {
+          calls.push({ method: 'sendMessage', args: [chatId, text, other] })
+          if (failOnce.delete('sendMessage')) {
+            throw entityError
+          }
+          return { message_id: 9001 }
+        },
+        async editMessageText(chatId: unknown, messageId: unknown, text: unknown, other?: unknown) {
+          calls.push({ method: 'editMessageText', args: [chatId, messageId, text, other] })
+          if (failOnce.delete('editMessageText')) {
+            throw entityError
+          }
+          return true
+        },
+        async sendMessageDraft(chatId: unknown, draftId: unknown, text: unknown, other?: unknown) {
+          calls.push({ method: 'sendMessageDraft', args: [chatId, draftId, text, other] })
+          if (failOnce.delete('sendMessageDraft')) {
+            throw entityError
+          }
+          return true
+        },
+      },
+    } as unknown as Bot<Context>
+
+    const sender = new TelegramSender(bot, {
+      warn(meta, message) {
+        warnings.push({ meta, message })
+      },
+    })
+
+    const sendRaw = '**Hello** secret-body'
+    const sendResult = await sender.sendText('777', sendRaw, {
+      buttons: [{ label: 'OK', callbackData: 'ok' }],
+      replyToExternalId: '10',
+    })
+    assert.equal(sendResult.externalMessageId, '9001')
+
+    const editRaw = '*Edited* secret-edit'
+    await sender.editText('777', '9001', editRaw, {
+      buttons: [{ label: 'Done', callbackData: 'done' }],
+    })
+
+    const draftRaw = '`Draft` secret-draft'
+    await sender.sendDraft('777', 3, draftRaw)
+
+    assert.lengthOf(calls, 6)
+
+    // sendMessage: HTML attempt -> plain fallback preserving reply_markup & reply_to_message_id
+    assert.equal(calls[0].args[1], '<b>Hello</b> secret-body')
+    assert.equal((calls[0].args[2] as { parse_mode?: string }).parse_mode, 'HTML')
+    assert.equal(calls[1].args[1], sendRaw)
+    assert.isUndefined((calls[1].args[2] as { parse_mode?: string }).parse_mode)
+    assert.equal((calls[1].args[2] as { reply_to_message_id?: number }).reply_to_message_id, 10)
+    assert.isDefined((calls[1].args[2] as { reply_markup?: unknown }).reply_markup)
+
+    // editMessageText: HTML attempt -> plain fallback preserving reply_markup
+    assert.equal(calls[2].args[2], '<i>Edited</i> secret-edit')
+    assert.equal((calls[2].args[3] as { parse_mode?: string }).parse_mode, 'HTML')
+    assert.equal(calls[3].args[2], editRaw)
+    assert.isUndefined((calls[3].args[3] as { parse_mode?: string }).parse_mode)
+    assert.isDefined((calls[3].args[3] as { reply_markup?: unknown }).reply_markup)
+
+    // sendMessageDraft: HTML attempt -> plain fallback with no parse_mode
+    assert.deepEqual(calls[4].args, [
+      777,
+      3,
+      '<code>Draft</code> secret-draft',
+      { parse_mode: 'HTML' },
+    ])
+    assert.deepEqual(calls[5].args, [777, 3, draftRaw, undefined])
+
+    // Warn logged once per fallback, without leaking message content (SCR-05)
+    assert.lengthOf(warnings, 3)
+    assert.deepEqual(
+      warnings.map((w) => w.meta.method),
+      ['sendMessage', 'editMessageText', 'sendMessageDraft']
+    )
+    for (const warning of warnings) {
+      assert.equal(warning.meta.errorCode, 400)
+      assert.equal(warning.meta.reason, 'telegram_html_parse_fallback')
+      const serialized = JSON.stringify(warning)
+      assert.notInclude(serialized, 'secret-body')
+      assert.notInclude(serialized, 'secret-edit')
+      assert.notInclude(serialized, 'secret-draft')
+    }
+  })
+
+  test('K088: non-entity 400 error stays permanent with no fallback retry or warn', async ({
+    assert,
+  }) => {
+    const calls: RecordedApiCall[] = []
+    const warnings: unknown[] = []
+    const bot = {
+      api: {
+        async sendMessage(chatId: unknown, text: unknown, other?: unknown) {
+          calls.push({ method: 'sendMessage', args: [chatId, text, other] })
+          throw grammyError(400, undefined, 'Bad Request: chat not found')
+        },
+      },
+    } as unknown as Bot<Context>
+
+    const sender = new TelegramSender(bot, {
+      warn(meta, message) {
+        warnings.push({ meta, message })
+      },
+    })
+
+    let caught: unknown
+    try {
+      await sender.sendText('777', '**hi**')
+    } catch (error) {
+      caught = error
+    }
+
+    assert.instanceOf(caught, PermanentChannelError)
+    assert.equal((caught as PermanentChannelError).code, 400)
+    assert.lengthOf(calls, 1)
+    assert.lengthOf(warnings, 0)
   })
 })
