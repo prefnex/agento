@@ -337,17 +337,36 @@ export default class ModelCatalogService {
             trx
           )
           addedCount += 1
-        } else if (
-          !current.enabled &&
-          Array.isArray(current.capabilities) &&
-          current.capabilities.length === 1 &&
-          current.capabilities[0] === 'chat' &&
-          inferred &&
-          (inferred.length > 1 || inferred[0] !== 'chat')
-        ) {
-          // Backfill inferred capabilities on untouched disabled models
-          // (never overwrite an enabled or admin-edited model).
-          await this.modelRepository.update(current.id, { capabilities }, trx)
+        } else if (inferred && inferred.length > 0) {
+          const existingCaps = Array.isArray(current.capabilities)
+            ? (current.capabilities as string[])
+            : []
+          if (!current.enabled) {
+            const changed =
+              existingCaps.length !== inferred.length ||
+              inferred.some((cap) => !existingCaps.includes(cap))
+            // Never overwrite an admin edit: replace only the untouched
+            // default (`['chat']`, which also fixes image models first
+            // stored as chat) or a set the new inference only adds to.
+            const untouched = existingCaps.length === 1 && existingCaps[0] === 'chat'
+            const onlyAdds = existingCaps.every((cap) => inferred.includes(cap))
+            if (changed && (untouched || onlyAdds)) {
+              await this.modelRepository.update(current.id, { capabilities: inferred }, trx)
+            }
+          } else {
+            // For enabled models, only add new metadata tags (`tools`, `reasoning`)
+            // without ever removing admin-chosen capabilities.
+            const extras = inferred.filter(
+              (cap) => (cap === 'tools' || cap === 'reasoning') && !existingCaps.includes(cap)
+            )
+            if (extras.length > 0) {
+              await this.modelRepository.update(
+                current.id,
+                { capabilities: [...existingCaps, ...extras] },
+                trx
+              )
+            }
+          }
         }
       }
 

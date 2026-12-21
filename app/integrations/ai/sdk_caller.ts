@@ -328,6 +328,19 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
     : []
 
   const hasEndpoint = (needle: string) => endpoints.some((e) => e.includes(needle))
+  const metaCaps = Array.isArray(row.capabilities)
+    ? row.capabilities.filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
+    : []
+
+  const isImageGen =
+    category === 'image' ||
+    hasEndpoint('/images/generations') ||
+    hasEndpoint('/images/edits') ||
+    (outMods.includes('image') && !outMods.includes('text')) ||
+    /\bflux\b|dall-e|imagen|stable-diffusion|sdxl/.test(id)
+  if (isImageGen) {
+    caps.add('image')
+  }
 
   if (
     hasEndpoint('/embeddings') ||
@@ -348,10 +361,13 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
     caps.add('speech')
   }
 
+  const isNonChatCategory = category === 'image' || category === 'video' || category === '3d'
   const isChatModel =
-    hasEndpoint('/chat/completions') ||
-    category === 'text' ||
-    (outMods.includes('text') && !caps.has('transcribe'))
+    !isNonChatCategory &&
+    !isImageGen &&
+    (hasEndpoint('/chat/completions') ||
+      category === 'text' ||
+      (outMods.includes('text') && !caps.has('transcribe')))
   if (isChatModel) {
     caps.add('chat')
     if (inMods.includes('image') || inMods.includes('video')) {
@@ -359,7 +375,14 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
     }
   }
 
-  if (caps.size === 0) {
+  if (row.tools === true || metaCaps.includes('tool_calling') || metaCaps.includes('tools')) {
+    caps.add('tools')
+  }
+  if (row.reasoning === true || metaCaps.includes('reasoning')) {
+    caps.add('reasoning')
+  }
+
+  if (caps.size === 0 && !isNonChatCategory && !isImageGen) {
     caps.add('chat')
   }
   return [...caps]

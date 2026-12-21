@@ -368,7 +368,10 @@
         "vision": "رؤية",
         "embedding": "تضمين",
         "transcribe": "تفريغ صوتي",
-        "speech": "صوت"
+        "speech": "صوت",
+        "tools": "أدوات (Tools)",
+        "reasoning": "تفكير عميق",
+        "image": "توليد صور"
       },
       "priceTier": {
         "label": "فئة السعر",

@@ -368,7 +368,10 @@
         "vision": "Vision",
         "embedding": "Embedding",
         "transcribe": "Transcribe",
-        "speech": "Speech"
+        "speech": "Speech",
+        "tools": "Tools",
+        "reasoning": "Reasoning",
+        "image": "Image"
       },
       "priceTier": {
         "label": "Price tier",

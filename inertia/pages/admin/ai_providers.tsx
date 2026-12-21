@@ -1,7 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Head, router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
-import { AlertTriangle, ExternalLink, Loader2, Plus, RefreshCw, Search, Server } from 'lucide-react'
+import {
+  AlertTriangle,
+  Brain,
+  Database,
+  ExternalLink,
+  Eye,
+  Image as ImageIcon,
+  Loader2,
+  MessageSquare,
+  Mic,
+  Plus,
+  RefreshCw,
+  Search,
+  Server,
+  Volume2,
+  Wrench,
+} from 'lucide-react'
 import AdminLayout from '~/layouts/admin'
 import { AiProviderBrandIcon } from '~/components/common/brand_icons'
 import EmptyState from '~/components/common/empty_state'
@@ -21,8 +37,28 @@ import type { Data } from '@generated/data'
 type Provider = Data.Admin.AiProviders['providers'][number]
 type AiModel = Provider['models'][number]
 
-const CAPABILITIES = ['chat', 'vision', 'embedding', 'transcribe', 'speech'] as const
+const CAPABILITIES = [
+  'chat',
+  'vision',
+  'tools',
+  'reasoning',
+  'embedding',
+  'transcribe',
+  'speech',
+  'image',
+] as const
 type Capability = (typeof CAPABILITIES)[number]
+
+const CAPABILITY_ICONS: Record<Capability, typeof MessageSquare> = {
+  chat: MessageSquare,
+  vision: Eye,
+  tools: Wrench,
+  reasoning: Brain,
+  embedding: Database,
+  transcribe: Mic,
+  speech: Volume2,
+  image: ImageIcon,
+}
 
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'missing'
 
@@ -405,6 +441,28 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                       })}
                     </p>
 
+                    {provider.modelCount > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {CAPABILITIES.map((cap) => {
+                          const count = provider.models.filter((m) =>
+                            m.capabilities.includes(cap)
+                          ).length
+                          if (count === 0) return null
+                          const Icon = CAPABILITY_ICONS[cap]
+                          return (
+                            <span
+                              key={cap}
+                              className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] tabular-nums"
+                            >
+                              <Icon className="size-3" aria-hidden="true" />
+                              <span>{t(`admin.aiProviders.modelEditor.capability.${cap}`)}</span>
+                              <span className="text-foreground font-medium">{count}</span>
+                            </span>
+                          )
+                        })}
+                      </div>
+                    ) : null}
+
                     <div
                       className="flex flex-wrap items-center gap-2 pt-1"
                       onClick={(event) => event.stopPropagation()}
@@ -495,6 +553,7 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                     const count = selectedProvider.models.filter((model) =>
                       model.capabilities.includes(capability)
                     ).length
+                    const Icon = CAPABILITY_ICONS[capability]
                     return (
                       <Button
                         key={capability}
@@ -505,6 +564,7 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                           setCapFilter((current) => (current === capability ? null : capability))
                         }
                       >
+                        <Icon className="size-3.5" aria-hidden="true" />
                         <span>{t(`admin.aiProviders.modelEditor.capability.${capability}`)}</span>
                         <span className="ms-1 text-[11px] opacity-70 tabular-nums">{count}</span>
                       </Button>
@@ -554,32 +614,49 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                     const toggling = Boolean(busyIds[`model:${model.id}`])
                     return (
                       <GroupedListRow key={model.id}>
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
-                          <div className="flex min-w-0 flex-col gap-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                dir="ltr"
-                                className="text-foreground truncate font-mono text-sm font-medium"
-                              >
-                                {model.modelKey}
-                              </span>
-                              {model.missingSince ? (
-                                <Badge variant="warning">{t('admin.aiProviders.missing')}</Badge>
-                              ) : null}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {model.capabilities.map((cap) => (
-                                <Badge key={cap} variant="neutral">
-                                  {t(`admin.aiProviders.modelEditor.capability.${cap}`)}
-                                </Badge>
-                              ))}
-                              <span className="text-muted-foreground ms-1 text-xs tabular-nums">
-                                tier {model.priceTier} · #{model.priority}
-                              </span>
-                            </div>
+                        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_auto_auto] lg:items-center lg:gap-4">
+                          {/* Model key */}
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span
+                              dir="ltr"
+                              className="text-foreground truncate font-mono text-sm font-medium"
+                            >
+                              {model.modelKey}
+                            </span>
+                            {model.missingSince ? (
+                              <Badge variant="warning">{t('admin.aiProviders.missing')}</Badge>
+                            ) : null}
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-3">
+                          {/* Supported capabilities with icons */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {model.capabilities.map((cap) => {
+                              const Icon = CAPABILITY_ICONS[cap as Capability]
+                              return (
+                                <Badge key={cap} variant="neutral" className="gap-1">
+                                  {Icon ? <Icon className="size-3" aria-hidden="true" /> : null}
+                                  <span>
+                                    {t(`admin.aiProviders.modelEditor.capability.${cap}`)}
+                                  </span>
+                                </Badge>
+                              )
+                            })}
+                          </div>
+
+                          {/* Tier & priority & cost */}
+                          <div className="text-muted-foreground flex shrink-0 items-center gap-2 text-xs tabular-nums">
+                            <span>
+                              tier {model.priceTier} · #{model.priority}
+                            </span>
+                            {model.costInputPerMtok > 0 || model.costOutputPerMtok > 0 ? (
+                              <span dir="ltr" className="text-foreground/80">
+                                (${model.costInputPerMtok}/${model.costOutputPerMtok})
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {/* Controls */}
+                          <div className="flex shrink-0 items-center justify-end gap-3">
                             <Switch
                               checked={model.enabled}
                               disabled={toggling}

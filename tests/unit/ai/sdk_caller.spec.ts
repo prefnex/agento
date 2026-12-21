@@ -1,5 +1,6 @@
 import { test } from '@japa/runner'
 import {
+  inferCapabilitiesFromMetadata,
   splitSystemMessages,
   toSdkMessages,
   toSdkTools,
@@ -147,5 +148,51 @@ test.group('AI SDK caller tool conversions (K039-R8)', () => {
       { id: 'c2', name: 'odd_tool', args: { value: 'raw-string' } },
       { id: 'c3', name: 'list_tool', args: { value: ['a', 'b'] } },
     ])
+  })
+})
+
+test.group('Model capability inference', () => {
+  test('image generators are tagged image, not chat', ({ assert }) => {
+    assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'flux', category: 'image' }), ['image'])
+    assert.deepEqual(
+      inferCapabilitiesFromMetadata({
+        id: 'some-model',
+        supported_endpoints: ['/v1/images/generations'],
+      }),
+      ['image']
+    )
+    assert.notInclude(
+      inferCapabilitiesFromMetadata({ id: 'stable-diffusion-xl', output_modalities: ['image'] }),
+      'chat'
+    )
+  })
+
+  test('video and 3d categories are never chat', ({ assert }) => {
+    assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'veo', category: 'video' }), [])
+    assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'mesh', category: '3d' }), [])
+  })
+
+  test('tool calling and reasoning flags become tools and reasoning', ({ assert }) => {
+    assert.sameMembers(
+      inferCapabilitiesFromMetadata({
+        id: 'openai-large',
+        category: 'text',
+        tools: true,
+        reasoning: true,
+      }),
+      ['chat', 'tools', 'reasoning']
+    )
+    assert.sameMembers(
+      inferCapabilitiesFromMetadata({
+        id: 'other',
+        category: 'text',
+        capabilities: ['Tool_Calling', 'reasoning'],
+      }),
+      ['chat', 'tools', 'reasoning']
+    )
+  })
+
+  test('a plain text model is still chat', ({ assert }) => {
+    assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'gpt-x', category: 'text' }), ['chat'])
   })
 })
