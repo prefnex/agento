@@ -1,14 +1,17 @@
 [Unit]
 Description=Agento Isolated Executor
-After=network.target redis-server.service
-Wants=redis-server.service
+After=network.target redis-server@exec.service
+Wants=redis-server@exec.service
 
 [Service]
+# EX-11: the executor runs as its own user and loads only executor.env,
+# never the application environment. EX-12: it talks only to the dedicated
+# exec Redis (redis-server@exec.service), never the main Redis instance.
 Type=simple
-User=agento
-Group=agento
+User=agento-exec
+Group=agento-exec
 WorkingDirectory=/opt/agento/current/executor
-EnvironmentFile=/opt/agento/shared/.env
+EnvironmentFile=/opt/agento/shared/executor.env
 Environment=NODE_ENV=production
 ExecStart=/usr/bin/node dist/index.js
 Restart=on-failure
@@ -16,6 +19,9 @@ RestartSec=5
 TimeoutStopSec=60
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=/opt/agento/shared/.env
 
 [Install]
 WantedBy=multi-user.target
