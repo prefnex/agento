@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
 import type { UnifiedInboundMessage } from '#contracts/channel_adapter'
 import ConversationRepository from '#repositories/conversations/conversation_repository'
 import MessageRepository from '#repositories/conversations/message_repository'
@@ -101,6 +102,12 @@ export default class ChannelMessageService {
             trx
           )
           if (!target) {
+            // K084-R5: a reaction on a message we never stored (sent before the
+            // account was linked, or already purged) is dropped, but visibly.
+            logger.info(
+              { userId, channel: message.channel, externalMessageId: message.externalMessageId },
+              'Reaction target message not found; reaction dropped'
+            )
             return
           }
           await this.reactions.replaceForActor(

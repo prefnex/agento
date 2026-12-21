@@ -1197,6 +1197,12 @@ test.group('Retention, temporary and expiry jobs (K046)', (group) => {
        VALUES ('telegram', 'chat-1', 'ext-old-1', ?, ?, ?)`,
       [user.id, conversation.id, oldMsg.id]
     )
+    // K084: a reaction on the purged message goes with it (no FK on the partitioned table).
+    await db.rawQuery(
+      `INSERT INTO message_reactions (user_id, conversation_id, message_id, message_created_at, actor, channel, emoji, fallback)
+       SELECT user_id, conversation_id, id, created_at, 'user', 'telegram', '👍', '👍' FROM messages WHERE id = ?`,
+      [oldMsg.id]
+    )
     const learned = await memories.create(
       { userId: user.id, via: 'dashboard' },
       {
@@ -1221,6 +1227,13 @@ test.group('Retention, temporary and expiry jobs (K046)', (group) => {
     )
     const dedupeRows = Array.isArray(dedupe) ? dedupe : (dedupe as { rows: unknown[] }).rows
     assert.lengthOf(dedupeRows as unknown[], 0, 'dedupe key purged in same tx')
+    const reactions = await db.rawQuery('SELECT id FROM message_reactions WHERE message_id = ?', [
+      oldMsg.id,
+    ])
+    const reactionRows = Array.isArray(reactions)
+      ? reactions
+      : (reactions as { rows: unknown[] }).rows
+    assert.lengthOf(reactionRows as unknown[], 0, 'reactions purged with their message')
   })
 
   test('temporary purge: idle sweeper purges contents + row', async ({ assert, cleanup }) => {

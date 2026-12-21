@@ -46,6 +46,11 @@ import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
 import ExecSettingsService from '#services/settings/exec_settings_service'
 import ActivityService from '#services/activity/activity_service'
 import AssistantToolRegistry from '#agent/tools/registry'
+import {
+  ReactToMessageTool,
+  resolveReactionToolDepsFromContainer,
+} from '#agent/tools/reaction_tools'
+import MessageReaction from '#models/message_reaction'
 import InMemoryOutboundStateStore from '#integrations/queue/in_memory_outbound_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
@@ -2251,5 +2256,58 @@ test.group('Memory extraction enqueue (K044-R9)', (group) => {
       enqueues.filter((call) => call.jobName === 'memory.extract_from_turn'),
       0
     )
+  })
+})
+
+test.group('AssistantRunService reactions (K085-R1)', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test("K085 end to end: the model calls react_to_message and the reaction is stored as the assistant's", async ({
+    assert,
+    cleanup,
+  }) => {
+    class ReactingSender extends RecordingSender {
+      async setReaction() {}
+      allowedReactions() {
+        return ['👍', '🔥']
+      }
+    }
+    const reactTool = new ReactToMessageTool(resolveReactionToolDepsFromContainer, {
+      telegram: ['👍', '🔥'],
+    })
+    const { gateway } = await setupRun(cleanup, [reactTool])
+    app.container.swap(ChannelSender, () => new ReactingSender())
+    gateway.legs.push(
+      {
+        chunks: [],
+        toolCalls: [{ id: 'react-1', name: 'react_to_message', args: { emoji: '👍' } }],
+      },
+      { chunks: ['Done'] }
+    )
+    const { user, identity, conversationId } = await makeChannelUser()
+    const message = await appendUser(user.id, conversationId, 'I finished the report')
+
+    const runService = await app.container.make(AssistantRunService)
+    assert.equal(
+      await runService.runTurn({
+        userId: user.id,
+        conversationId,
+        triggerMessageId: message.id,
+        identity,
+      }),
+      'completed'
+    )
+
+    const reactions = await MessageReaction.query().where('message_id', message.id)
+    assert.deepEqual(
+      reactions.map((row) => [row.actor, row.emoji]),
+      [['assistant', '👍']]
+    )
+    const task = await Task.query().where('conversation_id', conversationId).firstOrFail()
+    const toolStep = await TaskStep.query()
+      .where('task_id', task.id)
+      .where('kind', 'tool')
+      .firstOrFail()
+    assert.equal(toolStep.status, 'succeeded')
   })
 })

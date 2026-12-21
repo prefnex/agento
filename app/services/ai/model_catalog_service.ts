@@ -316,7 +316,9 @@ export default class ModelCatalogService {
 
       for (const modelKey of liveIds) {
         const inferred = liveById.get(modelKey)
-        const capabilities = inferred && inferred.length > 0 ? inferred : ['chat']
+        // `undefined` means the listing had no metadata (ID-only fallback); an empty
+        // inferred set is a video or 3D model that is never a chat model.
+        const capabilities = inferred ?? ['chat']
         const current = existingByKey.get(modelKey)
         if (!current) {
           await this.modelRepository.create(
@@ -337,7 +339,7 @@ export default class ModelCatalogService {
             trx
           )
           addedCount += 1
-        } else if (inferred && inferred.length > 0) {
+        } else if (inferred) {
           const existingCaps = Array.isArray(current.capabilities)
             ? (current.capabilities as string[])
             : []
