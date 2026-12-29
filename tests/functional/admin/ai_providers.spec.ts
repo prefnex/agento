@@ -119,6 +119,13 @@ test.group('Admin AI providers (K037)', (group) => {
           .redirects(0),
       () =>
         client
+          .post(`/admin/ai-providers/${providerId}/models`)
+          .withSession(session)
+          .form({ modelKey: 'nope', capabilities: ['chat'] })
+          .withCsrfToken()
+          .redirects(0),
+      () =>
+        client
           .patch(`/admin/ai-providers/${providerId}/models/${modelId}`)
           .withSession(session)
           .form({ enabled: true })
@@ -200,6 +207,32 @@ test.group('Admin AI providers (K037)', (group) => {
     assert.equal(Number(reloaded.costInputPerMtok), 2.5)
     assert.isTrue(reloaded.enabled)
     assert.deepEqual(reloaded.capabilities, ['chat', 'vision'])
+  })
+
+  test('admin adds a model by its ID (AIM-09)', async ({ assert, client }) => {
+    const admin = await createAdmin('ai-admin-manual@test.local')
+    const session = await authSessionFor(admin)
+    const provider = await AiProvider.create({
+      name: 'Manual Co',
+      sdkProvider: 'openai',
+      enabled: true,
+    })
+
+    for (const modelKey of ['has a space', 'vendor/by-hand:v1']) {
+      const response = await client
+        .post(`/admin/ai-providers/${provider.id}/models`)
+        .withSession(session)
+        .form({ modelKey, capabilities: ['chat', 'vision'] })
+        .withCsrfToken()
+        .redirects(0)
+      response.assertStatus(302)
+    }
+
+    const models = await AiModel.query().where('provider_id', provider.id)
+    assert.deepEqual(
+      models.map((model) => [model.modelKey, model.capabilities, model.enabled]),
+      [['vendor/by-hand:v1', ['chat', 'vision'], false]]
+    )
   })
 
   test('blank key on provider update keeps the stored key', async ({ assert, client }) => {

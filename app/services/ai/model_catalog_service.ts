@@ -24,6 +24,7 @@ import type AiModel from '#models/ai_model'
 import type AiProvider from '#models/ai_provider'
 import AiProviderNotFoundException from '#exceptions/ai/ai_provider_not_found_exception'
 import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exception'
+import AiModelExistsException from '#exceptions/ai/ai_model_exists_exception'
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import EmbeddingDimsMismatchException from '#exceptions/ai/embedding_dims_mismatch_exception'
@@ -51,6 +52,11 @@ export interface UpdateProviderInput {
   /** Write-only: blank/absent keeps the existing stored key untouched. */
   apiKey?: string
   enabled?: boolean
+}
+
+export interface AddModelInput {
+  modelKey: string
+  capabilities: string[]
 }
 
 export type UpdateModelInput = UpdateAiModelData
@@ -269,7 +275,8 @@ export default class ModelCatalogService {
    * `chat`, the provider's lowest existing price tier or `1`, zero costs
    * until the admin prices them); vanished models get `missing_since`
    * and are never deleted; reappearing models clear the mark. Admin's
-   * settings on surviving models are never overwritten here.
+   * settings on surviving models are never overwritten here. A model the
+   * admin added by hand is never marked missing (AIM-09).
    */
   async fetchProviderModels(actor: Actor, providerId: string): Promise<FetchModelsSummary> {
     const provider = await this.providerRepository.findById(providerId)
@@ -374,7 +381,7 @@ export default class ModelCatalogService {
 
       for (const model of existing) {
         const isLive = liveSet.has(model.modelKey)
-        if (!isLive && !model.missingSince) {
+        if (!isLive && !model.missingSince && !model.addedManually) {
           await this.modelRepository.update(model.id, { missingSince: now }, trx)
           missingCount += 1
         } else if (isLive && model.missingSince) {
@@ -458,6 +465,71 @@ export default class ModelCatalogService {
   async findModelKey(modelId: string): Promise<string | null> {
     const model = await this.modelRepository.findById(modelId)
     return model?.modelKey ?? null
+  }
+
+  /**
+   * AIM-09: a model the provider's list does not show, added by its ID. It
+   * starts disabled like a fetched one. An ID that went missing from the
+   * list comes back with the settings it had.
+   */
+  async addModel(actor: Actor, providerId: string, input: AddModelInput): Promise<AiModel> {
+    if (input.capabilities.length === 0) {
+      throw new AiRequestRejectedException()
+    }
+    return db.transaction(async (trx) => {
+      const provider = await this.providerRepository.findById(providerId, trx)
+      if (!provider) {
+        throw new AiProviderNotFoundException()
+      }
+      const existing = await this.modelRepository.findByProviderAndKey(
+        providerId,
+        input.modelKey,
+        trx
+      )
+      if (existing && !existing.missingSince) {
+        throw new AiModelExistsException()
+      }
+      const model = existing
+        ? await this.modelRepository.update(
+            existing.id,
+            { addedManually: true, missingSince: null },
+            trx
+          )
+        : await this.modelRepository.create(
+            {
+              providerId,
+              modelKey: input.modelKey,
+              capabilities: input.capabilities,
+              priceTier:
+                (await this.modelRepository.lowestPriceTierForProvider(providerId, trx)) ?? '1',
+              priority: 0,
+              costInputPerMtok: '0',
+              costOutputPerMtok: '0',
+              costCachePerMtok: null,
+              costPerMinute: null,
+              embeddingDims: 1024,
+              enabled: false,
+              missingSince: null,
+              addedManually: true,
+            },
+            trx
+          )
+      if (!model) {
+        throw new AiModelNotFoundException()
+      }
+      await this.activityService.append(
+        actor,
+        {
+          action: 'ai_model.added',
+          service: 'ai',
+          decisionSource: 'user',
+          result: 'success',
+          params: { modelId: model.id, providerId },
+        },
+        trx
+      )
+      return model
+    })
   }
 
   async updateModel(actor: Actor, modelId: string, input: UpdateModelInput): Promise<AiModel> {

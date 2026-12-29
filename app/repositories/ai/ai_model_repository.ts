@@ -16,6 +16,7 @@ export interface CreateAiModelData {
   embeddingDims: number
   enabled: boolean
   missingSince: DateTime | null
+  addedManually?: boolean
 }
 
 export type UpdateAiModelData = Partial<CreateAiModelData>
@@ -64,6 +65,7 @@ export default class AiModelRepository {
         embeddingDims: data.embeddingDims,
         enabled: data.enabled,
         missingSince: data.missingSince,
+        addedManually: data.addedManually ?? false,
       },
       { client: trx }
     )

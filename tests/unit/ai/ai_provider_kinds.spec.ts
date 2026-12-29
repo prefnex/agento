@@ -1,8 +1,10 @@
+import { connect, createServer, type AddressInfo } from 'node:net'
 import { test } from '@japa/runner'
 import { PRESET_ENDPOINTS, resolveAiProviderHost } from '#contracts/ai_gateway'
 import {
   assertSafeProviderUrl,
   normalizeCustomProviderBaseUrl,
+  pinnedLookup,
   UnsafeProviderUrlError,
 } from '#integrations/http/guarded_fetch'
 import { createAiSdkCaller } from '#integrations/ai/sdk_caller'
@@ -92,6 +94,33 @@ test.group('K081 AI provider kinds & SSRF guard', () => {
       lookupFn: async () => ['93.184.216.34'],
     })
     assert.equal(ok.pinnedAddress, '93.184.216.34')
+  })
+
+  test('a socket connects to the pinned address whether Node asks for one address or all', async ({
+    assert,
+    cleanup,
+  }) => {
+    const server = createServer((socket) => socket.end())
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    cleanup(() => void server.close())
+    const { port } = server.address() as AddressInfo
+
+    for (const autoSelectFamily of [true, false]) {
+      const address = await new Promise((resolve, reject) => {
+        const socket = connect({
+          host: 'provider.test',
+          port,
+          autoSelectFamily,
+          lookup: pinnedLookup('127.0.0.1'),
+        })
+        socket.on('connect', () => {
+          resolve(socket.remoteAddress)
+          socket.destroy()
+        })
+        socket.on('error', reject)
+      })
+      assert.equal(address, '127.0.0.1')
+    }
   })
 
   test('google listModelIds paginates, filters supportedGenerationMethods, and strips models/', async ({

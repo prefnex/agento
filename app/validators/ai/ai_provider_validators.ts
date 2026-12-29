@@ -51,6 +51,12 @@ export const updateAiProviderValidator = vine.create({
   enabled: vine.boolean().optional(),
 })
 
+/** AIM-09: the ID is sent to the provider as it is, so it holds no spaces. */
+export const addAiModelValidator = vine.create({
+  modelKey: vine.string().trim().minLength(1).maxLength(255).regex(/^\S+$/),
+  capabilities: vine.array(vine.enum(AI_CAPABILITIES)).minLength(1),
+})
+
 export const updateAiModelValidator = vine.create({
   // A model with zero capabilities can never be resolved — reject it here
   // (R9b); the catalog service asserts the same invariant in depth.

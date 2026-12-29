@@ -30,6 +30,7 @@ export interface AiModelCatalogRow {
   embeddingDims: number
   enabled: boolean
   missingSince: DateTime | null
+  addedManually: boolean
 }
 
 export interface AdminAiModelResource {
@@ -46,6 +47,7 @@ export interface AdminAiModelResource {
   embeddingDims: number
   enabled: boolean
   missingSince: string | null
+  addedManually: boolean
 }
 
 export interface AdminAiProviderResource {
@@ -92,6 +94,7 @@ function toModelResource(model: AiModelCatalogRow): AdminAiModelResource {
     embeddingDims: model.embeddingDims,
     enabled: model.enabled,
     missingSince: model.missingSince ? model.missingSince.toISO() : null,
+    addedManually: model.addedManually,
   }
 }
 
