@@ -3,10 +3,12 @@ import queueConfig from '#config/queue'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import { PinnedToolsStore } from '#contracts/pinned_tools_store'
+import { ApiStateStore } from '#contracts/api_state_store'
 import BullmqQueue from '#integrations/queue/bullmq_queue'
 import RedisOutboundStateStore from '#integrations/queue/redis_outbound_state_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
 import RedisPinnedToolsStore from '#integrations/queue/redis_pinned_tools_store'
+import RedisApiStateStore from '#integrations/queue/redis_api_state_store'
 import execConfig from '#config/exec'
 import { ExecTransport } from '#contracts/exec_transport'
 import RedisExecTransport from '#integrations/queue/redis_exec_transport'
@@ -31,6 +33,7 @@ export default class QueueProvider {
   private outboundStateStore: RedisOutboundStateStore | undefined
   private conversationLockStore: RedisConversationLockStore | undefined
   private pinnedToolsStore: RedisPinnedToolsStore | undefined
+  private apiStateStore: RedisApiStateStore | undefined
   private execTransport: RedisExecTransport | undefined
 
   constructor(protected app: ApplicationService) {}
@@ -60,6 +63,11 @@ export default class QueueProvider {
       this.pinnedToolsStore = new RedisPinnedToolsStore(queueConfig)
       return this.pinnedToolsStore
     })
+    // Short-lived API sign-in and device state (T109 API-14).
+    this.app.container.singleton(ApiStateStore, () => {
+      this.apiStateStore = new RedisApiStateStore(queueConfig)
+      return this.apiStateStore
+    })
     // Isolated exec transport (EX-12): BullMQ on the DEDICATED exec
     // Redis (`EXEC_REDIS_URL`), never the main one. The singleton is
     // lazy and opens no connection until first dispatch; unconfigured
@@ -82,6 +90,7 @@ export default class QueueProvider {
   }
 
   async shutdown(): Promise<void> {
+    this.apiStateStore?.close()
     this.pinnedToolsStore?.close()
     this.conversationLockStore?.close()
     this.outboundStateStore?.close()

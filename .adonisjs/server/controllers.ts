@@ -25,6 +25,16 @@ export const controllers = {
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
     StorageBackends: () => import('#controllers/admin/storage_backends_controller'),
   },
+  api: {
+    v1: {
+      account: {
+        Me: () => import('#controllers/api/v1/account/me_controller'),
+      },
+      system: {
+        Instance: () => import('#controllers/api/v1/system/instance_controller'),
+      },
+    },
+  },
   approvals: {
     Approvals: () => import('#controllers/approvals/approvals_controller'),
   },

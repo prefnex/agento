@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: Agento app API
+  version: v1
+  description: |
+    The JSON API of the Agento app. Inside `v1` only additions are allowed:
+    ignore fields and event types you do not know.
+
+    Sign in once, keep the token, and send it in `Authorization: Bearer`. It
+    ends when its device is signed out, or after 90 days without use.
+
+    Send `X-Agento-Client: app/<version>; os=<os>` on every request, with `os`
+    one of `windows`, `macos`, `linux`, `android` or `ios`.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+
+paths:
+  /instance:
+    get:
+      operationId: getInstance
+      summary: What the app needs to know before sign-in
+      security: []
+      responses:
+        '200':
+          description: The instance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Instance' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /me:
+    get:
+      operationId: getMe
+      summary: The signed-in user and their assistant
+      description: Works in every account state, so the app can always read the account.
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [user, assistant]
+                    additionalProperties: false
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+                      assistant: { $ref: '#/components/schemas/Assistant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+
+  responses:
+    Unauthorized:
+      description: No token, a wrong one, or its device is signed out. `code` is `E_UNAUTHORIZED_ACCESS`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+    Error:
+      description: |
+        Any other failure. Decide by `code`; `message` is for the user.
+
+        On most signed-in routes a `403` can name a step the account must
+        finish first: `ACCOUNT_CLOSED`, `EMAIL_NOT_VERIFIED`,
+        `TWO_FACTOR_MANDATORY` or `TERMS_ACCEPTANCE_REQUIRED`. A `429` has
+        `Retry-After`, and a `500` has `INTERNAL_ERROR` with a `requestId`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+
+  schemas:
+    Errors:
+      type: object
+      required: [errors]
+      additionalProperties: false
+      properties:
+        errors:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [code, message]
+            additionalProperties: false
+            properties:
+              code:
+                type: string
+                description: Fixed. The app decides by it.
+              message:
+                type: string
+                description: In the account's language, or `Accept-Language` before sign-in.
+              field:
+                type: string
+                description: The input the error belongs to.
+              reason:
+                type: string
+                description: Tells apart cases sharing one code. For `E_VALIDATION_ERROR`, the failed rule.
+              requestId:
+                type: string
+                description: On `INTERNAL_ERROR` only, to find the error in the log.
+
+    Instance:
+      type: object
+      required:
+        - name
+        - apiVersion
+        - registrationOpen
+        - mailConfigured
+        - minimumAge
+        - requireTerms
+        - termsVersion
+        - termsUrl
+        - privacyUrl
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        apiVersion: { const: v1 }
+        registrationOpen: { type: boolean }
+        mailConfigured:
+          type: boolean
+          description: Without mail there is no email verification and no password reset.
+        minimumAge: { type: integer }
+        requireTerms: { type: boolean }
+        termsVersion: { type: [string, 'null'] }
+        termsUrl: { type: [string, 'null'] }
+        privacyUrl: { type: [string, 'null'] }
+
+    User:
+      type: object
+      required:
+        - id
+        - fullName
+        - email
+        - role
+        - status
+        - locale
+        - timezone
+        - emailVerified
+        - createdAt
+        - updatedAt
+        - initials
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: [string, 'null'] }
+        email: { type: string }
+        role: { type: string }
+        status: { enum: [active, paused, closed, suspended] }
+        locale: { enum: [ar, en] }
+        timezone: { type: string }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        initials: { type: string }
+
+    Assistant:
+      type: object
+      required: [name, avatarPreset, status]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        avatarPreset: { type: string }
+        status:
+          type: object
+          required: [state, taskTitle]
+          additionalProperties: false
+          properties:
+            state: { enum: [idle, working, paused] }
+            taskTitle: { type: [string, 'null'] }

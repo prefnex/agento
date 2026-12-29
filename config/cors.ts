@@ -1,5 +1,6 @@
 import app from '@adonisjs/core/services/app'
 import { defineConfig } from '@adonisjs/cors'
+import { APP_ORIGINS, isApiRequest } from '#config/api'
 
 /**
  * Configuration options to tweak the CORS policy. The following
@@ -14,16 +15,15 @@ const corsConfig = defineConfig({
   enabled: true,
 
   /**
-   * In development, allow every origin to simplify local front/backend setup.
-   * In production, keep an explicit allowlist (empty by default, so no
-   * cross-origin browser access is allowed until configured).
+   * The app's origins on the API, and nothing else there (T109 API-40).
+   * The site allows every origin in development and none in production.
    */
-  origin: app.inDev ? true : [],
+  origin: (_, ctx) => (isApiRequest(ctx) ? APP_ORIGINS : app.inDev),
 
   /**
    * HTTP methods accepted for cross-origin requests.
    */
-  methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'],
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
 
   /**
    * Reflect request headers by default. Use a string array to restrict
@@ -34,12 +34,13 @@ const corsConfig = defineConfig({
   /**
    * Response headers exposed to the browser.
    */
-  exposeHeaders: [],
+  exposeHeaders: ['Retry-After'],
 
   /**
-   * Allow cookies/authorization headers on cross-origin requests.
+   * No cookies on cross-origin requests: the app sends its token in the
+   * `Authorization` header (T109 API-10, API-40).
    */
-  credentials: true,
+  credentials: false,
 
   /**
    * Cache CORS preflight response for N seconds.
