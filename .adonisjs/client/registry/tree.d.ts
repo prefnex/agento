@@ -433,6 +433,58 @@ export interface ApiDefinition {
         subscribe: typeof routes['api.v1.live.subscribe']
         unsubscribe: typeof routes['api.v1.live.unsubscribe']
       }
+      approvals: {
+        show: typeof routes['api.v1.approvals.show']
+        decide: typeof routes['api.v1.approvals.decide']
+        withdraw: typeof routes['api.v1.approvals.withdraw']
+      }
+      tasks: {
+        index: typeof routes['api.v1.tasks.index']
+        pause: typeof routes['api.v1.tasks.pause']
+        resume: typeof routes['api.v1.tasks.resume']
+        cancel: typeof routes['api.v1.tasks.cancel']
+        requestApproval: typeof routes['api.v1.tasks.request_approval']
+      }
+      goals: {
+        store: typeof routes['api.v1.goals.store']
+        update: typeof routes['api.v1.goals.update']
+      }
+      ideas: {
+        index: typeof routes['api.v1.ideas.index']
+        refresh: typeof routes['api.v1.ideas.refresh']
+        start: typeof routes['api.v1.ideas.start']
+        dismiss: typeof routes['api.v1.ideas.dismiss']
+        snooze: typeof routes['api.v1.ideas.snooze']
+      }
+      schedule: {
+        index: typeof routes['api.v1.schedule.index']
+      }
+      reminders: {
+        store: typeof routes['api.v1.reminders.store']
+        update: typeof routes['api.v1.reminders.update']
+        cancel: typeof routes['api.v1.reminders.cancel']
+        snooze: typeof routes['api.v1.reminders.snooze']
+      }
+      monitors: {
+        stop: typeof routes['api.v1.monitors.stop']
+        extend: typeof routes['api.v1.monitors.extend']
+      }
+      digest: {
+        save: typeof routes['api.v1.digest.save']
+      }
+      suggestions: {
+        accept: typeof routes['api.v1.suggestions.accept']
+        dismiss: typeof routes['api.v1.suggestions.dismiss']
+      }
+      feed: {
+        show: typeof routes['api.v1.feed.show']
+        update: typeof routes['api.v1.feed.update']
+        status: typeof routes['api.v1.feed.status']
+        refresh: typeof routes['api.v1.feed.refresh']
+        items: {
+          discuss: typeof routes['api.v1.feed.items.discuss']
+        }
+      }
     }
   }
 }

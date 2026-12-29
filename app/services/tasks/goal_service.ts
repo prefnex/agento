@@ -196,6 +196,25 @@ export default class GoalService {
     })
   }
 
+  /** The goal form's change: a new status wins over a progress number. */
+  async updateGoal(
+    actor: Actor,
+    goalId: string,
+    changes: { percent?: number; status?: 'active' | 'done' | 'archived' }
+  ): Promise<Goal> {
+    if (changes.status === 'archived') {
+      return this.archiveGoal(actor, goalId)
+    }
+    if (changes.status === 'done') {
+      return this.markDone(actor, goalId)
+    }
+    const goal = await this.getForUser(actor.userId, goalId)
+    if (changes.percent === undefined && changes.status === undefined) {
+      return goal
+    }
+    return this.reportProgress(actor, goalId, changes.percent ?? goal.progressPercent)
+  }
+
   /** Archive a goal (keeps the row and its history; §6 has no deleted_at). */
   async archiveGoal(actor: Actor, goalId: string): Promise<Goal> {
     return this.setStatus(actor, goalId, 'archived', 'goal.archived')

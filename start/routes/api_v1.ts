@@ -27,7 +27,7 @@ import {
   vaultUploadLimiter,
 } from '#start/limiter'
 
-const { account, chats, live, system } = controllers.api.v1
+const { account, approvals, chats, feed, live, schedule, system, tasks } = controllers.api.v1
 
 router
   .group(() => {
@@ -107,6 +107,97 @@ router
             router.get('/live', [live.Live, 'stream']).as('live.stream')
             router.post('/live/subscribe', [live.Live, 'subscribe']).as('live.subscribe')
             router.post('/live/unsubscribe', [live.Live, 'unsubscribe']).as('live.unsubscribe')
+
+            router
+              .get('/approvals/:id', [approvals.Approvals, 'show'])
+              .as('approvals.show')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/approvals/:id/decide', [approvals.Approvals, 'decide'])
+              .as('approvals.decide')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/approvals/:id/withdraw', [approvals.Approvals, 'withdraw'])
+              .as('approvals.withdraw')
+              .where('id', router.matchers.uuid())
+
+            router.get('/tasks', [tasks.Tasks, 'index']).as('tasks.index')
+            router
+              .post('/tasks/:id/pause', [tasks.Tasks, 'pause'])
+              .as('tasks.pause')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/tasks/:id/resume', [tasks.Tasks, 'resume'])
+              .as('tasks.resume')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/tasks/:id/cancel', [tasks.Tasks, 'cancel'])
+              .as('tasks.cancel')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/tasks/:id/request-approval', [tasks.Tasks, 'requestApproval'])
+              .as('tasks.request_approval')
+              .where('id', router.matchers.uuid())
+            router.post('/goals', [tasks.Goals, 'store']).as('goals.store')
+            router
+              .patch('/goals/:id', [tasks.Goals, 'update'])
+              .as('goals.update')
+              .where('id', router.matchers.uuid())
+            router.get('/ideas', [tasks.Ideas, 'index']).as('ideas.index')
+            router.post('/ideas/refresh', [tasks.Ideas, 'refresh']).as('ideas.refresh')
+            router
+              .post('/ideas/:id/start', [tasks.Ideas, 'start'])
+              .as('ideas.start')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/ideas/:id/dismiss', [tasks.Ideas, 'dismiss'])
+              .as('ideas.dismiss')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/ideas/:id/snooze', [tasks.Ideas, 'snooze'])
+              .as('ideas.snooze')
+              .where('id', router.matchers.uuid())
+
+            router.get('/schedule', [schedule.Schedule, 'index']).as('schedule.index')
+            router.post('/reminders', [schedule.Reminders, 'store']).as('reminders.store')
+            router
+              .patch('/reminders/:id', [schedule.Reminders, 'update'])
+              .as('reminders.update')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/reminders/:id/cancel', [schedule.Reminders, 'cancel'])
+              .as('reminders.cancel')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/reminders/:id/snooze', [schedule.Reminders, 'snooze'])
+              .as('reminders.snooze')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/monitors/:id/stop', [schedule.Schedule, 'stopMonitor'])
+              .as('monitors.stop')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/monitors/:id/extend', [schedule.Schedule, 'extendMonitor'])
+              .as('monitors.extend')
+              .where('id', router.matchers.uuid())
+            router.post('/digest', [schedule.Schedule, 'saveDigest']).as('digest.save')
+            router
+              .post('/suggestions/:id/accept', [schedule.Schedule, 'acceptSuggestion'])
+              .as('suggestions.accept')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/suggestions/:id/dismiss', [schedule.Schedule, 'dismissSuggestion'])
+              .as('suggestions.dismiss')
+              .where('id', router.matchers.uuid())
+
+            router.get('/feed', [feed.Feed, 'show']).as('feed.show')
+            router.put('/feed', [feed.Feed, 'update']).as('feed.update')
+            router.post('/feed/status', [feed.Feed, 'setStatus']).as('feed.status')
+            router.post('/feed/refresh', [feed.Feed, 'refresh']).as('feed.refresh')
+            router
+              .post('/feed/items/:id/discuss', [feed.Feed, 'discuss'])
+              .as('feed.items.discuss')
+              .where('id', router.matchers.uuid())
           })
           .use(middleware.apiAccountState())
       })

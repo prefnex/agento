@@ -5,9 +5,47 @@
   "E_BAD_CSRF_TOKEN": "رمز CSRF غير صالح أو منتهي الصلاحية",
   "E_TOO_MANY_REQUESTS": "محاولات كثيرة جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
   "E_AUTHORIZATION_FAILURE": "لا تملك صلاحية الوصول إلى هذه الصفحة.",
+  "APPROVAL_CLOSED": "لم تعد هذه الموافقة تنتظر رداً.",
+  "INVALID_APPROVAL_DECISION": "تعذّر حفظ هذا الرد.",
+  "INVALID_TASK_TRANSITION": "تغيّرت حالة هذه المهمة، ولا يمكن تنفيذ ذلك الآن.",
+  "TASK_CAP_EXCEEDED": "هذه الخطة أكبر من المسموح.",
+  "INVALID_TASK_PLAN": "لم يعد بدء هذه الفكرة ممكناً.",
+  "INVALID_GOAL_REQUEST": "تعذّر حفظ الهدف. راجع بياناته.",
+  "GOAL_CATEGORY_DISABLED": "هذا التصنيف غير متاح للأهداف الجديدة.",
+  "INVALID_IDEA_REQUEST": "لم تعد هذه الفكرة متاحة.",
+  "IDEAS_REFRESH_RATE_LIMITED": "يمكن تحديث الأفكار مرة كل ساعة. حاول لاحقاً.",
+  "INVALID_REMINDER_REQUEST": "تعذّر حفظ التذكير. راجع بياناته.",
+  "INVALID_MONITOR_REQUEST": "تعذّر حفظ التغيير. راجع بياناته.",
+  "INVALID_FEED_REQUEST": "تعذّر حفظ الـFeed. راجع بياناته.",
+  "FEED_REFRESH_RATE_LIMITED": "تم تحديث الـFeed منذ قليل. حاول لاحقاً.",
   "api": {
     "notFound": "العنصر المطلوب غير موجود.",
     "invalidRequest": "تعذر إكمال الطلب."
+  },
+  "reasons": {
+    "INVALID_REMINDER_REQUEST": {
+      "invalid_recurrence": "تعذّر فهم قاعدة التكرار.",
+      "invalid_fire_at": "تعذّر فهم هذا الوقت.",
+      "fire_at_in_past": "هذا الوقت مضى. اختر وقتاً لاحقاً.",
+      "body_required": "اكتب نص التذكير.",
+      "schedule_required": "اختر وقتاً أو قاعدة تكرار.",
+      "not_active": "لا يمكن تعديل إلا التذكير النشط.",
+      "cancelled": "تم إلغاء هذا التذكير.",
+      "invalid_snooze": "اختر مدة بين دقيقة و7 أيام.",
+      "over_limit": "وصلت إلى الحد الأقصى للتذكيرات النشطة.",
+      "invalid_recipient": "اختر مستلماً من قناة مربوطة.",
+      "third_party_no_snooze": "تحتفظ هذه الرسالة بوقتها الموافق عليه. عدّلها بدلاً من ذلك."
+    },
+    "INVALID_MONITOR_REQUEST": {
+      "invalid_time": "اكتب الوقت بصيغة HH:MM.",
+      "not_active": "لا يمكن تعديل إلا المتابعة النشطة.",
+      "invalid_ends_at": "اختر تاريخ انتهاء في المستقبل."
+    },
+    "INVALID_FEED_REQUEST": {
+      "invalid_prompt": "اختصر وصف الـFeed.",
+      "invalid_source_url": "أحد الروابط ليس عنواناً عاماً على الإنترنت.",
+      "no_feed": "جهّز الـFeed أولاً."
+    }
   },
   "pages": {
     "forbidden": {

@@ -230,6 +230,36 @@ export type ScannedRoutes = {
     'api.v1.live.stream': { paramsTuple?: []; params?: {} }
     'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
     'api.v1.live.unsubscribe': { paramsTuple?: []; params?: {} }
+    'api.v1.approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.approvals.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.index': { paramsTuple?: []; params?: {} }
+    'api.v1.tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.request_approval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.goals.store': { paramsTuple?: []; params?: {} }
+    'api.v1.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.ideas.index': { paramsTuple?: []; params?: {} }
+    'api.v1.ideas.refresh': { paramsTuple?: []; params?: {} }
+    'api.v1.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.ideas.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.schedule.index': { paramsTuple?: []; params?: {} }
+    'api.v1.reminders.store': { paramsTuple?: []; params?: {} }
+    'api.v1.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.digest.save': { paramsTuple?: []; params?: {} }
+    'api.v1.suggestions.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.suggestions.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.feed.show': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.update': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.status': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.refresh': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.items.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -294,6 +324,11 @@ export type ScannedRoutes = {
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.live.stream': { paramsTuple?: []; params?: {} }
+    'api.v1.approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.index': { paramsTuple?: []; params?: {} }
+    'api.v1.ideas.index': { paramsTuple?: []; params?: {} }
+    'api.v1.schedule.index': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -358,6 +393,11 @@ export type ScannedRoutes = {
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.live.stream': { paramsTuple?: []; params?: {} }
+    'api.v1.approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.index': { paramsTuple?: []; params?: {} }
+    'api.v1.ideas.index': { paramsTuple?: []; params?: {} }
+    'api.v1.schedule.index': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'subscribe': { paramsTuple?: []; params?: {} }
@@ -472,6 +512,28 @@ export type ScannedRoutes = {
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
     'api.v1.live.unsubscribe': { paramsTuple?: []; params?: {} }
+    'api.v1.approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.approvals.withdraw': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.tasks.request_approval': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.goals.store': { paramsTuple?: []; params?: {} }
+    'api.v1.ideas.refresh': { paramsTuple?: []; params?: {} }
+    'api.v1.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.ideas.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.ideas.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.reminders.store': { paramsTuple?: []; params?: {} }
+    'api.v1.reminders.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.reminders.snooze': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.monitors.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.monitors.extend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.digest.save': { paramsTuple?: []; params?: {} }
+    'api.v1.suggestions.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.suggestions.dismiss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.feed.status': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.refresh': { paramsTuple?: []; params?: {} }
+    'api.v1.feed.items.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PATCH: {
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -512,6 +574,8 @@ export type ScannedRoutes = {
     'admin.assistantPresets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
+    'api.v1.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -528,6 +592,9 @@ export type ScannedRoutes = {
     'settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+  }
+  PUT: {
+    'api.v1.feed.update': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

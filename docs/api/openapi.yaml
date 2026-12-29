@@ -515,6 +515,630 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /approvals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getApproval
+      summary: One approval, with exactly what will be done
+      responses:
+        '200':
+          description: The approval
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Approval' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /approvals/{id}/decide:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: decideApproval
+      summary: Approve, reject or edit
+      description: |
+        The first answer wins, from the app, the site or the channel. `edit` needs the
+        whole `editedPayload`, and opens a new approval for it.
+
+        Errors: `APPROVAL_NOT_FOUND`, `INVALID_APPROVAL_DECISION`, `E_VALIDATION_ERROR`,
+        and `APPROVAL_CLOSED` (409) with the status now as its `reason`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { enum: [approve, reject, edit] }
+                editedPayload: { type: object }
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ApprovalDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /approvals/{id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: withdrawApproval
+      summary: Take an approval back before it runs
+      description: |
+        Errors: `APPROVAL_NOT_FOUND` and `APPROVAL_CLOSED`.
+      responses:
+        '200':
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ApprovalDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks:
+    get:
+      operationId: listTasks
+      summary: Tasks, goals and the categories a new goal can have
+      responses:
+        '200':
+          description: The tasks screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/TasksScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: pauseTask
+      summary: Pause a task
+      description: |
+        Errors: `TASK_NOT_FOUND` and `INVALID_TASK_TRANSITION`.
+      responses:
+        '204': { description: Paused }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: resumeTask
+      summary: Continue a paused task, or confirm a plan that waits for the user
+      description: |
+        Errors: `TASK_NOT_FOUND` and `INVALID_TASK_TRANSITION`.
+      responses:
+        '204': { description: Resumed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelTask
+      summary: Cancel a task
+      description: |
+        Errors: `TASK_NOT_FOUND` and `INVALID_TASK_TRANSITION`.
+      responses:
+        '204': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/request-approval:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: requestTaskApproval
+      summary: Ask again for an approval that expired or was refused
+      description: |
+        Errors: `TASK_NOT_FOUND`, `INVALID_TASK_TRANSITION` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stepId]
+              properties:
+                stepId: { type: string, format: uuid }
+      responses:
+        '204': { description: A new approval waits for the user }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /goals:
+    post:
+      operationId: createGoal
+      summary: Add a goal
+      description: |
+        Errors: `GOAL_CATEGORY_NOT_FOUND`, `GOAL_CATEGORY_DISABLED`, `INVALID_GOAL_REQUEST`
+        and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categoryId, title]
+              properties:
+                categoryId: { type: string, format: uuid }
+                title: { type: string, maxLength: 500 }
+                reportEvery: { type: string, maxLength: 60, examples: ['7 days'] }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    additionalProperties: false
+                    properties:
+                      id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /goals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateGoal
+      summary: Report progress, or finish or archive a goal
+      description: |
+        `done` and `archived` win over `percent`.
+
+        Errors: `GOAL_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                percent: { type: integer, minimum: 0, maximum: 100 }
+                status: { enum: [active, done, archived] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas:
+    get:
+      operationId: listIdeas
+      summary: The assistant's open ideas
+      responses:
+        '200':
+          description: The ideas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Idea' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/refresh:
+    post:
+      operationId: refreshIdeas
+      summary: Ask for new ideas
+      description: |
+        At most once an hour: `IDEAS_REFRESH_RATE_LIMITED` (429).
+      responses:
+        '202': { description: New ideas will appear in the list }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: startIdea
+      summary: Turn an idea into a task or a goal
+      description: |
+        Errors: `IDEA_NOT_FOUND`, `INVALID_IDEA_REQUEST`, and those of a new task or goal:
+        `INVALID_TASK_PLAN`, `TASK_CAP_EXCEEDED` and `GOAL_CATEGORY_DISABLED`.
+      responses:
+        '204': { description: Started }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/{id}/dismiss:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: dismissIdea
+      summary: Hide an idea for good
+      description: |
+        Errors: `IDEA_NOT_FOUND` and `INVALID_IDEA_REQUEST`.
+      responses:
+        '204': { description: Dismissed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/{id}/snooze:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: snoozeIdea
+      summary: Hide an idea for a while
+      description: |
+        Errors: `IDEA_NOT_FOUND`, `INVALID_IDEA_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice: { enum: [tomorrow, week] }
+      responses:
+        '204': { description: Snoozed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /schedule:
+    get:
+      operationId: getSchedule
+      summary: Reminders, monitors and the digest
+      responses:
+        '200':
+          description: The schedule screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders:
+    post:
+      operationId: createReminder
+      summary: Add a reminder, or schedule a message to someone
+      description: |
+        `third_party` needs both recipient fields, and waits for an approval.
+
+        Errors: `INVALID_REMINDER_REQUEST` with a `reason`, and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 1000 }
+                fireAt:
+                  {
+                    type: string,
+                    maxLength: 80,
+                    description: "ISO 8601. Without an offset it is in the account's timezone.",
+                  }
+                recurrence:
+                  {
+                    type: string,
+                    maxLength: 500,
+                    description: 'An iCalendar RRULE. Instead of `fireAt`.',
+                  }
+                kind: { enum: [self, third_party] }
+                recipientChannel: { type: string, maxLength: 50 }
+                recipientExternalId: { type: string, maxLength: 200 }
+      responses:
+        '201': { description: Added }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateReminder
+      summary: Change a reminder
+      description: |
+        A changed `third_party` message needs a new approval.
+
+        Errors: `REMINDER_NOT_FOUND`, `INVALID_REMINDER_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body: { type: string, maxLength: 1000 }
+                fireAt: { type: string, maxLength: 80 }
+                recurrence: { type: string, maxLength: 500 }
+                recipientChannel: { type: string, maxLength: 50 }
+                recipientExternalId: { type: string, maxLength: 200 }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelReminder
+      summary: Cancel a reminder
+      description: |
+        Errors: `REMINDER_NOT_FOUND` and `INVALID_REMINDER_REQUEST`.
+      responses:
+        '204': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders/{id}/snooze:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: snoozeReminder
+      summary: Put a reminder off
+      description: |
+        Errors: `REMINDER_NOT_FOUND`, `INVALID_REMINDER_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                minutes: { type: integer, minimum: 1, maximum: 10080, default: 60 }
+                occurrenceAt:
+                  {
+                    type: string,
+                    maxLength: 80,
+                    description: From the card of a reminder that has fired.,
+                  }
+      responses:
+        '204': { description: Snoozed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /monitors/{id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: stopMonitor
+      summary: Stop a monitor
+      description: |
+        Errors: `MONITOR_NOT_FOUND`.
+      responses:
+        '204': { description: Stopped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /monitors/{id}/extend:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: extendMonitor
+      summary: Keep a monitor running longer
+      description: |
+        Errors: `MONITOR_NOT_FOUND`, `INVALID_MONITOR_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days: { type: integer, minimum: 1, maximum: 3650 }
+      responses:
+        '204': { description: Extended }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /digest:
+    post:
+      operationId: saveDigest
+      summary: Set the daily digest
+      description: |
+        Errors: `INVALID_MONITOR_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                time: { type: string, examples: ['08:00'] }
+                sections: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /suggestions/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: acceptSuggestion
+      summary: Accept a suggestion card
+      description: |
+        `id` is the id of the message that carries the card.
+
+        Errors: `SUGGESTION_NOT_FOUND` and `INVALID_REMINDER_REQUEST`.
+      responses:
+        '200':
+          description: What happened
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [outcome]
+                    additionalProperties: false
+                    properties:
+                      outcome: { enum: [accepted, already_accepted, already_dismissed] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /suggestions/{id}/dismiss:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: dismissSuggestion
+      summary: Dismiss a suggestion card
+      description: |
+        Errors: `SUGGESTION_NOT_FOUND`.
+      responses:
+        '204': { description: Dismissed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed:
+    get:
+      operationId: getFeed
+      summary: The feed and its settings
+      responses:
+        '200':
+          description: The feed screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/FeedScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveFeed
+      summary: Set what the feed follows
+      description: |
+        A field left out stays as it is.
+
+        Errors: `INVALID_FEED_REQUEST` with a `reason`, and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prompt: { type: string, maxLength: 5000 }
+                sourcesText:
+                  {
+                    type: string,
+                    maxLength: 10000,
+                    description: "One source on each line: a link, or 'Name | link'.",
+                  }
+                refreshEveryMinutes: { type: integer, minimum: 1 }
+                status: { enum: [active, paused] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed/status:
+    post:
+      operationId: setFeedStatus
+      summary: Pause or continue the feed
+      description: |
+        Errors: `INVALID_FEED_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { enum: [active, paused] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed/refresh:
+    post:
+      operationId: refreshFeed
+      summary: Look for new items now
+      description: |
+        Errors: `INVALID_FEED_REQUEST`, and `FEED_REFRESH_RATE_LIMITED` (429) until
+        `cooldownMinutes` have passed.
+      responses:
+        '202': { description: New items will appear in the feed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed/items/{id}/discuss:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: discussFeedItem
+      summary: Open a conversation about an item
+      description: |
+        The same item always opens the same conversation.
+
+        Errors: `FEED_NOT_FOUND`.
+      responses:
+        '200':
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversationId]
+                    additionalProperties: false
+                    properties:
+                      conversationId: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
   requestBodies:
     LiveSubscription:
@@ -943,3 +1567,333 @@ components:
           properties:
             state: { enum: [idle, working, paused] }
             taskTitle: { type: [string, 'null'] }
+
+    Approval:
+      type: object
+      required:
+        [
+          id,
+          actionType,
+          what,
+          status,
+          targetAccount,
+          recipient,
+          amountMinor,
+          currency,
+          reversible,
+          decidedVia,
+          decidedAt,
+          expiresAt,
+          taskId,
+          taskStepId,
+          payload,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        actionType: { type: string }
+        what: { type: string }
+        status: { enum: [pending, approved, rejected, edited, expired, withdrawn] }
+        targetAccount: { type: [string, 'null'] }
+        recipient: { type: [string, 'null'] }
+        amountMinor: { type: [integer, 'null'] }
+        currency: { type: [string, 'null'] }
+        reversible: { type: boolean }
+        decidedVia: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        taskId: { type: string, format: uuid }
+        taskStepId: { type: string, format: uuid }
+        payload: { description: Exactly what will be done. }
+
+    ApprovalDecision:
+      type: object
+      required: [status, newApprovalId]
+      additionalProperties: false
+      properties:
+        status: { enum: [pending, approved, rejected, edited, expired, withdrawn] }
+        newApprovalId: { type: [string, 'null'], format: uuid, description: After an edit. }
+
+    TasksScreen:
+      type: object
+      required: [tasks, goals, categories]
+      additionalProperties: false
+      properties:
+        tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        goals: { type: array, items: { $ref: '#/components/schemas/Goal' } }
+        categories: { type: array, items: { $ref: '#/components/schemas/GoalCategory' } }
+
+    Task:
+      type: object
+      required:
+        [
+          id,
+          title,
+          status,
+          group,
+          pausedReason,
+          goalId,
+          conversationId,
+          createdAt,
+          startedAt,
+          finishedAt,
+          currentStepTitle,
+          tools,
+          steps,
+          resultSummary,
+          approvalsCount,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        status:
+          {
+            enum:
+              [
+                queued,
+                running,
+                waiting_input,
+                waiting_approval,
+                paused,
+                succeeded,
+                failed,
+                cancelled,
+              ],
+          }
+        group: { enum: [running, waiting, done] }
+        pausedReason: { type: [string, 'null'] }
+        goalId: { type: [string, 'null'], format: uuid }
+        conversationId: { type: string, format: uuid }
+        createdAt: { type: [string, 'null'], format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        currentStepTitle: { type: [string, 'null'] }
+        tools: { type: array, items: { type: string } }
+        steps:
+          type: array
+          items:
+            type: object
+            required:
+              [id, seq, kind, title, toolName, sensitive, status, dependsOnIndexes, createdAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              seq: { type: integer }
+              kind: { enum: [model, tool, input, approval] }
+              title: { type: string }
+              toolName: { type: [string, 'null'] }
+              sensitive: { type: boolean }
+              status: { enum: [pending, executing, succeeded, failed, unknown, skipped] }
+              dependsOnIndexes: { type: array, items: { type: integer } }
+              createdAt: { type: [string, 'null'], format: date-time }
+        resultSummary: { type: [string, 'null'] }
+        approvalsCount: { type: integer }
+
+    Goal:
+      type: object
+      required:
+        [
+          id,
+          title,
+          status,
+          progressPercent,
+          category,
+          linkedTaskCount,
+          nextReportAt,
+          lastUpdateAt,
+          createdAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        status: { enum: [active, done, archived] }
+        progressPercent: { type: integer }
+        category:
+          type: [object, 'null']
+          required: [id, key, label, icon]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            key: { type: string }
+            label:
+              { type: object, description: By language., additionalProperties: { type: string } }
+            icon: { type: string }
+        linkedTaskCount: { type: integer }
+        nextReportAt: { type: [string, 'null'], format: date-time }
+        lastUpdateAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+
+    GoalCategory:
+      type: object
+      required: [id, key, label, icon, sortOrder, enabled]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        label: { type: object, description: By language., additionalProperties: { type: string } }
+        icon: { type: string }
+        sortOrder: { type: integer }
+        enabled: { type: boolean }
+
+    Idea:
+      type: object
+      required: [id, category, title, body, kind, status, snoozedUntil, expiresAt, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        category: { type: string }
+        title: { type: string }
+        body: { type: string }
+        kind: { type: string }
+        status: { type: string }
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+
+    ScheduleScreen:
+      type: object
+      required: [reminders, monitors, digest]
+      additionalProperties: false
+      properties:
+        reminders: { type: array, items: { $ref: '#/components/schemas/Reminder' } }
+        monitors: { type: array, items: { $ref: '#/components/schemas/Monitor' } }
+        digest:
+          type: object
+          required: [enabled, monitorId, time, sections, knownSections]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean }
+            monitorId: { type: [string, 'null'], format: uuid }
+            time: { type: string }
+            sections: { type: array, items: { type: string } }
+            knownSections: { type: array, items: { type: string } }
+
+    Reminder:
+      type: object
+      required:
+        [
+          id,
+          body,
+          kind,
+          status,
+          recurrence,
+          recurrenceLabel,
+          timezone,
+          nextFireAt,
+          snoozedUntil,
+          effectiveFireAt,
+          recipientChannel,
+          recipientExternalId,
+          channel,
+          conversationId,
+          createdAt,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        kind: { enum: [self, third_party] }
+        status: { type: string }
+        recurrence: { type: [string, 'null'] }
+        recurrenceLabel: { type: string, description: In the account's language. }
+        timezone: { type: string }
+        nextFireAt: { type: [string, 'null'], format: date-time }
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        effectiveFireAt:
+          { type: [string, 'null'], format: date-time, description: When it fires next. }
+        recipientChannel: { type: [string, 'null'] }
+        recipientExternalId: { type: [string, 'null'] }
+        channel: { type: string }
+        conversationId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    Monitor:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          label,
+          conditionSummary,
+          status,
+          checkEveryMinutes,
+          nextCheckAt,
+          endsAt,
+          lastStateText,
+          hasAction,
+          actionSummary,
+          createdAt,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        label: { type: string }
+        conditionSummary: { type: string, description: In the account's language. }
+        status: { type: string }
+        checkEveryMinutes: { type: number }
+        nextCheckAt: { type: [string, 'null'], format: date-time }
+        endsAt: { type: [string, 'null'], format: date-time }
+        lastStateText: { type: [string, 'null'] }
+        hasAction: { type: boolean }
+        actionSummary: { type: [string, 'null'] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    FeedScreen:
+      type: object
+      required: [feed, items, cooldownMinutes, minRefreshMinutes]
+      additionalProperties: false
+      properties:
+        feed:
+          oneOf:
+            - $ref: '#/components/schemas/Feed'
+            - type: 'null'
+        items: { type: array, items: { $ref: '#/components/schemas/FeedItem' } }
+        cooldownMinutes: { type: number }
+        minRefreshMinutes: { type: number }
+
+    Feed:
+      type: object
+      required: [prompt, sources, status, refreshEveryMinutes, lastRefreshedAt, nextRefreshAt]
+      additionalProperties: false
+      properties:
+        prompt: { type: string }
+        sources: { type: array, items: { type: object } }
+        status: { enum: [active, paused] }
+        refreshEveryMinutes: { type: number }
+        lastRefreshedAt: { type: [string, 'null'], format: date-time }
+        nextRefreshAt: { type: [string, 'null'], format: date-time }
+
+    FeedItem:
+      type: object
+      required:
+        [
+          id,
+          title,
+          summary,
+          sourceName,
+          sourceUrl,
+          imageUrl,
+          publishedAt,
+          fetchedAt,
+          discussed,
+          discussedConversationId,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        summary: { type: string }
+        sourceName: { type: string }
+        sourceUrl: { type: string }
+        imageUrl: { type: [string, 'null'] }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        fetchedAt: { type: [string, 'null'], format: date-time }
+        discussed: { type: boolean }
+        discussedConversationId: { type: [string, 'null'], format: uuid }

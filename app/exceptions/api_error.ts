@@ -26,6 +26,13 @@ function errorStatus(error: unknown): number {
   return 500
 }
 
+function errorReason(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null && 'reason' in error) {
+    return typeof error.reason === 'string' ? error.reason : undefined
+  }
+  return undefined
+}
+
 /** Translation key for an expected error that has no message of its own. */
 function genericKey(status: number): string {
   if (status === 404) return 'errors.api.notFound'
@@ -85,10 +92,12 @@ export function describeApiError(
     }
   }
 
-  const message = translated(
+  const reason = errorReason(error)
+  const general = translated(
     ctx,
     `errors.${code}`,
     translated(ctx, genericKey(status), 'The request failed.')
   )
-  return { status, body: { errors: [{ code, message }] } }
+  const message = reason ? translated(ctx, `errors.reasons.${code}.${reason}`, general) : general
+  return { status, body: { errors: [{ code, message, ...(reason ? { reason } : {}) }] } }
 }

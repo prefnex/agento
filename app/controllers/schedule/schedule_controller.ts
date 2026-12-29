@@ -53,33 +53,7 @@ export default class ScheduleController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(createReminderValidator)
-    if (payload.kind === 'third_party') {
-      // K056/SCH-05: scheduled through the exact-version approval —
-      // the message can only fire after the owner approves it.
-      await this.reminders.createThirdPartyReminder(
-        { userId: user.id, via: 'dashboard' },
-        {
-          recipient: {
-            channel: payload.recipientChannel ?? '',
-            externalId: payload.recipientExternalId ?? '',
-          },
-          body: payload.body,
-          fireAt: payload.fireAt,
-          recurrence: payload.recurrence,
-          conversationId: null,
-        }
-      )
-    } else {
-      await this.reminders.createReminder(
-        { userId: user.id, via: 'dashboard' },
-        {
-          body: payload.body,
-          fireAt: payload.fireAt,
-          recurrence: payload.recurrence,
-          conversationId: null,
-        }
-      )
-    }
+    await this.reminders.createFromForm({ userId: user.id, via: 'dashboard' }, payload)
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
   }
@@ -88,15 +62,11 @@ export default class ScheduleController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(updateReminderValidator)
-    await this.reminders.updateReminder({ userId: user.id, via: 'dashboard' }, ctx.params.id, {
-      body: payload.body,
-      fireAt: payload.fireAt,
-      recurrence: payload.recurrence,
-      recipient:
-        payload.recipientChannel && payload.recipientExternalId
-          ? { channel: payload.recipientChannel, externalId: payload.recipientExternalId }
-          : undefined,
-    })
+    await this.reminders.updateFromForm(
+      { userId: user.id, via: 'dashboard' },
+      ctx.params.id,
+      payload
+    )
     ctx.session.flash('success', ctx.i18n.t('schedule.saved'))
     return ctx.response.redirect().back()
   }

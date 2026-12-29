@@ -36,15 +36,31 @@ export const controllers = {
         PasswordReset: () => import('#controllers/api/v1/account/password_reset_controller'),
         Terms: () => import('#controllers/api/v1/account/terms_controller'),
       },
+      AppActor: () => import('#controllers/api/v1/app_actor'),
+      approvals: {
+        Approvals: () => import('#controllers/api/v1/approvals/approvals_controller'),
+      },
       chats: {
         Conversations: () => import('#controllers/api/v1/chats/conversations_controller'),
         Messages: () => import('#controllers/api/v1/chats/messages_controller'),
       },
+      feed: {
+        Feed: () => import('#controllers/api/v1/feed/feed_controller'),
+      },
       live: {
         Live: () => import('#controllers/api/v1/live/live_controller'),
       },
+      schedule: {
+        Reminders: () => import('#controllers/api/v1/schedule/reminders_controller'),
+        Schedule: () => import('#controllers/api/v1/schedule/schedule_controller'),
+      },
       system: {
         Instance: () => import('#controllers/api/v1/system/instance_controller'),
+      },
+      tasks: {
+        Goals: () => import('#controllers/api/v1/tasks/goals_controller'),
+        Ideas: () => import('#controllers/api/v1/tasks/ideas_controller'),
+        Tasks: () => import('#controllers/api/v1/tasks/tasks_controller'),
       },
     },
   },
