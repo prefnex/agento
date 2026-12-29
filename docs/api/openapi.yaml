@@ -1821,8 +1821,7 @@ paths:
                 mode:
                   {
                     enum: [move, abandon],
-                    description: Move its files to Agento first,
-                    or leave them there.,
+                    description: 'Move its files to Agento first, or leave them there.',
                   }
       responses:
         '204': { description: Disconnected, or its files started moving }
@@ -3514,7 +3513,7 @@ components:
                 waiting_input,
                 waiting_approval,
                 paused,
-                succeeded,
+                completed,
                 failed,
                 cancelled,
               ],

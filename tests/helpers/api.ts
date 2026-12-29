@@ -9,7 +9,7 @@ import type User from '#models/user'
 import ApiTokenService from '#services/account/api_token_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
 
-type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
+export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 type Json = Record<string, any>
 
 /** The contract of the app's API (T109 API-06). */
@@ -36,8 +36,11 @@ function pointer(...parts: string[]): string {
     .join('/')
 }
 
+/** The parts of a response the contract speaks about. */
+export type ContractResponse = Pick<ApiResponse, 'status' | 'text' | 'body'>
+
 /** Throws when the response is not one the contract describes. */
-export function assertContract(method: Method, path: string, response: ApiResponse): void {
+export function assertContract(method: Method, path: string, response: ContractResponse): void {
   const url = path.split('?')[0].slice(API_PREFIX.length)
   const status = response.status()
   const label = `${method.toUpperCase()} ${path} ${status}`

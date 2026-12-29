@@ -167,9 +167,14 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
 
       - name: Test
-        run: npm test
+        run: npm test -- unit functional
         env:
           NODE_OPTIONS: --max-old-space-size=8192
+
+      # K103: real web and worker processes with a scripted model.
+      - name: End-to-end test
+        if: github.event_name == 'pull_request'
+        run: npm test -- e2e
 
       - name: Build
         run: npm run build
