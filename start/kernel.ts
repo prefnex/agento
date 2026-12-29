@@ -56,6 +56,7 @@ export const middleware = router.named({
   verifiedEmail: () => import('#middleware/require_verified_email_middleware'),
   requireTwoFactor: () => import('#middleware/require_mandatory_two_factor_middleware'),
   requireActiveAccount: () => import('#middleware/require_active_account_middleware'),
+  rememberReturn: () => import('#middleware/remember_return_middleware'),
   apiAuth: () => import('#middleware/api/api_auth_middleware'),
   apiAccountState: () => import('#middleware/api/api_account_state_middleware'),
   vaultBodyParser: () => import('#middleware/vault_body_parser_middleware'),

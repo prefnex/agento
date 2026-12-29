@@ -99,7 +99,6 @@ export type ScannedRoutes = {
     'spaces.items.remove': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'spaces.chats.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.index': { paramsTuple?: []; params?: {} }
-    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.accessLevel.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -207,10 +206,14 @@ export type ScannedRoutes = {
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
+    'app.authorize': { paramsTuple?: []; params?: {} }
+    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
+    'app.authorize.store': { paramsTuple?: []; params?: {} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
     'api.v1.auth.signup': { paramsTuple?: []; params?: {} }
     'api.v1.auth.login': { paramsTuple?: []; params?: {} }
     'api.v1.auth.login.two_factor': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.browser.exchange': { paramsTuple?: []; params?: {} }
     'api.v1.auth.forgot_password': { paramsTuple?: []; params?: {} }
     'api.v1.me.show': { paramsTuple?: []; params?: {} }
     'api.v1.auth.logout': { paramsTuple?: []; params?: {} }
@@ -257,7 +260,6 @@ export type ScannedRoutes = {
     'spaces.index': { paramsTuple?: []; params?: {} }
     'spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.index': { paramsTuple?: []; params?: {} }
-    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'admin.connectors.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
@@ -283,6 +285,8 @@ export type ScannedRoutes = {
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'app.authorize': { paramsTuple?: []; params?: {} }
+    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
     'api.v1.me.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.show': { paramsTuple?: []; params?: {} }
@@ -320,7 +324,6 @@ export type ScannedRoutes = {
     'spaces.index': { paramsTuple?: []; params?: {} }
     'spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'connections.index': { paramsTuple?: []; params?: {} }
-    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'admin.connectors.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
@@ -346,6 +349,8 @@ export type ScannedRoutes = {
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'app.authorize': { paramsTuple?: []; params?: {} }
+    'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
     'api.v1.me.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.show': { paramsTuple?: []; params?: {} }
@@ -452,9 +457,11 @@ export type ScannedRoutes = {
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'app.authorize.store': { paramsTuple?: []; params?: {} }
     'api.v1.auth.signup': { paramsTuple?: []; params?: {} }
     'api.v1.auth.login': { paramsTuple?: []; params?: {} }
     'api.v1.auth.login.two_factor': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.browser.exchange': { paramsTuple?: []; params?: {} }
     'api.v1.auth.forgot_password': { paramsTuple?: []; params?: {} }
     'api.v1.auth.logout': { paramsTuple?: []; params?: {} }
     'api.v1.account.reopen': { paramsTuple?: []; params?: {} }

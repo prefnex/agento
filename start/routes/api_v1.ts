@@ -40,6 +40,10 @@ router
       .as('auth.login.two_factor')
       .use(twoFactorLimiter)
     router
+      .post('/auth/browser/exchange', [account.Auth, 'browserExchange'])
+      .as('auth.browser.exchange')
+      .use(authLoginLimiter)
+    router
       .post('/auth/forgot-password', [account.PasswordReset, 'store'])
       .as('auth.forgot_password')
       .use(passwordResetLimiter)

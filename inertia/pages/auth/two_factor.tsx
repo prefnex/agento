@@ -27,8 +27,13 @@ export default function TwoFactor() {
 
     setPasskeyBusy(true)
     try {
-      await signInWithPasskey()
-      router.visit({ route: 'dashboard' })
+      const returnTo = await signInWithPasskey()
+      if (returnTo) {
+        // It may lead out of the site, which a visit can't follow.
+        window.location.assign(returnTo)
+      } else {
+        router.visit({ route: 'dashboard' })
+      }
     } catch (error) {
       setPasskeyError(t(`auth.passkey.${passkeyErrorKey(error)}`))
     } finally {

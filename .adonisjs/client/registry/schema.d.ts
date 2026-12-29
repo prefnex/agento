@@ -1243,19 +1243,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['index']>>>
     }
   }
-  'connections.oauth.start': {
-    methods: ["GET","HEAD"]
-    pattern: '/connections/:connector/start'
-    types: {
-      body: {}
-      paramsTuple: [ParamValue]
-      params: { connector: ParamValue }
-      query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
-    }
-  }
   'connections.oauth.callback': {
     methods: ["GET","HEAD"]
     pattern: '/connections/:connector/callback'
@@ -2645,6 +2632,318 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'app.authorize': {
+    methods: ["GET","HEAD"]
+    pattern: '/app/authorize'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/app_authorization_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/app_authorization_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/app_authorization_controller').default['show']>>>
+    }
+  }
+  'connections.oauth.start': {
+    methods: ["GET","HEAD"]
+    pattern: '/connections/:connector/start'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { connector: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections/connections_controller').default['start']>>>
+    }
+  }
+  'app.authorize.store': {
+    methods: ["POST"]
+    pattern: '/app/authorize'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/browser_sign_in_validators').browserSignInRequestValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/browser_sign_in_validators').browserSignInRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account/app_authorization_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account/app_authorization_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/account/app_authorization_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.instance.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/instance'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/system/instance_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/system/instance_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/system/instance_controller').default['show']>>>
+    }
+  }
+  'api.v1.auth.signup': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/signup'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/user').signupValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/user').signupValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['signup']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['signup']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['signup']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.auth.login': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/login'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/user').loginValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/user').loginValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['login']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['login']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['login']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.auth.login.two_factor': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/login/2fa'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/two_factor_validators').completeTwoFactorSignInValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/two_factor_validators').completeTwoFactorSignInValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['twoFactor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['twoFactor']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['twoFactor']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.auth.browser.exchange': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/browser/exchange'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/browser_sign_in_validators').browserSignInExchangeValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/browser_sign_in_validators').browserSignInExchangeValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['browserExchange']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['browserExchange']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['browserExchange']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.auth.forgot_password': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/forgot-password'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/password_validators').forgotPasswordValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/password_validators').forgotPasswordValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/password_reset_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/password_reset_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/password_reset_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.me.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/me'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/me_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/me_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/me_controller').default['show']>>>
+    }
+  }
+  'api.v1.auth.logout': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/logout'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['logout']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['logout']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['logout']>>>
+    }
+  }
+  'api.v1.account.reopen': {
+    methods: ["POST"]
+    pattern: '/api/v1/account/reopen'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/account_lifecycle_controller').default['reopen']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/account_lifecycle_controller').default['reopen']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/account_lifecycle_controller').default['reopen']>>>
+    }
+  }
+  'api.v1.auth.verify_email.resend': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/verify-email/resend'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/email_verification_controller').default['resend']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/email_verification_controller').default['resend']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/email_verification_controller').default['resend']>>>
+    }
+  }
+  'api.v1.auth.reauth': {
+    methods: ["POST"]
+    pattern: '/api/v1/auth/reauth'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/password_validators').reauthValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/password_validators').reauthValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['reauth']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['reauth']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['reauth']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.terms.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/terms'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['show']>>>
+    }
+  }
+  'api.v1.terms.accept': {
+    methods: ["POST"]
+    pattern: '/api/v1/terms/accept'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['accept']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['accept']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['accept']>>>
+    }
+  }
+  'api.v1.conversations.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/conversations'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['index']>>>
+    }
+  }
+  'api.v1.conversations.sidebar': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/conversations/sidebar'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['sidebar']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['sidebar']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['sidebar']>>>
+    }
+  }
+  'api.v1.conversations.messages.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/conversations/:id/messages'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/chats/chat_validators').chatHistoryQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['messages']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['messages']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['messages']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.conversations.messages.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/conversations/:id/messages'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/conversations/web_chat').appChatTextValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/conversations/web_chat').appChatTextValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.conversations.files.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/conversations/:id/files'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/conversations/web_chat').appChatFileValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/conversations/web_chat').appChatFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['storeFile']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['storeFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['storeFile']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.live.stream': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/live'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/live/live_validators').liveStreamValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['stream']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['stream']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['stream']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.live.subscribe': {
+    methods: ["POST"]
+    pattern: '/api/v1/live/subscribe'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/live/live_validators').liveChannelValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/live/live_validators').liveChannelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['subscribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['subscribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['subscribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.live.unsubscribe': {
+    methods: ["POST"]
+    pattern: '/api/v1/live/unsubscribe'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/live/live_validators').liveChannelValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/live/live_validators').liveChannelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['unsubscribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['unsubscribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/live/live_controller').default['unsubscribe']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

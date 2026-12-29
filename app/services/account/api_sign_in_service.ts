@@ -102,14 +102,20 @@ export default class ApiSignInService {
     return this.state.get(REAUTH, deviceId)
   }
 
-  private async openDevice(user: User, meta: SignInDeviceMeta): Promise<SignedIn> {
+  /** IAM-14: a fresh sign-in counts as a confirmed identity, from `confirmedAt` on. */
+  async openDevice(
+    user: User,
+    meta: SignInDeviceMeta,
+    confirmedAt: number | null = Date.now()
+  ): Promise<SignedIn> {
     const { token, deviceId } = await this.tokens.issue(user, meta)
-    // IAM-14: a fresh sign-in counts as a confirmed identity.
-    await this.openReauthWindow(deviceId)
+    if (confirmedAt !== null) {
+      await this.openReauthWindow(deviceId, confirmedAt)
+    }
     return { status: 'signed_in', token }
   }
 
-  private openReauthWindow(deviceId: string): Promise<void> {
-    return this.state.put(REAUTH, deviceId, Date.now(), REAUTH_WINDOW_MS / 1000)
+  private openReauthWindow(deviceId: string, confirmedAt = Date.now()): Promise<void> {
+    return this.state.put(REAUTH, deviceId, confirmedAt, REAUTH_WINDOW_MS / 1000)
   }
 }

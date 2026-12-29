@@ -4,6 +4,7 @@ import env from '#start/env'
 import { ConnectorRegistry } from '#contracts/connector'
 import { ConnectorOAuthTransport } from '#contracts/connector_oauth_transport'
 import type { OAuthIntent } from '#services/connections/connection_service'
+import { forgetReturn } from '#middleware/remember_return_middleware'
 import ConnectionService from '#services/connections/connection_service'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import ConnectionTransformer, {
@@ -94,6 +95,7 @@ export default class ConnectionsController {
 
   /** INT-04: sends the browser to the provider's official page (least scopes first). */
   async start(ctx: HttpContext) {
+    forgetReturn(ctx)
     const actor = this.actor(ctx)
     const connectorId = String(ctx.params.connector ?? '')
     const intent = (ctx.request.input('intent') as string | undefined) ?? 'connect'

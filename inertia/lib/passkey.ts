@@ -29,13 +29,19 @@ async function postJson<T>(url: string, body?: unknown): Promise<T> {
   return (await response.json()) as T
 }
 
-/** Full passwordless sign-in ceremony (ACC-09): options → assertion → verify. */
-export async function signInWithPasskey(): Promise<void> {
+/**
+ * Full passwordless sign-in ceremony (ACC-09): options → assertion → verify.
+ * Returns the page the visitor came for, or `null` for the dashboard.
+ */
+export async function signInWithPasskey(): Promise<string | null> {
   const options = await postJson<PublicKeyCredentialRequestOptionsJSON>(
     urlFor('login.passkey.options')
   )
   const response = await startAuthentication({ optionsJSON: options })
-  await postJson(urlFor('login.passkey.verify'), { response })
+  const { returnTo } = await postJson<{ returnTo: string | null }>(urlFor('login.passkey.verify'), {
+    response,
+  })
+  return returnTo
 }
 
 /** Registration ceremony for an authenticated, freshly re-authenticated user. */

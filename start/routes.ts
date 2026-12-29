@@ -453,11 +453,6 @@ router
     // Registered before `/:id` actions so a connector id is never
     // captured as a connection id (uuid matcher on :id below).
     router
-      .get('/connections/:connector/start', [controllers.connections.Connections, 'start'])
-      .as('connections.oauth.start')
-      .where('connector', /^[a-z][a-z_]*$/)
-      .use(middleware.requireTerms())
-    router
       .get('/connections/:connector/callback', [controllers.connections.Connections, 'callback'])
       .as('connections.oauth.callback')
       .where('connector', /^[a-z][a-z_]*$/)
@@ -1024,3 +1019,29 @@ router
   .use(middleware.requireActiveAccount())
   .use(middleware.verifiedEmail())
   .use(middleware.requireTwoFactor())
+
+// Pages the app opens in the browser (T109 API-20, API-21). A visitor who
+// has to sign in first is brought back, so `rememberReturn` runs before `auth`.
+router
+  .group(() => {
+    router.get('/app/authorize', [controllers.account.AppAuthorization, 'show']).as('app.authorize')
+    router
+      .get('/connections/:connector/start', [controllers.connections.Connections, 'start'])
+      .as('connections.oauth.start')
+      .where('connector', /^[a-z][a-z_]*$/)
+  })
+  .use(middleware.rememberReturn())
+  .use(middleware.auth())
+  .use(middleware.requireActiveAccount())
+  .use(middleware.verifiedEmail())
+  .use(middleware.requireTwoFactor())
+  .use(middleware.requireTerms())
+
+router
+  .post('/app/authorize', [controllers.account.AppAuthorization, 'store'])
+  .as('app.authorize.store')
+  .use(middleware.auth())
+  .use(middleware.requireActiveAccount())
+  .use(middleware.verifiedEmail())
+  .use(middleware.requireTwoFactor())
+  .use(middleware.requireTerms())

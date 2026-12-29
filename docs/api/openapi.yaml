@@ -178,6 +178,47 @@ paths:
                   data: { $ref: '#/components/schemas/SignedIn' }
         default: { $ref: '#/components/responses/Error' }
 
+  /auth/browser/exchange:
+    post:
+      operationId: exchangeBrowserSignIn
+      summary: Finish signing in through the browser (Passkey, or any other way)
+      description: |
+        1. Make a random `codeVerifier` (43 to 128 of `A-Z a-z 0-9 - . _ ~`) and a
+           random `state` (16 to 128 of the same), and keep both in the app.
+        2. Open `{site}/app/authorize` in the browser with `state`,
+           `code_challenge` (the verifier's SHA-256 in base64url, no padding) and
+           `code_challenge_method=S256`.
+        3. The site opens `agento://auth/callback?code&state`. Stop if `state` is
+           not the one you kept.
+        4. Send the code here within 5 minutes. It works once: after any error,
+           start again.
+
+        Errors: `SIGN_IN_CODE_EXPIRED`, `ACCOUNT_SUSPENDED`, `E_VALIDATION_ERROR`
+        and `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, codeVerifier]
+              properties:
+                code: { type: string, maxLength: 64 }
+                codeVerifier: { type: string, minLength: 43, maxLength: 128 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SignedIn' }
+        default: { $ref: '#/components/responses/Error' }
+
   /auth/logout:
     post:
       operationId: signOut

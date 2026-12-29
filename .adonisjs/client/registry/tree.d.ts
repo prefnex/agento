@@ -170,8 +170,8 @@ export interface ApiDefinition {
   connections: {
     index: typeof routes['connections.index']
     oauth: {
-      start: typeof routes['connections.oauth.start']
       callback: typeof routes['connections.oauth.callback']
+      start: typeof routes['connections.oauth.start']
     }
     accessLevel: {
       update: typeof routes['connections.accessLevel.update']
@@ -381,5 +381,58 @@ export interface ApiDefinition {
     show: typeof routes['approvals.show']
     decide: typeof routes['approvals.decide']
     withdraw: typeof routes['approvals.withdraw']
+  }
+  app: {
+    authorize: typeof routes['app.authorize'] & {
+      store: typeof routes['app.authorize.store']
+    }
+  }
+  api: {
+    v1: {
+      instance: {
+        show: typeof routes['api.v1.instance.show']
+      }
+      auth: {
+        signup: typeof routes['api.v1.auth.signup']
+        login: typeof routes['api.v1.auth.login'] & {
+          twoFactor: typeof routes['api.v1.auth.login.two_factor']
+        }
+        browser: {
+          exchange: typeof routes['api.v1.auth.browser.exchange']
+        }
+        forgotPassword: typeof routes['api.v1.auth.forgot_password']
+        logout: typeof routes['api.v1.auth.logout']
+        verifyEmail: {
+          resend: typeof routes['api.v1.auth.verify_email.resend']
+        }
+        reauth: typeof routes['api.v1.auth.reauth']
+      }
+      me: {
+        show: typeof routes['api.v1.me.show']
+      }
+      account: {
+        reopen: typeof routes['api.v1.account.reopen']
+      }
+      terms: {
+        show: typeof routes['api.v1.terms.show']
+        accept: typeof routes['api.v1.terms.accept']
+      }
+      conversations: {
+        index: typeof routes['api.v1.conversations.index']
+        sidebar: typeof routes['api.v1.conversations.sidebar']
+        messages: {
+          index: typeof routes['api.v1.conversations.messages.index']
+          store: typeof routes['api.v1.conversations.messages.store']
+        }
+        files: {
+          store: typeof routes['api.v1.conversations.files.store']
+        }
+      }
+      live: {
+        stream: typeof routes['api.v1.live.stream']
+        subscribe: typeof routes['api.v1.live.subscribe']
+        unsubscribe: typeof routes['api.v1.live.unsubscribe']
+      }
+    }
   }
 }
