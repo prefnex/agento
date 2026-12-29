@@ -27,6 +27,7 @@ import InstanceSettingStoreService from '#services/settings/instance_setting_sto
 import ConversationService from '#services/conversations/conversation_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import DeviceService from '#services/account/device_service'
+import EmailVerificationService from '#services/account/email_verification_service'
 import InvalidFeedRequestException from '#exceptions/feed/invalid_feed_request_exception'
 import FeedRefreshRateLimitedException from '#exceptions/feed/feed_refresh_rate_limited_exception'
 import FeedNotFoundException from '#exceptions/feed/feed_not_found_exception'
@@ -126,7 +127,8 @@ async function makeService(gateway: FakeGateway, source: FakeSource): Promise<Fe
     await app.container.make(OutboxService),
     await app.container.make(InstanceSettingStoreService),
     await app.container.make(ConversationService),
-    await app.container.make(UserRecipientService)
+    await app.container.make(UserRecipientService),
+    await app.container.make(EmailVerificationService)
   )
 }
 

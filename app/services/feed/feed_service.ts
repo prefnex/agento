@@ -25,6 +25,7 @@ import FeedRepository, {
   minutesToInterval,
 } from '#repositories/feed/feed_repository'
 import FeedItemRepository from '#repositories/feed/feed_item_repository'
+import EmailVerificationService from '#services/account/email_verification_service'
 import ActivityService from '#services/activity/activity_service'
 import OutboxService from '#services/queue/outbox_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -163,7 +164,8 @@ export default class FeedService {
     private outbox: OutboxService,
     private instanceSettings: InstanceSettingStoreService,
     private conversations: ConversationService,
-    private recipients: UserRecipientService
+    private recipients: UserRecipientService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   /** Test seam (precedent): fake wall clock, returns a restore fn. */
@@ -686,6 +688,7 @@ export default class FeedService {
    * discussing again returns the same conversation.
    */
   async discussItem(actor: Actor, itemId: string): Promise<Conversation> {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
     return db.transaction(async (trx) => {
       const item = await this.items.findByIdForUser(actor.userId, itemId, trx)
       if (!item) {

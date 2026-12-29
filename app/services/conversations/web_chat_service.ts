@@ -4,6 +4,7 @@ import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type Conversation from '#models/conversation'
 import type Message from '#models/message'
+import EmailVerificationService from '#services/account/email_verification_service'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboxService from '#services/queue/outbox_service'
 import FileUnderstandingService, {
@@ -33,6 +34,7 @@ export interface WebChatUploadFile {
  * read-only here and `temporary` ones never take input this way.
  * Anything else (foreign, channel, temporary) is refused as not-found,
  * indistinguishable from a conversation that does not exist (IAM-12).
+ * An unverified email is refused first (ACC-14).
  *
  * The user message and the `assistant.turn` dispatch commit in ONE
  * transaction through the outbox (QL-20), with the same burst debounce
@@ -45,7 +47,8 @@ export default class WebChatService {
     private conversations: ConversationService,
     private outbox: OutboxService,
     private understanding: FileUnderstandingService,
-    private vault: VaultService
+    private vault: VaultService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   /** The user's own main/side conversation, or a hiding 404 (PRV-08). */
@@ -61,6 +64,7 @@ export default class WebChatService {
   }
 
   async sendText(actor: Actor, conversationId: string, text: string): Promise<Message> {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
     const conversation = await this.loadWebConversation(actor, conversationId)
 
     return db.transaction(async (trx) => {
@@ -108,6 +112,7 @@ export default class WebChatService {
     file: WebChatUploadFile,
     caption?: string | null
   ): Promise<Message> {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
     const conversation = await this.loadWebConversation(actor, conversationId)
 
     const limits = await this.understanding.limits()
