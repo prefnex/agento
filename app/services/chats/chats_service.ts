@@ -6,6 +6,7 @@ import ConversationService, {
 } from '#services/conversations/conversation_service'
 import ApprovalService from '#services/approvals/approval_service'
 import ChannelLinkService from '#services/channels/channel_link_service'
+import { approvalDetails } from '#services/approvals/approval_details'
 import ApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type {
   ChatCardResource,
@@ -399,6 +400,8 @@ export default class ChatsService {
           amountMinor: data.amountMinor,
           currency: data.currency,
           title,
+          // A scheduled message shows its own fields, above.
+          details: data.actionType === 'scheduled_message' ? [] : approvalDetails(data.payload),
           nextFireAt,
           recurrenceLabel: scheduledRecurrenceLabel,
         }

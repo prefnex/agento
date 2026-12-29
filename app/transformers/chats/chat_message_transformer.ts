@@ -1,4 +1,5 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type { ApprovalDetail } from '#services/approvals/approval_details'
 
 /**
  * Live-resolved card shown under a message (K042): only `type` + `id`
@@ -19,6 +20,8 @@ export interface ChatCardResource {
   /** K046 forget_confirm: capped exact preview set (kind + label). */
   items?: Array<{ kind: string; label: string }>
   overflowCount?: number
+  /** K110 approval: what will be done, and which texts may change first. */
+  details?: ApprovalDetail[]
   /** K055 reminder (live-resolved): schedule facts for the card. */
   nextFireAt?: string | null
   recurrence?: string | null
@@ -42,6 +45,8 @@ export type ChatCardData = {
   title: string | null
   items?: Array<{ kind: string; label: string }>
   overflowCount?: number
+  /** K110 approval: what will be done, and which texts may change first. */
+  details?: ApprovalDetail[]
   /** K055 reminder (live-resolved): schedule facts for the card. */
   nextFireAt?: string | null
   recurrence?: string | null

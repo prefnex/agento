@@ -554,8 +554,9 @@ paths:
       operationId: decideApproval
       summary: Approve, reject or edit
       description: |
-        The first answer wins, from the app, the site or the channel. `edit` needs the
-        whole `editedPayload`, and opens a new approval for it.
+        The first answer wins, from the app, the site or the channel. `edit` needs
+        `edits`, the new texts of the card's editable `details`, or the whole
+        `editedPayload`, and opens a new approval for that version.
 
         Errors: `APPROVAL_NOT_FOUND`, `INVALID_APPROVAL_DECISION`, `E_VALIDATION_ERROR`,
         and `APPROVAL_CLOSED` (409) with the status now as its `reason`.
@@ -568,6 +569,9 @@ paths:
               required: [decision]
               properties:
                 decision: { enum: [approve, reject, edit] }
+                edits:
+                  type: object
+                  additionalProperties: { type: string }
                 editedPayload: { type: object }
       responses:
         '200':
@@ -3364,6 +3368,17 @@ components:
         overflowCount:
           type: integer
           description: '`forget_confirm`: how many more items are not in `items`.'
+        details:
+          description: '`approval`: what will be done. `editable` texts may be sent back as `edits`.'
+          type: array
+          items:
+            type: object
+            required: [key, value, editable]
+            additionalProperties: false
+            properties:
+              key: { type: string }
+              value: { type: string }
+              editable: { type: boolean }
         nextFireAt: { type: [string, 'null'], format: date-time }
         recurrence: { type: [string, 'null'] }
         recurrenceLabel:

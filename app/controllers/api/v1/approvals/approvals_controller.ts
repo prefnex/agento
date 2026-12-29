@@ -27,10 +27,12 @@ export default class ApprovalsController {
   /** The app is the dashboard for approvals: same owner, same full view (APR-17). */
   async decide(ctx: HttpContext) {
     const actor = await appActor(ctx)
-    const { decision, editedPayload } = await ctx.request.validateUsing(decideApprovalValidator)
+    const { decision, editedPayload, edits } =
+      await ctx.request.validateUsing(decideApprovalValidator)
     const result = await this.approvals.decide(actor, ctx.params.id, decision, {
       via: 'dashboard',
       editedPayload,
+      edits,
     })
     return ctx.serialize(decided(result))
   }
