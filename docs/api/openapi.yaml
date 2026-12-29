@@ -1909,6 +1909,360 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /spaces:
+    get:
+      operationId: listSpaces
+      summary: Spaces
+      responses:
+        '200':
+          description: The spaces
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Space' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createSpace
+      summary: Add a space
+      description: |
+        Errors: `SPACE_CAP_EXCEEDED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 200 }
+                description: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    additionalProperties: false
+                    properties:
+                      id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSpace
+      summary: A space and what is in it
+      description: |
+        Errors: `SPACE_NOT_FOUND`.
+      responses:
+        '200':
+          description: The space
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SpaceScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateSpace
+      summary: Edit a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`, `INVALID_SPACE_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 200 }
+                description: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSpace
+      summary: Delete a space and keep what was in it
+      description: |
+        Errors: `SPACE_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}/items:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: addSpaceItem
+      summary: Put something in a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`, `INVALID_SPACE_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemType, itemId]
+              properties:
+                itemType: { enum: [conversation, vault_file, task, goal, reminder, monitor] }
+                itemId: { type: string, format: uuid }
+      responses:
+        '204': { description: Added }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}/items/remove:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: removeSpaceItem
+      summary: Take something out of a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`, `INVALID_SPACE_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemType, itemId]
+              properties:
+                itemType: { enum: [conversation, vault_file, task, goal, reminder, monitor] }
+                itemId: { type: string, format: uuid }
+      responses:
+        '204': { description: Taken out, and not deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}/chats:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: startSpaceChat
+      summary: Start a side chat in a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`.
+      responses:
+        '201':
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversationId]
+                    additionalProperties: false
+                    properties:
+                      conversationId: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections:
+    get:
+      operationId: listConnections
+      summary: Connected accounts, and the services that can be connected
+      responses:
+        '200':
+          description: The connections screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ConnectionsScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{connector}/browser-url:
+    parameters:
+      - { name: connector, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: getConnectionBrowserUrl
+      summary: The page to open in the browser
+      description: |
+        Nothing changes before the user agrees on the provider's page. The page connects
+        the account of whoever is signed in there, and asks for a sign-in when nobody is.
+
+        Errors: `CONNECTION_NOT_FOUND`, `INVALID_CONNECTION_REQUEST` with a `reason`
+        (`unknown_connector`, `connector_disabled`, `connector_not_configured`,
+        `connection_limit`), and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [intent]
+              properties:
+                intent:
+                  {
+                    enum: [connect, upgrade, reconnect],
+                    description: '`upgrade` raises the access from read to write.',
+                  }
+                connectionId:
+                  { type: string, format: uuid, description: For `upgrade` and `reconnect`. }
+      responses:
+        '200':
+          description: The address
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [url]
+                    additionalProperties: false
+                    properties:
+                      url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{id}/access-level:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: setConnectionAccess
+      summary: Lower the access to read
+      description: |
+        To raise it, open `browser-url` with `upgrade`; `write` here is refused.
+
+        Errors: `CONNECTION_NOT_FOUND`, `INVALID_CONNECTION_REQUEST`
+        (`invalid_access_level`) and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessLevel]
+              properties:
+                accessLevel: { enum: [read, write] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{id}/disconnect:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: disconnectAccount
+      summary: Disconnect an account
+      description: |
+        Errors: `CONNECTION_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                eraseMemories: { type: boolean, description: Also forget what was learned from it. }
+      responses:
+        '200':
+          description: Disconnected, with the work that stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [stoppedTasks, stoppedMonitors]
+                    additionalProperties: false
+                    properties:
+                      stoppedTasks: { type: array, items: { type: string } }
+                      stoppedMonitors: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{id}/permissions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: grantConnectionPermission
+      summary: Allow one action
+      description: |
+        Errors: `CONNECTION_NOT_FOUND`, `INVALID_CONNECTION_REQUEST`
+        (`invalid_permission`) and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission]
+              properties:
+                permission: { type: string, maxLength: 60 }
+                resource:
+                  {
+                    type: [string, 'null'],
+                    maxLength: 200,
+                    description: One item only. Left out for all of them.,
+                  }
+      responses:
+        '204': { description: Allowed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: revokeConnectionPermission
+      summary: Stop allowing one action
+      description: |
+        Errors: `CONNECTION_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission]
+              properties:
+                permission: { type: string, maxLength: 60 }
+                resource:
+                  {
+                    type: [string, 'null'],
+                    maxLength: 200,
+                    description: One item only. Left out for all of them.,
+                  }
+      responses:
+        '204': { description: Not allowed anymore }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
   requestBodies:
     LiveSubscription:
@@ -2881,3 +3235,118 @@ components:
         filesDone: { type: integer }
         error: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
+
+    Space:
+      type: object
+      required: [id, name, description, itemCount, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        itemCount: { type: integer }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    SpaceScreen:
+      type: object
+      required: [space, items, candidates]
+      additionalProperties: false
+      properties:
+        space: { $ref: '#/components/schemas/Space' }
+        items: { type: array, items: { $ref: '#/components/schemas/SpaceItem' } }
+        candidates:
+          {
+            type: array,
+            description: What can be added.,
+            items: { $ref: '#/components/schemas/SpaceItem' },
+          }
+
+    SpaceItem:
+      type: object
+      required: [itemType, itemId, title, status, createdAt, updatedAt, available]
+      additionalProperties: false
+      properties:
+        itemType: { enum: [conversation, vault_file, task, goal, reminder, monitor] }
+        itemId: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        status: { type: [string, 'null'] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        available: { type: boolean, description: False when it was deleted or is in the trash. }
+
+    ConnectionsScreen:
+      type: object
+      required: [available, connections]
+      additionalProperties: false
+      properties:
+        available:
+          type: array
+          items:
+            type: object
+            required: [id, category, name, enabled, configured, tools, scopeNote]
+            additionalProperties: false
+            properties:
+              id: { type: string }
+              category: { enum: [email, calendar, files, work, shopping, social] }
+              name: { type: string }
+              enabled: { type: boolean }
+              configured: { type: boolean }
+              tools: { type: array, items: { type: string } }
+              scopeNote: { type: [string, 'null'] }
+        connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+
+    Connection:
+      type: object
+      required:
+        [
+          id,
+          connector,
+          name,
+          label,
+          accessLevel,
+          askLevel,
+          status,
+          grantedScopes,
+          lastUsedAt,
+          connectedAt,
+          permissions,
+          dependentTasks,
+          dependentMonitorCount,
+          tools,
+          scopeNote,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        connector: { type: string }
+        name: { type: string }
+        label: { type: string, description: 'The account, such as its email.' }
+        accessLevel: { enum: [read, write] }
+        askLevel: { type: [string, 'null'] }
+        status: { enum: [active, stopped, revoked] }
+        grantedScopes: { type: array, items: { type: string } }
+        lastUsedAt: { type: [string, 'null'], format: date-time }
+        connectedAt: { type: [string, 'null'], format: date-time }
+        permissions:
+          type: array
+          items:
+            type: object
+            required: [permission, resource]
+            additionalProperties: false
+            properties:
+              permission: { type: string }
+              resource: { type: [string, 'null'] }
+        dependentTasks:
+          type: array
+          items:
+            type: object
+            required: [id, title, status]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              title: { type: [string, 'null'] }
+              status: { type: string }
+        dependentMonitorCount: { type: integer }
+        tools: { type: array, items: { type: string } }
+        scopeNote: { type: [string, 'null'] }

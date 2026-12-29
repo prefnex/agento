@@ -3,32 +3,13 @@ import type { HttpContext } from '@adonisjs/core/http'
 import SpacePolicy from '#policies/space_policy'
 import SpaceService from '#services/spaces/space_service'
 import { pageMessages } from '#services/i18n/page_messages'
-import SpaceTransformer from '#transformers/spaces/space_transformer'
+import SpaceTransformer, { toSpaceResource } from '#transformers/spaces/space_transformer'
 import {
   addSpaceItemValidator,
   createSpaceValidator,
   removeSpaceItemValidator,
   updateSpaceValidator,
 } from '#validators/spaces/space_validators'
-/** Structural slice of the service's space row (controllers never import models, ARC-33). */
-interface SpaceLike {
-  id: string
-  name: string
-  description: string | null
-  createdAt: { toISO(): string | null } | null
-  updatedAt: { toISO(): string | null } | null
-}
-
-function toResource(space: SpaceLike, itemCount: number) {
-  return {
-    id: space.id,
-    name: space.name,
-    description: space.description,
-    itemCount,
-    createdAt: space.createdAt?.toISO() ?? null,
-    updatedAt: space.updatedAt?.toISO() ?? null,
-  }
-}
 
 /**
  * Spaces dashboard endpoints (K069, P023): owner-scoped grouping of
@@ -48,7 +29,7 @@ export default class SpacesController {
     const views = await this.spaces.listSpaceViews(user.id)
     return inertia.render('spaces/index', {
       spaces: views.map((view) =>
-        new SpaceTransformer(toResource(view.space, view.itemCount)).toObject()
+        new SpaceTransformer(toSpaceResource(view.space, view.itemCount)).toObject()
       ),
       ...pageMessages(i18n, 'spaces'),
     })
@@ -65,7 +46,7 @@ export default class SpacesController {
     const itemCount = views.find((view) => view.space.id === space.id)?.itemCount ?? 0
     return inertia.render('spaces/show', {
       space: new SpaceTransformer({
-        ...toResource(space, itemCount),
+        ...toSpaceResource(space, itemCount),
         items: descriptors,
         candidates,
       }).toObject(),

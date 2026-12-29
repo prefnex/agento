@@ -27,8 +27,21 @@ import {
   vaultUploadLimiter,
 } from '#start/limiter'
 
-const { account, approvals, chats, feed, live, memory, privacy, schedule, system, tasks, vault } =
-  controllers.api.v1
+const {
+  account,
+  approvals,
+  chats,
+  connections,
+  feed,
+  live,
+  memory,
+  privacy,
+  schedule,
+  spaces,
+  system,
+  tasks,
+  vault,
+} = controllers.api.v1
 
 router
   .group(() => {
@@ -327,6 +340,55 @@ router
               .get('/vault/download-all/:token', [vault.Vault, 'downloadAll'])
               .as('vault.download_all.show')
               .where('token', /^[\w-]+$/)
+
+            router.get('/spaces', [spaces.Spaces, 'index']).as('spaces.index')
+            router.post('/spaces', [spaces.Spaces, 'store']).as('spaces.store')
+            router
+              .get('/spaces/:id', [spaces.Spaces, 'show'])
+              .as('spaces.show')
+              .where('id', router.matchers.uuid())
+            router
+              .patch('/spaces/:id', [spaces.Spaces, 'update'])
+              .as('spaces.update')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/spaces/:id', [spaces.Spaces, 'destroy'])
+              .as('spaces.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/spaces/:id/items', [spaces.Spaces, 'addItem'])
+              .as('spaces.items.store')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/spaces/:id/items/remove', [spaces.Spaces, 'removeItem'])
+              .as('spaces.items.remove')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/spaces/:id/chats', [spaces.Spaces, 'startSideChat'])
+              .as('spaces.chats.store')
+              .where('id', router.matchers.uuid())
+
+            router.get('/connections', [connections.Connections, 'index']).as('connections.index')
+            router
+              .post('/connections/:connector/browser-url', [connections.Connections, 'browserUrl'])
+              .as('connections.browser_url')
+              .where('connector', /^[a-z][a-z_]*$/)
+            router
+              .patch('/connections/:id/access-level', [connections.Connections, 'setAccessLevel'])
+              .as('connections.access_level')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/connections/:id/disconnect', [connections.Connections, 'disconnect'])
+              .as('connections.disconnect')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/connections/:id/permissions', [connections.Connections, 'grantPermission'])
+              .as('connections.permissions.store')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/connections/:id/permissions', [connections.Connections, 'revokePermission'])
+              .as('connections.permissions.destroy')
+              .where('id', router.matchers.uuid())
           })
           .use(middleware.apiAccountState())
       })

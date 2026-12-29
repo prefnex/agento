@@ -44,6 +44,9 @@ export const controllers = {
         Conversations: () => import('#controllers/api/v1/chats/conversations_controller'),
         Messages: () => import('#controllers/api/v1/chats/messages_controller'),
       },
+      connections: {
+        Connections: () => import('#controllers/api/v1/connections/connections_controller'),
+      },
       feed: {
         Feed: () => import('#controllers/api/v1/feed/feed_controller'),
       },
@@ -60,6 +63,9 @@ export const controllers = {
       schedule: {
         Reminders: () => import('#controllers/api/v1/schedule/reminders_controller'),
         Schedule: () => import('#controllers/api/v1/schedule/schedule_controller'),
+      },
+      spaces: {
+        Spaces: () => import('#controllers/api/v1/spaces/spaces_controller'),
       },
       system: {
         Instance: () => import('#controllers/api/v1/system/instance_controller'),

@@ -541,6 +541,30 @@ export interface ApiDefinition {
           show: typeof routes['api.v1.vault.download_all.show']
         }
       }
+      spaces: {
+        index: typeof routes['api.v1.spaces.index']
+        store: typeof routes['api.v1.spaces.store']
+        show: typeof routes['api.v1.spaces.show']
+        update: typeof routes['api.v1.spaces.update']
+        destroy: typeof routes['api.v1.spaces.destroy']
+        items: {
+          store: typeof routes['api.v1.spaces.items.store']
+          remove: typeof routes['api.v1.spaces.items.remove']
+        }
+        chats: {
+          store: typeof routes['api.v1.spaces.chats.store']
+        }
+      }
+      connections: {
+        index: typeof routes['api.v1.connections.index']
+        browserUrl: typeof routes['api.v1.connections.browser_url']
+        accessLevel: typeof routes['api.v1.connections.access_level']
+        disconnect: typeof routes['api.v1.connections.disconnect']
+        permissions: {
+          store: typeof routes['api.v1.connections.permissions.store']
+          destroy: typeof routes['api.v1.connections.permissions.destroy']
+        }
+      }
     }
   }
 }

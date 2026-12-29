@@ -3,9 +3,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import env from '#start/env'
 import { ConnectorRegistry } from '#contracts/connector'
 import { ConnectorOAuthTransport } from '#contracts/connector_oauth_transport'
-import type { OAuthIntent } from '#services/connections/connection_service'
 import { forgetReturn } from '#middleware/remember_return_middleware'
-import ConnectionService from '#services/connections/connection_service'
+import ConnectionService, {
+  OAUTH_INTENTS,
+  type OAuthIntent,
+} from '#services/connections/connection_service'
 import ConnectorCredentialsService from '#services/connections/connector_credentials_service'
 import ConnectionTransformer, {
   AvailableConnectorTransformer,
@@ -98,48 +100,22 @@ export default class ConnectionsController {
     forgetReturn(ctx)
     const actor = this.actor(ctx)
     const connectorId = String(ctx.params.connector ?? '')
-    const intent = (ctx.request.input('intent') as string | undefined) ?? 'connect'
-    const connectionId = (ctx.request.input('connectionId') as string | undefined) ?? null
+    const asked = ctx.request.input('intent')
+    const intent = OAUTH_INTENTS.find((known) => known === asked) ?? 'connect'
+    const requestedId = ctx.request.input('connectionId')
 
     try {
-      const definition = await this.connections.assertConnectable(
-        actor,
-        connectorId,
-        intent === 'upgrade' || intent === 'reconnect' ? intent : 'connect'
-      )
-      const credentials = await this.credentials.resolveCredentials(connectorId)
-      if (!credentials) {
-        throw new InvalidConnectionRequestException('connector_not_configured')
-      }
-
-      let scopes = definition.readScopes
-      let targetConnectionId: string | null = null
-      if (intent === 'upgrade' || intent === 'reconnect') {
-        const connection = connectionId
-          ? await this.connections.getForUser(actor, connectionId)
-          : null
-        if (!connection || connection.connector !== connectorId) {
-          throw new ConnectionNotFoundException()
-        }
-        targetConnectionId = connection.id
-        if (intent === 'upgrade') {
-          const added = this.connections.upgradeScopesFor(connection)
-          scopes = added.length > 0 ? added : definition.readScopes
-        } else {
-          scopes =
-            connection.grantedScopeList.length > 0
-              ? connection.grantedScopeList
-              : connection.accessLevel === 'write'
-                ? [...definition.readScopes, ...definition.writeScopes]
-                : definition.readScopes
-        }
-      }
-
+      const { definition, credentials, connectionId, scopes } =
+        await this.connections.authorizationFor(actor, {
+          connector: connectorId,
+          intent,
+          connectionId: typeof requestedId === 'string' ? requestedId : null,
+        })
       const state: OAuthState = {
         userId: actor.userId,
         connector: connectorId,
-        intent: intent === 'upgrade' || intent === 'reconnect' ? intent : 'connect',
-        connectionId: targetConnectionId,
+        intent,
+        connectionId,
         requestedScopes: scopes,
       }
       ctx.session.put(OAUTH_STATE_SESSION_KEY, state)

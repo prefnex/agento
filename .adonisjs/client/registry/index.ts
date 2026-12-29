@@ -1760,6 +1760,90 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"vault"],[0,"download-all"],[1,"token"]],
     types: placeholder as Registry['api.v1.vault.download_all.show']['types'],
   },
+  'api.v1.spaces.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/spaces',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"]],
+    types: placeholder as Registry['api.v1.spaces.index']['types'],
+  },
+  'api.v1.spaces.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/spaces',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"]],
+    types: placeholder as Registry['api.v1.spaces.store']['types'],
+  },
+  'api.v1.spaces.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/spaces/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"],[1,"id"]],
+    types: placeholder as Registry['api.v1.spaces.show']['types'],
+  },
+  'api.v1.spaces.update': {
+    methods: ["PATCH"],
+    pattern: '/api/v1/spaces/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"],[1,"id"]],
+    types: placeholder as Registry['api.v1.spaces.update']['types'],
+  },
+  'api.v1.spaces.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/spaces/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"],[1,"id"]],
+    types: placeholder as Registry['api.v1.spaces.destroy']['types'],
+  },
+  'api.v1.spaces.items.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/spaces/:id/items',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"],[1,"id"],[0,"items"]],
+    types: placeholder as Registry['api.v1.spaces.items.store']['types'],
+  },
+  'api.v1.spaces.items.remove': {
+    methods: ["POST"],
+    pattern: '/api/v1/spaces/:id/items/remove',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"],[1,"id"],[0,"items"],[0,"remove"]],
+    types: placeholder as Registry['api.v1.spaces.items.remove']['types'],
+  },
+  'api.v1.spaces.chats.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/spaces/:id/chats',
+    tokens: [[0,"api"],[0,"v1"],[0,"spaces"],[1,"id"],[0,"chats"]],
+    types: placeholder as Registry['api.v1.spaces.chats.store']['types'],
+  },
+  'api.v1.connections.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/connections',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"]],
+    types: placeholder as Registry['api.v1.connections.index']['types'],
+  },
+  'api.v1.connections.browser_url': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:connector/browser-url',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"connector"],[0,"browser-url"]],
+    types: placeholder as Registry['api.v1.connections.browser_url']['types'],
+  },
+  'api.v1.connections.access_level': {
+    methods: ["PATCH"],
+    pattern: '/api/v1/connections/:id/access-level',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"id"],[0,"access-level"]],
+    types: placeholder as Registry['api.v1.connections.access_level']['types'],
+  },
+  'api.v1.connections.disconnect': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:id/disconnect',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"id"],[0,"disconnect"]],
+    types: placeholder as Registry['api.v1.connections.disconnect']['types'],
+  },
+  'api.v1.connections.permissions.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:id/permissions',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"id"],[0,"permissions"]],
+    types: placeholder as Registry['api.v1.connections.permissions.store']['types'],
+  },
+  'api.v1.connections.permissions.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/connections/:id/permissions',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"id"],[0,"permissions"]],
+    types: placeholder as Registry['api.v1.connections.permissions.destroy']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

@@ -29,6 +29,11 @@
   "STORAGE_LOCATION_NOT_FOUND": "The storage location was not found.",
   "STORAGE_LOCATION_UNAVAILABLE": "This storage location is not available right now.",
   "STORAGE_AUTH_EXPIRED": "The storage account needs to be connected again.",
+  "SPACE_NOT_FOUND": "The space was not found.",
+  "SPACE_CAP_EXCEEDED": "You have reached the maximum number of spaces for your plan.",
+  "INVALID_SPACE_REQUEST": "The space request is invalid.",
+  "CONNECTION_NOT_FOUND": "Connection not found.",
+  "INVALID_CONNECTION_REQUEST": "The provider did not complete the authorization.",
   "api": {
     "notFound": "This was not found.",
     "invalidRequest": "The request could not be completed."
@@ -56,6 +61,23 @@
       "invalid_prompt": "Shorten the feed's description.",
       "invalid_source_url": "One of the links is not a public web address.",
       "no_feed": "Set up the feed first."
+    },
+    "INVALID_SPACE_REQUEST": {
+      "invalid_name": "The space name is required.",
+      "invalid_description": "The space description is too long.",
+      "invalid_item_type": "That kind of item cannot be grouped.",
+      "item_not_found": "That item was not found.",
+      "empty_update": "Nothing to update."
+    },
+    "INVALID_CONNECTION_REQUEST": {
+      "unknown_connector": "That service is not available.",
+      "connector_disabled": "That service is turned off on this server.",
+      "connector_not_configured": "That service is not set up on this server yet.",
+      "already_connected": "That account is already connected.",
+      "connection_limit": "You reached the number of connected accounts for this server.",
+      "invalid_access_level": "Raising the access level goes through the provider page.",
+      "invalid_permission": "That permission is not available for this connection.",
+      "connection_revoked": "That connection was disconnected."
     }
   },
   "pages": {
