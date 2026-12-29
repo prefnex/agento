@@ -62,7 +62,9 @@ const between = (min: number, max: number) => min + Math.random() * (max - min)
  */
 function placeWear(root: SVGGElement, look: CharacterLook, eyeX: number, eyeY: number) {
   const turn = eyeX / UNIT / EYE_DEPTH
-  const part = (name: string) => root.querySelectorAll<SVGElement>(`[data-wear="${name}"]`)
+  function part(name: string) {
+    return root.querySelectorAll<SVGElement>(`[data-wear="${name}"]`)
+  }
   part('eyewear').forEach((node) =>
     node.setAttribute('transform', `translate(${eyeX * 0.85} ${eyeY * 0.85})`)
   )

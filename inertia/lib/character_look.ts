@@ -251,8 +251,10 @@ export function tintInk(hex: string, body: Matrix3 | null): string {
   }
   const channels = applyMatrix(hexToRgb(hex), body).map((value) =>
     Math.round(Math.min(1, Math.max(0, value)) * 255)
+      .toString(16)
+      .padStart(2, '0')
   )
-  return `rgb(${channels.join(' ')})`
+  return `#${channels.join('')}`
 }
 
 const images = new Map<string, Promise<HTMLImageElement>>()
