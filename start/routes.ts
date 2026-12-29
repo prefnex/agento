@@ -1022,4 +1022,5 @@ router
   })
   .use(middleware.auth())
   .use(middleware.requireActiveAccount())
+  .use(middleware.verifiedEmail())
   .use(middleware.requireTwoFactor())

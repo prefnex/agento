@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import mail from '@adonisjs/mail/services/main'
+import { DateTime } from 'luxon'
 import User from '#models/user'
 import DeviceService from '#services/account/device_service'
 import ActivityLog from '#models/activity_log'
@@ -131,6 +132,7 @@ test.group('Instance settings admin (K017)', (group) => {
       email: 'instance-admin@test.local',
       password: 'secret-password',
       role: 'instance_admin',
+      emailVerifiedAt: DateTime.now(),
       status: 'active',
     })
     await enableTwoFactor(admin)
@@ -227,6 +229,7 @@ test.group('Instance settings admin (K017)', (group) => {
       email: 'instance-mail-admin@test.local',
       password: 'secret-password',
       role: 'instance_admin',
+      emailVerifiedAt: DateTime.now(),
       status: 'active',
     })
     await enableTwoFactor(admin)
@@ -323,6 +326,7 @@ test.group('Instance settings admin (K017)', (group) => {
       email: 'instance-extensions@test.local',
       password: 'secret-password',
       role: 'instance_admin',
+      emailVerifiedAt: DateTime.now(),
       status: 'active',
     })
     await enableTwoFactor(admin)
@@ -343,6 +347,7 @@ test.group('Instance settings admin (K017)', (group) => {
       email: 'instance-redirect@test.local',
       password: 'secret-password',
       role: 'instance_admin',
+      emailVerifiedAt: DateTime.now(),
       status: 'active',
     })
     await enableTwoFactor(admin)
@@ -365,6 +370,7 @@ test.group('Instance settings admin (K017)', (group) => {
       email: 'instance-env-mail@test.local',
       password: 'secret-password',
       role: 'instance_admin',
+      emailVerifiedAt: DateTime.now(),
       status: 'active',
     })
     await enableTwoFactor(admin)

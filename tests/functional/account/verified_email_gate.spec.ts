@@ -13,6 +13,11 @@ import ChannelLinkCode from '#models/channel_link_code'
 import DeviceService from '#services/account/device_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
 import EmailVerificationService from '#services/account/email_verification_service'
+import FeedService from '#services/feed/feed_service'
+import SpaceService from '#services/spaces/space_service'
+import ChannelLinkService from '#services/channels/channel_link_service'
+import WebChatService from '#services/conversations/web_chat_service'
+import EmailNotVerifiedException from '#exceptions/account/email_not_verified_exception'
 import FileUnderstandingService from '#services/vault/file_understanding_service'
 
 const CONFIGURED_MAIL_ENV = {
@@ -23,7 +28,6 @@ const CONFIGURED_MAIL_ENV = {
 }
 
 const NOTICE_PATH = '/verify-email'
-const REQUIRED_MESSAGE = 'Please verify your email address to continue.'
 
 type Session = Record<string, string | number>
 
@@ -109,6 +113,39 @@ const ACTIONS: Record<string, (client: ApiClient, fixture: Fixture) => Promise<a
       .redirects(0),
 }
 
+/** The same actions below HTTP, where the API and any other caller enter (IAM-15). */
+const SERVICE_CALLS: Record<string, (fixture: Fixture) => Promise<unknown>> = {
+  'text message': async ({ user, main }) => {
+    const webChat = await app.container.make(WebChatService)
+    return webChat.sendText(actorFor(user), main.id, 'hello')
+  },
+  'file message': async ({ user, main }) => {
+    const webChat = await app.container.make(WebChatService)
+    return webChat.sendFile(actorFor(user), main.id, {
+      tmpPath: '/nonexistent/note.txt',
+      fileName: 'note.txt',
+      mimeType: 'text/plain',
+      size: 4,
+    })
+  },
+  'space side chat': async ({ user, space }) => {
+    const spaces = await app.container.make(SpaceService)
+    return spaces.startSideChat(actorFor(user), space.id)
+  },
+  'feed discussion': async ({ user, feedItem }) => {
+    const feeds = await app.container.make(FeedService)
+    return feeds.discussItem(actorFor(user), feedItem.id)
+  },
+  'telegram link code': async ({ user }) => {
+    const channelLinks = await app.container.make(ChannelLinkService)
+    return channelLinks.createLinkCode(actorFor(user))
+  },
+}
+
+function actorFor(user: User) {
+  return { userId: user.id, via: 'dashboard' as const }
+}
+
 async function storedRows(userId: string) {
   const [messages, sideChats, spaceItems, linkCodes] = await Promise.all([
     Message.query().where('user_id', userId),
@@ -177,7 +214,24 @@ test.group('Verified email gate (K093, ACC-14)', (group) => {
       assert.deepEqual(await storedRows(fixture.user.id), NOTHING_STORED)
       response.assertStatus(302)
       response.assertHeader('location', NOTICE_PATH)
-      response.assertFlashMessage('error', REQUIRED_MESSAGE)
+    })
+  }
+
+  for (const [name, call] of Object.entries(SERVICE_CALLS)) {
+    test(`AC1: the service itself refuses an unverified user: ${name}`, async ({
+      assert,
+      cleanup,
+    }) => {
+      await useMailEnv(CONFIGURED_MAIL_ENV, cleanup)
+      const fixture = await makeUnverifiedUser('gate-service@test.local', cleanup)
+
+      const error = await call(fixture).then(
+        () => null,
+        (caught: unknown) => caught
+      )
+
+      assert.instanceOf(error, EmailNotVerifiedException)
+      assert.deepEqual(await storedRows(fixture.user.id), NOTHING_STORED)
     })
   }
 

@@ -107,6 +107,19 @@ async function configureMail(cleanup: (fn: () => void) => void): Promise<void> {
   cleanup(() => settingsService.clearCache())
 }
 
+/** The first account is the admin, verified automatically (ACC-14): sign up after it. */
+async function openInstanceWithOwner(): Promise<User> {
+  const owner = await User.create({
+    fullName: 'Instance Owner',
+    email: 'instance-owner@test.local',
+    password: 'secret-password',
+    emailVerifiedAt: DateTime.now(),
+  })
+  const registrationSettings = await app.container.make(RegistrationSettingsService)
+  await registrationSettings.setOpen({ userId: owner.id, via: 'admin' }, true)
+  return owner
+}
+
 async function authSessionFor(
   user: User,
   extra: Record<string, string | number> = {}
@@ -129,12 +142,13 @@ test.group('Email verification flow (K018)', (group) => {
     }
   })
 
-  test('AC2: signup with mail configured redirects unauthenticated to /verify-email, dashboard stays accessible, and the signed link verifies', async ({
+  test('AC2: signup with mail configured redirects unauthenticated to /verify-email, the dashboard stays closed, and the signed link verifies', async ({
     assert,
     client,
     cleanup,
   }) => {
     await configureMail(cleanup)
+    await openInstanceWithOwner()
 
     const signup = await client
       .post('/signup')
@@ -180,9 +194,8 @@ test.group('Email verification flow (K018)', (group) => {
     notice.assertInertiaComponent('auth/verify_email')
     assert.isFalse(notice.inertiaProps.isAuthenticated)
 
-    // ACC-14/IAM-15: the basic dashboard stays accessible before verification
-    // (signing in first, as the redirected signup user now does); resend is
-    // available from /verify-email while signed in.
+    // ACC-14/IAM-15: before verification a signed-in user only gets the
+    // notice page, where resend is available.
     const signedInNotice = await client
       .get('/verify-email')
       .withSession(await authSessionFor(user))
@@ -193,9 +206,9 @@ test.group('Email verification flow (K018)', (group) => {
     const dashboard = await client
       .get('/dashboard')
       .withSession(await authSessionFor(user))
-      .withInertia()
-    dashboard.assertStatus(200)
-    dashboard.assertInertiaComponent('chats/index')
+      .redirects(0)
+    dashboard.assertStatus(302)
+    dashboard.assertHeader('location', '/verify-email')
 
     const confirm = await client
       .get(confirmPathFrom(actionUrl))
@@ -227,6 +240,7 @@ test.group('Email verification flow (K018)', (group) => {
     cleanup,
   }) => {
     await configureMail(cleanup)
+    await openInstanceWithOwner()
 
     const signup = await client
       .post('/signup')
@@ -392,11 +406,12 @@ test.group('Email verification flow (K018)', (group) => {
 
     const middleware = await app.container.make(RequireVerifiedEmailMiddleware)
 
-    async function run(user: { emailVerifiedAt: unknown } | null) {
+    async function run(user: { emailVerifiedAt: unknown } | null, url = '/dashboard') {
       let nextCalled = false
       let redirectRoute: string | null = null
       const ctx = {
         auth: { user },
+        request: { url: () => url },
         response: {
           redirect: () => ({
             withQs: (_value: boolean) => ({

@@ -127,6 +127,8 @@ export default class AccountService {
       }
 
       const role = isFirstUser ? 'instance_admin' : 'user'
+      // ACC-14: the admin's email is verified without a link.
+      const requiresEmailVerification = mailConfigured && !isFirstUser
       const user = await this.users.createUser(
         {
           fullName: input.fullName,
@@ -135,7 +137,7 @@ export default class AccountService {
           role,
           locale,
           timezone,
-          emailVerifiedAt: mailConfigured ? null : DateTime.now(),
+          emailVerifiedAt: requiresEmailVerification ? null : DateTime.now(),
         },
         trx
       )
@@ -164,11 +166,11 @@ export default class AccountService {
         trx
       )
 
-      if (mailConfigured) {
+      if (requiresEmailVerification) {
         await this.emailVerification.queueVerificationEmail(user.id, trx)
       }
 
-      return { status: 'created', user, requiresEmailVerification: mailConfigured }
+      return { status: 'created', user, requiresEmailVerification }
     })
   }
 
