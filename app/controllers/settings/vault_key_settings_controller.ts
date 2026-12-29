@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { sendVaultKey } from '#controllers/temporary_file'
 import AccountPolicy from '#policies/account_policy'
 import ReauthService from '#services/account/reauth_service'
 import VaultKeyService from '#services/keys/vault_key_service'
@@ -40,13 +41,7 @@ export default class VaultKeySettingsController {
       throw error
     }
 
-    // One-time download of the crown jewels: never cacheable, never
-    // indexable, and the body is the only place the key exists.
-    return ctx.response
-      .header('Content-Disposition', 'attachment; filename="agento-vault-key.json"')
-      .header('Cache-Control', 'no-store')
-      .header('Content-Type', 'application/json; charset=utf-8')
-      .send(JSON.stringify(bundle, null, 2))
+    return sendVaultKey(ctx, bundle)
   }
 
   async rotate(ctx: HttpContext) {

@@ -6,6 +6,7 @@ import { DateTime } from 'luxon'
 import type Approval from '#models/approval'
 import type StandingApproval from '#models/standing_approval'
 import ApprovalRepository from '#repositories/approvals/approval_repository'
+import { withEdits } from '#services/approvals/approval_details'
 import ActivityService from '#services/activity/activity_service'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
@@ -152,6 +153,8 @@ export interface DecideOptions {
   via: 'dashboard' | 'channel'
   channelIdentityId?: string | null
   editedPayload?: Record<string, unknown>
+  /** Only the texts that changed, over the version shown. */
+  edits?: Record<string, string>
   editedDisplay?: ApprovalDisplay
 }
 
@@ -581,7 +584,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         'Editing an approval is only available on the web.'
       )
     }
-    if (decision === 'edit' && !isPlainRecord(options.editedPayload)) {
+    if (decision === 'edit' && !options.edits && !isPlainRecord(options.editedPayload)) {
       throw new InvalidApprovalDecisionException('Editing requires the edited payload.')
     }
     const approval = await this.approvals.findApprovalForUser(actor.userId, approvalId)
@@ -644,7 +647,9 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       await this.closeSiblingDeliveries(actor.userId, approval, toStatus, options.via, locale, trx)
 
       if (decision === 'edit') {
-        const editedPayload = options.editedPayload as Record<string, unknown>
+        const editedPayload = options.edits
+          ? withEdits(approval.payload, options.edits)
+          : (options.editedPayload as Record<string, unknown>)
         const display = this.displayForEdit(approval, editedPayload, options.editedDisplay)
         const successor = await this.approvals.createApproval(
           {
@@ -1407,11 +1412,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
   private whatText(locale: string, actionType: string, display: ApprovalDisplay): string {
     const key = normalizeActionType(display.whatKey ?? actionType)
     const actionKey = `common.assistant.approvals.actions.${key}`
-    const localized = i18nManager.locale(locale).t(actionKey, display.whatParams ?? {})
-    if (typeof localized === 'string' && localized !== actionKey) {
-      return localized
-    }
-    return this.t(locale, 'whatAction', { action: actionType })
+    // Without a fallback, i18n answers "translation missing: …" and the owner would read that.
+    return i18nManager.locale(locale).t(actionKey, display.whatParams ?? {}, actionType)
   }
 
   private t(locale: string, key: string, params?: Record<string, string>): string {

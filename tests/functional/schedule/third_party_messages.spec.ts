@@ -695,7 +695,7 @@ test.group('Scheduled third-party messages (K056)', (group) => {
         recipientChannel: 'telegram',
         recipientExternalId: '777',
         body: 'رسالة من اللوحة',
-        fireAt: '2026-12-22T09:00',
+        fireAt: `${DateTime.now().plus({ days: 3 }).toISODate()}T09:00`,
       })
       .redirects(0)
     response.assertStatus(302)

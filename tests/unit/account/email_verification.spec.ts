@@ -309,6 +309,16 @@ test.group('Email verification (K018)', (group) => {
     cleanup(restoreEnv)
     cleanup(() => settingsService.clearCache())
 
+    // The first account is the admin, verified automatically (ACC-14).
+    const owner = await User.create({
+      fullName: 'Instance Owner',
+      email: 'mail-owner@test.local',
+      password: 'secret-password',
+      emailVerifiedAt: DateTime.now(),
+    })
+    const registrationSettings = await app.container.make(RegistrationSettingsService)
+    await registrationSettings.setOpen({ userId: owner.id, via: 'admin' }, true)
+
     const service = await app.container.make(AccountService)
     const result = await service.register({
       fullName: 'Mail User',

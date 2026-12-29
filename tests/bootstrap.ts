@@ -60,7 +60,8 @@ export const runnerHooks: Required<Pick<Config, 'setup' | 'teardown'>> = {
  */
 export const configureSuite: Config['configureSuite'] = (suite) => {
   if (['browser', 'functional', 'e2e'].includes(suite.name)) {
-    suite.setup(() => testUtils.httpServer().start())
+    // The e2e suite starts its own web and worker processes.
+    if (suite.name !== 'e2e') suite.setup(() => testUtils.httpServer().start())
 
     // Functional tests all share one IP, so limiter counters must not leak
     // across tests (the signup/login limiters are keyed by IP). Grouped

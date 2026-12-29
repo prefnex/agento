@@ -277,6 +277,18 @@ export default class UserSecretService {
     return this.secrets.listForUser(actor.userId)
   }
 
+  /** The form sends the end date as ISO text. */
+  async createFromForm(
+    actor: Actor,
+    { expiresAt, ...input }: Omit<CreateUserSecretInput, 'expiresAt'> & { expiresAt?: string }
+  ): Promise<UserSecret> {
+    const parsed = expiresAt ? DateTime.fromISO(expiresAt) : null
+    if (parsed && !parsed.isValid) {
+      throw new InvalidSecretException('Secret expiry must be a date.')
+    }
+    return this.create(actor, { ...input, expiresAt: parsed?.toJSDate() ?? null })
+  }
+
   async create(actor: Actor, input: CreateUserSecretInput): Promise<UserSecret> {
     if (!USER_SECRET_KINDS.includes(input.kind)) {
       throw new InvalidSecretException('Secret kind is not supported.')

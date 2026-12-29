@@ -1,0 +1,4508 @@
+openapi: 3.1.0
+info:
+  title: Agento app API
+  version: v1
+  description: |
+    The JSON API of the Agento app. Inside `v1` only additions are allowed:
+    ignore fields and event types you do not know.
+
+    Sign in once, keep the token, and send it in `Authorization: Bearer`. It
+    ends when its device is signed out, or after 90 days without use.
+
+    Send `X-Agento-Client: app/<version>; os=<os>` on every request, with `os`
+    one of `windows`, `macos`, `linux`, `android` or `ios`.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+
+paths:
+  /instance:
+    get:
+      operationId: getInstance
+      summary: What the app needs to know before sign-in
+      security: []
+      responses:
+        '200':
+          description: The instance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Instance' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /me:
+    get:
+      operationId: getMe
+      summary: The signed-in user and their assistant
+      description: Works in every account state, so the app can always read the account.
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [user, assistant, theme, ideasCount, closure]
+                    additionalProperties: false
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+                      assistant: { $ref: '#/components/schemas/Assistant' }
+                      theme: { $ref: '#/components/schemas/Theme' }
+                      ideasCount:
+                        type: integer
+                        description: The assistant's open ideas, for the badge.
+                      closure:
+                        description: Set while the account is closed and can still be reopened.
+                        type: [object, 'null']
+                        required: [closedAt, purgeAfter]
+                        additionalProperties: false
+                        properties:
+                          closedAt: { type: [string, 'null'], format: date-time }
+                          purgeAfter: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/signup:
+    post:
+      operationId: signUp
+      summary: Create an account
+      description: |
+        `verification_required` is the answer for a new account and for an email
+        that already has one: the user opens the emailed link, then signs in.
+
+        Errors: `E_VALIDATION_ERROR` (`ageConfirmed` and `termsAccepted` included),
+        `REGISTRATION_CLOSED`, `REGISTRATION_WAITLISTED`,
+        `EMAIL_ALREADY_REGISTERED` (only on an instance without mail) and
+        `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, passwordConfirmation, ageConfirmed]
+              properties:
+                fullName: { type: [string, 'null'] }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 32 }
+                passwordConfirmation: { type: string }
+                locale:
+                  enum: [ar, en]
+                  description: When missing, taken from `Accept-Language`.
+                timezone: { type: string, description: An IANA name. }
+                ageConfirmed: { const: true }
+                termsAccepted:
+                  const: true
+                  description: Required when the instance has `requireTerms`.
+      responses:
+        '200':
+          description: Signed in, or waiting for the email link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/SignedIn'
+                      - $ref: '#/components/schemas/VerificationRequired'
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/login:
+    post:
+      operationId: signIn
+      summary: Sign in with a password
+      description: |
+        An account with 2FA gets a `challenge` instead of a token. Send it with the
+        code to `/auth/login/2fa` within 5 minutes.
+
+        Errors: `E_INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED`, `E_VALIDATION_ERROR`
+        and `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string }
+      responses:
+        '200':
+          description: Signed in, or the second step is needed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/SignedIn'
+                      - $ref: '#/components/schemas/TwoFactorRequired'
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/login/2fa:
+    post:
+      operationId: completeTwoFactorSignIn
+      summary: Finish signing in with an authenticator or recovery code
+      description: |
+        `INVALID_TWO_FACTOR_CODE` keeps the challenge, so ask for the code again.
+        `TWO_FACTOR_CHALLENGE_EXPIRED` means start from the password. Other errors:
+        `ACCOUNT_SUSPENDED`, `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code]
+              properties:
+                challenge: { type: string, maxLength: 64 }
+                code: { type: string, maxLength: 32 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SignedIn' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/browser/exchange:
+    post:
+      operationId: exchangeBrowserSignIn
+      summary: Finish signing in through the browser (Passkey, or any other way)
+      description: |
+        1. Make a random `codeVerifier` (43 to 128 of `A-Z a-z 0-9 - . _ ~`) and a
+           random `state` (16 to 128 of the same), and keep both in the app.
+        2. Open `{site}/app/authorize` in the browser with `state`,
+           `code_challenge` (the verifier's SHA-256 in base64url, no padding) and
+           `code_challenge_method=S256`.
+        3. The site opens `agento://auth/callback?code&state`. Stop if `state` is
+           not the one you kept.
+        4. Send the code here within 5 minutes. It works once: after any error,
+           start again.
+
+        Errors: `SIGN_IN_CODE_EXPIRED`, `ACCOUNT_SUSPENDED`, `E_VALIDATION_ERROR`
+        and `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, codeVerifier]
+              properties:
+                code: { type: string, maxLength: 64 }
+                codeVerifier: { type: string, minLength: 43, maxLength: 128 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SignedIn' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      operationId: signOut
+      summary: Sign this device out
+      description: The token stops working. Other devices stay signed in.
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/forgot-password:
+    post:
+      operationId: requestPasswordReset
+      summary: Email a password reset link
+      description: |
+        The answer is the same for an email without an account. The link opens the
+        site. Errors: `MAIL_NOT_CONFIGURED` (404), `E_VALIDATION_ERROR` and
+        `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '204': { description: Accepted }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/verify-email/resend:
+    post:
+      operationId: resendVerificationEmail
+      summary: Email a new verification link
+      description: Does nothing when the email is verified. Can answer `E_TOO_MANY_REQUESTS`.
+      responses:
+        '204': { description: Accepted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/reauth:
+    post:
+      operationId: confirmIdentity
+      summary: Confirm the password again
+      description: |
+        Call it after `REAUTH_REQUIRED` (423), then repeat the request. It lasts 15
+        minutes on this device; signing in counts too. Errors:
+        `E_INVALID_CREDENTIALS`, `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '204': { description: Confirmed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /terms:
+    get:
+      operationId: getTerms
+      summary: The current terms, and whether this user must accept them
+      responses:
+        '200':
+          description: The terms
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Terms' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /terms/accept:
+    post:
+      operationId: acceptTerms
+      summary: Accept the current terms
+      responses:
+        '204': { description: Accepted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /account/reopen:
+    post:
+      operationId: reopenAccount
+      summary: Reopen a closed account inside its grace period
+      description: 'Errors: `ACCOUNT_NOT_CLOSED` (409) and `ACCOUNT_CLOSURE_EXPIRED` (410).'
+      responses:
+        '204': { description: Reopened }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations:
+    get:
+      operationId: listConversations
+      summary: Every conversation, the main one first, then channels, then side chats
+      responses:
+        '200':
+          description: The conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ConversationSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations/sidebar:
+    get:
+      operationId: getChatSidebar
+      summary: The panel beside the chat
+      responses:
+        '200':
+          description: The panel. A part that could not load is empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ChatSidebar' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: listMessages
+      summary: Up to 50 messages, oldest first
+      description: |
+        Without a cursor this is the newest page. For the page before it, send
+        `nextCursor` back as `beforeCreatedAt` and `beforeId`, both URL-encoded.
+
+        Errors: `CONVERSATION_NOT_FOUND` (404), `INVALID_CONVERSATION_REQUEST` and
+        `E_VALIDATION_ERROR` for a bad cursor.
+      parameters:
+        - name: beforeCreatedAt
+          in: query
+          schema: { type: string, format: date-time }
+        - name: beforeId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversation, canSend, messages, nextCursor]
+                    additionalProperties: false
+                    properties:
+                      conversation: { $ref: '#/components/schemas/Conversation' }
+                      canSend:
+                        type: boolean
+                        description: False for a channel conversation, which is read-only here.
+                      messages:
+                        type: array
+                        maxItems: 50
+                        items: { $ref: '#/components/schemas/Message' }
+                      nextCursor:
+                        description: '`null` when there is nothing older.'
+                        type: [object, 'null']
+                        required: [createdAt, id]
+                        additionalProperties: false
+                        properties:
+                          createdAt: { type: string, format: date-time }
+                          id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendMessage
+      summary: Send a text message
+      description: |
+        The reply comes later, in the conversation. Repeat a request that got no
+        answer with the same `clientMessageId`: the message is stored once.
+
+        Errors: `CONVERSATION_NOT_FOUND` (404, also when `canSend` is false),
+        `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, clientMessageId]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4096 }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '202': { $ref: '#/components/responses/MessageAccepted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations/{id}/files:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: sendFile
+      summary: Send a file, with an optional caption
+      description: |
+        Repeating it follows the rule of a text message. The assistant reads the
+        file; it is not saved to the vault.
+
+        Errors: `INVALID_WEB_CHAT_FILE` with `reason` `file_required`, `too_large`,
+        `type_mismatch` or `unsupported_type`, `CONVERSATION_NOT_FOUND` (404),
+        `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, clientMessageId]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+                caption: { type: string, minLength: 1, maxLength: 4096 }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '202': { $ref: '#/components/responses/MessageAccepted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /live:
+    get:
+      operationId: openLiveStream
+      summary: Server-Sent Events of the user's changes
+      description: |
+        1. Open the stream with a new `uid` for every connection.
+        2. When the first bytes arrive (`:ok`), subscribe that `uid` to
+           `users/{userId}/live` with `POST /live/subscribe`.
+        3. After every reconnection, read the open conversation again: events
+           sent while disconnected are not repeated.
+
+        Each `data` field is a `LiveMessage` in JSON. Lines that start with `:`
+        are comments: one arrives every 30 seconds, so a stream that is silent for
+        longer is dead. The server closes the stream when the device is signed out;
+        opening it again then answers `401`.
+      parameters:
+        - name: uid
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The open stream
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/LiveMessage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /live/subscribe:
+    post:
+      operationId: subscribeLiveStream
+      summary: Start receiving the user's events on an open stream
+      description: |
+        `204` does not confirm that the stream is still open. Another user's
+        channel answers `E_AUTHORIZATION_FAILURE` (403).
+      requestBody: { $ref: '#/components/requestBodies/LiveSubscription' }
+      responses:
+        '204': { description: Subscribed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /live/unsubscribe:
+    post:
+      operationId: unsubscribeLiveStream
+      summary: Stop receiving events without closing the stream
+      requestBody: { $ref: '#/components/requestBodies/LiveSubscription' }
+      responses:
+        '204': { description: Unsubscribed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /approvals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getApproval
+      summary: One approval, with exactly what will be done
+      responses:
+        '200':
+          description: The approval
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Approval' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /approvals/{id}/decide:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: decideApproval
+      summary: Approve, reject or edit
+      description: |
+        The first answer wins, from the app, the site or the channel. `edit` needs
+        `edits`, the new texts of the card's editable `details`, or the whole
+        `editedPayload`, and opens a new approval for that version.
+
+        Errors: `APPROVAL_NOT_FOUND`, `INVALID_APPROVAL_DECISION`, `E_VALIDATION_ERROR`,
+        and `APPROVAL_CLOSED` (409) with the status now as its `reason`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { enum: [approve, reject, edit] }
+                edits:
+                  type: object
+                  additionalProperties: { type: string }
+                editedPayload: { type: object }
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ApprovalDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /approvals/{id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: withdrawApproval
+      summary: Take an approval back before it runs
+      description: |
+        Errors: `APPROVAL_NOT_FOUND` and `APPROVAL_CLOSED`.
+      responses:
+        '200':
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ApprovalDecision' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks:
+    get:
+      operationId: listTasks
+      summary: Tasks, goals and the categories a new goal can have
+      responses:
+        '200':
+          description: The tasks screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/TasksScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: pauseTask
+      summary: Pause a task
+      description: |
+        Errors: `TASK_NOT_FOUND` and `INVALID_TASK_TRANSITION`.
+      responses:
+        '204': { description: Paused }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: resumeTask
+      summary: Continue a paused task, or confirm a plan that waits for the user
+      description: |
+        Errors: `TASK_NOT_FOUND` and `INVALID_TASK_TRANSITION`.
+      responses:
+        '204': { description: Resumed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelTask
+      summary: Cancel a task
+      description: |
+        Errors: `TASK_NOT_FOUND` and `INVALID_TASK_TRANSITION`.
+      responses:
+        '204': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /tasks/{id}/request-approval:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: requestTaskApproval
+      summary: Ask again for an approval that expired or was refused
+      description: |
+        Errors: `TASK_NOT_FOUND`, `INVALID_TASK_TRANSITION` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stepId]
+              properties:
+                stepId: { type: string, format: uuid }
+      responses:
+        '204': { description: A new approval waits for the user }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /goals:
+    post:
+      operationId: createGoal
+      summary: Add a goal
+      description: |
+        Errors: `GOAL_CATEGORY_NOT_FOUND`, `GOAL_CATEGORY_DISABLED`, `INVALID_GOAL_REQUEST`
+        and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categoryId, title]
+              properties:
+                categoryId: { type: string, format: uuid }
+                title: { type: string, maxLength: 500 }
+                reportEvery: { type: string, maxLength: 60, examples: ['7 days'] }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    additionalProperties: false
+                    properties:
+                      id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /goals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateGoal
+      summary: Report progress, or finish or archive a goal
+      description: |
+        `done` and `archived` win over `percent`.
+
+        Errors: `GOAL_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                percent: { type: integer, minimum: 0, maximum: 100 }
+                status: { enum: [active, done, archived] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas:
+    get:
+      operationId: listIdeas
+      summary: The assistant's open ideas
+      responses:
+        '200':
+          description: The ideas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Idea' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/refresh:
+    post:
+      operationId: refreshIdeas
+      summary: Ask for new ideas
+      description: |
+        At most once an hour: `IDEAS_REFRESH_RATE_LIMITED` (429).
+      responses:
+        '202': { description: New ideas will appear in the list }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: startIdea
+      summary: Turn an idea into a task or a goal
+      description: |
+        Errors: `IDEA_NOT_FOUND`, `INVALID_IDEA_REQUEST`, and those of a new task or goal:
+        `INVALID_TASK_PLAN`, `TASK_CAP_EXCEEDED` and `GOAL_CATEGORY_DISABLED`.
+      responses:
+        '204': { description: Started }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/{id}/dismiss:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: dismissIdea
+      summary: Hide an idea for good
+      description: |
+        Errors: `IDEA_NOT_FOUND` and `INVALID_IDEA_REQUEST`.
+      responses:
+        '204': { description: Dismissed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ideas/{id}/snooze:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: snoozeIdea
+      summary: Hide an idea for a while
+      description: |
+        Errors: `IDEA_NOT_FOUND`, `INVALID_IDEA_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice: { enum: [tomorrow, week] }
+      responses:
+        '204': { description: Snoozed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /schedule:
+    get:
+      operationId: getSchedule
+      summary: Reminders, monitors and the digest
+      responses:
+        '200':
+          description: The schedule screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders:
+    post:
+      operationId: createReminder
+      summary: Add a reminder, or schedule a message to someone
+      description: |
+        `third_party` needs both recipient fields, and waits for an approval.
+
+        Errors: `INVALID_REMINDER_REQUEST` with a `reason`, and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 1000 }
+                fireAt:
+                  {
+                    type: string,
+                    maxLength: 80,
+                    description: "ISO 8601. Without an offset it is in the account's timezone.",
+                  }
+                recurrence:
+                  {
+                    type: string,
+                    maxLength: 500,
+                    description: 'An iCalendar RRULE. Instead of `fireAt`.',
+                  }
+                kind: { enum: [self, third_party] }
+                recipientChannel: { type: string, maxLength: 50 }
+                recipientExternalId: { type: string, maxLength: 200 }
+      responses:
+        '201': { description: Added }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateReminder
+      summary: Change a reminder
+      description: |
+        A changed `third_party` message needs a new approval.
+
+        Errors: `REMINDER_NOT_FOUND`, `INVALID_REMINDER_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body: { type: string, maxLength: 1000 }
+                fireAt: { type: string, maxLength: 80 }
+                recurrence: { type: string, maxLength: 500 }
+                recipientChannel: { type: string, maxLength: 50 }
+                recipientExternalId: { type: string, maxLength: 200 }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelReminder
+      summary: Cancel a reminder
+      description: |
+        Errors: `REMINDER_NOT_FOUND` and `INVALID_REMINDER_REQUEST`.
+      responses:
+        '204': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /reminders/{id}/snooze:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: snoozeReminder
+      summary: Put a reminder off
+      description: |
+        Errors: `REMINDER_NOT_FOUND`, `INVALID_REMINDER_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                minutes: { type: integer, minimum: 1, maximum: 10080, default: 60 }
+                occurrenceAt:
+                  {
+                    type: string,
+                    maxLength: 80,
+                    description: From the card of a reminder that has fired.,
+                  }
+      responses:
+        '204': { description: Snoozed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /monitors/{id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: stopMonitor
+      summary: Stop a monitor
+      description: |
+        Errors: `MONITOR_NOT_FOUND`.
+      responses:
+        '204': { description: Stopped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /monitors/{id}/extend:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: extendMonitor
+      summary: Keep a monitor running longer
+      description: |
+        Errors: `MONITOR_NOT_FOUND`, `INVALID_MONITOR_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days: { type: integer, minimum: 1, maximum: 3650 }
+      responses:
+        '204': { description: Extended }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /digest:
+    post:
+      operationId: saveDigest
+      summary: Set the daily digest
+      description: |
+        Errors: `INVALID_MONITOR_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                time: { type: string, examples: ['08:00'] }
+                sections: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /suggestions/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: acceptSuggestion
+      summary: Accept a suggestion card
+      description: |
+        `id` is the id of the message that carries the card.
+
+        Errors: `SUGGESTION_NOT_FOUND` and `INVALID_REMINDER_REQUEST`.
+      responses:
+        '200':
+          description: What happened
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [outcome]
+                    additionalProperties: false
+                    properties:
+                      outcome: { enum: [accepted, already_accepted, already_dismissed] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /suggestions/{id}/dismiss:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: dismissSuggestion
+      summary: Dismiss a suggestion card
+      description: |
+        Errors: `SUGGESTION_NOT_FOUND`.
+      responses:
+        '204': { description: Dismissed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed:
+    get:
+      operationId: getFeed
+      summary: The feed and its settings
+      responses:
+        '200':
+          description: The feed screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/FeedScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveFeed
+      summary: Set what the feed follows
+      description: |
+        A field left out stays as it is.
+
+        Errors: `INVALID_FEED_REQUEST` with a `reason`, and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prompt: { type: string, maxLength: 5000 }
+                sourcesText:
+                  {
+                    type: string,
+                    maxLength: 10000,
+                    description: "One source on each line: a link, or 'Name | link'.",
+                  }
+                refreshEveryMinutes: { type: integer, minimum: 1 }
+                status: { enum: [active, paused] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed/status:
+    post:
+      operationId: setFeedStatus
+      summary: Pause or continue the feed
+      description: |
+        Errors: `INVALID_FEED_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { enum: [active, paused] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed/refresh:
+    post:
+      operationId: refreshFeed
+      summary: Look for new items now
+      description: |
+        Errors: `INVALID_FEED_REQUEST`, and `FEED_REFRESH_RATE_LIMITED` (429) until
+        `cooldownMinutes` have passed.
+      responses:
+        '202': { description: New items will appear in the feed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /feed/items/{id}/discuss:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: discussFeedItem
+      summary: Open a conversation about an item
+      description: |
+        The same item always opens the same conversation.
+
+        Errors: `FEED_NOT_FOUND`.
+      responses:
+        '200':
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversationId]
+                    additionalProperties: false
+                    properties:
+                      conversationId: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories:
+    get:
+      operationId: listMemories
+      summary: What the assistant remembers
+      parameters:
+        - { name: type, in: query, schema: { enum: [preference, fact, commitment, person] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: The memory screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/MemoryScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/auto:
+    patch:
+      operationId: setAutoMemory
+      summary: Turn automatic saving on or off
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [autoMemory]
+              properties:
+                autoMemory: { type: boolean }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: correctMemory
+      summary: Correct a memory
+      description: |
+        Errors: `MEMORY_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200':
+          description: Corrected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Memory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteMemory
+      summary: Delete this memory alone
+      description: |
+        To delete what came from it too, start an erasure.
+
+        Errors: `MEMORY_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/pending/{id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: confirmMemory
+      summary: Keep a sensitive memory that waits for the user
+      description: |
+        Errors: `MEMORY_NOT_FOUND`.
+      responses:
+        '204': { description: Kept }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/pending/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: dismissMemory
+      summary: Drop a sensitive memory that waits for the user
+      description: |
+        Errors: `MEMORY_NOT_FOUND`.
+      responses:
+        '204': { description: Dropped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memory-imports:
+    post:
+      operationId: importMemories
+      summary: Read memories out of text from another assistant
+      description: |
+        The text itself is not kept.
+
+        Errors: `MEMORY_IMPORT_CLASSIFICATION_FAILED`, `MEMORY_IMPORT_TOO_LARGE` and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rawText]
+              properties:
+                rawText: { type: string, description: Up to `importMaxChars` of the memory screen. }
+      responses:
+        '201':
+          description: Found. Nothing is saved yet.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/MemoryImport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memory-imports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getMemoryImport
+      summary: What an import found
+      description: |
+        Errors: `MEMORY_IMPORT_NOT_FOUND`.
+      responses:
+        '200':
+          description: The import
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/MemoryImport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: cancelMemoryImport
+      summary: Drop an import
+      description: |
+        Errors: `MEMORY_IMPORT_NOT_FOUND`.
+      responses:
+        '204': { description: Dropped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memory-imports/{id}/select:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: saveMemoryImport
+      summary: Save the chosen ones
+      description: |
+        Errors: `MEMORY_IMPORT_NOT_FOUND`, `MEMORY_IMPORT_EMPTY_SELECTION` and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [indexes]
+              properties:
+                indexes: { type: array, items: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [savedCount]
+                    additionalProperties: false
+                    properties:
+                      savedCount: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures:
+    post:
+      operationId: previewErasure
+      summary: See what forgetting something would delete
+      description: |
+        Send the field its scope needs: `memoryId`, `topicText`, `conversationId`,
+        `fileId`, or `confirmationWord`.
+
+        Errors: `ERASURE_NOT_FOUND`, `INVALID_ERASURE_REQUEST`, `E_VALIDATION_ERROR`, and
+        for `everything` `INVALID_ERASE_CONFIRMATION` and `REAUTH_REQUIRED` (423).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: { enum: [item, topic, conversation, file, everything] }
+                memoryId: { type: string, format: uuid }
+                topicText: { type: string, maxLength: 500 }
+                conversationId: { type: string, format: uuid }
+                fileId: { type: string, format: uuid }
+                confirmationWord:
+                  {
+                    type: string,
+                    description: 'For `everything`: the word shown to the user, in their language.',
+                  }
+      responses:
+        '201':
+          description: Nothing is deleted yet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Erasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getErasure
+      summary: The same preview again
+      description: |
+        Errors: `ERASURE_NOT_FOUND`.
+      responses:
+        '200':
+          description: The preview
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Erasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures/{id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: confirmErasure
+      summary: Delete what the preview showed
+      description: |
+        It can't be undone.
+
+        Errors: `ERASURE_NOT_FOUND`, and `REAUTH_REQUIRED` (423) for `everything`.
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [scope, counts]
+                    additionalProperties: false
+                    properties:
+                      scope: { type: string }
+                      counts: { $ref: '#/components/schemas/ErasureCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelErasure
+      summary: Drop a preview and delete nothing
+      description: |
+        Errors: `ERASURE_NOT_FOUND`, and `INVALID_ERASURE_REQUEST` when it is already done.
+      responses:
+        '204': { description: Dropped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault:
+    get:
+      operationId: getVault
+      summary: Files, folders and storage
+      parameters:
+        - {
+            name: folderId,
+            in: query,
+            schema: { type: string },
+            description: A folder's id,
+            or `root`.,
+          }
+        - {
+            name: type,
+            in: query,
+            schema: { enum: [document, image, video, audio, other, generated] },
+          }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: view, in: query, schema: { enum: [files, trash] } }
+      responses:
+        '200':
+          description: The vault screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/VaultScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/deep-search:
+    patch:
+      operationId: setDeepSearch
+      summary: Let search read inside files
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files:
+    post:
+      operationId: uploadVaultFile
+      summary: Upload a file
+      description: |
+        Errors: `VAULT_FILE_REQUIRED`, `VAULT_FILE_TOO_LARGE` and `VAULT_QUOTA_EXCEEDED`
+        (413), `VAULT_FOLDER_NOT_FOUND`, `STORAGE_LOCATION_UNAVAILABLE` and
+        `VAULT_NO_BACKEND_AVAILABLE` (503), `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                folderId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/VaultFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: renameVaultFile
+      summary: Rename a file
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+      responses:
+        '204': { description: Renamed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: trashVaultFile
+      summary: Move a file to the trash, for 30 days
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '204': { description: In the trash }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/download:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: downloadVaultFile
+      summary: The file itself
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, `STORAGE_AUTH_EXPIRED` (409) and
+        `STORAGE_LOCATION_UNAVAILABLE` (503).
+      responses:
+        '200':
+          description: The file, decrypted
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/preview:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: previewVaultFile
+      summary: An image, to show in place
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, also for a file that is not an image.
+      responses:
+        '200':
+          description: The image, decrypted
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/move:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: moveVaultFile
+      summary: Move a file to a folder
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, `VAULT_FOLDER_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [folderId]
+              properties:
+                folderId: { type: [string, 'null'], format: uuid }
+      responses:
+        '204': { description: Moved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: restoreVaultFile
+      summary: Take a file out of the trash
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '204': { description: Restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/transfer:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: transferVaultFile
+      summary: Move a file to another storage location
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, `STORAGE_LOCATION_NOT_FOUND`,
+        `VAULT_INVALID_OPERATION`, `VAULT_QUOTA_EXCEEDED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locationId]
+              properties:
+                locationId: { type: string, format: uuid }
+      responses:
+        '202': { description: Started. `activeTransfer` shows its progress. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/understand-retry:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: retryFileUnderstanding
+      summary: Read a file again after it failed
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '202': { description: Started }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/folders:
+    post:
+      operationId: createVaultFolder
+      summary: Add a folder
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+                parentId: { type: [string, 'null'], format: uuid }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/VaultFolder' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/folders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: renameVaultFolder
+      summary: Rename a folder
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+      responses:
+        '204': { description: Renamed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteVaultFolder
+      summary: Delete a folder
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/folders/{id}/move:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: moveVaultFolder
+      summary: Move a folder into another
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND`, `VAULT_INVALID_OPERATION` and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parentId]
+              properties:
+                parentId: { type: [string, 'null'], format: uuid }
+      responses:
+        '204': { description: Moved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/locations:
+    post:
+      operationId: addStorageLocation
+      summary: Add a storage account
+      description: |
+        Both come from `oauthSecrets` of the vault screen.
+
+        Errors: `VAULT_INVALID_OPERATION`, `STORAGE_AUTH_EXPIRED` (409) and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessSecretId, refreshSecretId]
+              properties:
+                accessSecretId: { type: string, format: uuid }
+                refreshSecretId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/StorageLocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/locations/{id}/default:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: setDefaultStorageLocation
+      summary: Save new files in this location
+      description: |
+        Errors: `STORAGE_LOCATION_NOT_FOUND` and `STORAGE_LOCATION_UNAVAILABLE` (503).
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/locations/{id}/disconnect:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: disconnectStorageLocation
+      summary: Disconnect a storage account
+      description: |
+        Errors: `STORAGE_LOCATION_NOT_FOUND`, `VAULT_INVALID_OPERATION`,
+        `VAULT_QUOTA_EXCEEDED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode:
+                  {
+                    enum: [move, abandon],
+                    description: 'Move its files to Agento first, or leave them there.',
+                  }
+      responses:
+        '204': { description: Disconnected, or its files started moving }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/transfers/{id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: resumeVaultTransfer
+      summary: Continue a transfer that failed
+      description: |
+        Errors: `VAULT_INVALID_OPERATION`, also for a transfer that is not there.
+      responses:
+        '202': { description: Started }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/download-all:
+    post:
+      operationId: requestVaultArchive
+      summary: Prepare one archive of every file
+      description: |
+        Ask for its status until it is `ready`, then download it once.
+      responses:
+        '202':
+          description: Being prepared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [token, expiresAt]
+                    additionalProperties: false
+                    properties:
+                      token: { type: string }
+                      expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/download-all/{token}/status:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getVaultArchiveStatus
+      summary: Is the archive ready?
+      responses:
+        '200':
+          description: Its status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    additionalProperties: false
+                    properties:
+                      status: { enum: [pending, ready, expired] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/download-all/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: downloadVaultArchive
+      summary: The archive, once
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '200':
+          description: A ZIP file
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces:
+    get:
+      operationId: listSpaces
+      summary: Spaces
+      responses:
+        '200':
+          description: The spaces
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Space' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createSpace
+      summary: Add a space
+      description: |
+        Errors: `SPACE_CAP_EXCEEDED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 200 }
+                description: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    additionalProperties: false
+                    properties:
+                      id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSpace
+      summary: A space and what is in it
+      description: |
+        Errors: `SPACE_NOT_FOUND`.
+      responses:
+        '200':
+          description: The space
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SpaceScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateSpace
+      summary: Edit a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`, `INVALID_SPACE_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 200 }
+                description: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSpace
+      summary: Delete a space and keep what was in it
+      description: |
+        Errors: `SPACE_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}/items:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: addSpaceItem
+      summary: Put something in a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`, `INVALID_SPACE_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemType, itemId]
+              properties:
+                itemType: { enum: [conversation, vault_file, task, goal, reminder, monitor] }
+                itemId: { type: string, format: uuid }
+      responses:
+        '204': { description: Added }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}/items/remove:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: removeSpaceItem
+      summary: Take something out of a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`, `INVALID_SPACE_REQUEST` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemType, itemId]
+              properties:
+                itemType: { enum: [conversation, vault_file, task, goal, reminder, monitor] }
+                itemId: { type: string, format: uuid }
+      responses:
+        '204': { description: Taken out, and not deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /spaces/{id}/chats:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: startSpaceChat
+      summary: Start a side chat in a space
+      description: |
+        Errors: `SPACE_NOT_FOUND`.
+      responses:
+        '201':
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversationId]
+                    additionalProperties: false
+                    properties:
+                      conversationId: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections:
+    get:
+      operationId: listConnections
+      summary: Connected accounts, and the services that can be connected
+      responses:
+        '200':
+          description: The connections screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ConnectionsScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{connector}/browser-url:
+    parameters:
+      - { name: connector, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: getConnectionBrowserUrl
+      summary: The page to open in the browser
+      description: |
+        Nothing changes before the user agrees on the provider's page. The page connects
+        the account of whoever is signed in there, and asks for a sign-in when nobody is.
+
+        Errors: `CONNECTION_NOT_FOUND`, `INVALID_CONNECTION_REQUEST` with a `reason`
+        (`unknown_connector`, `connector_disabled`, `connector_not_configured`,
+        `connection_limit`), and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [intent]
+              properties:
+                intent:
+                  {
+                    enum: [connect, upgrade, reconnect],
+                    description: '`upgrade` raises the access from read to write.',
+                  }
+                connectionId:
+                  { type: string, format: uuid, description: For `upgrade` and `reconnect`. }
+      responses:
+        '200':
+          description: The address
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [url]
+                    additionalProperties: false
+                    properties:
+                      url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{id}/access-level:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: setConnectionAccess
+      summary: Lower the access to read
+      description: |
+        To raise it, open `browser-url` with `upgrade`; `write` here is refused.
+
+        Errors: `CONNECTION_NOT_FOUND`, `INVALID_CONNECTION_REQUEST`
+        (`invalid_access_level`) and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessLevel]
+              properties:
+                accessLevel: { enum: [read, write] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{id}/disconnect:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: disconnectAccount
+      summary: Disconnect an account
+      description: |
+        Errors: `CONNECTION_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                eraseMemories: { type: boolean, description: Also forget what was learned from it. }
+      responses:
+        '200':
+          description: Disconnected, with the work that stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [stoppedTasks, stoppedMonitors]
+                    additionalProperties: false
+                    properties:
+                      stoppedTasks: { type: array, items: { type: string } }
+                      stoppedMonitors: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /connections/{id}/permissions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: grantConnectionPermission
+      summary: Allow one action
+      description: |
+        Errors: `CONNECTION_NOT_FOUND`, `INVALID_CONNECTION_REQUEST`
+        (`invalid_permission`) and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission]
+              properties:
+                permission: { type: string, maxLength: 60 }
+                resource:
+                  {
+                    type: [string, 'null'],
+                    maxLength: 200,
+                    description: One item only. Left out for all of them.,
+                  }
+      responses:
+        '204': { description: Allowed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: revokeConnectionPermission
+      summary: Stop allowing one action
+      description: |
+        Errors: `CONNECTION_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission]
+              properties:
+                permission: { type: string, maxLength: 60 }
+                resource:
+                  {
+                    type: [string, 'null'],
+                    maxLength: 200,
+                    description: One item only. Left out for all of them.,
+                  }
+      responses:
+        '204': { description: Not allowed anymore }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings:
+    get:
+      operationId: getSettings
+      summary: Every settings section at once
+      description: Works while two-factor authentication or new terms are still waiting.
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required:
+                      [
+                        account,
+                        security,
+                        assistant,
+                        appearance,
+                        approvals,
+                        secrets,
+                        privacy,
+                        channels,
+                      ]
+                    additionalProperties: false
+                    properties:
+                      account: { $ref: '#/components/schemas/AccountSettings' }
+                      security: { $ref: '#/components/schemas/SecuritySettings' }
+                      assistant: { $ref: '#/components/schemas/AssistantSettings' }
+                      appearance: { $ref: '#/components/schemas/AppearanceSettings' }
+                      approvals:
+                        type: object
+                        required: [standingApprovals]
+                        additionalProperties: false
+                        properties:
+                          standingApprovals:
+                            type: array
+                            items: { $ref: '#/components/schemas/StandingApproval' }
+                      secrets: { $ref: '#/components/schemas/SecretSettings' }
+                      privacy: { $ref: '#/components/schemas/PrivacySettings' }
+                      channels: { $ref: '#/components/schemas/ChannelSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/account:
+    get:
+      operationId: getAccountSettings
+      summary: Account settings
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/AccountSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateAccountSettings
+      summary: Change the name, language or time zone
+      description: |
+        Errors: `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: [string, 'null'], maxLength: 255 }
+                locale: { enum: [ar, en] }
+                timezone: { type: string }
+      responses:
+        '204': { description: Saved. The next answer is in the new language. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/account/pause:
+    post:
+      operationId: pauseAssistant
+      summary: Pause the assistant
+      description: |
+        Errors: `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [duration]
+              properties:
+                duration: { enum: ['1h', '24h', '7d', indefinite] }
+      responses:
+        '200':
+          description: Paused
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [pausedUntil]
+                    additionalProperties: false
+                    properties:
+                      pausedUntil:
+                        {
+                          type: [string, 'null'],
+                          format: date-time,
+                          description: Null until the user resumes.,
+                        }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/account/resume:
+    post:
+      operationId: resumeAssistant
+      summary: Resume the assistant
+      responses:
+        '204': { description: Resumed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/account/close:
+    post:
+      operationId: closeAccount
+      summary: Close the account
+      description: |
+        It can be reopened until `closureGraceDays` pass.
+
+        Errors: `REAUTH_REQUIRED` (423).
+      responses:
+        '204': { description: Closed, and every device is signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/account/email:
+    post:
+      operationId: changeEmail
+      summary: Ask to change the email
+      description: |
+        The answer is the same for an address that is taken.
+
+        Errors: `REAUTH_REQUIRED` (423), `MAIL_NOT_CONFIGURED` (404) and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newEmail]
+              properties:
+                newEmail: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: A link went to the new address }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security:
+    get:
+      operationId: getSecuritySettings
+      summary: Security settings and devices
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SecuritySettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/password:
+    post:
+      operationId: changePassword
+      summary: Change the password
+      description: |
+        Errors: `REAUTH_REQUIRED` (423), `E_INVALID_CREDENTIALS` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, password, passwordConfirmation]
+              properties:
+                currentPassword: { type: string }
+                password: { type: string, minLength: 8, maxLength: 32 }
+                passwordConfirmation: { type: string }
+      responses:
+        '204': { description: Changed. Other devices are signed out. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/2fa/setup:
+    post:
+      operationId: beginTwoFactorSetup
+      summary: Start setting two-step sign-in up
+      description: |
+        Works while `TWO_FACTOR_MANDATORY` blocks the rest.
+
+        Errors: `REAUTH_REQUIRED` (423).
+      responses:
+        '200':
+          description: Shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [qrSvg, manualSecret, otpauthUri]
+                    additionalProperties: false
+                    properties:
+                      qrSvg: { type: string }
+                      manualSecret: { type: string }
+                      otpauthUri: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/2fa/confirm:
+    post:
+      operationId: confirmTwoFactorSetup
+      summary: Finish it with a first code
+      description: |
+        Errors: `REAUTH_REQUIRED` (423), `INVALID_TWO_FACTOR_CODE`, `E_VALIDATION_ERROR` and
+        `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, minLength: 6, maxLength: 6 }
+      responses:
+        '200':
+          description: On. The codes are shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [recoveryCodes]
+                    additionalProperties: false
+                    properties:
+                      recoveryCodes: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/2fa/recovery-codes:
+    post:
+      operationId: regenerateRecoveryCodes
+      summary: Replace the recovery codes
+      description: |
+        Errors: `REAUTH_REQUIRED` (423) and `TWO_FACTOR_NOT_ENABLED`.
+      responses:
+        '200':
+          description: Shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [recoveryCodes]
+                    additionalProperties: false
+                    properties:
+                      recoveryCodes: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/2fa:
+    delete:
+      operationId: disableTwoFactor
+      summary: Turn two-step sign-in off
+      description: |
+        Errors: `REAUTH_REQUIRED` (423), `TWO_FACTOR_NOT_ENABLED` and `TWO_FACTOR_MANDATORY`.
+      responses:
+        '204': { description: Off }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/passkeys/browser-url:
+    post:
+      operationId: getPasskeyBrowserUrl
+      summary: The site's page where a Passkey is added
+      responses:
+        '200':
+          description: The address
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [url]
+                    additionalProperties: false
+                    properties:
+                      url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/passkeys/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: deletePasskey
+      summary: Remove a Passkey
+      description: |
+        Errors: `REAUTH_REQUIRED` (423) and `PASSKEY_NOT_FOUND`.
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/devices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: revokeDevice
+      summary: Sign a device out
+      description: |
+        Errors: `REAUTH_REQUIRED` (423) and `DEVICE_NOT_FOUND`.
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/devices/revoke-others:
+    post:
+      operationId: revokeOtherDevices
+      summary: Sign every other device out
+      description: |
+        Errors: `REAUTH_REQUIRED` (423).
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/vault-key/export:
+    get:
+      operationId: exportVaultKey
+      summary: The vault key, as a file
+      description: |
+        Errors: `REAUTH_REQUIRED` (423), `VAULT_ROTATION_IN_PROGRESS` and `E_TOO_MANY_REQUESTS`.
+      responses:
+        '200':
+          description: The file. Nothing else ever carries the key.
+          content:
+            application/json: { schema: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/vault-key/rotate:
+    post:
+      operationId: rotateVaultKey
+      summary: Replace the vault key
+      description: |
+        Errors: `REAUTH_REQUIRED` (423), `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reencryptFiles: { type: boolean, description: Also encrypt the files again. }
+      responses:
+        '202':
+          description: Started. `vaultKey` of the settings shows its progress.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [alreadyRotating, resumed]
+                    additionalProperties: false
+                    properties:
+                      alreadyRotating: { type: boolean }
+                      resumed: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/assistant:
+    get:
+      operationId: getAssistantSettings
+      summary: How the assistant behaves
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/AssistantSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateAssistantSettings
+      summary: Change how the assistant behaves
+      description: |
+        Errors: `INVALID_ASSISTANT_PRESET`, `CUSTOM_DESCRIPTION_NOT_ALLOWED`,
+        `CUSTOM_DESCRIPTION_TOO_LONG` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                assistantName: { type: string, maxLength: 64 }
+                avatarPreset: { type: string }
+                personalityPresetId: { type: [string, 'null'] }
+                stylePresetId: { type: [string, 'null'] }
+                customDescription: { type: [string, 'null'] }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/appearance:
+    get:
+      operationId: getAppearanceSettings
+      summary: How the app looks, and the quiet hours
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/AppearanceSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateAppearanceSettings
+      summary: Change how the app looks
+      description: |
+        Errors: `THEME_CHOICE_NOT_ALLOWED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                themeMode: { enum: [light, dark, system] }
+                themeAccent: { type: [string, 'null'], description: Null for the default. }
+                themePreset: { type: [string, 'null'], description: Null for the default. }
+                reduceTransparency: { type: boolean }
+                reduceMotion: { type: boolean }
+                quietStart: { type: [string, 'null'], pattern: '^\d\d:\d\d$' }
+                quietEnd: { type: [string, 'null'], pattern: '^\d\d:\d\d$' }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/approvals:
+    get:
+      operationId: listStandingApprovals
+      summary: What the assistant may do without asking
+      responses:
+        '200':
+          description: The approvals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [standingApprovals]
+                    additionalProperties: false
+                    properties:
+                      standingApprovals:
+                        type: array
+                        items: { $ref: '#/components/schemas/StandingApproval' }
+
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createStandingApproval
+      summary: Allow something ahead of time
+      description: |
+        Errors: `STANDING_APPROVAL_INVALID` with a `reason` (`payment_cap_required`,
+        `currency_required`, `expiry_too_far`, `not_preapprovable`,
+        `password_sharing_refused`, `invalid_amount`) and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actionType, counterparty]
+              properties:
+                actionType: { type: string, maxLength: 100 }
+                counterparty: { type: string, maxLength: 255 }
+                amountCapMinor:
+                  { type: integer, minimum: 0, description: In the currency's smallest unit. }
+                currency: { type: [string, 'null'], maxLength: 3 }
+                expiresInDays: { type: integer, minimum: 1, maximum: 30 }
+      responses:
+        '201': { description: Allowed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/approvals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: cancelStandingApproval
+      summary: Stop allowing it
+      description: |
+        Errors: `APPROVAL_NOT_FOUND`.
+      responses:
+        '204': { description: Stopped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/secrets:
+    get:
+      operationId: listSecrets
+      summary: Saved secrets, without their values
+      responses:
+        '200':
+          description: The secrets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SecretSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createSecret
+      summary: Save a secret
+      description: |
+        Errors: `INVALID_SECRET` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, kind, allowedHost, value]
+              properties:
+                label: { type: string, maxLength: 120 }
+                kind: { enum: [oauth_access, oauth_refresh, api_key, byok] }
+                allowedHost:
+                  {
+                    type: string,
+                    minLength: 1,
+                    maxLength: 255,
+                    description: The only site it may be sent to.,
+                  }
+                value: { type: string, minLength: 1, maxLength: 8192, writeOnly: true }
+                aiProviderId: { type: [string, 'null'], description: 'For `byok`.' }
+                connectionId: { type: [string, 'null'] }
+                expiresAt: { type: [string, 'null'], format: date-time }
+      responses:
+        '201': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/secrets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: replaceSecret
+      summary: Replace a secret's value
+      description: |
+        Errors: `SECRET_NOT_FOUND`, `INVALID_SECRET` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { type: string, minLength: 1, maxLength: 8192, writeOnly: true }
+      responses:
+        '204': { description: Replaced }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSecret
+      summary: Delete a secret
+      description: |
+        Errors: `SECRET_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/privacy:
+    get:
+      operationId: getPrivacySettings
+      summary: Privacy settings
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/PrivacySettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/privacy/auto-memory:
+    patch:
+      operationId: setPrivacyAutoMemory
+      summary: Turn automatic saving on or off
+      description: |
+        The same switch as `/memories/auto`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [autoMemory]
+              properties:
+                autoMemory: { type: boolean }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/privacy/retention:
+    patch:
+      operationId: setRetention
+      summary: How long messages are kept
+      description: |
+        Errors: `INVALID_RETENTION_CHOICE` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [retentionDays]
+              properties:
+                retentionDays:
+                  {
+                    type: [integer, 'null'],
+                    description: 'One of `retentionOptions`. Null keeps them.',
+                  }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/privacy/export:
+    post:
+      operationId: requestDataExport
+      summary: Prepare a file of the user's data
+      description: |
+        Errors: `DATA_EXPORT_UNAVAILABLE`.
+      responses:
+        '202': { description: Being prepared }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/privacy/export/download:
+    get:
+      operationId: downloadDataExport
+      summary: The file, once
+      description: |
+        Errors: `DATA_EXPORT_NOT_FOUND`.
+      responses:
+        '200':
+          description: The file
+          content:
+            application/json: { schema: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/channels:
+    get:
+      operationId: getChannelSettings
+      summary: Linked channels
+      responses:
+        '200':
+          description: The channels
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ChannelSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/channels/telegram/link-code:
+    post:
+      operationId: createTelegramLinkCode
+      summary: A code to send to the bot
+      responses:
+        '201':
+          description: Shown once, for 10 minutes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [code, expiresAt]
+                    additionalProperties: false
+                    properties:
+                      code: { type: string }
+                      expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/channels/telegram/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: unlinkTelegram
+      summary: Unlink Telegram
+      description: |
+        Errors: `CHANNEL_IDENTITY_NOT_FOUND`.
+      responses:
+        '204': { description: Unlinked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+components:
+  requestBodies:
+    LiveSubscription:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [uid, channel]
+            properties:
+              uid: { type: string, format: uuid }
+              channel:
+                type: string
+                description: '`users/{userId}/live`, with the signed-in user.'
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+
+  responses:
+    MessageAccepted:
+      description: Stored, and waiting for the assistant
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            additionalProperties: false
+            properties:
+              data: { $ref: '#/components/schemas/Message' }
+    Unauthorized:
+      description: No token, a wrong one, or its device is signed out. `code` is `E_UNAUTHORIZED_ACCESS`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+    Error:
+      description: |
+        Any other failure. Decide by `code`; `message` is for the user.
+
+        On most signed-in routes a `403` can name a step the account must
+        finish first: `ACCOUNT_CLOSED`, `EMAIL_NOT_VERIFIED`,
+        `TWO_FACTOR_MANDATORY` or `TERMS_ACCEPTANCE_REQUIRED`. A `429` has
+        `Retry-After`, and a `500` has `INTERNAL_ERROR` with a `requestId`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+
+  schemas:
+    Errors:
+      type: object
+      required: [errors]
+      additionalProperties: false
+      properties:
+        errors:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [code, message]
+            additionalProperties: false
+            properties:
+              code:
+                type: string
+                description: Fixed. The app decides by it.
+              message:
+                type: string
+                description: In the account's language, or `Accept-Language` before sign-in.
+              field:
+                type: string
+                description: The input the error belongs to.
+              reason:
+                type: string
+                description: Tells apart cases sharing one code. For `E_VALIDATION_ERROR`, the failed rule.
+              requestId:
+                type: string
+                description: On `INTERNAL_ERROR` only, to find the error in the log.
+
+    Instance:
+      type: object
+      required:
+        - name
+        - apiVersion
+        - registrationOpen
+        - mailConfigured
+        - minimumAge
+        - requireTerms
+        - termsVersion
+        - termsUrl
+        - privacyUrl
+        - theme
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        apiVersion: { const: v1 }
+        registrationOpen: { type: boolean }
+        mailConfigured:
+          type: boolean
+          description: Without mail there is no email verification and no password reset.
+        minimumAge: { type: integer }
+        requireTerms: { type: boolean }
+        termsVersion: { type: [string, 'null'] }
+        termsUrl: { type: [string, 'null'] }
+        privacyUrl: { type: [string, 'null'] }
+        theme: { $ref: '#/components/schemas/Theme' }
+
+    Theme:
+      type: object
+      description: |
+        The colors and shape the screens are drawn with, already merged: the
+        instance's default, then what the user chose.
+      required: [accent, preset, glass, mode, motion, custom, brand]
+      additionalProperties: false
+      properties:
+        accent: { type: string }
+        preset: { type: string }
+        glass: { enum: ['on', reduced] }
+        mode: { enum: [light, dark, system] }
+        motion: { enum: ['on', reduced] }
+        custom:
+          description: The admin's own shape, in place of the preset's.
+          type: [object, 'null']
+          required: [radius, density, font]
+          additionalProperties: false
+          properties:
+            radius: { type: number }
+            density: { type: string }
+            font: { type: string }
+        brand:
+          description: The exact accent colors when `accent` is `custom`.
+          type: [object, 'null']
+          required: [light, dark]
+          additionalProperties: false
+          properties:
+            light: { type: string }
+            dark: { type: string }
+
+    SignedIn:
+      type: object
+      required: [status, token]
+      additionalProperties: false
+      properties:
+        status: { const: signed_in }
+        token:
+          type: string
+          description: Shown once. Keep it in the system's secure storage.
+
+    VerificationRequired:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { const: verification_required }
+
+    TwoFactorRequired:
+      type: object
+      required: [status, challenge]
+      additionalProperties: false
+      properties:
+        status: { const: two_factor_required }
+        challenge: { type: string }
+
+    Terms:
+      type: object
+      required: [required, termsVersion, termsUrl, privacyUrl, changeSummary]
+      additionalProperties: false
+      properties:
+        required: { type: boolean }
+        termsVersion: { type: [string, 'null'] }
+        termsUrl: { type: [string, 'null'] }
+        privacyUrl: { type: [string, 'null'] }
+        changeSummary:
+          type: [string, 'null']
+          description: What changed, in the account's language when there is a translation.
+
+    ConversationSummary:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - channel
+        - channelDisplayName
+        - linked
+        - lastMessagePreview
+        - lastActivityAt
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [main, channel, side] }
+        title: { type: [string, 'null'] }
+        channel: { type: [string, 'null'] }
+        channelDisplayName: { type: [string, 'null'] }
+        linked:
+          type: boolean
+          description: Whether the channel account is still linked.
+        lastMessagePreview: { type: [string, 'null'] }
+        lastActivityAt: { type: [string, 'null'], format: date-time }
+
+    Conversation:
+      type: object
+      required: [id, kind, title, channel, channelDisplayName, linked, spaces]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [main, channel, side] }
+        title: { type: [string, 'null'] }
+        channel: { type: [string, 'null'] }
+        channelDisplayName: { type: [string, 'null'] }
+        linked: { type: boolean }
+        spaces:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+
+    Message:
+      type: object
+      required: [id, role, content, createdAt, card, replyTo, reactions]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        role: { enum: [user, assistant, system] }
+        content:
+          type: [string, 'null']
+          description: '`null` for a card or a file without text.'
+        createdAt: { type: [string, 'null'], format: date-time }
+        card:
+          oneOf:
+            - $ref: '#/components/schemas/Card'
+            - type: 'null'
+        replyTo:
+          description: The message this one answers.
+          type: [object, 'null']
+          required: [id, role, excerpt]
+          additionalProperties: false
+          properties:
+            id:
+              type: [string, 'null']
+              format: uuid
+              description: '`null` when the quoted message is not stored here.'
+            role: { enum: [user, assistant, system, unknown] }
+            excerpt: { type: string }
+        reactions:
+          type: array
+          items:
+            type: object
+            required: [actor, emoji, fallback]
+            additionalProperties: false
+            properties:
+              actor: { enum: [user, assistant] }
+              emoji: { type: [string, 'null'] }
+              fallback:
+                type: string
+                description: What to show when `emoji` is `null`.
+
+    Card:
+      type: object
+      description: |
+        A live view of the item the message is about. `type` is one of `approval`,
+        `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`
+        and `feed_item`; show an unknown one as a plain card. `status` is `null`
+        when the item is gone.
+      required:
+        - type
+        - id
+        - status
+        - actionType
+        - targetAccount
+        - recipient
+        - amountMinor
+        - currency
+        - title
+      additionalProperties: false
+      properties:
+        type: { type: string }
+        id: { type: [string, 'null'] }
+        status: { type: [string, 'null'] }
+        actionType: { type: [string, 'null'] }
+        targetAccount: { type: [string, 'null'] }
+        recipient: { type: [string, 'null'] }
+        amountMinor: { type: [integer, 'null'], description: In the currency's smallest unit. }
+        currency: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        items:
+          description: '`forget_confirm`: what will be erased.'
+          type: array
+          items:
+            type: object
+            required: [kind, label]
+            additionalProperties: false
+            properties:
+              kind: { type: string }
+              label: { type: string }
+        overflowCount:
+          type: integer
+          description: '`forget_confirm`: how many more items are not in `items`.'
+        details:
+          description: '`approval`: what will be done. `editable` texts may be sent back as `edits`.'
+          type: array
+          items:
+            type: object
+            required: [key, value, editable]
+            additionalProperties: false
+            properties:
+              key: { type: string }
+              value: { type: string }
+              editable: { type: boolean }
+        nextFireAt: { type: [string, 'null'], format: date-time }
+        recurrence: { type: [string, 'null'] }
+        recurrenceLabel:
+          type: [string, 'null']
+          description: The recurrence in the account's language.
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        occurrenceAt:
+          type: [string, 'null']
+          description: '`reminder`: send it back when snoozing.'
+        kind:
+          type: [string, 'null']
+          description: '`reminder`: `self` or `third_party`.'
+
+    ChatSidebar:
+      type: object
+      required: [upcomingReminders, recentActivity, pendingApprovalsCount, memorySummary]
+      additionalProperties: false
+      properties:
+        upcomingReminders:
+          type: array
+          items:
+            type: object
+            required: [id, body, nextFireAt, recurrence]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              body: { type: string }
+              nextFireAt: { type: [string, 'null'], format: date-time }
+              recurrence: { type: [string, 'null'] }
+        recentActivity:
+          type: array
+          items:
+            type: object
+            required: [id, action, occurredAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              action: { type: string }
+              occurredAt: { type: [string, 'null'], format: date-time }
+        pendingApprovalsCount: { type: integer }
+        memorySummary:
+          type: object
+          required: [counts, latest]
+          additionalProperties: false
+          properties:
+            counts:
+              type: object
+              required: [fact, person, commitment, preference]
+              additionalProperties: false
+              properties:
+                fact: { type: integer }
+                person: { type: integer }
+                commitment: { type: integer }
+                preference: { type: integer }
+            latest:
+              type: [object, 'null']
+              required: [id, content, type, pending, createdAt]
+              additionalProperties: false
+              properties:
+                id: { type: string, format: uuid }
+                content: { type: string }
+                type: { type: string }
+                pending:
+                  type: boolean
+                  description: True while it waits for the user's decision.
+                createdAt: { type: string, format: date-time }
+
+    LiveMessage:
+      type: object
+      required: [channel, payload]
+      additionalProperties: false
+      properties:
+        channel: { type: string }
+        payload:
+          description: Ignore an event whose `type` you do not know.
+          oneOf:
+            - $ref: '#/components/schemas/ConversationDraftEvent'
+            - $ref: '#/components/schemas/ConversationChangedEvent'
+            - $ref: '#/components/schemas/AssistantChangedEvent'
+            - $ref: '#/components/schemas/AccountChangedEvent'
+
+    ConversationDraftEvent:
+      type: object
+      description: The reply being written. `text` is all of it so far, not the new part.
+      required: [type, conversationId, taskId, text]
+      additionalProperties: false
+      properties:
+        type: { const: conversation.draft }
+        conversationId: { type: string, format: uuid }
+        taskId:
+          type: string
+          format: uuid
+          description: The same for every draft of one reply.
+        text: { type: string }
+
+    ConversationChangedEvent:
+      type: object
+      description: A message was stored. Read the conversation again and drop its draft.
+      required: [type, conversationId]
+      additionalProperties: false
+      properties:
+        type: { const: conversation.changed }
+        conversationId: { type: string, format: uuid }
+
+    AssistantChangedEvent:
+      type: object
+      description: The assistant's name or look changed. Read `/me` again.
+      required: [type]
+      additionalProperties: false
+      properties:
+        type: { const: assistant.changed }
+
+    AccountChangedEvent:
+      type: object
+      description: |
+        Something of the user's changed, here or on another device: a task, a
+        reminder, a file, a setting. Read what is on the screen again.
+      required: [type, area]
+      additionalProperties: false
+      properties:
+        type: { const: account.changed }
+        area:
+          type: string
+          description: |
+            What changed, such as `task`, `reminder`, `vault_file` or `memory`.
+            New areas can be added: treat one you do not know as any other.
+
+    User:
+      type: object
+      required:
+        - id
+        - fullName
+        - email
+        - role
+        - status
+        - locale
+        - timezone
+        - emailVerified
+        - createdAt
+        - updatedAt
+        - initials
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: [string, 'null'] }
+        email: { type: string }
+        role: { type: string }
+        status: { enum: [active, paused, closed, suspended] }
+        locale: { enum: [ar, en] }
+        timezone: { type: string }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        initials: { type: string }
+
+    Assistant:
+      type: object
+      required: [name, avatarPreset, status]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        avatarPreset: { type: string }
+        status:
+          type: object
+          required: [state, taskTitle]
+          additionalProperties: false
+          properties:
+            state: { enum: [idle, working, paused] }
+            taskTitle: { type: [string, 'null'] }
+
+    Approval:
+      type: object
+      required:
+        [
+          id,
+          actionType,
+          what,
+          status,
+          targetAccount,
+          recipient,
+          amountMinor,
+          currency,
+          reversible,
+          decidedVia,
+          decidedAt,
+          expiresAt,
+          taskId,
+          taskStepId,
+          payload,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        actionType: { type: string }
+        what: { type: string }
+        status: { enum: [pending, approved, rejected, edited, expired, withdrawn] }
+        targetAccount: { type: [string, 'null'] }
+        recipient: { type: [string, 'null'] }
+        amountMinor: { type: [integer, 'null'] }
+        currency: { type: [string, 'null'] }
+        reversible: { type: boolean }
+        decidedVia: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        taskId: { type: string, format: uuid }
+        taskStepId: { type: string, format: uuid }
+        payload: { description: Exactly what will be done. }
+
+    ApprovalDecision:
+      type: object
+      required: [status, newApprovalId]
+      additionalProperties: false
+      properties:
+        status: { enum: [pending, approved, rejected, edited, expired, withdrawn] }
+        newApprovalId: { type: [string, 'null'], format: uuid, description: After an edit. }
+
+    TasksScreen:
+      type: object
+      required: [tasks, goals, categories]
+      additionalProperties: false
+      properties:
+        tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        goals: { type: array, items: { $ref: '#/components/schemas/Goal' } }
+        categories: { type: array, items: { $ref: '#/components/schemas/GoalCategory' } }
+
+    Task:
+      type: object
+      required:
+        [
+          id,
+          title,
+          status,
+          group,
+          pausedReason,
+          goalId,
+          conversationId,
+          createdAt,
+          startedAt,
+          finishedAt,
+          currentStepTitle,
+          tools,
+          steps,
+          resultSummary,
+          approvalsCount,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        status:
+          {
+            enum:
+              [
+                queued,
+                running,
+                waiting_input,
+                waiting_approval,
+                paused,
+                completed,
+                failed,
+                cancelled,
+              ],
+          }
+        group: { enum: [running, waiting, done] }
+        pausedReason: { type: [string, 'null'] }
+        goalId: { type: [string, 'null'], format: uuid }
+        conversationId: { type: string, format: uuid }
+        createdAt: { type: [string, 'null'], format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        currentStepTitle: { type: [string, 'null'] }
+        tools: { type: array, items: { type: string } }
+        steps:
+          type: array
+          items:
+            type: object
+            required:
+              [id, seq, kind, title, toolName, sensitive, status, dependsOnIndexes, createdAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              seq: { type: integer }
+              kind: { enum: [model, tool, input, approval] }
+              title: { type: string }
+              toolName: { type: [string, 'null'] }
+              sensitive: { type: boolean }
+              status: { enum: [pending, executing, succeeded, failed, unknown, skipped] }
+              dependsOnIndexes: { type: array, items: { type: integer } }
+              createdAt: { type: [string, 'null'], format: date-time }
+        resultSummary: { type: [string, 'null'] }
+        approvalsCount: { type: integer }
+
+    Goal:
+      type: object
+      required:
+        [
+          id,
+          title,
+          status,
+          progressPercent,
+          category,
+          linkedTaskCount,
+          nextReportAt,
+          lastUpdateAt,
+          createdAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        status: { enum: [active, done, archived] }
+        progressPercent: { type: integer }
+        category:
+          type: [object, 'null']
+          required: [id, key, label, icon]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            key: { type: string }
+            label:
+              { type: object, description: By language., additionalProperties: { type: string } }
+            icon: { type: string }
+        linkedTaskCount: { type: integer }
+        nextReportAt: { type: [string, 'null'], format: date-time }
+        lastUpdateAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+
+    GoalCategory:
+      type: object
+      required: [id, key, label, icon, sortOrder, enabled]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        label: { type: object, description: By language., additionalProperties: { type: string } }
+        icon: { type: string }
+        sortOrder: { type: integer }
+        enabled: { type: boolean }
+
+    Idea:
+      type: object
+      required: [id, category, title, body, kind, status, snoozedUntil, expiresAt, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        category: { type: string }
+        title: { type: string }
+        body: { type: string }
+        kind: { type: string }
+        status: { type: string }
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+
+    ScheduleScreen:
+      type: object
+      required: [reminders, monitors, digest]
+      additionalProperties: false
+      properties:
+        reminders: { type: array, items: { $ref: '#/components/schemas/Reminder' } }
+        monitors: { type: array, items: { $ref: '#/components/schemas/Monitor' } }
+        digest:
+          type: object
+          required: [enabled, monitorId, time, sections, knownSections]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean }
+            monitorId: { type: [string, 'null'], format: uuid }
+            time: { type: string }
+            sections: { type: array, items: { type: string } }
+            knownSections: { type: array, items: { type: string } }
+
+    Reminder:
+      type: object
+      required:
+        [
+          id,
+          body,
+          kind,
+          status,
+          recurrence,
+          recurrenceLabel,
+          timezone,
+          nextFireAt,
+          snoozedUntil,
+          effectiveFireAt,
+          recipientChannel,
+          recipientExternalId,
+          channel,
+          conversationId,
+          createdAt,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        kind: { enum: [self, third_party] }
+        status: { type: string }
+        recurrence: { type: [string, 'null'] }
+        recurrenceLabel: { type: string, description: In the account's language. }
+        timezone: { type: string }
+        nextFireAt: { type: [string, 'null'], format: date-time }
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        effectiveFireAt:
+          { type: [string, 'null'], format: date-time, description: When it fires next. }
+        recipientChannel: { type: [string, 'null'] }
+        recipientExternalId: { type: [string, 'null'] }
+        channel: { type: string }
+        conversationId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    Monitor:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          label,
+          conditionSummary,
+          status,
+          checkEveryMinutes,
+          nextCheckAt,
+          endsAt,
+          lastStateText,
+          hasAction,
+          actionSummary,
+          createdAt,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        label: { type: string }
+        conditionSummary: { type: string, description: In the account's language. }
+        status: { type: string }
+        checkEveryMinutes: { type: number }
+        nextCheckAt: { type: [string, 'null'], format: date-time }
+        endsAt: { type: [string, 'null'], format: date-time }
+        lastStateText: { type: [string, 'null'] }
+        hasAction: { type: boolean }
+        actionSummary: { type: [string, 'null'] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    FeedScreen:
+      type: object
+      required: [feed, items, cooldownMinutes, minRefreshMinutes]
+      additionalProperties: false
+      properties:
+        feed:
+          oneOf:
+            - $ref: '#/components/schemas/Feed'
+            - type: 'null'
+        items: { type: array, items: { $ref: '#/components/schemas/FeedItem' } }
+        cooldownMinutes: { type: number }
+        minRefreshMinutes: { type: number }
+
+    Feed:
+      type: object
+      required: [prompt, sources, status, refreshEveryMinutes, lastRefreshedAt, nextRefreshAt]
+      additionalProperties: false
+      properties:
+        prompt: { type: string }
+        sources: { type: array, items: { type: object } }
+        status: { enum: [active, paused] }
+        refreshEveryMinutes: { type: number }
+        lastRefreshedAt: { type: [string, 'null'], format: date-time }
+        nextRefreshAt: { type: [string, 'null'], format: date-time }
+
+    FeedItem:
+      type: object
+      required:
+        [
+          id,
+          title,
+          summary,
+          sourceName,
+          sourceUrl,
+          imageUrl,
+          publishedAt,
+          fetchedAt,
+          discussed,
+          discussedConversationId,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        summary: { type: string }
+        sourceName: { type: string }
+        sourceUrl: { type: string }
+        imageUrl: { type: [string, 'null'] }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        fetchedAt: { type: [string, 'null'], format: date-time }
+        discussed: { type: boolean }
+        discussedConversationId: { type: [string, 'null'], format: uuid }
+
+    MemoryScreen:
+      type: object
+      required: [memories, pending, derived, autoMemory, importMaxChars]
+      additionalProperties: false
+      properties:
+        memories: { type: array, items: { $ref: '#/components/schemas/Memory' } }
+        pending:
+          {
+            type: array,
+            description: 'Sensitive, waiting for the user.',
+            items: { $ref: '#/components/schemas/Memory' },
+          }
+        derived:
+          type: array
+          description: |
+            For each memory that came from the same message as others: those
+            others, which forgetting it removes too.
+          items:
+            type: object
+            required: [memoryId, memories]
+            additionalProperties: false
+            properties:
+              memoryId: { type: string, format: uuid }
+              memories: { type: array, items: { $ref: '#/components/schemas/Memory' } }
+        autoMemory: { type: boolean }
+        importMaxChars: { type: integer }
+
+    Memory:
+      type: object
+      required:
+        [
+          id,
+          type,
+          content,
+          sensitive,
+          source,
+          sourceMessageId,
+          sourceConnectionId,
+          confirmedAt,
+          createdAt,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        type: { enum: [preference, fact, commitment, person] }
+        content: { type: string }
+        sensitive: { type: boolean }
+        source: { enum: [chat, connector, dashboard, import] }
+        sourceMessageId: { type: [string, 'null'], format: uuid }
+        sourceConnectionId: { type: [string, 'null'], format: uuid }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    MemoryImport:
+      type: object
+      required: [id, status, savedCount, expiresAt, candidates]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string }
+        savedCount: { type: integer }
+        expiresAt: { type: string, format: date-time }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [index, type, content, sensitive]
+            additionalProperties: false
+            properties:
+              index: { type: integer }
+              type: { enum: [preference, fact, commitment, person] }
+              content: { type: string }
+              sensitive: { type: boolean }
+
+    Erasure:
+      type: object
+      required: [id, preview]
+      additionalProperties: false
+      properties:
+        id:
+          {
+            type: [string, 'null'],
+            format: uuid,
+            description: Null when there is nothing to confirm.,
+          }
+        preview:
+          type: object
+          required: [scope, items, counts, externalActionsNote, unavailable]
+          additionalProperties: false
+          properties:
+            scope: { type: string }
+            items:
+              type: array
+              items:
+                type: object
+                required: [kind, id, label]
+                additionalProperties: false
+                properties:
+                  kind: { enum: [memory, message, conversation, file, task, approval] }
+                  id: { type: string }
+                  label: { type: string }
+            counts: { $ref: '#/components/schemas/ErasureCounts' }
+            externalActionsNote:
+              type: boolean
+              description: Something was already done outside Agento, and stays done.
+            unavailable: { type: [string, 'null'] }
+
+    ErasureCounts:
+      type: object
+      description: How many of each kind.
+      additionalProperties: { type: integer }
+
+    VaultScreen:
+      type: object
+      required:
+        [
+          files,
+          folders,
+          locations,
+          oauthSecrets,
+          activeTransfer,
+          latestTransfer,
+          storageName,
+          usedBytes,
+          quotaBytes,
+          maxFileSizeBytes,
+          deepFileSearch,
+        ]
+      additionalProperties: false
+      properties:
+        files: { type: array, items: { $ref: '#/components/schemas/VaultFile' } }
+        folders: { type: array, items: { $ref: '#/components/schemas/VaultFolder' } }
+        locations: { type: array, items: { $ref: '#/components/schemas/StorageLocation' } }
+        oauthSecrets:
+          type: array
+          description: Saved storage accounts that can be added as a location.
+          items:
+            type: object
+            required: [id, kind, label, allowedHost]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string }
+              label: { type: string }
+              allowedHost: { type: string }
+        activeTransfer:
+          oneOf: [{ $ref: '#/components/schemas/VaultTransfer' }, { type: 'null' }]
+        latestTransfer:
+          oneOf: [{ $ref: '#/components/schemas/VaultTransfer' }, { type: 'null' }]
+        storageName:
+          type: [string, 'null']
+          description: Where new files are kept, when the user added no location.
+        usedBytes: { type: integer }
+        quotaBytes: { type: [integer, 'null'] }
+        maxFileSizeBytes: { type: integer }
+        deepFileSearch: { type: boolean }
+
+    VaultFile:
+      type: object
+      required:
+        [
+          id,
+          folderId,
+          locationId,
+          name,
+          mimeType,
+          mediaKind,
+          sizeBytes,
+          origin,
+          status,
+          understandingStatus,
+          deletedAt,
+          createdAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: [string, 'null'], format: uuid }
+        locationId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        mimeType: { type: string }
+        mediaKind: { enum: [document, image, video, audio, other, null] }
+        sizeBytes: { type: integer }
+        origin: { enum: [user, generated, draft] }
+        status: { enum: [pending_upload, available, missing, transferring] }
+        understandingStatus: { enum: [pending, ready, failed] }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    VaultFolder:
+      type: object
+      required: [id, parentId, name, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    StorageLocation:
+      type: object
+      required: [id, kind, label, isDefault, status, fileCount, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        label: { type: [string, 'null'] }
+        isDefault: { type: boolean }
+        status: { type: string }
+        fileCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    VaultTransfer:
+      type: object
+      required:
+        [id, fromLocationId, toLocationId, fileId, status, filesTotal, filesDone, error, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        fromLocationId: { type: [string, 'null'], format: uuid }
+        toLocationId: { type: [string, 'null'], format: uuid }
+        fileId: { type: [string, 'null'], format: uuid }
+        status: { enum: [pending, running, done, failed] }
+        filesTotal: { type: integer }
+        filesDone: { type: integer }
+        error: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    Space:
+      type: object
+      required: [id, name, description, itemCount, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        itemCount: { type: integer }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    SpaceScreen:
+      type: object
+      required: [space, items, candidates]
+      additionalProperties: false
+      properties:
+        space: { $ref: '#/components/schemas/Space' }
+        items: { type: array, items: { $ref: '#/components/schemas/SpaceItem' } }
+        candidates:
+          {
+            type: array,
+            description: What can be added.,
+            items: { $ref: '#/components/schemas/SpaceItem' },
+          }
+
+    SpaceItem:
+      type: object
+      required: [itemType, itemId, title, status, createdAt, updatedAt, available]
+      additionalProperties: false
+      properties:
+        itemType: { enum: [conversation, vault_file, task, goal, reminder, monitor] }
+        itemId: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        status: { type: [string, 'null'] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        available: { type: boolean, description: False when it was deleted or is in the trash. }
+
+    ConnectionsScreen:
+      type: object
+      required: [available, connections]
+      additionalProperties: false
+      properties:
+        available:
+          type: array
+          items:
+            type: object
+            required: [id, category, name, enabled, configured, tools, scopeNote]
+            additionalProperties: false
+            properties:
+              id: { type: string }
+              category: { enum: [email, calendar, files, work, shopping, social] }
+              name: { type: string }
+              enabled: { type: boolean }
+              configured: { type: boolean }
+              tools: { type: array, items: { type: string } }
+              scopeNote: { type: [string, 'null'] }
+        connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+
+    Connection:
+      type: object
+      required:
+        [
+          id,
+          connector,
+          name,
+          label,
+          accessLevel,
+          askLevel,
+          status,
+          grantedScopes,
+          lastUsedAt,
+          connectedAt,
+          permissions,
+          dependentTasks,
+          dependentMonitorCount,
+          tools,
+          scopeNote,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        connector: { type: string }
+        name: { type: string }
+        label: { type: string, description: 'The account, such as its email.' }
+        accessLevel: { enum: [read, write] }
+        askLevel: { type: [string, 'null'] }
+        status: { enum: [active, stopped, revoked] }
+        grantedScopes: { type: array, items: { type: string } }
+        lastUsedAt: { type: [string, 'null'], format: date-time }
+        connectedAt: { type: [string, 'null'], format: date-time }
+        permissions:
+          type: array
+          items:
+            type: object
+            required: [permission, resource]
+            additionalProperties: false
+            properties:
+              permission: { type: string }
+              resource: { type: [string, 'null'] }
+        dependentTasks:
+          type: array
+          items:
+            type: object
+            required: [id, title, status]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              title: { type: [string, 'null'] }
+              status: { type: string }
+        dependentMonitorCount: { type: integer }
+        tools: { type: array, items: { type: string } }
+        scopeNote: { type: [string, 'null'] }
+
+    AccountSettings:
+      type: object
+      required:
+        [
+          profile,
+          timezones,
+          reauthFresh,
+          mailConfigured,
+          hasPasskeys,
+          status,
+          pausedUntil,
+          closureGraceDays,
+        ]
+      additionalProperties: false
+      properties:
+        profile:
+          type: object
+          required: [fullName, email, locale, timezone]
+          additionalProperties: false
+          properties:
+            fullName: { type: [string, 'null'] }
+            email: { type: string }
+            locale: { enum: [ar, en] }
+            timezone: { type: string }
+        timezones: { type: array, items: { type: string } }
+        reauthFresh:
+          { type: boolean, description: The identity was confirmed in the last 15 minutes. }
+        mailConfigured: { type: boolean, description: The email can be changed. }
+        hasPasskeys: { type: boolean }
+        status: { type: string }
+        pausedUntil: { type: [string, 'null'], format: date-time }
+        closureGraceDays: { type: integer }
+
+    SecuritySettings:
+      type: object
+      required:
+        [
+          reauthFresh,
+          twoFactorEnabled,
+          remainingRecoveryCodes,
+          twoFactorMandatory,
+          hasPasskeys,
+          passkeys,
+          devices,
+          vaultKey,
+        ]
+      additionalProperties: false
+      properties:
+        reauthFresh: { type: boolean }
+        twoFactorEnabled: { type: boolean }
+        remainingRecoveryCodes: { type: integer }
+        twoFactorMandatory: { type: boolean }
+        hasPasskeys: { type: boolean }
+        passkeys:
+          type: array
+          items:
+            type: object
+            required: [id, name, createdAt, lastUsedAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              createdAt: { type: string, format: date-time }
+              lastUsedAt: { type: [string, 'null'], format: date-time }
+        devices:
+          type: array
+          items:
+            type: object
+            required: [id, deviceLabel, approxLocation, signedInAt, lastUsedAt, isCurrent]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              deviceLabel: { type: string }
+              approxLocation: { type: [string, 'null'] }
+              signedInAt: { type: string, format: date-time }
+              lastUsedAt: { type: string, format: date-time }
+              isCurrent: { type: boolean }
+        vaultKey:
+          type: object
+          required: [rotationState, rotationDone, rotationTotal, hasVaultFiles]
+          additionalProperties: false
+          properties:
+            rotationState: { enum: [idle, rotating] }
+            rotationDone: { type: integer }
+            rotationTotal: { type: integer }
+            hasVaultFiles: { type: boolean }
+
+    AssistantSettings:
+      type: object
+      required:
+        [
+          profile,
+          personalityPresets,
+          stylePresets,
+          allowCustomDescription,
+          maxCustomDescriptionLength,
+        ]
+      additionalProperties: false
+      properties:
+        profile:
+          type: object
+          required:
+            [assistantName, personalityPresetId, stylePresetId, customDescription, avatarPreset]
+          additionalProperties: false
+          properties:
+            assistantName: { type: string }
+            personalityPresetId: { type: [string, 'null'], format: uuid }
+            stylePresetId: { type: [string, 'null'], format: uuid }
+            customDescription: { type: string }
+            avatarPreset: { type: string }
+        personalityPresets:
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+        stylePresets:
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+        allowCustomDescription: { type: boolean }
+        maxCustomDescriptionLength: { type: integer }
+
+    AppearanceSettings:
+      type: object
+      required: [appearance, allow, defaults]
+      additionalProperties: false
+      properties:
+        appearance:
+          type: object
+          required:
+            [
+              mode,
+              accent,
+              preset,
+              reduceTransparency,
+              reduceMotion,
+              quietStart,
+              quietEnd,
+              hasPreference,
+            ]
+          additionalProperties: false
+          properties:
+            mode: { enum: [light, dark, system] }
+            accent: { type: [string, 'null'] }
+            preset: { type: [string, 'null'] }
+            reduceTransparency: { type: boolean }
+            reduceMotion: { type: boolean }
+            quietStart: { type: [string, 'null'], pattern: '^\d\d:\d\d$' }
+            quietEnd: { type: [string, 'null'], pattern: '^\d\d:\d\d$' }
+            hasPreference: { type: boolean }
+        allow:
+          type: object
+          required: [userChoice, accents, presets]
+          additionalProperties: false
+          properties:
+            userChoice: { type: boolean }
+            accents: { type: array, items: { type: string } }
+            presets: { type: array, items: { type: string } }
+        defaults:
+          type: object
+          required: [accent, preset, mode, customAccent]
+          additionalProperties: false
+          properties:
+            accent: { type: string }
+            preset: { type: string }
+            mode: { type: string }
+            customAccent:
+              {
+                type: [object, 'null'],
+                required: [light, dark],
+                properties: { light: { type: string }, dark: { type: string } },
+              }
+
+    StandingApproval:
+      type: object
+      required:
+        [id, actionType, counterparty, amountCapMinor, currency, constraints, expiresAt, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        actionType: { type: string }
+        counterparty: { type: [string, 'null'] }
+        amountCapMinor: { type: [integer, 'null'] }
+        currency: { type: [string, 'null'] }
+        constraints: { type: [object, 'null'] }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+
+    SecretSettings:
+      type: object
+      required: [secrets, aiProviders]
+      additionalProperties: false
+      properties:
+        secrets:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                id,
+                label,
+                kind,
+                allowedHost,
+                aiProviderId,
+                connectionId,
+                expiresAt,
+                rotatedAt,
+                createdAt,
+              ]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+              kind: { type: string }
+              allowedHost: { type: string }
+              aiProviderId: { type: [string, 'null'], format: uuid }
+              connectionId: { type: [string, 'null'], format: uuid }
+              expiresAt: { type: [string, 'null'], format: date-time }
+              rotatedAt: { type: [string, 'null'], format: date-time }
+              createdAt: { type: [string, 'null'], format: date-time }
+        aiProviders:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+
+    PrivacySettings:
+      type: object
+      required: [autoMemory, retentionDays, retentionOptions, retentionDefaultDays, export]
+      additionalProperties: false
+      properties:
+        autoMemory: { type: boolean }
+        retentionDays: { type: [integer, 'null'] }
+        retentionOptions: { type: array, items: { type: [integer, 'null'] } }
+        retentionDefaultDays: { type: [integer, 'null'] }
+        export:
+          type: object
+          required: [state, requestedAt, available]
+          additionalProperties: false
+          properties:
+            state: { enum: [idle, pending, ready] }
+            requestedAt: { type: [string, 'null'], format: date-time }
+            available: { type: boolean }
+
+    ChannelSettings:
+      type: object
+      required: [linkedIdentities, telegramIdentity, telegramBotUsername]
+      additionalProperties: false
+      properties:
+        linkedIdentities:
+          type: array
+          items:
+            type: object
+            required: [id, channel, displayName, linkedAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              channel: { type: string }
+              displayName: { type: [string, 'null'] }
+              linkedAt: { type: string, format: date-time }
+        telegramIdentity:
+          type: [object, 'null']
+          required: [id, channel, displayName, linkedAt]
+          properties:
+            id: { type: string, format: uuid }
+            channel: { type: string }
+            displayName: { type: [string, 'null'] }
+            linkedAt: { type: string, format: date-time }
+        telegramBotUsername: { type: [string, 'null'] }

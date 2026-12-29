@@ -4,8 +4,10 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import Approval from '#models/approval'
+import Message from '#models/message'
 import StandingApproval from '#models/standing_approval'
 import DeviceService from '#services/account/device_service'
+import ChatsService from '#services/chats/chats_service'
 import ConversationService from '#services/conversations/conversation_service'
 import ApprovalService from '#services/approvals/approval_service'
 import RunRepository from '#repositories/conversations/run_repository'
@@ -31,7 +33,7 @@ async function createUser(email: string): Promise<User> {
  * A pending approval fixture through the real service (task + parked
  * step rows first, exactly like the run loop's park site).
  */
-async function makePendingApproval(user: User): Promise<Approval> {
+async function makePendingApproval(user: User, actionType = 'send_email'): Promise<Approval> {
   const conversations = await app.container.make(ConversationService)
   const conversation = await db.transaction((trx) => conversations.getOrProvisionMain(user.id, trx))
   const runRepository = new RunRepository()
@@ -70,7 +72,7 @@ async function makePendingApproval(user: User): Promise<Approval> {
     {
       taskId: task.id,
       stepId: step.id,
-      actionType: 'send_email',
+      actionType,
       display: { to: 'a@example.test' },
       payload: { to: 'a@example.test', body: 'hello' },
     }
@@ -266,6 +268,58 @@ test.group('Approvals web + settings (K040)', (group) => {
     assert.equal(secondBody.status, 'approved')
     const afterSecond = await Approval.findOrFail(approval.id)
     assert.equal(afterSecond.status, 'approved')
+  })
+
+  test('K110: the chat card shows what will be done, and its edit asks again for the new text (APR-13, APR-14)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('approvals-chat-card@test.local')
+    const session = await authSessionFor(user)
+    const approval = await makePendingApproval(user)
+    const chats = await app.container.make(ChatsService)
+    const conversations = await app.container.make(ConversationService)
+    const main = await conversations.getOrProvisionMain(user.id)
+    const page = await chats.getHistoryPage(user.id, main.id, null)
+
+    // A tool nobody named yet is asked about by its own name.
+    await makePendingApproval(await createUser('approvals-unnamed@test.local'), 'odd_tool')
+    const unnamed = await Message.query().whereLike('content', '%odd_tool%').firstOrFail()
+    assert.match(unnamed.content!, /^Approval needed: odd_tool\n/)
+
+    assert.deepEqual(page.messages[0].card?.details, [
+      { key: 'to', value: 'a@example.test', editable: true },
+      { key: 'body', value: 'hello', editable: true },
+    ])
+
+    const decide = (body: Record<string, unknown>) =>
+      client
+        .post(`/approvals/${approval.id}/decide`)
+        .withSession(session)
+        .withInertia()
+        .redirects(0)
+        .withCsrfToken()
+        .json(body)
+    const edited = await decide({
+      decision: 'edit',
+      edits: { body: 'hi there', bcc: 'x@evil.test' },
+    })
+    edited.assertStatus(302)
+
+    await approval.refresh()
+    assert.equal(approval.status, 'edited')
+    const successor = await Approval.query()
+      .where('user_id', user.id)
+      .where('status', 'pending')
+      .firstOrFail()
+    assert.deepEqual(successor.payload, { to: 'a@example.test', body: 'hi there' })
+
+    // The old card may still be on another screen: it says so and changes nothing.
+    const late = await decide({ decision: 'approve' })
+    late.assertStatus(302)
+    late.assertFlashMessage('error', 'This approval is no longer waiting for an answer.')
+    await successor.refresh()
+    assert.equal(successor.status, 'pending')
   })
 
   test('Q2: POST /approvals/:id/withdraw withdraws (owner) and 404s for foreign users', async ({

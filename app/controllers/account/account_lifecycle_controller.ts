@@ -1,28 +1,11 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import { DateTime } from 'luxon'
 import AccountPolicy from '#policies/account_policy'
 import AccountLifecycleService from '#services/account/account_lifecycle_service'
 import ReauthService from '#services/account/reauth_service'
 import { pageMessages } from '#services/i18n/page_messages'
 import ClosedAccountTransformer from '#transformers/account/closed_account_transformer'
-import {
-  type PauseDuration,
-  pauseAssistantValidator,
-} from '#validators/account/lifecycle_validators'
-
-function pausedUntilFor(duration: PauseDuration, now: DateTime): DateTime | null {
-  switch (duration) {
-    case '1h':
-      return now.plus({ hours: 1 })
-    case '24h':
-      return now.plus({ hours: 24 })
-    case '7d':
-      return now.plus({ days: 7 })
-    case 'indefinite':
-      return null
-  }
-}
+import { pauseAssistantValidator } from '#validators/account/lifecycle_validators'
 
 /**
  * Assistant pause and account closure endpoints (ACC-12, ACC-13):
@@ -43,9 +26,9 @@ export default class AccountLifecycleController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
 
     const payload = await ctx.request.validateUsing(pauseAssistantValidator)
-    await this.lifecycle.pauseAssistant(
+    await this.lifecycle.pauseFor(
       { userId: ctx.auth.getUserOrFail().id, via: 'dashboard' },
-      pausedUntilFor(payload.duration, DateTime.now())
+      payload.duration
     )
 
     ctx.session.flash('success', ctx.i18n.t('settings.account.lifecycle.paused'))

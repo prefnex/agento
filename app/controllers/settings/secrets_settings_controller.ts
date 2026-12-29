@@ -1,7 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
-import { DateTime } from 'luxon'
 import AccountPolicy from '#policies/account_policy'
 import UserSecretService from '#services/secrets/user_secret_service'
 import { pageMessages } from '#services/i18n/page_messages'
@@ -46,29 +45,8 @@ export default class SecretsSettingsController {
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(createUserSecretValidator)
 
-    let expiresAt: Date | null = null
-    if (payload.expiresAt) {
-      const parsed = DateTime.fromISO(payload.expiresAt)
-      if (!parsed.isValid) {
-        session.flash('error', i18nManager.locale(i18n.locale).t('settings.secrets.errors.invalid'))
-        return response.redirect().back()
-      }
-      expiresAt = parsed.toJSDate()
-    }
-
     try {
-      await this.secrets.create(
-        { userId: user.id, via: 'dashboard' },
-        {
-          label: payload.label,
-          kind: payload.kind,
-          allowedHost: payload.allowedHost,
-          value: payload.value,
-          aiProviderId: payload.aiProviderId ?? null,
-          connectionId: payload.connectionId ?? null,
-          expiresAt,
-        }
-      )
+      await this.secrets.createFromForm({ userId: user.id, via: 'dashboard' }, payload)
     } catch (error) {
       if (error instanceof InvalidSecretException) {
         session.flash('error', i18nManager.locale(i18n.locale).t('settings.secrets.errors.invalid'))

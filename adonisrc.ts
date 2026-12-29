@@ -98,6 +98,7 @@ export default defineConfig({
   */
   preloads: [
     () => import('#start/routes'),
+    () => import('#start/routes/api_v1'),
     () => import('#start/kernel'),
     () => import('#start/validator'),
     () => import('#start/queue'),
@@ -130,6 +131,11 @@ export default defineConfig({
         files: ['tests/browser/**/*.spec.{ts,js}'],
         name: 'browser',
         timeout: 300000,
+      },
+      {
+        files: ['tests/e2e/**/*.spec.{ts,js}'],
+        name: 'e2e',
+        timeout: 120000,
       },
     ],
     forceExit: false,

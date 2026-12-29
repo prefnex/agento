@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import { LiveUpdates } from '#contracts/live_updates'
 import type ActivityLog from '#models/activity_log'
 import ActivityLogRepository from '#repositories/activity/activity_log_repository'
 import type { Actor } from '#services/actor'
@@ -27,7 +28,10 @@ export interface ActivityEntry {
 
 @inject()
 export default class ActivityService {
-  constructor(private activityLogRepository: ActivityLogRepository) {}
+  constructor(
+    private activityLogRepository: ActivityLogRepository,
+    private liveUpdates: LiveUpdates
+  ) {}
 
   /** Whether an entry for `action` was already recorded for this user since `since`. */
   async hasRecentEntry(userId: string, action: ActivityAction, since: DateTime): Promise<boolean> {
@@ -52,11 +56,17 @@ export default class ActivityService {
     }))
   }
 
+  /**
+   * Every change the user should know about is logged here, so this is also
+   * where their open screens hear of it, once it is saved (RT-03).
+   */
   async append(
     actor: Actor,
     entry: ActivityEntry,
     trx: TransactionClientContract
   ): Promise<ActivityLog> {
+    const [area] = entry.action.split('.')
+    trx.after('commit', () => this.liveUpdates.accountChanged(actor.userId, area))
     return this.activityLogRepository.appendForUser(
       actor.userId,
       {

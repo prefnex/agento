@@ -37,8 +37,7 @@ server.use([
  */
 router.use([
   () => import('@adonisjs/core/bodyparser_middleware'),
-  () => import('@adonisjs/session/session_middleware'),
-  () => import('@adonisjs/shield/shield_middleware'),
+  () => import('#middleware/site_session_middleware'),
   () => import('@adonisjs/auth/initialize_auth_middleware'),
   () => import('#middleware/silent_auth_middleware'),
   () => import('#middleware/initialize_bouncer_middleware'),
@@ -57,5 +56,8 @@ export const middleware = router.named({
   verifiedEmail: () => import('#middleware/require_verified_email_middleware'),
   requireTwoFactor: () => import('#middleware/require_mandatory_two_factor_middleware'),
   requireActiveAccount: () => import('#middleware/require_active_account_middleware'),
+  rememberReturn: () => import('#middleware/remember_return_middleware'),
+  apiAuth: () => import('#middleware/api/api_auth_middleware'),
+  apiAccountState: () => import('#middleware/api/api_account_state_middleware'),
   vaultBodyParser: () => import('#middleware/vault_body_parser_middleware'),
 })

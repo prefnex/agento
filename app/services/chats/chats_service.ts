@@ -1,10 +1,12 @@
 import { inject } from '@adonisjs/core'
+import { DateTime } from 'luxon'
 import ConversationService, {
   type LatestMessageSummary,
   type MessageCursor,
 } from '#services/conversations/conversation_service'
 import ApprovalService from '#services/approvals/approval_service'
 import ChannelLinkService from '#services/channels/channel_link_service'
+import { approvalDetails } from '#services/approvals/approval_details'
 import ApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type {
   ChatCardResource,
@@ -14,6 +16,7 @@ import type {
 import type { ChatSummaryResource } from '#transformers/chats/chat_summary_transformer'
 import type { ChatConversationResource } from '#transformers/chats/chat_conversation_transformer'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
+import InvalidConversationRequestException from '#exceptions/conversations/invalid_conversation_request_exception'
 import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_exception'
 import MemoryService from '#services/memory/memory_service'
 import ErasureService from '#services/privacy/erasure_service'
@@ -68,6 +71,27 @@ export interface ChatHistoryPage {
     reactions: ChatReactionChip[]
   }>
   nextCursor: { createdAt: string; id: string } | null
+}
+
+/** The history cursor of a request: both halves together, or none for the newest page. */
+export function historyCursor(query: {
+  beforeCreatedAt?: string
+  beforeId?: string
+}): MessageCursor | null {
+  const { beforeCreatedAt, beforeId } = query
+  if ((beforeCreatedAt === undefined) !== (beforeId === undefined)) {
+    throw new InvalidConversationRequestException(
+      'beforeCreatedAt and beforeId must be provided together.'
+    )
+  }
+  if (!beforeCreatedAt || !beforeId) {
+    return null
+  }
+  const createdAt = DateTime.fromISO(beforeCreatedAt)
+  if (!createdAt.isValid) {
+    throw new InvalidConversationRequestException('beforeCreatedAt must be a valid ISO datetime.')
+  }
+  return { createdAt, id: beforeId }
 }
 
 /**
@@ -139,6 +163,20 @@ export default class ChatsService {
     private recipients: UserRecipientService,
     private spaces: SpaceService
   ) {}
+
+  /**
+   * The chats home list. Every user has a main conversation (PRV-07), but
+   * erasing it (FGT) leaves none, and the composer lives only in main/side
+   * chats (PRV-08). Opening the chats home gives the user a fresh empty one.
+   */
+  async openChats(userId: string): Promise<ChatSummaryResource[]> {
+    const chats = await this.listChats(userId)
+    if (chats.some((chat) => chat.kind === 'main')) {
+      return chats
+    }
+    await this.conversations.getOrProvisionMain(userId)
+    return this.listChats(userId)
+  }
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
   async listChats(userId: string): Promise<ChatSummaryResource[]> {
@@ -362,6 +400,8 @@ export default class ChatsService {
           amountMinor: data.amountMinor,
           currency: data.currency,
           title,
+          // A scheduled message shows its own fields, above.
+          details: data.actionType === 'scheduled_message' ? [] : approvalDetails(data.payload),
           nextFireAt,
           recurrenceLabel: scheduledRecurrenceLabel,
         }

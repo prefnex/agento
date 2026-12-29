@@ -18,4 +18,15 @@ export default class LiveUpdatesProvider {
       return new TransmitLiveUpdates(transmit as unknown as TransmitBroadcaster)
     })
   }
+
+  /**
+   * An open stream never ends by itself, so the HTTP server would wait for
+   * it until the process is killed. This hook is added last to run first:
+   * the server's own one is added while the app starts.
+   */
+  async ready(): Promise<void> {
+    if (this.app.getEnvironment() !== 'web') return
+    const transmit = await this.app.container.make('transmit')
+    this.app.terminating(() => transmit.getManager().closeAllStreams())
+  }
 }

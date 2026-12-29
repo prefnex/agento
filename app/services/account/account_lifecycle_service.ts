@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
-import { DateTime } from 'luxon'
+import { DateTime, type DurationLike } from 'luxon'
+import type { PauseDuration } from '#validators/account/lifecycle_validators'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type User from '#models/user'
 import type { UserStatus } from '#contracts/user_status'
@@ -36,6 +37,14 @@ export function isAssistantPaused(
   return user.pausedUntil === null || user.pausedUntil > now
 }
 
+/** `null` lasts until the user resumes. */
+const PAUSE_LENGTHS: Record<PauseDuration, DurationLike | null> = {
+  '1h': { hours: 1 },
+  '24h': { hours: 24 },
+  '7d': { days: 7 },
+  'indefinite': null,
+}
+
 /**
  * Account lifecycle (ACC-12, ACC-13): temporary assistant pause and
  * account closure with an admin-configurable grace period. Every
@@ -55,6 +64,12 @@ export default class AccountLifecycleService {
 
   isAssistantPaused(user: AssistantPauseState, now: DateTime = DateTime.now()): boolean {
     return isAssistantPaused(user, now)
+  }
+
+  /** ACC-13: pause for one of the offered lengths. */
+  async pauseFor(actor: Actor, duration: PauseDuration): Promise<User> {
+    const length = PAUSE_LENGTHS[duration]
+    return this.pauseAssistant(actor, length ? DateTime.now().plus(length) : null)
   }
 
   /** ACC-13: pause the assistant until `pausedUntil` (null = until manually resumed). */

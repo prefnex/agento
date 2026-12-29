@@ -7,6 +7,7 @@ import { ConnectorRegistry, type ConnectorDefinition } from '#contracts/connecto
 import {
   ConnectorOAuthTransport,
   ConnectorRefreshError,
+  type ConnectorOAuthCredentials,
 } from '#contracts/connector_oauth_transport'
 import ResourceLimits from '#contracts/extensions/resource_limits'
 import type Connection from '#models/connection'
@@ -32,7 +33,16 @@ import ConnectionNotFoundException from '#exceptions/connections/connection_not_
 import ConnectorGateException from '#exceptions/connections/connector_gate_exception'
 import InvalidConnectionRequestException from '#exceptions/connections/invalid_connection_request_exception'
 
-export type OAuthIntent = 'connect' | 'upgrade' | 'reconnect'
+export const OAUTH_INTENTS = ['connect', 'upgrade', 'reconnect'] as const
+export type OAuthIntent = (typeof OAUTH_INTENTS)[number]
+
+export interface ConnectorAuthorization {
+  definition: ConnectorDefinition
+  credentials: ConnectorOAuthCredentials
+  /** The link this round raises or reconnects; null for a new one. */
+  connectionId: string | null
+  scopes: string[]
+}
 
 export interface CompleteOAuthInput {
   connector: string
@@ -193,6 +203,46 @@ export default class ConnectionService {
       }
     }
     return definition
+  }
+
+  /**
+   * What one round on the provider's page asks for: the least scopes for a
+   * new link, only the added ones for a raise, and what the link already had
+   * for a reconnect (CN-02).
+   */
+  async authorizationFor(
+    actor: Actor,
+    request: { connector: string; intent: OAuthIntent; connectionId: string | null }
+  ): Promise<ConnectorAuthorization> {
+    const { connector, intent } = request
+    const definition = await this.assertConnectable(actor, connector, intent)
+    const credentials = await this.credentials.resolveCredentials(connector)
+    if (!credentials) {
+      throw new InvalidConnectionRequestException('connector_not_configured')
+    }
+    const { readScopes, writeScopes } = definition
+    if (intent === 'connect') {
+      return { definition, credentials, connectionId: null, scopes: readScopes }
+    }
+
+    const connection = request.connectionId
+      ? await this.getForUser(actor, request.connectionId)
+      : null
+    if (connection?.connector !== connector) {
+      throw new ConnectionNotFoundException()
+    }
+    let scopes = connection.grantedScopeList
+    if (intent === 'upgrade') {
+      scopes = this.upgradeScopesFor(connection)
+    } else if (scopes.length === 0 && connection.accessLevel === 'write') {
+      scopes = [...readScopes, ...writeScopes]
+    }
+    return {
+      definition,
+      credentials,
+      connectionId: connection.id,
+      scopes: scopes.length > 0 ? scopes : readScopes,
+    }
   }
 
   /** INT-05 cap via the ResourceLimits seam (EXT-04); absent = unlimited. */

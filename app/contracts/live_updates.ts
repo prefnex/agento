@@ -30,6 +30,13 @@ export abstract class LiveUpdates {
    * re-reads them from its always-props.
    */
   abstract assistantChanged(userId: string): void
+
+  /**
+   * Something of the user's was changed, by them, by the assistant or by a
+   * background job: a task, a reminder, a file, a setting. Only the area is
+   * sent (RT-03); an open screen reads its own data again.
+   */
+  accountChanged(_userId: string, _area: string): void {}
 }
 
 export type ConversationDraftEvent = {
@@ -48,8 +55,13 @@ export type AssistantChangedEvent = {
   type: 'assistant.changed'
 }
 
+export type AccountChangedEvent = {
+  type: 'account.changed'
+  area: string
+}
+
 export type LiveUpdateEvent =
-  ConversationDraftEvent | ConversationChangedEvent | AssistantChangedEvent
+  ConversationDraftEvent | ConversationChangedEvent | AssistantChangedEvent | AccountChangedEvent
 
 export function liveChannelForUser(userId: string): string {
   return `users/${userId}/live`

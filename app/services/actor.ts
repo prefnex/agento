@@ -1,4 +1,4 @@
-export type ActorVia = 'dashboard' | 'channel' | 'job' | 'admin'
+export type ActorVia = 'dashboard' | 'app' | 'channel' | 'job' | 'admin'
 
 export interface Actor {
   userId: string

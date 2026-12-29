@@ -1,6 +1,6 @@
-import { Readable } from 'node:stream'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { streamVaultFile } from '#controllers/vault/vault_responses'
 import VaultService from '#services/vault/vault_service'
 import { supportOpenValidator } from '#validators/vault/vault_validators'
 
@@ -24,13 +24,6 @@ export default class SupportOpenController {
       payload.fileId,
       payload.reason
     )
-    ctx.response.header('content-type', opened.file.mimeType)
-    ctx.response.header('content-length', String(opened.file.sizeBytes))
-    ctx.response.header(
-      'content-disposition',
-      `attachment; filename="${opened.file.name.replaceAll('"', '')}"`
-    )
-    ctx.response.header('cache-control', 'private, no-store')
-    return ctx.response.stream(Readable.from(opened.stream))
+    return streamVaultFile(ctx, opened, 'attachment')
   }
 }
