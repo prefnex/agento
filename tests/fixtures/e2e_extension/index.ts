@@ -11,6 +11,7 @@ import AiGateway, {
   type AiToolCall,
 } from '#contracts/ai_gateway'
 import type { AssistantTool } from '#contracts/assistant_tool'
+import GeoipLocator from '#contracts/geoip_locator'
 import RegistrationGate, {
   type RegistrationGateDecision,
   type RegistrationGateInput,
@@ -137,12 +138,34 @@ class PickyRegistrationGate extends RegistrationGate {
   }
 }
 
+/** The real one downloads its database when the worker starts. */
+class NoGeoip extends GeoipLocator {
+  async lookup(): Promise<null> {
+    return null
+  }
+
+  async refresh(): Promise<boolean> {
+    return false
+  }
+
+  async reload(): Promise<void> {}
+
+  setPathForTesting() {
+    return () => {}
+  }
+
+  setReaderForTesting() {
+    return () => {}
+  }
+}
+
 /** Replaces the model with a script. Loaded only by the e2e suite, through `EXTENSIONS`. */
 export default class E2eExtensionProvider {
   constructor(protected app: ApplicationService) {}
 
   register(): void {
     this.app.container.singleton(AiGateway, () => new ScriptedGateway())
+    this.app.container.singleton(GeoipLocator, () => new NoGeoip())
     this.app.container.singleton(RegistrationGate, () => new PickyRegistrationGate())
     this.app.container.resolving(AssistantToolRegistry, (registry) => {
       if (!registry.get('e2e_send_parcel')) registry.register(new SendParcelTool())

@@ -102,6 +102,7 @@ export class Stack {
       APP_URL: this.url,
       LOG_LEVEL: 'info',
       EXTENSIONS: EXTENSION,
+      UPDATE_CHECK_ENABLED: 'false',
       MAIL_TRANSPORT: 'smtp',
       MAIL_FROM_NAME: 'Agento',
       MAIL_FROM_ADDRESS: 'no-reply@agento.test',
