@@ -18,6 +18,8 @@ import {
 const LEFT_EYE = { x: 141, y: 197.5 }
 const RIGHT_EYE = { x: 259, y: 197.5 }
 const MOUTH = { x: 200, y: 226 }
+/** A path, because some graphics drivers fill an `ellipse` with a gradient at a huge size. */
+const EYE_PATH = 'M-10 0A10 16.6 0 0 1 10 0A10 16.6 0 0 1 -10 0Z'
 
 /** This drawing is 400 wide; the look is measured on a 720 render. */
 const UNIT = 400 / 720
@@ -281,7 +283,7 @@ export default function LiveFace({
             )}
             <g ref={leftRef} transform={`translate(${LEFT_EYE.x} ${LEFT_EYE.y})`}>
               <ellipse rx="11.2" ry="17.8" fill={ink.rim} opacity="0.45" />
-              <ellipse rx="10" ry="16.6" fill={`url(#${id}eye)`} />
+              <path d={EYE_PATH} fill={`url(#${id}eye)`} />
               <ellipse
                 cx="-2.6"
                 cy="-9"
@@ -293,7 +295,7 @@ export default function LiveFace({
             </g>
             <g ref={rightRef} transform={`translate(${RIGHT_EYE.x} ${RIGHT_EYE.y})`}>
               <ellipse rx="11.2" ry="17.8" fill={ink.rim} opacity="0.45" />
-              <ellipse rx="10" ry="16.6" fill={`url(#${id}eye)`} />
+              <path d={EYE_PATH} fill={`url(#${id}eye)`} />
               <ellipse
                 cx="-6"
                 cy="-7"

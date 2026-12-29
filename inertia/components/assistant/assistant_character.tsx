@@ -298,6 +298,9 @@ function ClipLayer({
     video.playsInline = true
     video.preload = 'auto'
     video.loop = layer.loop
+    // WebKitGTK, which the desktop app runs on, never plays a video outside the page.
+    video.className = 'pointer-events-none absolute inset-0 size-full opacity-0'
+    canvas.before(video)
     videoRef.current = video
 
     const paint = (seconds: number) => {
@@ -355,6 +358,7 @@ function ClipLayer({
       video.pause()
       video.removeAttribute('src')
       video.load()
+      video.remove()
       videoRef.current = null
       URL.revokeObjectURL(url)
       stage?.dispose()
