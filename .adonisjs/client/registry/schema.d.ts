@@ -2621,6 +2621,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['fetchModels']>>>
     }
   }
+  'admin.aiProviders.addModel': {
+    methods: ["POST"]
+    pattern: '/admin/ai-providers/:id/models'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').addAiModelValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').addAiModelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['addModel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['addModel']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['addModel']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'admin.aiProviders.updateModel': {
     methods: ["PATCH"]
     pattern: '/admin/ai-providers/:id/models/:modelId'

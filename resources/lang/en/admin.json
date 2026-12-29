@@ -298,7 +298,10 @@
     "disabled": "Disabled",
     "missing": "Missing from provider",
     "noProviders": "No providers yet. Add one to configure the models this instance can use.",
-    "noModels": "No models fetched yet. Use Fetch models to load the provider's list.",
+    "noModels": "No models yet. Fetch the provider's list, or add a model by its ID.",
+    "addModel": "Add model",
+    "addedManually": "Added by hand",
+    "modelAdded": "Model added. Turn it on when you are ready to use it.",
     "noMatches": "No models match your search or filters.",
     "clearFilters": "Clear filters",
     "searchPlaceholder": "Search models…",
@@ -355,6 +358,11 @@
     },
     "modelEditor": {
       "editTitle": "Edit model",
+      "addTitle": "Add a model",
+      "modelKey": {
+        "label": "Model ID",
+        "hint": "Exactly as the provider writes it, for example gpt-5-mini."
+      },
       "sections": {
         "capabilities": "Capabilities",
         "cost": "Cost",
@@ -407,7 +415,8 @@
     "errors": {
       "providerNotFound": "The AI provider was not found.",
       "modelNotFound": "The AI model was not found.",
-      "fetchFailed": "The provider model list could not be fetched. Check the provider key and try again.",
+      "fetchFailed": "The provider model list could not be fetched. Check the address and the key, or add its models by hand.",
+      "modelExists": "This provider already has a model with this ID.",
       "requestRejected": "The provider rejected the request.",
       "unavailable": "No AI model is currently available.",
       "embeddingDims": "An embedding model must use exactly 1024 dimensions."

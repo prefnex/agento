@@ -38,6 +38,7 @@ import AiProviderRepository from '#repositories/ai/ai_provider_repository'
 
 import AdminAiProvidersTransformer from '#transformers/admin/ai_providers_transformer'
 
+import AiModelExistsException from '#exceptions/ai/ai_model_exists_exception'
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
@@ -350,6 +351,51 @@ test.group('AI model catalog service (K037)', (group) => {
     // All four rows still exist: fetch never deletes.
 
     assert.lengthOf(await AiModel.query().where('provider_id', provider.id), 4)
+  })
+
+  test('a model added by its ID starts disabled and a fetch never marks it missing (AIM-09)', async ({
+    assert,
+  }) => {
+    const admin = await createAdmin('catalog-manual@test.local')
+    const gateway = new StubGateway()
+    const service = catalogService(gateway)
+    const provider = await service.createProvider(actorFor(admin), {
+      name: 'Manual Co',
+      sdkProvider: 'openai',
+      apiKey: SECRET,
+      enabled: true,
+    })
+
+    const added = await service.addModel(actorFor(admin), provider.id, {
+      modelKey: 'by-hand',
+      capabilities: ['chat', 'tools'],
+    })
+    assert.isFalse(added.enabled)
+    await assert.rejects(
+      () =>
+        service.addModel(actorFor(admin), provider.id, {
+          modelKey: 'by-hand',
+          capabilities: ['chat'],
+        }),
+      AiModelExistsException
+    )
+
+    gateway.listedIds = ['listed']
+    await service.fetchProviderModels(actorFor(admin), provider.id)
+    gateway.listedIds = []
+    await service.fetchProviderModels(actorFor(admin), provider.id)
+    const kept = await AiModel.findOrFail(added.id)
+    assert.isNull(kept.missingSince)
+    const listed = await AiModel.query().where('model_key', 'listed').firstOrFail()
+    assert.isNotNull(listed.missingSince)
+
+    // An ID that went missing comes back instead of being refused.
+    const back = await service.addModel(actorFor(admin), provider.id, {
+      modelKey: 'listed',
+      capabilities: ['chat'],
+    })
+    assert.equal(back.id, listed.id)
+    assert.isNull(back.missingSince)
   })
 
   test('fetch-models without a stored key fails honestly', async ({ assert }) => {

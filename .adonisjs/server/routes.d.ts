@@ -205,6 +205,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.addModel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
     'app.authorize': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
@@ -629,6 +630,7 @@ export type ScannedRoutes = {
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.addModel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'app.authorize.store': { paramsTuple?: []; params?: {} }
     'api.v1.auth.signup': { paramsTuple?: []; params?: {} }
     'api.v1.auth.login': { paramsTuple?: []; params?: {} }

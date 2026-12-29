@@ -37,8 +37,10 @@ export class ActivityLogSchema extends BaseModel {
 }
 
 export class AiModelSchema extends BaseModel {
-  static $columns = ['capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt'] as const
+  static $columns = ['addedManually', 'capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt'] as const
   $columns = AiModelSchema.$columns
+  @column()
+  declare addedManually: boolean
   @column()
   declare capabilities: any
   @column()

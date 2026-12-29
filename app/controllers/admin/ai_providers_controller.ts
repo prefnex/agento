@@ -8,6 +8,7 @@ import ModelCatalogService from '#services/ai/model_catalog_service'
 import type { Actor } from '#services/actor'
 import AdminAiProvidersTransformer from '#transformers/admin/ai_providers_transformer'
 import {
+  addAiModelValidator,
   createAiProviderValidator,
   updateAiProviderValidator,
   updateAiModelValidator,
@@ -87,6 +88,16 @@ export default class AiProvidersController {
         totalCount: summary.totalCount,
       })
     )
+    return ctx.response.redirect().back()
+  }
+
+  async addModel(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(addAiModelValidator)
+    await this.catalog.addModel(this.actor(ctx), ctx.params.id as string, {
+      modelKey: payload.modelKey,
+      capabilities: [...payload.capabilities],
+    })
+    ctx.session.flash('success', ctx.i18n.t('admin.aiProviders.modelAdded'))
     return ctx.response.redirect().back()
   }
 

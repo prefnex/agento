@@ -1005,6 +1005,12 @@ router
       .use(middleware.admin())
       .use(aiFetchModelsLimiter)
     router
+      .post('/admin/ai-providers/:id/models', [controllers.admin.AiProviders, 'addModel'])
+      .as('admin.aiProviders.addModel')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .patch('/admin/ai-providers/:id/models/:modelId', [
         controllers.admin.AiProviders,
         'updateModel',

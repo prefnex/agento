@@ -186,6 +186,44 @@ function initialSelectedProviderId(providers: Provider[]): string | null {
   return providers[0].id
 }
 
+function CapabilityPicker({
+  value,
+  onToggle,
+}: {
+  value: Capability[]
+  onToggle: (capability: Capability, checked: boolean) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-wrap gap-2">
+      {CAPABILITIES.map((capability) => {
+        const checked = value.includes(capability)
+        return (
+          <label
+            key={capability}
+            className={cn(
+              'has-focus-visible:ring-ring/50 inline-flex cursor-pointer items-center gap-2 rounded-pill border px-3 py-1.5 text-xs transition-colors has-focus-visible:ring-[3px]',
+              checked
+                ? 'border-brand bg-brand/10 text-foreground'
+                : 'border-border text-muted-foreground'
+            )}
+          >
+            <input
+              type="checkbox"
+              name="capabilities[]"
+              value={capability}
+              checked={checked}
+              onChange={(event) => onToggle(capability, event.target.checked)}
+              className="sr-only"
+            />
+            <span>{t(`admin.aiProviders.modelEditor.capability.${capability}`)}</span>
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function AiProviders({ providers }: Data.Admin.AiProviders) {
   const { t } = useTranslation()
   const [selectedId, setSelectedId] = useState<string | null>(() =>
@@ -205,6 +243,10 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
   // Model editor dialog
   const [modelEditorOpen, setModelEditorOpen] = useState(false)
   const [modelDraft, setModelDraft] = useState<ModelDraft | null>(null)
+
+  // Add model by its ID (AIM-09)
+  const [addModelOpen, setAddModelOpen] = useState(false)
+  const [newCapabilities, setNewCapabilities] = useState<Capability[]>(['chat'])
 
   const selectedProvider = providers.find((p) => p.id === selectedId) ?? providers[0] ?? null
 
@@ -251,6 +293,11 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
       enabled: provider.enabled,
     })
     setEditOpen(true)
+  }
+
+  const openAddModel = () => {
+    setNewCapabilities(['chat'])
+    setAddModelOpen(true)
   }
 
   const openEditModel = (model: AiModel) => {
@@ -519,18 +566,24 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                 </div>
 
                 {selectedProvider.models.length > 0 ? (
-                  <div className="relative w-full sm:w-64">
-                    <Search
-                      className="text-muted-foreground pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder={t('admin.aiProviders.searchPlaceholder')}
-                      className="ps-9"
-                      dir="ltr"
-                    />
+                  <div className="flex w-full items-center gap-2 sm:w-auto">
+                    <div className="relative min-w-0 flex-1 sm:w-64">
+                      <Search
+                        className="text-muted-foreground pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder={t('admin.aiProviders.searchPlaceholder')}
+                        className="ps-9"
+                        dir="ltr"
+                      />
+                    </div>
+                    <Button type="button" variant="secondary" onClick={openAddModel}>
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>{t('admin.aiProviders.addModel')}</span>
+                    </Button>
                   </div>
                 ) : null}
               </div>
@@ -588,6 +641,10 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                   >
                     {t('admin.aiProviders.fetchModels')}
                   </Button>
+                  <Button type="button" variant="secondary" onClick={openAddModel}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    <span>{t('admin.aiProviders.addModel')}</span>
+                  </Button>
                 </EmptyState>
               ) : filteredModels.length === 0 ? (
                 <EmptyState
@@ -625,6 +682,11 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                             </span>
                             {model.missingSince ? (
                               <Badge variant="warning">{t('admin.aiProviders.missing')}</Badge>
+                            ) : null}
+                            {model.addedManually ? (
+                              <Badge variant="neutral">
+                                {t('admin.aiProviders.addedManually')}
+                              </Badge>
                             ) : null}
                           </div>
 
@@ -993,6 +1055,89 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
         </DialogContent>
       </Dialog>
 
+      {/* Add model dialog */}
+      <Dialog open={addModelOpen} onOpenChange={setAddModelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('admin.aiProviders.modelEditor.addTitle')}</DialogTitle>
+          </DialogHeader>
+
+          {selectedProvider ? (
+            <Form
+              route="admin.aiProviders.addModel"
+              routeParams={{ id: selectedProvider.id }}
+              method="post"
+              options={{ preserveScroll: true }}
+              onSuccess={() => setAddModelOpen(false)}
+            >
+              {({ errors, processing }) => {
+                const allErrors = errors as Record<string, string>
+                return (
+                  <div className="flex flex-col gap-5">
+                    <Field>
+                      <FieldLabel htmlFor="new-model-key">
+                        {t('admin.aiProviders.modelEditor.modelKey.label')}
+                      </FieldLabel>
+                      <Input
+                        id="new-model-key"
+                        name="modelKey"
+                        dir="ltr"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={255}
+                        required
+                      />
+                      <FieldDescription>
+                        {t('admin.aiProviders.modelEditor.modelKey.hint')}
+                      </FieldDescription>
+                      {allErrors.modelKey ? <FieldError>{allErrors.modelKey}</FieldError> : null}
+                    </Field>
+
+                    <section className="flex flex-col gap-2">
+                      <h3 className="text-foreground text-xs font-semibold uppercase tracking-wide">
+                        {t('admin.aiProviders.modelEditor.sections.capabilities')}
+                      </h3>
+                      <CapabilityPicker
+                        value={newCapabilities}
+                        onToggle={(capability, checked) =>
+                          setNewCapabilities((current) =>
+                            checked
+                              ? [...current, capability]
+                              : current.filter((entry) => entry !== capability)
+                          )
+                        }
+                      />
+                      {allErrors.capabilities ? (
+                        <FieldError>{allErrors.capabilities}</FieldError>
+                      ) : null}
+                    </section>
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={processing}
+                        onClick={() => setAddModelOpen(false)}
+                      >
+                        {t('admin.aiProviders.modelEditor.cancel')}
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={processing || newCapabilities.length === 0}
+                        aria-busy={processing}
+                      >
+                        {processing ? <Loader2 className="size-4 animate-spin" /> : null}
+                        <span>{t('admin.aiProviders.addModel')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                )
+              }}
+            </Form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       {/* Edit model dialog (grouped into Capabilities / Cost / Routing) */}
       <Dialog open={modelEditorOpen} onOpenChange={setModelEditorOpen}>
         <DialogContent>
@@ -1020,36 +1165,10 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                       <h3 className="text-foreground text-xs font-semibold uppercase tracking-wide">
                         {t('admin.aiProviders.modelEditor.sections.capabilities')}
                       </h3>
-                      <div className="flex flex-wrap gap-2">
-                        {CAPABILITIES.map((capability) => {
-                          const checked = modelDraft.capabilities.includes(capability)
-                          return (
-                            <label
-                              key={capability}
-                              className={cn(
-                                'inline-flex cursor-pointer items-center gap-2 rounded-pill border px-3 py-1.5 text-xs transition-colors',
-                                checked
-                                  ? 'border-brand bg-brand/10 text-foreground'
-                                  : 'border-border text-muted-foreground'
-                              )}
-                            >
-                              <input
-                                type="checkbox"
-                                name="capabilities"
-                                value={capability}
-                                checked={checked}
-                                onChange={(event) =>
-                                  toggleCapability(capability, event.target.checked)
-                                }
-                                className="sr-only"
-                              />
-                              <span>
-                                {t(`admin.aiProviders.modelEditor.capability.${capability}`)}
-                              </span>
-                            </label>
-                          )
-                        })}
-                      </div>
+                      <CapabilityPicker
+                        value={modelDraft.capabilities}
+                        onToggle={toggleCapability}
+                      />
                       {allErrors.capabilities ? (
                         <FieldError>{allErrors.capabilities}</FieldError>
                       ) : null}

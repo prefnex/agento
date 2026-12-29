@@ -265,6 +265,7 @@ export interface ApiDefinition {
       store: typeof routes['admin.aiProviders.store']
       update: typeof routes['admin.aiProviders.update']
       fetchModels: typeof routes['admin.aiProviders.fetchModels']
+      addModel: typeof routes['admin.aiProviders.addModel']
       updateModel: typeof routes['admin.aiProviders.updateModel']
     }
   }
