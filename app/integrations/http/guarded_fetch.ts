@@ -1,5 +1,5 @@
 import https from 'node:https'
-import { isIP } from 'node:net'
+import { isIP, type LookupFunction } from 'node:net'
 import { Readable } from 'node:stream'
 import {
   assertSafeProviderUrl,
@@ -52,6 +52,22 @@ async function toBufferBody(body: FetchBody): Promise<Buffer | undefined> {
   return Buffer.from(await response.arrayBuffer())
 }
 
+/**
+ * A DNS lookup that always answers the address the SSRF guard just checked.
+ * Node asks for every address at once (`all`) when it may try several, and
+ * then expects a list.
+ */
+export function pinnedLookup(address: string): LookupFunction {
+  const family = isIP(address) === 6 ? 6 : 4
+  return (_hostname, options, callback) => {
+    if (options.all) {
+      callback(null, [{ address, family }])
+    } else {
+      callback(null, address, family)
+    }
+  }
+}
+
 function performPinnedHttpsRequest(
   url: URL,
   pinnedAddress: string,
@@ -60,8 +76,6 @@ function performPinnedHttpsRequest(
   body: Buffer | undefined,
   signal: AbortSignal | undefined
 ): Promise<Response> {
-  const family = isIP(pinnedAddress) === 6 ? 6 : 4
-
   return new Promise((resolve, reject) => {
     const req = https.request(
       {
@@ -74,9 +88,7 @@ function performPinnedHttpsRequest(
         signal,
         // Pin DNS resolution to the address just verified by the SSRF guard
         // to eliminate DNS-rebinding TOCTOU between check and connect.
-        lookup: (_hostname, _opts, callback) => {
-          callback(null, pinnedAddress, family)
-        },
+        lookup: pinnedLookup(pinnedAddress),
       },
       (res) => {
         const resHeaders = new Headers()
