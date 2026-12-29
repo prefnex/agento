@@ -274,7 +274,14 @@ export default class FeedService {
     jobId: string,
     trx: TransactionClientContract
   ): Promise<void> {
-    await this.outbox.add(userId, FEED_REFRESH_JOB_NAME, { userId, ...payload }, trx, { jobId })
+    // Without the wait each refresh would run the next one at once, forever.
+    const delay = payload.occurrenceAt
+      ? Math.max(0, DateTime.fromISO(payload.occurrenceAt).toMillis() - this.now().toMillis())
+      : undefined
+    await this.outbox.add(userId, FEED_REFRESH_JOB_NAME, { userId, ...payload }, trx, {
+      jobId,
+      delay,
+    })
   }
 
   /**

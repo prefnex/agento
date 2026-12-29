@@ -18,6 +18,7 @@ import FeedSource, { type FeedCandidate, type FeedSourceConfig } from '#contract
 import FeedService, {
   FEED_EXTERNAL_DATA_FRAMING,
   FEED_REFRESH_JOB_NAME,
+  feedRefreshJobId,
 } from '#services/feed/feed_service'
 import FeedRepository from '#repositories/feed/feed_repository'
 import FeedItemRepository from '#repositories/feed/feed_item_repository'
@@ -367,6 +368,11 @@ test.group('Personal feed (K058)', (group) => {
         DateTime.fromISO('2026-03-09T16:00:00Z').toMillis()
       )
       assert.lengthOf(await itemsFor(user.id), 1)
+      assert.equal(
+        await refreshJobState(feedRefreshJobId(user.id, after!.nextRefreshAt!)),
+        'delayed',
+        'the next refresh waits for its time instead of running at once'
+      )
 
       // Replayed/superseded occurrence: conditional advance matches nothing.
       const replay = await feeds.refresh(user.id, {
