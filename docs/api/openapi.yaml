@@ -422,7 +422,73 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /live:
+    get:
+      operationId: openLiveStream
+      summary: Server-Sent Events of the user's changes
+      description: |
+        1. Open the stream with a new `uid` for every connection.
+        2. When the first bytes arrive (`:ok`), subscribe that `uid` to
+           `users/{userId}/live` with `POST /live/subscribe`.
+        3. After every reconnection, read the open conversation again: events
+           sent while disconnected are not repeated.
+
+        Each `data` field is a `LiveMessage` in JSON. Lines that start with `:`
+        are comments: one arrives every 30 seconds, so a stream that is silent for
+        longer is dead. The server closes the stream when the device is signed out;
+        opening it again then answers `401`.
+      parameters:
+        - name: uid
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The open stream
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/LiveMessage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /live/subscribe:
+    post:
+      operationId: subscribeLiveStream
+      summary: Start receiving the user's events on an open stream
+      description: |
+        `204` does not confirm that the stream is still open. Another user's
+        channel answers `E_AUTHORIZATION_FAILURE` (403).
+      requestBody: { $ref: '#/components/requestBodies/LiveSubscription' }
+      responses:
+        '204': { description: Subscribed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /live/unsubscribe:
+    post:
+      operationId: unsubscribeLiveStream
+      summary: Stop receiving events without closing the stream
+      requestBody: { $ref: '#/components/requestBodies/LiveSubscription' }
+      responses:
+        '204': { description: Unsubscribed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
+  requestBodies:
+    LiveSubscription:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [uid, channel]
+            properties:
+              uid: { type: string, format: uuid }
+              channel:
+                type: string
+                description: '`users/{userId}/live`, with the signed-in user.'
+
   parameters:
     Id:
       name: id
@@ -749,6 +815,50 @@ components:
                   type: boolean
                   description: True while it waits for the user's decision.
                 createdAt: { type: string, format: date-time }
+
+    LiveMessage:
+      type: object
+      required: [channel, payload]
+      additionalProperties: false
+      properties:
+        channel: { type: string }
+        payload:
+          description: Ignore an event whose `type` you do not know.
+          oneOf:
+            - $ref: '#/components/schemas/ConversationDraftEvent'
+            - $ref: '#/components/schemas/ConversationChangedEvent'
+            - $ref: '#/components/schemas/AssistantChangedEvent'
+
+    ConversationDraftEvent:
+      type: object
+      description: The reply being written. `text` is all of it so far, not the new part.
+      required: [type, conversationId, taskId, text]
+      additionalProperties: false
+      properties:
+        type: { const: conversation.draft }
+        conversationId: { type: string, format: uuid }
+        taskId:
+          type: string
+          format: uuid
+          description: The same for every draft of one reply.
+        text: { type: string }
+
+    ConversationChangedEvent:
+      type: object
+      description: A message was stored. Read the conversation again and drop its draft.
+      required: [type, conversationId]
+      additionalProperties: false
+      properties:
+        type: { const: conversation.changed }
+        conversationId: { type: string, format: uuid }
+
+    AssistantChangedEvent:
+      type: object
+      description: The assistant's name or look changed. Read `/me` again.
+      required: [type]
+      additionalProperties: false
+      properties:
+        type: { const: assistant.changed }
 
     User:
       type: object

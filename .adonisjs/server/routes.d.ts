@@ -207,6 +207,26 @@ export type ScannedRoutes = {
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
+    'api.v1.instance.show': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.signup': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.login': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.login.two_factor': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.forgot_password': { paramsTuple?: []; params?: {} }
+    'api.v1.me.show': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.logout': { paramsTuple?: []; params?: {} }
+    'api.v1.account.reopen': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.verify_email.resend': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.reauth': { paramsTuple?: []; params?: {} }
+    'api.v1.terms.show': { paramsTuple?: []; params?: {} }
+    'api.v1.terms.accept': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.live.stream': { paramsTuple?: []; params?: {} }
+    'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
+    'api.v1.live.unsubscribe': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -263,6 +283,13 @@ export type ScannedRoutes = {
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'api.v1.instance.show': { paramsTuple?: []; params?: {} }
+    'api.v1.me.show': { paramsTuple?: []; params?: {} }
+    'api.v1.terms.show': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.live.stream': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -319,6 +346,13 @@ export type ScannedRoutes = {
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'api.v1.instance.show': { paramsTuple?: []; params?: {} }
+    'api.v1.me.show': { paramsTuple?: []; params?: {} }
+    'api.v1.terms.show': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.live.stream': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'subscribe': { paramsTuple?: []; params?: {} }
@@ -418,6 +452,19 @@ export type ScannedRoutes = {
     'admin.assistantPresets.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.auth.signup': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.login': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.login.two_factor': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.forgot_password': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.logout': { paramsTuple?: []; params?: {} }
+    'api.v1.account.reopen': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.verify_email.resend': { paramsTuple?: []; params?: {} }
+    'api.v1.auth.reauth': { paramsTuple?: []; params?: {} }
+    'api.v1.terms.accept': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
+    'api.v1.live.unsubscribe': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

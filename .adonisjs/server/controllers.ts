@@ -39,6 +39,9 @@ export const controllers = {
         Conversations: () => import('#controllers/api/v1/chats/conversations_controller'),
         Messages: () => import('#controllers/api/v1/chats/messages_controller'),
       },
+      live: {
+        Live: () => import('#controllers/api/v1/live/live_controller'),
+      },
       system: {
         Instance: () => import('#controllers/api/v1/system/instance_controller'),
       },

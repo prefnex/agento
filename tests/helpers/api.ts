@@ -76,6 +76,14 @@ export function assertContract(method: Method, path: string, response: ApiRespon
   }
 }
 
+/** Throws when a value is not what the contract's schema of that name describes. */
+export function assertSchema(name: string, value: unknown): void {
+  const validate = ajv.compile({ $ref: `contract#/${pointer('components', 'schemas', name)}` })
+  if (!validate(value)) {
+    throw new Error(`not a ${name}: ${ajv.errorsText(validate.errors)}`)
+  }
+}
+
 /** Signs a user in as the app does. */
 export async function apiSignIn(user: User, client = 'app/1.0.0; os=linux') {
   const tokens = await app.container.make(ApiTokenService)

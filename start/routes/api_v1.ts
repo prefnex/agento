@@ -27,7 +27,7 @@ import {
   vaultUploadLimiter,
 } from '#start/limiter'
 
-const { account, chats, system } = controllers.api.v1
+const { account, chats, live, system } = controllers.api.v1
 
 router
   .group(() => {
@@ -99,6 +99,10 @@ router
               .use(middleware.vaultBodyParser())
               .use(assistantMessageLimiter)
               .use(vaultUploadLimiter)
+
+            router.get('/live', [live.Live, 'stream']).as('live.stream')
+            router.post('/live/subscribe', [live.Live, 'subscribe']).as('live.subscribe')
+            router.post('/live/unsubscribe', [live.Live, 'unsubscribe']).as('live.unsubscribe')
           })
           .use(middleware.apiAccountState())
       })
