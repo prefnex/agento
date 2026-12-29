@@ -32,9 +32,10 @@ const corsConfig = defineConfig({
   headers: true,
 
   /**
-   * Response headers exposed to the browser.
+   * Response headers exposed to the browser. The app names a downloaded
+   * file from `Content-Disposition`.
    */
-  exposeHeaders: ['Retry-After'],
+  exposeHeaders: ['Retry-After', 'Content-Disposition'],
 
   /**
    * No cookies on cross-origin requests: the app sends its token in the
@@ -43,9 +44,10 @@ const corsConfig = defineConfig({
   credentials: false,
 
   /**
-   * Cache CORS preflight response for N seconds.
+   * Cache CORS preflight response for N seconds: the app asks before
+   * every new address, and the answer never changes while it runs.
    */
-  maxAge: 90,
+  maxAge: 7200,
 })
 
 export default corsConfig
