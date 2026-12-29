@@ -191,11 +191,11 @@ test.group('API live stream (K098, T109)', (group) => {
       { userId: user.id, via: 'dashboard' },
       { assistantName: 'سارة' }
     )
-    await waitUntil(() => live.events.length === 2)
-    assert.deepEqual(
-      live.events.map((event) => event.type),
-      ['conversation.changed', 'assistant.changed']
-    )
+    await waitUntil(() => live.events.length === 3)
+    assert.sameDeepMembers(live.events.slice(1), [
+      { type: 'assistant.changed' },
+      { type: 'account.changed', area: 'assistant' },
+    ])
   })
 
   test('AC3: an event published by another process arrives through Redis (RT-05)', async ({

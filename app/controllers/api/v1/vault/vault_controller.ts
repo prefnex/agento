@@ -50,6 +50,7 @@ export default class VaultController {
       oauthSecrets: await this.locations.oauthSecretOptions(actor),
       activeTransfer: await this.transfers.activeTransfer(actor),
       latestTransfer: await this.transfers.latestTransfer(actor),
+      storageName: await this.vault.currentBackendName(),
       usedBytes: usage.usedBytes,
       quotaBytes: usage.quotaBytes,
       maxFileSizeBytes: await this.vault.maxFileSizeBytes(),

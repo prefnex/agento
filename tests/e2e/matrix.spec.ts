@@ -31,6 +31,8 @@ const BEFORE_TERMS = [
   'POST /auth/reauth',
   'GET /terms',
   'POST /terms/accept',
+  // Setting up a mandatory second factor comes before the terms, as on the site.
+  'GET /settings',
   'POST /settings/security/2fa/setup',
   'POST /settings/security/2fa/confirm',
 ]

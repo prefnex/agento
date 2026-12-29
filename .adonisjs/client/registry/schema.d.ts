@@ -2816,6 +2816,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/auth_controller').default['reauth']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'api.v1.settings.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/settings_controller').default['show']>>>
+    }
+  }
   'api.v1.terms.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/terms'

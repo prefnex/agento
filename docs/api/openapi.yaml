@@ -52,11 +52,23 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [user, assistant]
+                    required: [user, assistant, theme, ideasCount, closure]
                     additionalProperties: false
                     properties:
                       user: { $ref: '#/components/schemas/User' }
                       assistant: { $ref: '#/components/schemas/Assistant' }
+                      theme: { $ref: '#/components/schemas/Theme' }
+                      ideasCount:
+                        type: integer
+                        description: The assistant's open ideas, for the badge.
+                      closure:
+                        description: Set while the account is closed and can still be reopened.
+                        type: [object, 'null']
+                        required: [closedAt, purgeAfter]
+                        additionalProperties: false
+                        properties:
+                          closedAt: { type: [string, 'null'], format: date-time }
+                          purgeAfter: { type: [string, 'null'], format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -2262,6 +2274,54 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /settings:
+    get:
+      operationId: getSettings
+      summary: Every settings section at once
+      description: Works while two-factor authentication or new terms are still waiting.
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required:
+                      [
+                        account,
+                        security,
+                        assistant,
+                        appearance,
+                        approvals,
+                        secrets,
+                        privacy,
+                        channels,
+                      ]
+                    additionalProperties: false
+                    properties:
+                      account: { $ref: '#/components/schemas/AccountSettings' }
+                      security: { $ref: '#/components/schemas/SecuritySettings' }
+                      assistant: { $ref: '#/components/schemas/AssistantSettings' }
+                      appearance: { $ref: '#/components/schemas/AppearanceSettings' }
+                      approvals:
+                        type: object
+                        required: [standingApprovals]
+                        additionalProperties: false
+                        properties:
+                          standingApprovals:
+                            type: array
+                            items: { $ref: '#/components/schemas/StandingApproval' }
+                      secrets: { $ref: '#/components/schemas/SecretSettings' }
+                      privacy: { $ref: '#/components/schemas/PrivacySettings' }
+                      channels: { $ref: '#/components/schemas/ChannelSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
   /settings/account:
     get:
       operationId: getAccountSettings
@@ -3093,6 +3153,7 @@ components:
         - termsVersion
         - termsUrl
         - privacyUrl
+        - theme
       additionalProperties: false
       properties:
         name: { type: string }
@@ -3106,6 +3167,38 @@ components:
         termsVersion: { type: [string, 'null'] }
         termsUrl: { type: [string, 'null'] }
         privacyUrl: { type: [string, 'null'] }
+        theme: { $ref: '#/components/schemas/Theme' }
+
+    Theme:
+      type: object
+      description: |
+        The colors and shape the screens are drawn with, already merged: the
+        instance's default, then what the user chose.
+      required: [accent, preset, glass, mode, motion, custom, brand]
+      additionalProperties: false
+      properties:
+        accent: { type: string }
+        preset: { type: string }
+        glass: { enum: ['on', reduced] }
+        mode: { enum: [light, dark, system] }
+        motion: { enum: ['on', reduced] }
+        custom:
+          description: The admin's own shape, in place of the preset's.
+          type: [object, 'null']
+          required: [radius, density, font]
+          additionalProperties: false
+          properties:
+            radius: { type: number }
+            density: { type: string }
+            font: { type: string }
+        brand:
+          description: The exact accent colors when `accent` is `custom`.
+          type: [object, 'null']
+          required: [light, dark]
+          additionalProperties: false
+          properties:
+            light: { type: string }
+            dark: { type: string }
 
     SignedIn:
       type: object
@@ -3350,6 +3443,7 @@ components:
             - $ref: '#/components/schemas/ConversationDraftEvent'
             - $ref: '#/components/schemas/ConversationChangedEvent'
             - $ref: '#/components/schemas/AssistantChangedEvent'
+            - $ref: '#/components/schemas/AccountChangedEvent'
 
     ConversationDraftEvent:
       type: object
@@ -3381,6 +3475,21 @@ components:
       additionalProperties: false
       properties:
         type: { const: assistant.changed }
+
+    AccountChangedEvent:
+      type: object
+      description: |
+        Something of the user's changed, here or on another device: a task, a
+        reminder, a file, a setting. Read what is on the screen again.
+      required: [type, area]
+      additionalProperties: false
+      properties:
+        type: { const: account.changed }
+        area:
+          type: string
+          description: |
+            What changed, such as `task`, `reminder`, `vault_file` or `memory`.
+            New areas can be added: treat one you do not know as any other.
 
     User:
       type: object
@@ -3757,7 +3866,7 @@ components:
 
     MemoryScreen:
       type: object
-      required: [memories, pending, autoMemory, importMaxChars]
+      required: [memories, pending, derived, autoMemory, importMaxChars]
       additionalProperties: false
       properties:
         memories: { type: array, items: { $ref: '#/components/schemas/Memory' } }
@@ -3767,6 +3876,18 @@ components:
             description: 'Sensitive, waiting for the user.',
             items: { $ref: '#/components/schemas/Memory' },
           }
+        derived:
+          type: array
+          description: |
+            For each memory that came from the same message as others: those
+            others, which forgetting it removes too.
+          items:
+            type: object
+            required: [memoryId, memories]
+            additionalProperties: false
+            properties:
+              memoryId: { type: string, format: uuid }
+              memories: { type: array, items: { $ref: '#/components/schemas/Memory' } }
         autoMemory: { type: boolean }
         importMaxChars: { type: integer }
 
@@ -3867,6 +3988,7 @@ components:
           oauthSecrets,
           activeTransfer,
           latestTransfer,
+          storageName,
           usedBytes,
           quotaBytes,
           maxFileSizeBytes,
@@ -3893,6 +4015,9 @@ components:
           oneOf: [{ $ref: '#/components/schemas/VaultTransfer' }, { type: 'null' }]
         latestTransfer:
           oneOf: [{ $ref: '#/components/schemas/VaultTransfer' }, { type: 'null' }]
+        storageName:
+          type: [string, 'null']
+          description: Where new files are kept, when the user added no location.
         usedBytes: { type: integer }
         quotaBytes: { type: [integer, 'null'] }
         maxFileSizeBytes: { type: integer }

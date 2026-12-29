@@ -88,6 +88,8 @@ router
               .post('/auth/reauth', [account.Auth, 'reauth'])
               .as('auth.reauth')
               .use(reauthLimiter)
+            // The app shows the 2FA section from it.
+            router.get('/settings', [settings.Settings, 'show']).as('settings.show')
             router.get('/terms', [account.Terms, 'show']).as('terms.show')
             router.post('/terms/accept', [account.Terms, 'accept']).as('terms.accept')
             router

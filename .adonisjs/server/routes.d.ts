@@ -220,6 +220,7 @@ export type ScannedRoutes = {
     'api.v1.account.reopen': { paramsTuple?: []; params?: {} }
     'api.v1.auth.verify_email.resend': { paramsTuple?: []; params?: {} }
     'api.v1.auth.reauth': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.accept': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.two_factor.setup': { paramsTuple?: []; params?: {} }
@@ -406,6 +407,7 @@ export type ScannedRoutes = {
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
     'api.v1.me.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.show': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
@@ -496,6 +498,7 @@ export type ScannedRoutes = {
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
     'api.v1.me.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.show': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }

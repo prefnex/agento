@@ -225,6 +225,22 @@ test.group('API memory, forgetting and vault (K100)', (group) => {
       sourceMessageId: message.id,
     })
 
+    const sibling = await memories.create(actor, {
+      type: 'fact',
+      content: 'Mona lives in Aswan',
+      source: 'chat',
+      sourceMessageId: message.id,
+    })
+    const screen = await dataOf(api(client, 'get', `${V1}/memories`, { token }))
+    const together = screen.derived.find(
+      (entry: { memoryId: string }) => entry.memoryId === derived.id
+    )
+    assert.deepEqual(
+      together.memories.map((memory: { id: string }) => memory.id),
+      [sibling.id]
+    )
+    await memories.delete(actor, sibling.id)
+
     const start = () =>
       api(client, 'post', `${V1}/erasures`, {
         token,

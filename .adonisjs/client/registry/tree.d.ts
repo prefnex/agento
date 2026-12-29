@@ -413,11 +413,8 @@ export interface ApiDefinition {
       account: {
         reopen: typeof routes['api.v1.account.reopen']
       }
-      terms: {
-        show: typeof routes['api.v1.terms.show']
-        accept: typeof routes['api.v1.terms.accept']
-      }
       settings: {
+        show: typeof routes['api.v1.settings.show']
         security: {
           twoFactor: {
             setup: typeof routes['api.v1.settings.security.two_factor.setup']
@@ -481,6 +478,10 @@ export interface ApiDefinition {
           linkCode: typeof routes['api.v1.settings.channels.link_code']
           destroy: typeof routes['api.v1.settings.channels.destroy']
         }
+      }
+      terms: {
+        show: typeof routes['api.v1.terms.show']
+        accept: typeof routes['api.v1.terms.accept']
       }
       conversations: {
         index: typeof routes['api.v1.conversations.index']

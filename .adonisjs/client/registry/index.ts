@@ -1304,6 +1304,12 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"auth"],[0,"reauth"]],
     types: placeholder as Registry['api.v1.auth.reauth']['types'],
   },
+  'api.v1.settings.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/settings',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"]],
+    types: placeholder as Registry['api.v1.settings.show']['types'],
+  },
   'api.v1.terms.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/terms',

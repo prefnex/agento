@@ -71,6 +71,7 @@ export const controllers = {
         PrivacySettings: () => import('#controllers/api/v1/settings/privacy_settings_controller'),
         Secrets: () => import('#controllers/api/v1/settings/secrets_controller'),
         SecuritySettings: () => import('#controllers/api/v1/settings/security_settings_controller'),
+        Settings: () => import('#controllers/api/v1/settings/settings_controller'),
         StandingApprovals: () => import('#controllers/api/v1/settings/standing_approvals_controller'),
       },
       spaces: {

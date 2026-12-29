@@ -24,15 +24,20 @@ export default class MemoriesController {
     const query = await ctx.request.validateUsing(memoryIndexQueryValidator, {
       data: ctx.request.qs(),
     })
-    const [memories, pending, autoMemory, importMaxChars] = await Promise.all([
+    const [memories, pending, derived, autoMemory, importMaxChars] = await Promise.all([
       this.memories.listSaved(userId, { type: query.type ?? null, search: query.q ?? null }),
       this.memories.listPending(userId),
+      this.memories.derivedSiblingsByMemoryId(userId),
       this.theme.isAutoMemoryEnabled(userId),
       this.imports.maxPasteChars(),
     ])
     return ctx.serialize({
       memories: MemoryTransformer.transform(memories),
       pending: MemoryTransformer.transform(pending),
+      derived: Object.entries(derived).map(([memoryId, siblings]) => ({
+        memoryId,
+        memories: siblings.map((memory) => new MemoryTransformer(memory).toObject()),
+      })),
       autoMemory,
       importMaxChars,
     })

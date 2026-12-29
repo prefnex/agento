@@ -111,11 +111,15 @@ test.group('API settings (K102)', (group) => {
     assert.equal(mine.account.pausedUntil, site.account.pausedUntil)
     assert.equal(site.assistant.profile.assistantName, 'Nour')
     assert.equal(site.appearance.appearance.mode, 'dark')
+    const me = await dataOf(api(client, 'get', '/api/v1/me', { token }))
+    assert.include(me.theme, { mode: 'dark', motion: 'reduced' })
     assert.equal(site.privacy.retentionDays, 30)
     assert.isFalse(site.privacy.autoMemory)
     for (const section of ['assistant', 'appearance', 'approvals', 'secrets', 'privacy']) {
       assert.deepEqual(mine[section], site[section], section)
     }
+
+    assert.deepEqual(await dataOf(api(client, 'get', SETTINGS, { token })), mine)
 
     const [standing] = mine.approvals.standingApprovals
     const [secret] = mine.secrets.secrets

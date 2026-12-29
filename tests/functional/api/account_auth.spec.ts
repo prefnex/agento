@@ -343,6 +343,8 @@ test.group('API account and sign-in (K095, T109)', (group) => {
 
     assert.equal(await code(client, 'get', ME, token), 200)
     assert.equal(await code(client, 'post', RESEND, token), 'ACCOUNT_CLOSED')
+    const me = await api(client, 'get', '/api/v1/me', { token })
+    assert.isNotNull(me.body().data.closure)
     assert.equal(await code(client, 'get', TERMS, token), 'ACCOUNT_CLOSED')
     assert.equal(await code(client, 'post', REOPEN, token), 204)
     assert.equal(await code(client, 'post', REOPEN, token), 'ACCOUNT_NOT_CLOSED')
