@@ -29,11 +29,16 @@
   "STORAGE_LOCATION_NOT_FOUND": "The storage location was not found.",
   "STORAGE_LOCATION_UNAVAILABLE": "This storage location is not available right now.",
   "STORAGE_AUTH_EXPIRED": "The storage account needs to be connected again.",
-  "SPACE_NOT_FOUND": "The space was not found.",
-  "SPACE_CAP_EXCEEDED": "You have reached the maximum number of spaces for your plan.",
-  "INVALID_SPACE_REQUEST": "The space request is invalid.",
   "CONNECTION_NOT_FOUND": "Connection not found.",
   "INVALID_CONNECTION_REQUEST": "The provider did not complete the authorization.",
+  "PASSKEY_NOT_FOUND": "This Passkey was not found.",
+  "DEVICE_NOT_FOUND": "This device was not found.",
+  "CHANNEL_IDENTITY_NOT_FOUND": "This linked channel was not found.",
+  "INVALID_SECRET": "Those secret details are not valid.",
+  "SECRET_NOT_FOUND": "Secret not found.",
+  "STANDING_APPROVAL_INVALID": "Those window constraints are invalid.",
+  "VAULT_ROTATION_IN_PROGRESS": "Your vault key is being replaced. Try exporting again once it finishes.",
+  "APPROVAL_NOT_FOUND": "Standing approval not found.",
   "api": {
     "notFound": "This was not found.",
     "invalidRequest": "The request could not be completed."
@@ -62,13 +67,6 @@
       "invalid_source_url": "One of the links is not a public web address.",
       "no_feed": "Set up the feed first."
     },
-    "INVALID_SPACE_REQUEST": {
-      "invalid_name": "The space name is required.",
-      "invalid_description": "The space description is too long.",
-      "invalid_item_type": "That kind of item cannot be grouped.",
-      "item_not_found": "That item was not found.",
-      "empty_update": "Nothing to update."
-    },
     "INVALID_CONNECTION_REQUEST": {
       "unknown_connector": "That service is not available.",
       "connector_disabled": "That service is turned off on this server.",
@@ -78,6 +76,17 @@
       "invalid_access_level": "Raising the access level goes through the provider page.",
       "invalid_permission": "That permission is not available for this connection.",
       "connection_revoked": "That connection was disconnected."
+    },
+    "STANDING_APPROVAL_INVALID": {
+      "payment_cap_required": "Payments need an amount cap.",
+      "counterparty_required": "Amount-bearing approvals need a named counterparty.",
+      "currency_required": "Amount-bearing approvals need a currency.",
+      "expiry_too_far": "Standing approvals expire within 30 days.",
+      "expiry_in_past": "The expiry must be in the future.",
+      "not_preapprovable": "This action type cannot be pre-approved.",
+      "password_sharing_refused": "Passwords and secrets can never be pre-approved.",
+      "invalid_constraints": "Those window constraints are invalid.",
+      "invalid_amount": "The amount cap must be a non-negative whole number."
     }
   },
   "pages": {

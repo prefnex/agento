@@ -1,7 +1,8 @@
 import { createReadStream } from 'node:fs'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import { streamVaultArchive, streamVaultFile } from '#controllers/vault/vault_responses'
+import { streamTemporaryFile, VAULT_ARCHIVE } from '#controllers/temporary_file'
+import { streamVaultFile } from '#controllers/vault/vault_responses'
 import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
 import ThemeService from '#services/appearance/theme_service'
@@ -245,6 +246,8 @@ export default class VaultController {
   async consumeDownloadAll(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const { path, archiveKey } = await this.vault.consumeDownloadAll(actorOf(ctx), ctx.params.token)
-    return streamVaultArchive(ctx, path, () => this.vault.deleteArchiveFile(archiveKey))
+    return streamTemporaryFile(ctx, path, VAULT_ARCHIVE, () =>
+      this.vault.deleteArchiveFile(archiveKey)
+    )
   }
 }

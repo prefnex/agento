@@ -29,11 +29,16 @@
   "STORAGE_LOCATION_NOT_FOUND": "لم يتم العثور على مكان التخزين.",
   "STORAGE_LOCATION_UNAVAILABLE": "مكان التخزين هذا غير متاح الآن.",
   "STORAGE_AUTH_EXPIRED": "يحتاج حساب التخزين إلى الربط من جديد.",
-  "SPACE_NOT_FOUND": "المساحة غير موجودة.",
-  "SPACE_CAP_EXCEEDED": "وصلت للحد الأقصى لعدد المساحات في باقتك.",
-  "INVALID_SPACE_REQUEST": "طلب المساحة غير صالح.",
   "CONNECTION_NOT_FOUND": "الربط مش موجود.",
   "INVALID_CONNECTION_REQUEST": "الخدمة ما كملتش التفويض.",
+  "PASSKEY_NOT_FOUND": "لم يتم العثور على مفتاح المرور.",
+  "DEVICE_NOT_FOUND": "لم يتم العثور على الجهاز.",
+  "CHANNEL_IDENTITY_NOT_FOUND": "لم يتم العثور على القناة المربوطة.",
+  "INVALID_SECRET": "بيانات السر دي مش صحيحة.",
+  "SECRET_NOT_FOUND": "السر مش موجود.",
+  "STANDING_APPROVAL_INVALID": "قيود النافذة الزمنية دي مش صحيحة.",
+  "VAULT_ROTATION_IN_PROGRESS": "مفتاح الخزنة بيتم استبداله. جرّب التصدير تاني بعد ما يخلص.",
+  "APPROVAL_NOT_FOUND": "الموافقة المسبقة مش موجودة.",
   "api": {
     "notFound": "العنصر المطلوب غير موجود.",
     "invalidRequest": "تعذر إكمال الطلب."
@@ -62,13 +67,6 @@
       "invalid_source_url": "أحد الروابط ليس عنواناً عاماً على الإنترنت.",
       "no_feed": "جهّز الـFeed أولاً."
     },
-    "INVALID_SPACE_REQUEST": {
-      "invalid_name": "اسم المساحة مطلوب.",
-      "invalid_description": "وصف المساحة طويل جدًا.",
-      "invalid_item_type": "النوع ده من العناصر ماينفعش يتجمع.",
-      "item_not_found": "العنصر ده مش موجود.",
-      "empty_update": "لا شيء للتحديث."
-    },
     "INVALID_CONNECTION_REQUEST": {
       "unknown_connector": "الخدمة دي مش متاحة.",
       "connector_disabled": "الخدمة دي مقفولة على السيرفر ده.",
@@ -78,6 +76,17 @@
       "invalid_access_level": "رفع الصلاحية بيعدي من صفحة الخدمة.",
       "invalid_permission": "الصلاحية دي مش متاحة للربط ده.",
       "connection_revoked": "الربط ده اتنفصل."
+    },
+    "STANDING_APPROVAL_INVALID": {
+      "payment_cap_required": "الدفع محتاج سقف مبلغ.",
+      "counterparty_required": "الموافقات اللي فيها فلوس محتاجة طرف محدد بالاسم.",
+      "currency_required": "الموافقات اللي فيها فلوس محتاجة عملة.",
+      "expiry_too_far": "الموافقات المسبقة بتنتهي خلال 30 يوم.",
+      "expiry_in_past": "تاريخ الانتهاء لازم يكون في المستقبل.",
+      "not_preapprovable": "نوع الإجراء ده ما ينفعش يتعمله موافقة مسبقة.",
+      "password_sharing_refused": "الباسوردات والأسرار ما ينفعش يتعملها موافقة مسبقة أبداً.",
+      "invalid_constraints": "قيود النافذة الزمنية دي مش صحيحة.",
+      "invalid_amount": "سقف المبلغ لازم يكون عدد صحيح مش سالب."
     }
   },
   "pages": {

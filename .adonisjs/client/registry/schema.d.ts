@@ -2842,6 +2842,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/account/terms_controller').default['accept']>>>
     }
   }
+  'api.v1.settings.security.two_factor.setup': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/2fa/setup'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['beginTwoFactor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['beginTwoFactor']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['beginTwoFactor']>>>
+    }
+  }
+  'api.v1.settings.security.two_factor.confirm': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/2fa/confirm'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/two_factor_validators').confirmTwoFactorValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/two_factor_validators').confirmTwoFactorValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['confirmTwoFactor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['confirmTwoFactor']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['confirmTwoFactor']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'api.v1.conversations.index': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/conversations'
@@ -3984,6 +4010,461 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/connections/connections_controller').default['revokePermission']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/connections/connections_controller').default['revokePermission']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/connections/connections_controller').default['revokePermission']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.account.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/account'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['show']>>>
+    }
+  }
+  'api.v1.settings.account.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/settings/account'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/user').updateProfileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/user').updateProfileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.account.pause': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/account/pause'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/lifecycle_validators').pauseAssistantValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/lifecycle_validators').pauseAssistantValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['pause']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['pause']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['pause']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.account.resume': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/account/resume'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['resume']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['resume']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['resume']>>>
+    }
+  }
+  'api.v1.settings.account.close': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/account/close'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['close']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['close']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['close']>>>
+    }
+  }
+  'api.v1.settings.account.email': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/account/email'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/password_validators').changeEmailValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/password_validators').changeEmailValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['changeEmail']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['changeEmail']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/account_settings_controller').default['changeEmail']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.security.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/security'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['show']>>>
+    }
+  }
+  'api.v1.settings.security.password': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/password'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/password_validators').changePasswordValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/password_validators').changePasswordValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['changePassword']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['changePassword']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['changePassword']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.security.recovery_codes': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/2fa/recovery-codes'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['regenerateRecoveryCodes']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['regenerateRecoveryCodes']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['regenerateRecoveryCodes']>>>
+    }
+  }
+  'api.v1.settings.security.two_factor.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/settings/security/2fa'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['disableTwoFactor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['disableTwoFactor']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['disableTwoFactor']>>>
+    }
+  }
+  'api.v1.settings.security.passkeys.browser_url': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/passkeys/browser-url'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['passkeyBrowserUrl']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['passkeyBrowserUrl']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['passkeyBrowserUrl']>>>
+    }
+  }
+  'api.v1.settings.security.passkeys.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/settings/security/passkeys/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['destroyPasskey']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['destroyPasskey']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['destroyPasskey']>>>
+    }
+  }
+  'api.v1.settings.security.devices.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/settings/security/devices/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeDevice']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeDevice']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeDevice']>>>
+    }
+  }
+  'api.v1.settings.security.devices.revoke_others': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/devices/revoke-others'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeOtherDevices']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeOtherDevices']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeOtherDevices']>>>
+    }
+  }
+  'api.v1.settings.security.vault_key.export': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/security/vault-key/export'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['exportVaultKey']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['exportVaultKey']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['exportVaultKey']>>>
+    }
+  }
+  'api.v1.settings.security.vault_key.rotate': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/security/vault-key/rotate'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/keys/vault_key_validators').rotateVaultKeyValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/keys/vault_key_validators').rotateVaultKeyValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['rotateVaultKey']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['rotateVaultKey']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['rotateVaultKey']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.assistant.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/assistant'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['showAssistant']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['showAssistant']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['showAssistant']>>>
+    }
+  }
+  'api.v1.settings.assistant.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/settings/assistant'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').updateAssistantProfileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').updateAssistantProfileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.appearance.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/appearance'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['showAppearance']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['showAppearance']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['showAppearance']>>>
+    }
+  }
+  'api.v1.settings.appearance.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/settings/appearance'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/appearance/theme_validators').updateUserAppearanceValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/appearance/theme_validators').updateUserAppearanceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAppearance']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAppearance']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAppearance']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.approvals.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/approvals'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['index']>>>
+    }
+  }
+  'api.v1.settings.approvals.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/approvals'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/approvals/approval_validators').createStandingApprovalValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/approvals/approval_validators').createStandingApprovalValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.approvals.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/settings/approvals/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/standing_approvals_controller').default['destroy']>>>
+    }
+  }
+  'api.v1.settings.secrets.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/secrets'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['index']>>>
+    }
+  }
+  'api.v1.settings.secrets.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/secrets'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/secrets/secret_validators').createUserSecretValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/secrets/secret_validators').createUserSecretValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.secrets.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/settings/secrets/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/secrets/secret_validators').rotateUserSecretValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/secrets/secret_validators').rotateUserSecretValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.secrets.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/settings/secrets/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/secrets_controller').default['destroy']>>>
+    }
+  }
+  'api.v1.settings.privacy.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/privacy'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['show']>>>
+    }
+  }
+  'api.v1.settings.privacy.auto_memory': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/settings/privacy/auto-memory'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').updateAutoMemoryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').updateAutoMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['updateAutoMemory']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['updateAutoMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.privacy.retention': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/settings/privacy/retention'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').retentionUpdateValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/privacy_settings_validators').retentionUpdateValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['updateRetention']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['updateRetention']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['updateRetention']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.privacy.export.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/privacy/export'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['requestExport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['requestExport']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['requestExport']>>>
+    }
+  }
+  'api.v1.settings.privacy.export.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/privacy/export/download'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['downloadExport']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['downloadExport']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/privacy_settings_controller').default['downloadExport']>>>
+    }
+  }
+  'api.v1.settings.channels.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/channels'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['show']>>>
+    }
+  }
+  'api.v1.settings.channels.link_code': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/channels/telegram/link-code'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['createLinkCode']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['createLinkCode']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['createLinkCode']>>>
+    }
+  }
+  'api.v1.settings.channels.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/settings/channels/telegram/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['destroy']>>>
     }
   }
 }

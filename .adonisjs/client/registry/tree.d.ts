@@ -417,6 +417,71 @@ export interface ApiDefinition {
         show: typeof routes['api.v1.terms.show']
         accept: typeof routes['api.v1.terms.accept']
       }
+      settings: {
+        security: {
+          twoFactor: {
+            setup: typeof routes['api.v1.settings.security.two_factor.setup']
+            confirm: typeof routes['api.v1.settings.security.two_factor.confirm']
+            destroy: typeof routes['api.v1.settings.security.two_factor.destroy']
+          }
+          show: typeof routes['api.v1.settings.security.show']
+          password: typeof routes['api.v1.settings.security.password']
+          recoveryCodes: typeof routes['api.v1.settings.security.recovery_codes']
+          passkeys: {
+            browserUrl: typeof routes['api.v1.settings.security.passkeys.browser_url']
+            destroy: typeof routes['api.v1.settings.security.passkeys.destroy']
+          }
+          devices: {
+            destroy: typeof routes['api.v1.settings.security.devices.destroy']
+            revokeOthers: typeof routes['api.v1.settings.security.devices.revoke_others']
+          }
+          vaultKey: {
+            export: typeof routes['api.v1.settings.security.vault_key.export']
+            rotate: typeof routes['api.v1.settings.security.vault_key.rotate']
+          }
+        }
+        account: {
+          show: typeof routes['api.v1.settings.account.show']
+          update: typeof routes['api.v1.settings.account.update']
+          pause: typeof routes['api.v1.settings.account.pause']
+          resume: typeof routes['api.v1.settings.account.resume']
+          close: typeof routes['api.v1.settings.account.close']
+          email: typeof routes['api.v1.settings.account.email']
+        }
+        assistant: {
+          show: typeof routes['api.v1.settings.assistant.show']
+          update: typeof routes['api.v1.settings.assistant.update']
+        }
+        appearance: {
+          show: typeof routes['api.v1.settings.appearance.show']
+          update: typeof routes['api.v1.settings.appearance.update']
+        }
+        approvals: {
+          index: typeof routes['api.v1.settings.approvals.index']
+          store: typeof routes['api.v1.settings.approvals.store']
+          destroy: typeof routes['api.v1.settings.approvals.destroy']
+        }
+        secrets: {
+          index: typeof routes['api.v1.settings.secrets.index']
+          store: typeof routes['api.v1.settings.secrets.store']
+          update: typeof routes['api.v1.settings.secrets.update']
+          destroy: typeof routes['api.v1.settings.secrets.destroy']
+        }
+        privacy: {
+          show: typeof routes['api.v1.settings.privacy.show']
+          autoMemory: typeof routes['api.v1.settings.privacy.auto_memory']
+          retention: typeof routes['api.v1.settings.privacy.retention']
+          export: {
+            store: typeof routes['api.v1.settings.privacy.export.store']
+            show: typeof routes['api.v1.settings.privacy.export.show']
+          }
+        }
+        channels: {
+          show: typeof routes['api.v1.settings.channels.show']
+          linkCode: typeof routes['api.v1.settings.channels.link_code']
+          destroy: typeof routes['api.v1.settings.channels.destroy']
+        }
+      }
       conversations: {
         index: typeof routes['api.v1.conversations.index']
         sidebar: typeof routes['api.v1.conversations.sidebar']

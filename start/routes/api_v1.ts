@@ -24,6 +24,7 @@ import {
   passwordResetLimiter,
   reauthLimiter,
   twoFactorLimiter,
+  vaultKeyLimiter,
   vaultUploadLimiter,
 } from '#start/limiter'
 
@@ -37,6 +38,7 @@ const {
   memory,
   privacy,
   schedule,
+  settings,
   spaces,
   system,
   tasks,
@@ -88,6 +90,16 @@ router
               .use(reauthLimiter)
             router.get('/terms', [account.Terms, 'show']).as('terms.show')
             router.post('/terms/accept', [account.Terms, 'accept']).as('terms.accept')
+            router
+              .post('/settings/security/2fa/setup', [settings.SecuritySettings, 'beginTwoFactor'])
+              .as('settings.security.two_factor.setup')
+            router
+              .post('/settings/security/2fa/confirm', [
+                settings.SecuritySettings,
+                'confirmTwoFactor',
+              ])
+              .as('settings.security.two_factor.confirm')
+              .use(twoFactorLimiter)
           })
           .use(
             middleware.apiAccountState({
@@ -388,6 +400,147 @@ router
             router
               .delete('/connections/:id/permissions', [connections.Connections, 'revokePermission'])
               .as('connections.permissions.destroy')
+              .where('id', router.matchers.uuid())
+
+            router
+              .get('/settings/account', [settings.AccountSettings, 'show'])
+              .as('settings.account.show')
+            router
+              .patch('/settings/account', [settings.AccountSettings, 'update'])
+              .as('settings.account.update')
+            router
+              .post('/settings/account/pause', [settings.AccountSettings, 'pause'])
+              .as('settings.account.pause')
+            router
+              .post('/settings/account/resume', [settings.AccountSettings, 'resume'])
+              .as('settings.account.resume')
+            router
+              .post('/settings/account/close', [settings.AccountSettings, 'close'])
+              .as('settings.account.close')
+            router
+              .post('/settings/account/email', [settings.AccountSettings, 'changeEmail'])
+              .as('settings.account.email')
+            router
+              .get('/settings/security', [settings.SecuritySettings, 'show'])
+              .as('settings.security.show')
+            router
+              .post('/settings/security/password', [settings.SecuritySettings, 'changePassword'])
+              .as('settings.security.password')
+            router
+              .post('/settings/security/2fa/recovery-codes', [
+                settings.SecuritySettings,
+                'regenerateRecoveryCodes',
+              ])
+              .as('settings.security.recovery_codes')
+            router
+              .delete('/settings/security/2fa', [settings.SecuritySettings, 'disableTwoFactor'])
+              .as('settings.security.two_factor.destroy')
+            router
+              .post('/settings/security/passkeys/browser-url', [
+                settings.SecuritySettings,
+                'passkeyBrowserUrl',
+              ])
+              .as('settings.security.passkeys.browser_url')
+            router
+              .delete('/settings/security/passkeys/:id', [
+                settings.SecuritySettings,
+                'destroyPasskey',
+              ])
+              .as('settings.security.passkeys.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/settings/security/devices/:id', [settings.SecuritySettings, 'revokeDevice'])
+              .as('settings.security.devices.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/settings/security/devices/revoke-others', [
+                settings.SecuritySettings,
+                'revokeOtherDevices',
+              ])
+              .as('settings.security.devices.revoke_others')
+            router
+              .get('/settings/security/vault-key/export', [
+                settings.SecuritySettings,
+                'exportVaultKey',
+              ])
+              .as('settings.security.vault_key.export')
+              .use(vaultKeyLimiter)
+            router
+              .post('/settings/security/vault-key/rotate', [
+                settings.SecuritySettings,
+                'rotateVaultKey',
+              ])
+              .as('settings.security.vault_key.rotate')
+              .use(vaultKeyLimiter)
+            router
+              .get('/settings/assistant', [settings.Preferences, 'showAssistant'])
+              .as('settings.assistant.show')
+            router
+              .patch('/settings/assistant', [settings.Preferences, 'updateAssistant'])
+              .as('settings.assistant.update')
+            router
+              .get('/settings/appearance', [settings.Preferences, 'showAppearance'])
+              .as('settings.appearance.show')
+            router
+              .patch('/settings/appearance', [settings.Preferences, 'updateAppearance'])
+              .as('settings.appearance.update')
+            router
+              .get('/settings/approvals', [settings.StandingApprovals, 'index'])
+              .as('settings.approvals.index')
+            router
+              .post('/settings/approvals', [settings.StandingApprovals, 'store'])
+              .as('settings.approvals.store')
+            router
+              .delete('/settings/approvals/:id', [settings.StandingApprovals, 'destroy'])
+              .as('settings.approvals.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .get('/settings/secrets', [settings.Secrets, 'index'])
+              .as('settings.secrets.index')
+            router
+              .post('/settings/secrets', [settings.Secrets, 'store'])
+              .as('settings.secrets.store')
+            router
+              .patch('/settings/secrets/:id', [settings.Secrets, 'update'])
+              .as('settings.secrets.update')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/settings/secrets/:id', [settings.Secrets, 'destroy'])
+              .as('settings.secrets.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .get('/settings/privacy', [settings.PrivacySettings, 'show'])
+              .as('settings.privacy.show')
+            router
+              .patch('/settings/privacy/auto-memory', [
+                settings.PrivacySettings,
+                'updateAutoMemory',
+              ])
+              .as('settings.privacy.auto_memory')
+            router
+              .patch('/settings/privacy/retention', [settings.PrivacySettings, 'updateRetention'])
+              .as('settings.privacy.retention')
+            router
+              .post('/settings/privacy/export', [settings.PrivacySettings, 'requestExport'])
+              .as('settings.privacy.export.store')
+            router
+              .get('/settings/privacy/export/download', [
+                settings.PrivacySettings,
+                'downloadExport',
+              ])
+              .as('settings.privacy.export.show')
+            router
+              .get('/settings/channels', [settings.ChannelSettings, 'show'])
+              .as('settings.channels.show')
+            router
+              .post('/settings/channels/telegram/link-code', [
+                settings.ChannelSettings,
+                'createLinkCode',
+              ])
+              .as('settings.channels.link_code')
+            router
+              .delete('/settings/channels/telegram/:id', [settings.ChannelSettings, 'destroy'])
+              .as('settings.channels.destroy')
               .where('id', router.matchers.uuid())
           })
           .use(middleware.apiAccountState())

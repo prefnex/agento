@@ -29,6 +29,7 @@ import UserRecipientService from '#services/account/user_recipient_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import type { Actor } from '#services/actor'
 import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
+import InvalidRetentionChoiceException from '#exceptions/privacy/invalid_retention_choice_exception'
 import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
 import InvalidErasureRequestException from '#exceptions/privacy/invalid_erasure_request_exception'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
@@ -252,6 +253,17 @@ export default class ErasureService {
         ? rawDefault
         : (options[0] ?? null)
     return { options, defaultDays }
+  }
+
+  /** PRV-07: only one of the instance's options, `null` (forever) included. */
+  async chooseRetention(actor: Actor, days: number | null, locale: string): Promise<void> {
+    const options = await this.retentionOptions()
+    if (!options.includes(days)) {
+      throw new InvalidRetentionChoiceException(
+        i18nManager.locale(locale).t('settings.privacy.retention.invalidChoice')
+      )
+    }
+    await this.theme.setRetentionDays(actor, days)
   }
 
   /** Resolve the exact affected set WITHOUT deleting (FGT-03 preview). */

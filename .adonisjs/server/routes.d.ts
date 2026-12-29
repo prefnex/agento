@@ -222,6 +222,8 @@ export type ScannedRoutes = {
     'api.v1.auth.reauth': { paramsTuple?: []; params?: {} }
     'api.v1.terms.show': { paramsTuple?: []; params?: {} }
     'api.v1.terms.accept': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.two_factor.setup': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.two_factor.confirm': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -310,6 +312,41 @@ export type ScannedRoutes = {
     'api.v1.connections.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.permissions.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.permissions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.account.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.pause': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.resume': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.close': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.email': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.password': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.recovery_codes': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.two_factor.destroy': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.passkeys.browser_url': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.security.devices.revoke_others': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.approvals.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.approvals.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.secrets.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.secrets.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.secrets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.auto_memory': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.retention': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.export.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.export.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.channels.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.channels.link_code': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.channels.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -390,6 +427,16 @@ export type ScannedRoutes = {
     'api.v1.spaces.index': { paramsTuple?: []; params?: {} }
     'api.v1.spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.approvals.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.secrets.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.export.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.channels.show': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -470,6 +517,16 @@ export type ScannedRoutes = {
     'api.v1.spaces.index': { paramsTuple?: []; params?: {} }
     'api.v1.spaces.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.appearance.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.approvals.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.secrets.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.export.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.channels.show': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'subscribe': { paramsTuple?: []; params?: {} }
@@ -580,6 +637,8 @@ export type ScannedRoutes = {
     'api.v1.auth.verify_email.resend': { paramsTuple?: []; params?: {} }
     'api.v1.auth.reauth': { paramsTuple?: []; params?: {} }
     'api.v1.terms.accept': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.two_factor.setup': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.two_factor.confirm': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
@@ -630,6 +689,19 @@ export type ScannedRoutes = {
     'api.v1.connections.browser_url': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.connections.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.permissions.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.account.pause': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.resume': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.close': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.account.email': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.password': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.recovery_codes': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.passkeys.browser_url': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.devices.revoke_others': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.approvals.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.secrets.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.export.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.channels.link_code': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -680,6 +752,12 @@ export type ScannedRoutes = {
     'api.v1.vault.folders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.spaces.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.access_level': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.account.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.appearance.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.secrets.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.privacy.auto_memory': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.privacy.retention': { paramsTuple?: []; params?: {} }
   }
   DELETE: {
     'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -703,6 +781,12 @@ export type ScannedRoutes = {
     'api.v1.vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.spaces.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.connections.permissions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.security.two_factor.destroy': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.settings.channels.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }

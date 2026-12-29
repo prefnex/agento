@@ -1,7 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { appActor } from '#controllers/api/v1/app_actor'
-import { streamVaultArchive } from '#controllers/vault/vault_responses'
+import { streamTemporaryFile, VAULT_ARCHIVE } from '#controllers/temporary_file'
 import ThemeService from '#services/appearance/theme_service'
 import FileUnderstandingService from '#services/vault/file_understanding_service'
 import StorageLocationService from '#services/vault/storage_location_service'
@@ -104,6 +104,8 @@ export default class VaultController {
   async downloadAll(ctx: HttpContext) {
     const actor = await appActor(ctx)
     const { path, archiveKey } = await this.vault.consumeDownloadAll(actor, ctx.params.token)
-    return streamVaultArchive(ctx, path, () => this.vault.deleteArchiveFile(archiveKey))
+    return streamTemporaryFile(ctx, path, VAULT_ARCHIVE, () =>
+      this.vault.deleteArchiveFile(archiveKey)
+    )
   }
 }

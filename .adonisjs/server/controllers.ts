@@ -64,6 +64,15 @@ export const controllers = {
         Reminders: () => import('#controllers/api/v1/schedule/reminders_controller'),
         Schedule: () => import('#controllers/api/v1/schedule/schedule_controller'),
       },
+      settings: {
+        AccountSettings: () => import('#controllers/api/v1/settings/account_settings_controller'),
+        ChannelSettings: () => import('#controllers/api/v1/settings/channel_settings_controller'),
+        Preferences: () => import('#controllers/api/v1/settings/preferences_controller'),
+        PrivacySettings: () => import('#controllers/api/v1/settings/privacy_settings_controller'),
+        Secrets: () => import('#controllers/api/v1/settings/secrets_controller'),
+        SecuritySettings: () => import('#controllers/api/v1/settings/security_settings_controller'),
+        StandingApprovals: () => import('#controllers/api/v1/settings/standing_approvals_controller'),
+      },
       spaces: {
         Spaces: () => import('#controllers/api/v1/spaces/spaces_controller'),
       },
@@ -133,6 +142,7 @@ export const controllers = {
     Ideas: () => import('#controllers/tasks/ideas_controller'),
     Tasks: () => import('#controllers/tasks/tasks_controller'),
   },
+  TemporaryFile: () => import('#controllers/temporary_file'),
   vault: {
     SupportOpen: () => import('#controllers/vault/support_open_controller'),
     Vault: () => import('#controllers/vault/vault_controller'),

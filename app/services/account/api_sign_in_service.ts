@@ -5,7 +5,7 @@ import { ApiStateStore } from '#contracts/api_state_store'
 import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
 import TwoFactorChallengeExpiredException from '#exceptions/account/two_factor_challenge_expired_exception'
 import AccountService, { type RegisterAccountInput } from '#services/account/account_service'
-import ApiTokenService from '#services/account/api_token_service'
+import ApiTokenService, { currentDeviceId } from '#services/account/api_token_service'
 import type { SignInDeviceMeta } from '#services/account/device_service'
 import ReauthService, { REAUTH_WINDOW_MS } from '#services/account/reauth_service'
 import TwoFactorService from '#services/account/two_factor_service'
@@ -15,6 +15,7 @@ const CHALLENGE_TTL_SECONDS = 5 * 60
 
 const CHALLENGE = 'two_factor_challenge'
 const REAUTH = 'reauthenticated_at'
+const TWO_FACTOR_SETUP = 'two_factor_setup'
 
 export interface SignedIn {
   status: 'signed_in'
@@ -117,5 +118,47 @@ export default class ApiSignInService {
 
   private openReauthWindow(deviceId: string, confirmedAt = Date.now()): Promise<void> {
     return this.state.put(REAUTH, deviceId, confirmedAt, REAUTH_WINDOW_MS / 1000)
+  }
+
+  /** What the site reads from the session about the device in use (API-14). */
+  async deviceState(user: User) {
+    const deviceId = currentDeviceId(user)
+    const values: Record<string, unknown> = {
+      deviceId,
+      reauthenticatedAt: await this.reauthenticatedAt(deviceId),
+    }
+    return {
+      deviceId,
+      reauthenticatedAt: values.reauthenticatedAt,
+      get: (key: string): unknown => values[key],
+    }
+  }
+
+  /** The new secret works only from the device that asked for it, for 15 minutes. */
+  async beginTwoFactorSetup(user: User) {
+    const { deviceId, reauthenticatedAt } = await this.deviceState(user)
+    const { encryptedPendingSecret, qrSvg, manualSecret, otpauthUri } =
+      await this.twoFactor.beginSetup({ userId: user.id, via: 'app' }, reauthenticatedAt)
+    const pending = { secret: encryptedPendingSecret, expiresAt: Date.now() + REAUTH_WINDOW_MS }
+    await this.state.put(TWO_FACTOR_SETUP, deviceId, pending, REAUTH_WINDOW_MS / 1000)
+    return { qrSvg, manualSecret, otpauthUri }
+  }
+
+  /** A wrong code keeps the secret, so the user can type it again. */
+  async confirmTwoFactorSetup(user: User, code: string): Promise<{ recoveryCodes: string[] }> {
+    const { deviceId, reauthenticatedAt } = await this.deviceState(user)
+    const pending = (await this.state.get(TWO_FACTOR_SETUP, deviceId)) as {
+      secret: string
+      expiresAt: number
+    } | null
+    const confirmed = await this.twoFactor.confirmSetup(
+      { userId: user.id, via: 'app' },
+      code,
+      pending?.secret,
+      reauthenticatedAt,
+      pending?.expiresAt
+    )
+    await this.state.take(TWO_FACTOR_SETUP, deviceId)
+    return confirmed
   }
 }
