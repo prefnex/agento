@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { returnPath } from '#middleware/remember_return_middleware'
 import AccountPolicy from '#policies/account_policy'
 import DeviceService from '#services/account/device_service'
 import PasskeyService, { type PasskeyChallengePurpose } from '#services/account/passkey_service'
@@ -96,7 +97,7 @@ export default class PasskeyController {
     await ctx.auth.use('web').login(user)
     ctx.session.put('deviceId', deviceId)
     ctx.session.put('reauthenticatedAt', Date.now())
-    return ctx.response.json({ ok: true })
+    return ctx.response.json({ ok: true, returnTo: returnPath(ctx) })
   }
 
   async reauthOptions(ctx: HttpContext) {

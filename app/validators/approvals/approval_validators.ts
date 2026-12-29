@@ -1,9 +1,16 @@
 import vine from '@vinejs/vine'
 
-/** Web decision shape (K040): approve / reject / edit + the edited payload version (APR-14). */
+/**
+ * approve / reject / edit (APR-14). An edit carries the whole new
+ * payload, or only the texts that changed on the card (`edits`).
+ */
 export const decideApprovalValidator = vine.create({
   decision: vine.enum(['approve', 'reject', 'edit'] as const),
-  editedPayload: vine.record(vine.any()).optional().requiredWhen('decision', '=', 'edit'),
+  edits: vine.record(vine.string().maxLength(65_000)).optional(),
+  editedPayload: vine
+    .record(vine.any())
+    .optional()
+    .requiredWhen((field) => field.parent.decision === 'edit' && !field.parent.edits),
 })
 
 const optionalTextField = (maxLength: number) =>

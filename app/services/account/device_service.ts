@@ -7,7 +7,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import GeoipLocator from '#contracts/geoip_locator'
 import UserDeviceRepository from '#repositories/account/user_device_repository'
 import ActivityService from '#services/activity/activity_service'
-import type { Actor } from '#services/actor'
+import type { Actor, ActorVia } from '#services/actor'
 import type UserDevice from '#models/user_device'
 import DeviceNotFoundException from '#exceptions/account/device_not_found_exception'
 
@@ -17,9 +17,14 @@ export const DEVICE_ACTIVE_CACHE_TTL_SECONDS = 60
 /** IAM-16: `last_seen_at` is written at most once every 5 minutes per device. */
 export const DEVICE_SEEN_THROTTLE_SECONDS = 300
 
+/** ACC-16, IAM-16: a device unused for this long is signed out, then deleted. */
+export const DEVICE_IDLE_DAYS = 90
+
 export interface SignInDeviceMeta {
   userAgent: string | null
   ip: string | null
+  /** The app's `X-Agento-Client` header (T109 API-16). */
+  client?: string | null
 }
 
 function detectBrowser(userAgent: string): string | null {
@@ -42,10 +47,30 @@ function detectOs(userAgent: string): string | null {
   return null
 }
 
+const APP_OS_NAMES: Record<string, string> = {
+  windows: 'Windows',
+  macos: 'macOS',
+  linux: 'Linux',
+  android: 'Android',
+  ios: 'iOS',
+}
+
+/** `app/<version>; os=<os>` (API-16). Anything else is not the app. */
+function parseAppLabel(client: string): string | null {
+  const match = /^app\/[\w.+-]{1,32}(?:;\s*os=([a-z]{1,16}))?$/i.exec(client.trim())
+  if (!match) return null
+  const os = APP_OS_NAMES[match[1]?.toLowerCase() ?? '']
+  return os ? `Agento App · ${os}` : 'Agento App'
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Compact "Browser · OS" label for the devices list (ACC-15). */
-export function parseDeviceLabel(userAgent: string | null): string {
+/** Compact "Browser · OS" or "Agento App · OS" label for the devices list (ACC-15). */
+export function parseDeviceLabel(userAgent: string | null, client?: string | null): string {
+  const appLabel = client ? parseAppLabel(client) : null
+  if (appLabel) {
+    return appLabel
+  }
   if (!userAgent) {
     return 'Unknown device'
   }
@@ -117,7 +142,7 @@ export default class DeviceService {
 
     const device = await this.devices.create({
       userId,
-      deviceLabel: parseDeviceLabel(meta.userAgent),
+      deviceLabel: parseDeviceLabel(meta.userAgent, meta.client),
       userAgent: meta.userAgent,
       approxLocation,
       lastIp: ip,
@@ -157,7 +182,7 @@ export default class DeviceService {
     }
 
     const device = await this.devices.findActiveByIdForUser(userId, deviceId)
-    if (!device) {
+    if (!device || device.lastSeenAt < now.minus({ days: DEVICE_IDLE_DAYS })) {
       return false
     }
 
@@ -182,7 +207,11 @@ export default class DeviceService {
   }
 
   /** Normal logout revokes the current device and logs it (IAM-16, P018). */
-  async revokeCurrentOnLogout(userId: string, deviceId: string | null): Promise<void> {
+  async revokeCurrentOnLogout(
+    userId: string,
+    deviceId: string | null,
+    via: ActorVia = 'dashboard'
+  ): Promise<void> {
     if (!deviceId || !UUID_PATTERN.test(deviceId)) {
       return
     }
@@ -194,7 +223,7 @@ export default class DeviceService {
       }
 
       await this.activity.append(
-        { userId, via: 'dashboard' },
+        { userId, via },
         {
           action: 'account.device_revoked',
           params: { deviceId, isCurrent: true },
@@ -329,7 +358,7 @@ export default class DeviceService {
 
   /** 90-day cleanup backing the maintenance job (IAM-16, DAT-10). */
   cleanupStaleDevices(now: DateTime = DateTime.now()): Promise<number> {
-    return this.devices.deleteStaleBefore(now.minus({ days: 90 }))
+    return this.devices.deleteStaleBefore(now.minus({ days: DEVICE_IDLE_DAYS }))
   }
 
   /** Monthly DB-IP refresh backing the maintenance job (IAM-16). */

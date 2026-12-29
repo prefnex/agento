@@ -259,6 +259,15 @@ export interface CreateReminderInput {
   timezone?: string
 }
 
+export interface ReminderForm {
+  body?: string
+  fireAt?: string
+  recurrence?: string
+  kind?: 'self' | 'third_party'
+  recipientChannel?: string
+  recipientExternalId?: string
+}
+
 export interface UpdateReminderInput {
   body?: string
   fireAt?: string | DateTime
@@ -717,6 +726,36 @@ export default class ReminderService {
     return this.reminders.findByIdForUser(userId, reminderId, trx)
   }
 
+  /** The reminder form of the site and the app: one for the user, or a message to someone (K056). */
+  async createFromForm(actor: Actor, form: ReminderForm & { body: string }): Promise<void> {
+    const { body, fireAt, recurrence } = form
+    if (form.kind === 'third_party') {
+      // SCH-05: it can only fire after the owner approves this exact version.
+      await this.createThirdPartyReminder(actor, {
+        recipient: {
+          channel: form.recipientChannel ?? '',
+          externalId: form.recipientExternalId ?? '',
+        },
+        body,
+        fireAt,
+        recurrence,
+        conversationId: null,
+      })
+      return
+    }
+    await this.createReminder(actor, { body, fireAt, recurrence, conversationId: null })
+  }
+
+  async updateFromForm(actor: Actor, reminderId: string, form: ReminderForm): Promise<Reminder> {
+    const { recipientChannel: channel, recipientExternalId: externalId } = form
+    return this.updateReminder(actor, reminderId, {
+      body: form.body,
+      fireAt: form.fireAt,
+      recurrence: form.recurrence,
+      recipient: channel && externalId ? { channel, externalId } : undefined,
+    })
+  }
+
   async updateReminder(
     actor: Actor,
     reminderId: string,
@@ -763,6 +802,9 @@ export default class ReminderService {
         patch.nextFireAt = schedule.nextFireAt
         patch.snoozedUntil = null
         rescheduleTo = schedule.nextFireAt
+      }
+      if (Object.keys(patch).length === 0) {
+        return reminder
       }
       await this.reminders.update(reminder.id, patch, trx)
       const updated = (await this.reminders.findByIdForUser(actor.userId, reminderId, trx))!

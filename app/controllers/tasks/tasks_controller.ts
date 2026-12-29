@@ -86,17 +86,7 @@ export default class TasksController {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = ctx.auth.getUserOrFail()
     const payload = await ctx.request.validateUsing(updateGoalValidator)
-    const actor = { userId: user.id, via: 'dashboard' as const }
-    if (payload.status === 'archived') {
-      await this.goals.archiveGoal(actor, ctx.params.id)
-    } else if (payload.status === 'done') {
-      await this.goals.markDone(actor, ctx.params.id)
-    } else if (payload.percent !== undefined) {
-      await this.goals.reportProgress(actor, ctx.params.id, payload.percent)
-    } else if (payload.status === 'active') {
-      const goal = await this.goals.getForUser(user.id, ctx.params.id)
-      await this.goals.reportProgress(actor, ctx.params.id, goal.progressPercent)
-    }
+    await this.goals.updateGoal({ userId: user.id, via: 'dashboard' }, ctx.params.id, payload)
     ctx.session.flash('success', ctx.i18n.t('tasks.goals.saved'))
     return ctx.response.redirect().back()
   }

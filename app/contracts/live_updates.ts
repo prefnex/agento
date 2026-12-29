@@ -38,6 +38,13 @@ export abstract class LiveUpdates {
    * shows its own idle character (RT-04).
    */
   abstract assistantExpression(userId: string, update: AssistantExpressionUpdate): void
+
+  /**
+   * Something of the user's was changed, by them, by the assistant or by a
+   * background job: a task, a reminder, a file, a setting. Only the area is
+   * sent (RT-03); an open screen reads its own data again.
+   */
+  accountChanged(_userId: string, _area: string): void {}
 }
 
 /** The character's expressions, one clip each on the site. */
@@ -97,11 +104,17 @@ export type AssistantExpressionEvent = {
   type: 'assistant.expression'
 } & AssistantExpressionUpdate
 
+export type AccountChangedEvent = {
+  type: 'account.changed'
+  area: string
+}
+
 export type LiveUpdateEvent =
   | ConversationDraftEvent
   | ConversationChangedEvent
   | AssistantChangedEvent
   | AssistantExpressionEvent
+  | AccountChangedEvent
 
 export function liveChannelForUser(userId: string): string {
   return `users/${userId}/live`

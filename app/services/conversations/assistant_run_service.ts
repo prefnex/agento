@@ -469,6 +469,7 @@ export default class AssistantRunService {
 
     const through = pending[pending.length - 1]
     const task = await db.transaction(async (trx) => {
+      await this.closeAbandonedTurns(trx, userId, conversationId)
       const created = await this.runRepository.createTask(
         {
           userId,
@@ -1602,6 +1603,32 @@ export default class AssistantRunService {
       await this.approvals.notifyStandingExecuted(args.actor, requested.approvalId)
     }
     return { kind: 'executed', output: executed.output }
+  }
+
+  /**
+   * This turn holds the conversation's lock, so a turn still `running`
+   * lost its worker (K111). `cancelled`, not `failed`: a failed turn
+   * counts its messages as answered, and this one never answered them.
+   */
+  private async closeAbandonedTurns(
+    trx: TransactionClientContract,
+    userId: string,
+    conversationId: string
+  ): Promise<void> {
+    const abandoned = await this.runRepository.findRunningTurnTasks(userId, conversationId, trx)
+    for (const { id } of abandoned) {
+      const moved = await this.runRepository.transitionTask(
+        userId,
+        id,
+        ['running'],
+        'cancelled',
+        { finishedAt: DateTime.now() },
+        trx
+      )
+      if (moved) {
+        await this.appendTransitionRow(trx, userId, id, 'running', 'cancelled')
+      }
+    }
   }
 
   /** Park transition, fence-guarded (R1/R2): running → waiting_approval. */

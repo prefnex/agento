@@ -2,8 +2,15 @@ import { UserSchema } from '#database/schema'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
+import { type AccessToken, DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
 
 export default class User extends compose(UserSchema, withAuthFinder(hash)) {
+  /** The app's access tokens (T109 API-10). Issue them through `ApiTokenService`. */
+  static accessTokens = DbAccessTokensProvider.forModel(User)
+
+  /** Set by the `api` guard on the signed-in user. */
+  declare currentAccessToken?: AccessToken
+
   get initials() {
     const [first, last] = this.fullName ? this.fullName.split(' ') : this.email.split('@')
     if (first && last) {

@@ -274,7 +274,7 @@ export default function ChatsWorkspace({
   const openConversationId = conversation?.id ?? null
   useEffect(() => {
     return subscribeLiveEvents((event) => {
-      if (event.type === 'assistant.changed' || event.type === 'assistant.expression') {
+      if (!('conversationId' in event)) {
         return
       }
       if (openConversationId && event.conversationId === openConversationId) {

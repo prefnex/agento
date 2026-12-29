@@ -46,6 +46,13 @@ export default class TransmitLiveUpdates implements LiveUpdates {
     })
   }
 
+  accountChanged(userId: string, area: string): void {
+    this.broadcast(userId, {
+      type: 'account.changed',
+      area,
+    })
+  }
+
   private broadcast(userId: string, payload: Record<string, unknown>): void {
     try {
       this.transmit.broadcast(liveChannelForUser(userId), payload)

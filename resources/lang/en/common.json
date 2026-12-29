@@ -136,7 +136,6 @@
     },
     "approvals": {
       "requestTitle": "Approval needed: {what}",
-      "whatAction": "{action}",
       "whereLabel": "Where",
       "toLabel": "To",
       "amountLabel": "Amount",
@@ -179,7 +178,12 @@
         "facebook_publish_post": "publish a Facebook post",
         "facebook_reply_comment": "reply to a Facebook comment",
         "facebook_delete_post": "delete a Facebook post",
-        "facebook_schedule_post": "schedule a Facebook post"
+        "facebook_schedule_post": "schedule a Facebook post",
+        "gmail_send": "send an email",
+        "gmail_delete": "move an email to trash",
+        "calendar_create_event": "add a calendar event",
+        "calendar_update_event": "change a calendar event",
+        "calendar_delete_event": "delete a calendar event"
       }
     }
   },

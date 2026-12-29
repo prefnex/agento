@@ -17,3 +17,16 @@ export const webChatTextValidator = vine.create({
 export const webChatFileValidator = vine.create({
   caption: vine.string().trim().minLength(1).maxLength(4096).optional(),
 })
+
+/** The app names each message, so a repeated request stores it once (T109 API-33). */
+const clientMessageId = () => vine.string().trim().toLowerCase().uuid()
+
+export const appChatTextValidator = vine.create({
+  text: vine.string().trim().minLength(1).maxLength(4096),
+  clientMessageId: clientMessageId(),
+})
+
+export const appChatFileValidator = vine.create({
+  caption: vine.string().trim().minLength(1).maxLength(4096).optional(),
+  clientMessageId: clientMessageId(),
+})

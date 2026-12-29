@@ -81,7 +81,8 @@ export function useAssistantExpression({
     const s = signals.current
 
     const stopLive = subscribeLiveEvents((event) => {
-      if (event.type === 'assistant.changed') {
+      // Neither is the chat being used: he may go on drifting off.
+      if (event.type === 'assistant.changed' || event.type === 'account.changed') {
         return
       }
       const at = Date.now()

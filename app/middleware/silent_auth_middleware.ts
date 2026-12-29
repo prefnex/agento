@@ -2,6 +2,18 @@ import { I18n } from '@adonisjs/i18n'
 import i18nManager from '@adonisjs/i18n/services/main'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
+import { isApiRequest } from '#config/api'
+
+/** Answers in the account's language when it is a supported one (LNG-10). */
+export function applyAccountLocale(ctx: HttpContext, locale: string | null | undefined): void {
+  if (locale && i18nManager.supportedLocales().includes(locale)) {
+    ctx.i18n = i18nManager.locale(locale)
+    ctx.containerResolver.bindValue(I18n, ctx.i18n)
+    if ('view' in ctx) {
+      ctx.view.share({ i18n: ctx.i18n })
+    }
+  }
+}
 
 /**
  * Silent auth middleware can be used as a global middleware to silent check
@@ -16,16 +28,13 @@ import type { NextFn } from '@adonisjs/core/types/http'
  */
 export default class SilentAuthMiddleware {
   async handle(ctx: HttpContext, next: NextFn) {
-    await ctx.auth.check()
-
-    const locale = ctx.auth.user?.locale
-    if (locale && i18nManager.supportedLocales().includes(locale)) {
-      ctx.i18n = i18nManager.locale(locale)
-      ctx.containerResolver.bindValue(I18n, ctx.i18n)
-      if ('view' in ctx) {
-        ctx.view.share({ i18n: ctx.i18n })
-      }
+    // The API has no session to check: `ApiAuthMiddleware` signs it in.
+    if (isApiRequest(ctx)) {
+      return next()
     }
+
+    await ctx.auth.check()
+    applyAccountLocale(ctx, ctx.auth.user?.locale)
 
     return next()
   }

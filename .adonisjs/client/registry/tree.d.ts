@@ -170,8 +170,8 @@ export interface ApiDefinition {
   connections: {
     index: typeof routes['connections.index']
     oauth: {
-      start: typeof routes['connections.oauth.start']
       callback: typeof routes['connections.oauth.callback']
+      start: typeof routes['connections.oauth.start']
     }
     accessLevel: {
       update: typeof routes['connections.accessLevel.update']
@@ -381,5 +381,256 @@ export interface ApiDefinition {
     show: typeof routes['approvals.show']
     decide: typeof routes['approvals.decide']
     withdraw: typeof routes['approvals.withdraw']
+  }
+  app: {
+    authorize: typeof routes['app.authorize'] & {
+      store: typeof routes['app.authorize.store']
+    }
+  }
+  api: {
+    v1: {
+      instance: {
+        show: typeof routes['api.v1.instance.show']
+      }
+      auth: {
+        signup: typeof routes['api.v1.auth.signup']
+        login: typeof routes['api.v1.auth.login'] & {
+          twoFactor: typeof routes['api.v1.auth.login.two_factor']
+        }
+        browser: {
+          exchange: typeof routes['api.v1.auth.browser.exchange']
+        }
+        forgotPassword: typeof routes['api.v1.auth.forgot_password']
+        logout: typeof routes['api.v1.auth.logout']
+        verifyEmail: {
+          resend: typeof routes['api.v1.auth.verify_email.resend']
+        }
+        reauth: typeof routes['api.v1.auth.reauth']
+      }
+      me: {
+        show: typeof routes['api.v1.me.show']
+      }
+      account: {
+        reopen: typeof routes['api.v1.account.reopen']
+      }
+      settings: {
+        show: typeof routes['api.v1.settings.show']
+        security: {
+          twoFactor: {
+            setup: typeof routes['api.v1.settings.security.two_factor.setup']
+            confirm: typeof routes['api.v1.settings.security.two_factor.confirm']
+            destroy: typeof routes['api.v1.settings.security.two_factor.destroy']
+          }
+          show: typeof routes['api.v1.settings.security.show']
+          password: typeof routes['api.v1.settings.security.password']
+          recoveryCodes: typeof routes['api.v1.settings.security.recovery_codes']
+          passkeys: {
+            browserUrl: typeof routes['api.v1.settings.security.passkeys.browser_url']
+            destroy: typeof routes['api.v1.settings.security.passkeys.destroy']
+          }
+          devices: {
+            destroy: typeof routes['api.v1.settings.security.devices.destroy']
+            revokeOthers: typeof routes['api.v1.settings.security.devices.revoke_others']
+          }
+          vaultKey: {
+            export: typeof routes['api.v1.settings.security.vault_key.export']
+            rotate: typeof routes['api.v1.settings.security.vault_key.rotate']
+          }
+        }
+        account: {
+          show: typeof routes['api.v1.settings.account.show']
+          update: typeof routes['api.v1.settings.account.update']
+          pause: typeof routes['api.v1.settings.account.pause']
+          resume: typeof routes['api.v1.settings.account.resume']
+          close: typeof routes['api.v1.settings.account.close']
+          email: typeof routes['api.v1.settings.account.email']
+        }
+        assistant: {
+          show: typeof routes['api.v1.settings.assistant.show']
+          update: typeof routes['api.v1.settings.assistant.update']
+        }
+        appearance: {
+          show: typeof routes['api.v1.settings.appearance.show']
+          update: typeof routes['api.v1.settings.appearance.update']
+        }
+        approvals: {
+          index: typeof routes['api.v1.settings.approvals.index']
+          store: typeof routes['api.v1.settings.approvals.store']
+          destroy: typeof routes['api.v1.settings.approvals.destroy']
+        }
+        secrets: {
+          index: typeof routes['api.v1.settings.secrets.index']
+          store: typeof routes['api.v1.settings.secrets.store']
+          update: typeof routes['api.v1.settings.secrets.update']
+          destroy: typeof routes['api.v1.settings.secrets.destroy']
+        }
+        privacy: {
+          show: typeof routes['api.v1.settings.privacy.show']
+          autoMemory: typeof routes['api.v1.settings.privacy.auto_memory']
+          retention: typeof routes['api.v1.settings.privacy.retention']
+          export: {
+            store: typeof routes['api.v1.settings.privacy.export.store']
+            show: typeof routes['api.v1.settings.privacy.export.show']
+          }
+        }
+        channels: {
+          show: typeof routes['api.v1.settings.channels.show']
+          linkCode: typeof routes['api.v1.settings.channels.link_code']
+          destroy: typeof routes['api.v1.settings.channels.destroy']
+        }
+      }
+      terms: {
+        show: typeof routes['api.v1.terms.show']
+        accept: typeof routes['api.v1.terms.accept']
+      }
+      conversations: {
+        index: typeof routes['api.v1.conversations.index']
+        sidebar: typeof routes['api.v1.conversations.sidebar']
+        messages: {
+          index: typeof routes['api.v1.conversations.messages.index']
+          store: typeof routes['api.v1.conversations.messages.store']
+        }
+        files: {
+          store: typeof routes['api.v1.conversations.files.store']
+        }
+      }
+      live: {
+        stream: typeof routes['api.v1.live.stream']
+        subscribe: typeof routes['api.v1.live.subscribe']
+        unsubscribe: typeof routes['api.v1.live.unsubscribe']
+      }
+      approvals: {
+        show: typeof routes['api.v1.approvals.show']
+        decide: typeof routes['api.v1.approvals.decide']
+        withdraw: typeof routes['api.v1.approvals.withdraw']
+      }
+      tasks: {
+        index: typeof routes['api.v1.tasks.index']
+        pause: typeof routes['api.v1.tasks.pause']
+        resume: typeof routes['api.v1.tasks.resume']
+        cancel: typeof routes['api.v1.tasks.cancel']
+        requestApproval: typeof routes['api.v1.tasks.request_approval']
+      }
+      goals: {
+        store: typeof routes['api.v1.goals.store']
+        update: typeof routes['api.v1.goals.update']
+      }
+      ideas: {
+        index: typeof routes['api.v1.ideas.index']
+        refresh: typeof routes['api.v1.ideas.refresh']
+        start: typeof routes['api.v1.ideas.start']
+        dismiss: typeof routes['api.v1.ideas.dismiss']
+        snooze: typeof routes['api.v1.ideas.snooze']
+      }
+      schedule: {
+        index: typeof routes['api.v1.schedule.index']
+      }
+      reminders: {
+        store: typeof routes['api.v1.reminders.store']
+        update: typeof routes['api.v1.reminders.update']
+        cancel: typeof routes['api.v1.reminders.cancel']
+        snooze: typeof routes['api.v1.reminders.snooze']
+      }
+      monitors: {
+        stop: typeof routes['api.v1.monitors.stop']
+        extend: typeof routes['api.v1.monitors.extend']
+      }
+      digest: {
+        save: typeof routes['api.v1.digest.save']
+      }
+      suggestions: {
+        accept: typeof routes['api.v1.suggestions.accept']
+        dismiss: typeof routes['api.v1.suggestions.dismiss']
+      }
+      feed: {
+        show: typeof routes['api.v1.feed.show']
+        update: typeof routes['api.v1.feed.update']
+        status: typeof routes['api.v1.feed.status']
+        refresh: typeof routes['api.v1.feed.refresh']
+        items: {
+          discuss: typeof routes['api.v1.feed.items.discuss']
+        }
+      }
+      memories: {
+        index: typeof routes['api.v1.memories.index']
+        auto: typeof routes['api.v1.memories.auto']
+        update: typeof routes['api.v1.memories.update']
+        destroy: typeof routes['api.v1.memories.destroy']
+        pending: {
+          confirm: typeof routes['api.v1.memories.pending.confirm']
+          destroy: typeof routes['api.v1.memories.pending.destroy']
+        }
+      }
+      memoryImports: {
+        store: typeof routes['api.v1.memory_imports.store']
+        show: typeof routes['api.v1.memory_imports.show']
+        destroy: typeof routes['api.v1.memory_imports.destroy']
+        select: typeof routes['api.v1.memory_imports.select']
+      }
+      erasures: {
+        store: typeof routes['api.v1.erasures.store']
+        show: typeof routes['api.v1.erasures.show']
+        confirm: typeof routes['api.v1.erasures.confirm']
+        cancel: typeof routes['api.v1.erasures.cancel']
+      }
+      vault: {
+        show: typeof routes['api.v1.vault.show']
+        deepSearch: typeof routes['api.v1.vault.deep_search']
+        files: {
+          store: typeof routes['api.v1.vault.files.store']
+          download: typeof routes['api.v1.vault.files.download']
+          preview: typeof routes['api.v1.vault.files.preview']
+          update: typeof routes['api.v1.vault.files.update']
+          destroy: typeof routes['api.v1.vault.files.destroy']
+          move: typeof routes['api.v1.vault.files.move']
+          restore: typeof routes['api.v1.vault.files.restore']
+          transfer: typeof routes['api.v1.vault.files.transfer']
+          understandRetry: typeof routes['api.v1.vault.files.understand_retry']
+        }
+        folders: {
+          store: typeof routes['api.v1.vault.folders.store']
+          update: typeof routes['api.v1.vault.folders.update']
+          destroy: typeof routes['api.v1.vault.folders.destroy']
+          move: typeof routes['api.v1.vault.folders.move']
+        }
+        locations: {
+          store: typeof routes['api.v1.vault.locations.store']
+          default: typeof routes['api.v1.vault.locations.default']
+          disconnect: typeof routes['api.v1.vault.locations.disconnect']
+        }
+        transfers: {
+          resume: typeof routes['api.v1.vault.transfers.resume']
+        }
+        downloadAll: {
+          store: typeof routes['api.v1.vault.download_all.store']
+          status: typeof routes['api.v1.vault.download_all.status']
+          show: typeof routes['api.v1.vault.download_all.show']
+        }
+      }
+      spaces: {
+        index: typeof routes['api.v1.spaces.index']
+        store: typeof routes['api.v1.spaces.store']
+        show: typeof routes['api.v1.spaces.show']
+        update: typeof routes['api.v1.spaces.update']
+        destroy: typeof routes['api.v1.spaces.destroy']
+        items: {
+          store: typeof routes['api.v1.spaces.items.store']
+          remove: typeof routes['api.v1.spaces.items.remove']
+        }
+        chats: {
+          store: typeof routes['api.v1.spaces.chats.store']
+        }
+      }
+      connections: {
+        index: typeof routes['api.v1.connections.index']
+        browserUrl: typeof routes['api.v1.connections.browser_url']
+        accessLevel: typeof routes['api.v1.connections.access_level']
+        disconnect: typeof routes['api.v1.connections.disconnect']
+        permissions: {
+          store: typeof routes['api.v1.connections.permissions.store']
+          destroy: typeof routes['api.v1.connections.permissions.destroy']
+        }
+      }
+    }
   }
 }

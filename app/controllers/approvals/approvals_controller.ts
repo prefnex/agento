@@ -32,7 +32,7 @@ export default class ApprovalsController {
     return response.json(result)
   }
 
-  async decide({ auth, bouncer, params, request, response }: HttpContext) {
+  async decide({ auth, bouncer, i18n, params, request, response, session }: HttpContext) {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(decideApprovalValidator)
@@ -40,8 +40,15 @@ export default class ApprovalsController {
       { userId: user.id, via: 'dashboard' },
       params.id,
       payload.decision,
-      { via: 'dashboard', editedPayload: payload.editedPayload }
+      { via: 'dashboard', editedPayload: payload.editedPayload, edits: payload.edits }
     )
+    // The chat card submits a form, and shows the page again after it.
+    if (request.header('X-Inertia')) {
+      if (result.outcome !== 'decided') {
+        session.flash('error', i18n.t('errors.APPROVAL_CLOSED'))
+      }
+      return response.redirect().back()
+    }
     return response.json(result)
   }
 }

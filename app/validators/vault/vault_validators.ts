@@ -38,6 +38,10 @@ export const updateDeepSearchValidator = vine.create({
     ),
 })
 
+export const appDeepSearchValidator = vine.create({
+  enabled: vine.boolean({ strict: true }),
+})
+
 export const createVaultFolderValidator = vine.create({
   name: vine.string().trim().minLength(1).maxLength(120),
   parentId: vine.string().uuid().nullable().optional(),

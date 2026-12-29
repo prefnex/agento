@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { redirectAfterSignIn } from '#middleware/remember_return_middleware'
 import AccountService from '#services/account/account_service'
 import { pageMessages } from '#services/i18n/page_messages'
 
@@ -9,31 +10,21 @@ export default class TermsAcceptanceController {
 
   async show({ auth, inertia, i18n, response }: HttpContext) {
     const user = auth.getUserOrFail()
-    const { required, legal } = await this.accountService.needsTermsReacceptance(user.id)
+    const { required, ...legal } = await this.accountService.currentTerms(user.id, i18n.locale)
 
     if (!required) {
       return response.redirect().toRoute('dashboard')
     }
 
-    const changeSummary =
-      i18n.locale === 'ar'
-        ? (legal.changeSummary?.ar ?? legal.changeSummary?.en ?? null)
-        : (legal.changeSummary?.en ?? legal.changeSummary?.ar ?? null)
-
     return inertia.render('auth/accept_terms', {
       ...pageMessages(i18n, 'auth'),
-      legal: {
-        termsVersion: legal.termsVersion,
-        termsUrl: legal.termsUrl,
-        privacyUrl: legal.privacyUrl,
-        changeSummary,
-      },
+      legal,
     })
   }
 
-  async store({ auth, response }: HttpContext) {
-    const user = auth.getUserOrFail()
+  async store(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail()
     await this.accountService.acceptCurrentTerms({ userId: user.id, via: 'dashboard' })
-    return response.redirect().toRoute('dashboard')
+    return redirectAfterSignIn(ctx)
   }
 }

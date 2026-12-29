@@ -6,6 +6,7 @@
 export const controllers = {
   account: {
     AccountLifecycle: () => import('#controllers/account/account_lifecycle_controller'),
+    AppAuthorization: () => import('#controllers/account/app_authorization_controller'),
     Devices: () => import('#controllers/account/devices_controller'),
     EmailVerification: () => import('#controllers/account/email_verification_controller'),
     Passkey: () => import('#controllers/account/passkey_controller'),
@@ -24,6 +25,72 @@ export const controllers = {
     GoalCategories: () => import('#controllers/admin/goal_categories_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
     StorageBackends: () => import('#controllers/admin/storage_backends_controller'),
+  },
+  api: {
+    v1: {
+      account: {
+        AccountLifecycle: () => import('#controllers/api/v1/account/account_lifecycle_controller'),
+        Auth: () => import('#controllers/api/v1/account/auth_controller'),
+        EmailVerification: () => import('#controllers/api/v1/account/email_verification_controller'),
+        Me: () => import('#controllers/api/v1/account/me_controller'),
+        PasswordReset: () => import('#controllers/api/v1/account/password_reset_controller'),
+        Terms: () => import('#controllers/api/v1/account/terms_controller'),
+      },
+      AppActor: () => import('#controllers/api/v1/app_actor'),
+      approvals: {
+        Approvals: () => import('#controllers/api/v1/approvals/approvals_controller'),
+      },
+      chats: {
+        Conversations: () => import('#controllers/api/v1/chats/conversations_controller'),
+        Messages: () => import('#controllers/api/v1/chats/messages_controller'),
+      },
+      connections: {
+        Connections: () => import('#controllers/api/v1/connections/connections_controller'),
+      },
+      feed: {
+        Feed: () => import('#controllers/api/v1/feed/feed_controller'),
+      },
+      live: {
+        Live: () => import('#controllers/api/v1/live/live_controller'),
+      },
+      memory: {
+        Memories: () => import('#controllers/api/v1/memory/memories_controller'),
+        MemoryImports: () => import('#controllers/api/v1/memory/memory_imports_controller'),
+      },
+      privacy: {
+        Erasures: () => import('#controllers/api/v1/privacy/erasures_controller'),
+      },
+      schedule: {
+        Reminders: () => import('#controllers/api/v1/schedule/reminders_controller'),
+        Schedule: () => import('#controllers/api/v1/schedule/schedule_controller'),
+      },
+      settings: {
+        AccountSettings: () => import('#controllers/api/v1/settings/account_settings_controller'),
+        ChannelSettings: () => import('#controllers/api/v1/settings/channel_settings_controller'),
+        Preferences: () => import('#controllers/api/v1/settings/preferences_controller'),
+        PrivacySettings: () => import('#controllers/api/v1/settings/privacy_settings_controller'),
+        Secrets: () => import('#controllers/api/v1/settings/secrets_controller'),
+        SecuritySettings: () => import('#controllers/api/v1/settings/security_settings_controller'),
+        Settings: () => import('#controllers/api/v1/settings/settings_controller'),
+        StandingApprovals: () => import('#controllers/api/v1/settings/standing_approvals_controller'),
+      },
+      spaces: {
+        Spaces: () => import('#controllers/api/v1/spaces/spaces_controller'),
+      },
+      system: {
+        Instance: () => import('#controllers/api/v1/system/instance_controller'),
+      },
+      tasks: {
+        Goals: () => import('#controllers/api/v1/tasks/goals_controller'),
+        Ideas: () => import('#controllers/api/v1/tasks/ideas_controller'),
+        Tasks: () => import('#controllers/api/v1/tasks/tasks_controller'),
+      },
+      vault: {
+        Vault: () => import('#controllers/api/v1/vault/vault_controller'),
+        VaultFiles: () => import('#controllers/api/v1/vault/vault_files_controller'),
+        VaultFolders: () => import('#controllers/api/v1/vault/vault_folders_controller'),
+      },
+    },
   },
   approvals: {
     Approvals: () => import('#controllers/approvals/approvals_controller'),
@@ -76,8 +143,10 @@ export const controllers = {
     Ideas: () => import('#controllers/tasks/ideas_controller'),
     Tasks: () => import('#controllers/tasks/tasks_controller'),
   },
+  TemporaryFile: () => import('#controllers/temporary_file'),
   vault: {
     SupportOpen: () => import('#controllers/vault/support_open_controller'),
     Vault: () => import('#controllers/vault/vault_controller'),
+    VaultResponses: () => import('#controllers/vault/vault_responses'),
   },
 }

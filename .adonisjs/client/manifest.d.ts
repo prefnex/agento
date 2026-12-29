@@ -5,6 +5,7 @@
 
 /// <reference path="../../adonisrc.ts" />
 /// <reference path="../../config/ally.ts" />
+/// <reference path="../../config/api.ts" />
 /// <reference path="../../config/auth.ts" />
 /// <reference path="../../config/exec.ts" />
 /// <reference path="../../config/extensions.ts" />

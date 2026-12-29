@@ -143,4 +143,13 @@ export default class EmailVerificationService {
       throw new EmailNotVerifiedException()
     }
   }
+
+  /**
+   * The ACC-14 gate for services that open the assistant or a channel
+   * (IAM-15): they hold only the actor's id, so the user is read here.
+   */
+  async assertVerifiedForUser(userId: string): Promise<void> {
+    const user = await this.users.findById(userId)
+    await this.assertEmailVerified({ emailVerifiedAt: user?.emailVerifiedAt })
+  }
 }

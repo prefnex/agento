@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import SpaceRepository from '#repositories/spaces/space_repository'
+import EmailVerificationService from '#services/account/email_verification_service'
 import ActivityService from '#services/activity/activity_service'
 import ResourceLimits from '#contracts/extensions/resource_limits'
 import ConversationService from '#services/conversations/conversation_service'
@@ -112,7 +113,8 @@ export default class SpaceService {
     private goals: GoalService,
     private reminders: ReminderService,
     private monitors: MonitorService,
-    private references: SpaceReferenceService
+    private references: SpaceReferenceService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   private decisionSource(actor: Actor): 'user' | 'automatic' {
@@ -530,6 +532,7 @@ export default class SpaceService {
    * name and groups it — a "space chat" is no new kind (K070).
    */
   async startSideChat(actor: Actor, spaceId: string) {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
     // Creation + grouping are one transaction (K071 review P2): a
     // failure while grouping rolls the new conversation back with
     // it, never leaving an orphaned ungrouped side chat.

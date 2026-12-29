@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
+import { isApiRequest } from '#config/api'
 
 const ALLOWED_PATHS = [
   '/login/2fa',
@@ -17,6 +18,11 @@ const ALLOWED_PATHS = [
  */
 export default class RequireTwoFactorChallengeMiddleware {
   async handle(ctx: HttpContext, next: NextFn) {
+    // The pending window lives in the site's session (T109 API-13).
+    if (isApiRequest(ctx)) {
+      return next()
+    }
+
     const pendingUserId = ctx.session.get('pending2faUserId')
     if (typeof pendingUserId !== 'string' || pendingUserId.length === 0) {
       return next()

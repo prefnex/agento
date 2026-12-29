@@ -648,6 +648,42 @@ test.group('AssistantRunService (K039)', (group) => {
     )
   })
 
+  test('K111: a turn whose worker died is closed by the next one, and its message is still answered', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { gateway } = await setupRun(cleanup)
+    gateway.legs.push({ chunks: ['Hello'] })
+    const { user, identity, conversationId } = await makeChannelUser()
+    const message = await appendUser(user.id, conversationId, 'hello?')
+    const dead = await new RunRepository().createTask({
+      userId: user.id,
+      conversationId,
+      plan: { triggerMessageId: message.id, throughMessageId: message.id },
+    })
+    const background = await new RunRepository().createTask({
+      userId: user.id,
+      conversationId,
+      plan: { source: 'planner' },
+    })
+
+    const runService = await app.container.make(AssistantRunService)
+    const outcome = await runService.runTurn({
+      userId: user.id,
+      conversationId,
+      triggerMessageId: message.id,
+      identity,
+    })
+
+    assert.equal(outcome, 'completed')
+    assert.lengthOf(await assistantMessages(conversationId), 1)
+    await dead.refresh()
+    assert.equal(dead.status, 'cancelled')
+    assert.isNotNull(dead.finishedAt)
+    await background.refresh()
+    assert.equal(background.status, 'running')
+  })
+
   test('lock: a held conversation lock makes the turn lock_busy and the job defers attempt-free', async ({
     assert,
     cleanup,

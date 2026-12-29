@@ -136,7 +136,6 @@
     },
     "approvals": {
       "requestTitle": "محتاج موافقتك: {what}",
-      "whatAction": "{action}",
       "whereLabel": "المكان",
       "toLabel": "إلى",
       "amountLabel": "المبلغ",
@@ -179,7 +178,12 @@
         "facebook_publish_post": "نشر منشور فيسبوك",
         "facebook_reply_comment": "الرد على تعليق فيسبوك",
         "facebook_delete_post": "مسح منشور فيسبوك",
-        "facebook_schedule_post": "جدولة منشور فيسبوك"
+        "facebook_schedule_post": "جدولة منشور فيسبوك",
+        "gmail_send": "إرسال إيميل",
+        "gmail_delete": "نقل إيميل للمهملات",
+        "calendar_create_event": "إضافة موعد في التقويم",
+        "calendar_update_event": "تعديل موعد في التقويم",
+        "calendar_delete_event": "مسح موعد من التقويم"
       }
     }
   },

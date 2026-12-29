@@ -22,6 +22,7 @@ declare module '@adonisjs/inertia/types' {
     'admin/instance': ExtractProps<(typeof import('../../inertia/pages/admin/instance.tsx'))['default']>
     'admin/storage_backends': ExtractProps<(typeof import('../../inertia/pages/admin/storage_backends.tsx'))['default']>
     'auth/accept_terms': ExtractProps<(typeof import('../../inertia/pages/auth/accept_terms.tsx'))['default']>
+    'auth/authorize_app': ExtractProps<(typeof import('../../inertia/pages/auth/authorize_app.tsx'))['default']>
     'auth/forgot_password': ExtractProps<(typeof import('../../inertia/pages/auth/forgot_password.tsx'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.tsx'))['default']>
     'auth/reset_password': ExtractProps<(typeof import('../../inertia/pages/auth/reset_password.tsx'))['default']>

@@ -25,6 +25,7 @@ import FeedRepository, {
   minutesToInterval,
 } from '#repositories/feed/feed_repository'
 import FeedItemRepository from '#repositories/feed/feed_item_repository'
+import EmailVerificationService from '#services/account/email_verification_service'
 import ActivityService from '#services/activity/activity_service'
 import OutboxService from '#services/queue/outbox_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -163,7 +164,8 @@ export default class FeedService {
     private outbox: OutboxService,
     private instanceSettings: InstanceSettingStoreService,
     private conversations: ConversationService,
-    private recipients: UserRecipientService
+    private recipients: UserRecipientService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   /** Test seam (precedent): fake wall clock, returns a restore fn. */
@@ -272,7 +274,14 @@ export default class FeedService {
     jobId: string,
     trx: TransactionClientContract
   ): Promise<void> {
-    await this.outbox.add(userId, FEED_REFRESH_JOB_NAME, { userId, ...payload }, trx, { jobId })
+    // Without the wait each refresh would run the next one at once, forever.
+    const delay = payload.occurrenceAt
+      ? Math.max(0, DateTime.fromISO(payload.occurrenceAt).toMillis() - this.now().toMillis())
+      : undefined
+    await this.outbox.add(userId, FEED_REFRESH_JOB_NAME, { userId, ...payload }, trx, {
+      jobId,
+      delay,
+    })
   }
 
   /**
@@ -686,6 +695,7 @@ export default class FeedService {
    * discussing again returns the same conversation.
    */
   async discussItem(actor: Actor, itemId: string): Promise<Conversation> {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
     return db.transaction(async (trx) => {
       const item = await this.items.findByIdForUser(actor.userId, itemId, trx)
       if (!item) {

@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { redirectAfterSignIn } from '#middleware/remember_return_middleware'
 import AccountPolicy from '#policies/account_policy'
 import AccountService from '#services/account/account_service'
 import DeviceService from '#services/account/device_service'
@@ -66,7 +67,7 @@ export default class TwoFactorController {
     ctx.session.put('deviceId', deviceId)
     // IAM-14: completing sign-in opens the 15-minute re-auth window.
     ctx.session.put('reauthenticatedAt', Date.now())
-    return ctx.response.redirect().withQs(false).toRoute('dashboard')
+    return redirectAfterSignIn(ctx)
   }
 
   async beginSetup(ctx: HttpContext) {

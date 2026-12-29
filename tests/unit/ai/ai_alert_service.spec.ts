@@ -5,7 +5,6 @@ import User from '#models/user'
 import ActivityLog from '#models/activity_log'
 import AiAlertService from '#services/ai/ai_alert_service'
 import ActivityService from '#services/activity/activity_service'
-import ActivityLogRepository from '#repositories/activity/activity_log_repository'
 import MailService from '#services/mail/mail_service'
 import MailSettingsService from '#services/settings/mail_settings_service'
 import UserRecipientService from '#services/account/user_recipient_service'
@@ -50,7 +49,7 @@ test.group('AI exhaustion alerts (K037)', (group) => {
 
       const service = new AiAlertService(
         new UserRecipientService(new UserRepository()),
-        new ActivityService(new ActivityLogRepository()),
+        await app.container.make(ActivityService),
         await app.container.make(MailService)
       )
 
@@ -106,7 +105,7 @@ test.group('AI exhaustion alerts (K037)', (group) => {
 
       const service = new AiAlertService(
         new UserRecipientService(new UserRepository()),
-        new ActivityService(new ActivityLogRepository()),
+        await app.container.make(ActivityService),
         await app.container.make(MailService)
       )
 

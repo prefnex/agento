@@ -5,6 +5,7 @@ import AccountService from '#services/account/account_service'
 import DeviceService from '#services/account/device_service'
 import PasswordResetService from '#services/account/password_reset_service'
 import TwoFactorService from '#services/account/two_factor_service'
+import { redirectAfterSignIn } from '#middleware/remember_return_middleware'
 import { pageMessages } from '#services/i18n/page_messages'
 
 @inject()
@@ -26,7 +27,8 @@ export default class SessionController {
     })
   }
 
-  async store({ request, auth, response, session }: HttpContext) {
+  async store(ctx: HttpContext) {
+    const { request, auth, response, session } = ctx
     const { email, password } = await request.validateUsing(loginValidator)
     const user = await this.accountService.authenticate(email, password)
 
@@ -49,7 +51,7 @@ export default class SessionController {
     session.put('deviceId', deviceId)
     // IAM-14: a fresh sign-in opens the 15-minute re-authentication window.
     session.put('reauthenticatedAt', Date.now())
-    response.redirect().toRoute('dashboard')
+    return redirectAfterSignIn(ctx)
   }
 
   async destroy({ auth, response, session }: HttpContext) {

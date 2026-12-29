@@ -11,6 +11,8 @@ import SecuritySettingsService from '#services/settings/security_settings_servic
  * done. The security section itself,
  * re-auth, logout, and terms acceptance (which the security pages
  * require first) stay reachable; everything else is walled off.
+ * So does resending the verification link: the email is verified before
+ * 2FA setup opens (ACC-14).
  */
 @inject()
 export default class RequireMandatoryTwoFactorMiddleware {
@@ -42,6 +44,7 @@ export default class RequireMandatoryTwoFactorMiddleware {
       path.startsWith('/settings/security') ||
       path === '/settings/reauth' ||
       path === '/logout' ||
+      path === '/verify-email/resend' ||
       path === '/account/closed' ||
       path === '/account/reopen' ||
       path === '/terms/accept'

@@ -8,6 +8,7 @@ export type LiveUpdateEvent =
   | { type: 'conversation.draft'; conversationId: string; taskId: string; text: string }
   | { type: 'conversation.changed'; conversationId: string }
   | { type: 'assistant.changed' }
+  | { type: 'account.changed'; area: string }
   | { type: 'assistant.expression'; source: 'activity'; expression: AssistantClip | null }
   | {
       type: 'assistant.expression'

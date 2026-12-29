@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import ChannelIdentityRepository from '#repositories/channels/channel_identity_repository'
 import ChannelLinkCodeRepository from '#repositories/channels/channel_link_code_repository'
+import EmailVerificationService from '#services/account/email_verification_service'
 import ActivityService from '#services/activity/activity_service'
 import MailService from '#services/mail/mail_service'
 import type { Actor } from '#services/actor'
@@ -76,13 +77,15 @@ export default class ChannelLinkService {
     private channelMessages: ChannelMessageService,
     private activity: ActivityService,
     private outbox: OutboxService,
-    private mail: MailService
+    private mail: MailService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   async createLinkCode(
     actor: Actor,
     channel: string = LINK_CHANNEL_TELEGRAM
   ): Promise<CreateLinkCodeResult> {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
     const now = DateTime.now()
     // 16 random bytes, base64url (22 chars): same generation method as
     // K018 auth tokens, sized for manual entry into the bot chat while

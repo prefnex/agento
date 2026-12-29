@@ -12,6 +12,7 @@
 
 import limiter from '@adonisjs/limiter/services/main'
 import type { HttpContext } from '@adonisjs/core/http'
+import ApiSignInService from '#services/account/api_sign_in_service'
 
 function normalizedEmail(ctx: HttpContext): string | null {
   const raw: unknown = ctx.request.input('email')
@@ -35,11 +36,25 @@ export const authLoginLimiter = limiter.define('auth_login', (ctx) => {
   return limiter.allowRequests(5).every('15 minutes').usingKey(key)
 })
 
+/** The user behind a pending 2FA sign-in: from the session, or the API's challenge. */
+async function pendingTwoFactorUserId(ctx: HttpContext): Promise<unknown> {
+  if (ctx.session) {
+    return ctx.session.get('pending2faUserId')
+  }
+  const challenge: unknown = ctx.request.input('challenge')
+  if (typeof challenge !== 'string') {
+    return null
+  }
+  const signIn = await ctx.containerResolver.make(ApiSignInService)
+  return signIn.pendingUserId(challenge)
+}
+
 /**
- * Two-factor verification attempts: 5 per 15 minutes per IP + pending user.
+ * Two-factor verification attempts: 5 per 15 minutes per IP + pending
+ * user, counted together for the site and the API (T109 API-15).
  */
-export const twoFactorLimiter = limiter.define('two_factor', (ctx) => {
-  const pendingUserId: unknown = ctx.session?.get('pending2faUserId')
+export const twoFactorLimiter = limiter.define('two_factor', async (ctx) => {
+  const pendingUserId = await pendingTwoFactorUserId(ctx)
   const subject =
     typeof pendingUserId === 'string' && pendingUserId.length > 0
       ? pendingUserId
