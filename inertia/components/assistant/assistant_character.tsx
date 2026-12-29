@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { serializeAvatarPreset, type AvatarPreset } from '#theme/avatar_parts'
 import approval from '~/assets/assistant/approval.mp4'
 import bored from '~/assets/assistant/bored.mp4'
@@ -72,7 +72,8 @@ const FPS = 24
 /** `poses.json` holds whole numbers: tenths of a unit, and thousandths. */
 const POSE_SCALE = [10, 10, 1000, 1000, 1000, 10, 10, 10, 10, 10, 10, 1000] as const
 
-const FADE_MS = 220
+/** Each half of a swap: see `useFade`. */
+const FADE_MS = 140
 /** How long a clip may go without a frame worth drawing before the live face takes over. */
 const PATIENCE_MS = 400
 /** The live face; clip layers count up from 1. */
@@ -124,6 +125,37 @@ function subscribeToMotion(onChange: () => void): () => void {
 }
 
 /**
+ * Swaps two pictures of him without a flicker: the new one comes in while
+ * the old one is still whole, and only then does the old one go. Fading
+ * both at once would let the background through halfway. The steps are ours,
+ * because WebKitGTK shows the old picture again for one frame when a CSS
+ * transition ends.
+ */
+function useFade(ref: RefObject<HTMLElement | null>, shown: boolean, ms: number) {
+  const opacity = useRef<number | null>(null)
+  useEffect(() => {
+    const to = shown ? 1 : 0
+    const from = opacity.current ?? (ref.current ? Number(ref.current.style.opacity) : to)
+    const start = performance.now() + (shown ? 0 : ms)
+    let frame = 0
+    const step = () => {
+      const part = ms ? Math.min(1, Math.max(0, (performance.now() - start) / ms)) : 1
+      opacity.current = from + (to - from) * part * part * (3 - 2 * part)
+      if (ref.current) {
+        ref.current.style.opacity = String(opacity.current)
+      }
+      if (part < 1) {
+        frame = requestAnimationFrame(step)
+      }
+    }
+    if (from !== to) {
+      step()
+    }
+    return () => cancelAnimationFrame(frame)
+  }, [ref, shown, ms])
+}
+
+/**
  * Agento's slime character (ACC-36) in a thin neutral ring, on a
  * transparent background so it sits on light and dark alike, dressed in
  * the user's look (ACC-28). `idle` and `talking` are the live face that
@@ -146,6 +178,7 @@ export default function AssistantCharacter({
 }) {
   const animated = useSyncExternalStore(subscribeToMotion, motionAllowed, () => false)
   const rootRef = useRef<HTMLButtonElement | null>(null)
+  const liveRef = useRef<HTMLSpanElement | null>(null)
   const lastId = useRef(LIVE)
   /** Layers below this id were called off before they could show. */
   const wantedFrom = useRef(LIVE)
@@ -196,13 +229,16 @@ export default function AssistantCharacter({
 
   // Drop the layers under the one on screen once they have faded.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setLayers((current) => {
-        const keepFrom = shownId === LIVE ? wantedFrom.current : shownId
-        const kept = current.filter((layer) => layer.id >= keepFrom)
-        return kept.length === current.length ? current : kept
-      })
-    }, FADE_MS + 60)
+    const timer = window.setTimeout(
+      () => {
+        setLayers((current) => {
+          const keepFrom = shownId === LIVE ? wantedFrom.current : shownId
+          const kept = current.filter((layer) => layer.id >= keepFrom)
+          return kept.length === current.length ? current : kept
+        })
+      },
+      FADE_MS * 2 + 60
+    )
     return () => window.clearTimeout(timer)
   }, [shownId])
 
@@ -217,7 +253,9 @@ export default function AssistantCharacter({
       setShownId(LIVE)
     }
   }
-  const fadeMs = layers.some((layer) => layer.id === shownId && layer.cut) ? 0 : FADE_MS
+  const isCut = layers.some((layer) => layer.id === shownId && layer.cut)
+  const fadeMs = isCut || !animated ? 0 : FADE_MS
+  useFade(liveRef, shownId === LIVE, fadeMs)
 
   return (
     <button
@@ -231,8 +269,9 @@ export default function AssistantCharacter({
       style={{ width: size, height: size }}
     >
       <span
-        className="absolute inset-0 block transition-opacity rtl:-scale-x-100"
-        style={{ opacity: shownId === LIVE ? 1 : 0, transitionDuration: `${FADE_MS}ms` }}
+        ref={liveRef}
+        className="absolute inset-0 block will-change-[opacity] rtl:-scale-x-100"
+        style={{ opacity: 1 }}
       >
         <LiveFace
           preset={preset}
@@ -290,6 +329,7 @@ function ClipLayer({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  useFade(canvasRef, shown, fadeMs)
   const events = useRef({ onReady, onEnded, onBroken })
   useEffect(() => {
     events.current = { onReady, onEnded, onBroken }
@@ -410,10 +450,10 @@ function ClipLayer({
       width={pixels}
       height={pixels}
       className={cn(
-        'absolute inset-0 size-full transition-opacity',
+        'absolute inset-0 size-full will-change-[opacity]',
         layer.mirror && 'rtl:-scale-x-100'
       )}
-      style={{ opacity: shown ? 1 : 0, transitionDuration: `${fadeMs}ms` }}
+      style={{ opacity: 0 }}
     />
   )
 }
