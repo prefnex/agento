@@ -28,7 +28,12 @@ export const controllers = {
   api: {
     v1: {
       account: {
+        AccountLifecycle: () => import('#controllers/api/v1/account/account_lifecycle_controller'),
+        Auth: () => import('#controllers/api/v1/account/auth_controller'),
+        EmailVerification: () => import('#controllers/api/v1/account/email_verification_controller'),
         Me: () => import('#controllers/api/v1/account/me_controller'),
+        PasswordReset: () => import('#controllers/api/v1/account/password_reset_controller'),
+        Terms: () => import('#controllers/api/v1/account/terms_controller'),
       },
       system: {
         Instance: () => import('#controllers/api/v1/system/instance_controller'),

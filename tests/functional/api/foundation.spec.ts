@@ -19,9 +19,8 @@ import AccountOverviewService from '#services/account/account_overview_service'
 import ApiTokenService from '#services/account/api_token_service'
 import DeviceService from '#services/account/device_service'
 import LegalSettingsService from '#services/settings/legal_settings_service'
-import MailSettingsService from '#services/settings/mail_settings_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
-import { api, apiSignIn, contract, contractRoutes } from '#tests/helpers/api'
+import { api, apiSignIn, configureMail, contract, contractRoutes } from '#tests/helpers/api'
 
 const ME = '/api/v1/me'
 
@@ -155,17 +154,7 @@ test.group('API foundation (K094, T109)', (group) => {
     assert,
     cleanup,
   }) => {
-    const mail = await app.container.make(MailSettingsService)
-    cleanup(
-      mail.setEnvReaderForTesting(() => ({
-        transport: 'resend',
-        fromName: 'Agento',
-        fromAddress: 'no-reply@agento.test',
-        secret: 're_test_key',
-      }))
-    )
-    mail.clearCache()
-    cleanup(() => mail.clearCache())
+    cleanup(await configureMail())
     const admin = await createUser('api-admin@test.local', { role: 'instance_admin' })
     const legal = await app.container.make(LegalSettingsService)
     const security = await app.container.make(SecuritySettingsService)

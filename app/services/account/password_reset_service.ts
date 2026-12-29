@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import MailNotConfiguredException from '#exceptions/account/mail_not_configured_exception'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import router from '@adonisjs/core/services/router'
@@ -57,6 +58,12 @@ export default class PasswordResetService {
   async isAvailable(): Promise<boolean> {
     const settings = await this.mailSettings.readPublic()
     return settings.configured === true
+  }
+
+  async assertAvailable(): Promise<void> {
+    if (!(await this.isAvailable())) {
+      throw new MailNotConfiguredException()
+    }
   }
 
   /**

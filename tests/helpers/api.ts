@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 import { API_PREFIX } from '#config/api'
 import type User from '#models/user'
 import ApiTokenService from '#services/account/api_token_service'
+import MailSettingsService from '#services/settings/mail_settings_service'
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
 type Json = Record<string, any>
@@ -97,4 +98,20 @@ export async function api(
   const response = await request
   assertContract(method, path, response)
   return response
+}
+
+/** Turns mail on, which makes email verification required; returns the undo. */
+export async function configureMail(): Promise<() => void> {
+  const mail = await app.container.make(MailSettingsService)
+  const restore = mail.setEnvReaderForTesting(() => ({
+    transport: 'resend',
+    fromName: 'Agento',
+    fromAddress: 'no-reply@agento.test',
+    secret: 're_test_key',
+  }))
+  mail.clearCache()
+  return () => {
+    restore()
+    mail.clearCache()
+  }
 }

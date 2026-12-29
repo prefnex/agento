@@ -74,6 +74,7 @@ const KNOWN_ERRORS: Record<string, KnownError> = {
   EMAIL_NOT_VERIFIED: { key: 'auth.verifyEmail.required', site: 'verify_notice', siteJson: false },
   REAUTH_REQUIRED: { key: 'auth.reauth.required', site: 'back' },
   INVALID_TWO_FACTOR_CODE: { key: 'auth.twoFactor.invalidCode', site: 'back', siteJson: false },
+  TWO_FACTOR_CHALLENGE_EXPIRED: { key: 'auth.twoFactor.challengeExpired', site: 'login' },
   TWO_FACTOR_MANDATORY: {
     key: (error) =>
       error instanceof AccountStateException

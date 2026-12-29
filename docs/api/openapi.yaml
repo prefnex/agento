@@ -60,6 +60,225 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /auth/signup:
+    post:
+      operationId: signUp
+      summary: Create an account
+      description: |
+        `verification_required` is the answer for a new account and for an email
+        that already has one: the user opens the emailed link, then signs in.
+
+        Errors: `E_VALIDATION_ERROR` (`ageConfirmed` and `termsAccepted` included),
+        `REGISTRATION_CLOSED`, `REGISTRATION_WAITLISTED`,
+        `EMAIL_ALREADY_REGISTERED` (only on an instance without mail) and
+        `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, passwordConfirmation, ageConfirmed]
+              properties:
+                fullName: { type: [string, 'null'] }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 32 }
+                passwordConfirmation: { type: string }
+                locale:
+                  enum: [ar, en]
+                  description: When missing, taken from `Accept-Language`.
+                timezone: { type: string, description: An IANA name. }
+                ageConfirmed: { const: true }
+                termsAccepted:
+                  const: true
+                  description: Required when the instance has `requireTerms`.
+      responses:
+        '200':
+          description: Signed in, or waiting for the email link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/SignedIn'
+                      - $ref: '#/components/schemas/VerificationRequired'
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/login:
+    post:
+      operationId: signIn
+      summary: Sign in with a password
+      description: |
+        An account with 2FA gets a `challenge` instead of a token. Send it with the
+        code to `/auth/login/2fa` within 5 minutes.
+
+        Errors: `E_INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED`, `E_VALIDATION_ERROR`
+        and `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string }
+      responses:
+        '200':
+          description: Signed in, or the second step is needed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/SignedIn'
+                      - $ref: '#/components/schemas/TwoFactorRequired'
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/login/2fa:
+    post:
+      operationId: completeTwoFactorSignIn
+      summary: Finish signing in with an authenticator or recovery code
+      description: |
+        `INVALID_TWO_FACTOR_CODE` keeps the challenge, so ask for the code again.
+        `TWO_FACTOR_CHALLENGE_EXPIRED` means start from the password. Other errors:
+        `ACCOUNT_SUSPENDED`, `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code]
+              properties:
+                challenge: { type: string, maxLength: 64 }
+                code: { type: string, maxLength: 32 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/SignedIn' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      operationId: signOut
+      summary: Sign this device out
+      description: The token stops working. Other devices stay signed in.
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/forgot-password:
+    post:
+      operationId: requestPasswordReset
+      summary: Email a password reset link
+      description: |
+        The answer is the same for an email without an account. The link opens the
+        site. Errors: `MAIL_NOT_CONFIGURED` (404), `E_VALIDATION_ERROR` and
+        `E_TOO_MANY_REQUESTS`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '204': { description: Accepted }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/verify-email/resend:
+    post:
+      operationId: resendVerificationEmail
+      summary: Email a new verification link
+      description: Does nothing when the email is verified. Can answer `E_TOO_MANY_REQUESTS`.
+      responses:
+        '204': { description: Accepted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/reauth:
+    post:
+      operationId: confirmIdentity
+      summary: Confirm the password again
+      description: |
+        Call it after `REAUTH_REQUIRED` (423), then repeat the request. It lasts 15
+        minutes on this device; signing in counts too. Errors:
+        `E_INVALID_CREDENTIALS`, `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '204': { description: Confirmed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /terms:
+    get:
+      operationId: getTerms
+      summary: The current terms, and whether this user must accept them
+      responses:
+        '200':
+          description: The terms
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Terms' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /terms/accept:
+    post:
+      operationId: acceptTerms
+      summary: Accept the current terms
+      responses:
+        '204': { description: Accepted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /account/reopen:
+    post:
+      operationId: reopenAccount
+      summary: Reopen a closed account inside its grace period
+      description: 'Errors: `ACCOUNT_NOT_CLOSED` (409) and `ACCOUNT_CLOSURE_EXPIRED` (410).'
+      responses:
+        '204': { description: Reopened }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     bearer:
@@ -139,6 +358,44 @@ components:
         termsVersion: { type: [string, 'null'] }
         termsUrl: { type: [string, 'null'] }
         privacyUrl: { type: [string, 'null'] }
+
+    SignedIn:
+      type: object
+      required: [status, token]
+      additionalProperties: false
+      properties:
+        status: { const: signed_in }
+        token:
+          type: string
+          description: Shown once. Keep it in the system's secure storage.
+
+    VerificationRequired:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { const: verification_required }
+
+    TwoFactorRequired:
+      type: object
+      required: [status, challenge]
+      additionalProperties: false
+      properties:
+        status: { const: two_factor_required }
+        challenge: { type: string }
+
+    Terms:
+      type: object
+      required: [required, termsVersion, termsUrl, privacyUrl, changeSummary]
+      additionalProperties: false
+      properties:
+        required: { type: boolean }
+        termsVersion: { type: [string, 'null'] }
+        termsUrl: { type: [string, 'null'] }
+        privacyUrl: { type: [string, 'null'] }
+        changeSummary:
+          type: [string, 'null']
+          description: What changed, in the account's language when there is a translation.
 
     User:
       type: object

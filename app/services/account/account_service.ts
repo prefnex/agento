@@ -41,6 +41,15 @@ export interface RegisterAccountInput {
   termsAccepted?: boolean
 }
 
+/** The terms to show a signed-in user (ACC-05). */
+export interface CurrentTerms {
+  required: boolean
+  termsVersion: string | null
+  termsUrl: string | null
+  privacyUrl: string | null
+  changeSummary: string | null
+}
+
 function normalizeLocale(locale?: string | null): UserLocale {
   return locale === 'ar' || locale === 'en' ? locale : 'en'
 }
@@ -184,6 +193,19 @@ export default class AccountService {
 
     const accepted = await this.termsAcceptances.hasAcceptedVersion(userId, legal.termsVersion)
     return { required: !accepted, legal }
+  }
+
+  /** The current terms, with the change summary in `locale` when it has one. */
+  async currentTerms(userId: string, locale: string): Promise<CurrentTerms> {
+    const { required, legal } = await this.needsTermsReacceptance(userId)
+    const { ar = null, en = null } = legal.changeSummary ?? {}
+    return {
+      required,
+      termsVersion: legal.termsVersion,
+      termsUrl: legal.termsUrl,
+      privacyUrl: legal.privacyUrl,
+      changeSummary: locale === 'ar' ? (ar ?? en) : (en ?? ar),
+    }
   }
 
   async acceptCurrentTerms(actor: Actor): Promise<void> {

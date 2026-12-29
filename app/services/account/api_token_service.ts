@@ -10,6 +10,14 @@ export interface IssuedApiToken {
   deviceId: string
 }
 
+/** The device this API request is signed in on (API-11). */
+export function currentDeviceId(user: User): string {
+  if (!user.currentAccessToken?.name) {
+    throw new Error('currentDeviceId needs a user signed in with an access token')
+  }
+  return user.currentAccessToken.name
+}
+
 /**
  * The app's access tokens (IAM-17, T109 API-10..12). A token belongs to
  * one `user_devices` row, so signing a device out, a password change

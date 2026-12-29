@@ -9,25 +9,15 @@ export default class TermsAcceptanceController {
 
   async show({ auth, inertia, i18n, response }: HttpContext) {
     const user = auth.getUserOrFail()
-    const { required, legal } = await this.accountService.needsTermsReacceptance(user.id)
+    const { required, ...legal } = await this.accountService.currentTerms(user.id, i18n.locale)
 
     if (!required) {
       return response.redirect().toRoute('dashboard')
     }
 
-    const changeSummary =
-      i18n.locale === 'ar'
-        ? (legal.changeSummary?.ar ?? legal.changeSummary?.en ?? null)
-        : (legal.changeSummary?.en ?? legal.changeSummary?.ar ?? null)
-
     return inertia.render('auth/accept_terms', {
       ...pageMessages(i18n, 'auth'),
-      legal: {
-        termsVersion: legal.termsVersion,
-        termsUrl: legal.termsUrl,
-        privacyUrl: legal.privacyUrl,
-        changeSummary,
-      },
+      legal,
     })
   }
 
