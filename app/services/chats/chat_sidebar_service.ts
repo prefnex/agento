@@ -1,8 +1,8 @@
 import { inject } from '@adonisjs/core'
 import ActivityService from '#services/activity/activity_service'
+import ApprovalService from '#services/approvals/approval_service'
 import MemoryService from '#services/memory/memory_service'
 import ReminderService from '#services/schedule/reminder_service'
-import TasksDashboardService from '#services/tasks/tasks_dashboard_service'
 
 const REMINDERS_SHOWN = 4
 const ACTIVITY_SHOWN = 5
@@ -52,16 +52,16 @@ export default class ChatSidebarService {
   constructor(
     private reminders: ReminderService,
     private activity: ActivityService,
-    private tasksDashboard: TasksDashboardService,
+    private approvals: ApprovalService,
     private memory: MemoryService
   ) {}
 
   async forUser(userId: string): Promise<ChatSidebar> {
-    const [reminders, activity, dashboard, savedMemories, pendingMemories] =
+    const [reminders, activity, waitingApprovals, savedMemories, pendingMemories] =
       await Promise.allSettled([
         this.reminders.listRemindersForUser(userId),
         this.activity.listForUser(userId),
-        this.tasksDashboard.getDashboard(userId),
+        this.approvals.countPendingApprovalsForUser(userId),
         this.memory.listSaved(userId),
         this.memory.listPending(userId),
       ])
@@ -95,10 +95,7 @@ export default class ChatSidebarService {
       recentActivity: valueOf(activity)
         .slice(0, ACTIVITY_SHOWN)
         .map(({ id, action, occurredAt }) => ({ id, action, occurredAt })),
-      pendingApprovalsCount:
-        dashboard.status === 'fulfilled'
-          ? dashboard.value.tasks.reduce((sum, task) => sum + (task.approvalsCount ?? 0), 0)
-          : 0,
+      pendingApprovalsCount: waitingApprovals.status === 'fulfilled' ? waitingApprovals.value : 0,
       memorySummary: {
         counts,
         latest: latest

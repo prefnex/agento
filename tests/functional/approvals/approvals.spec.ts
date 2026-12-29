@@ -10,6 +10,7 @@ import DeviceService from '#services/account/device_service'
 import ChatsService from '#services/chats/chats_service'
 import ConversationService from '#services/conversations/conversation_service'
 import ApprovalService from '#services/approvals/approval_service'
+import ChatSidebarService from '#services/chats/chat_sidebar_service'
 import RunRepository from '#repositories/conversations/run_repository'
 
 async function authSessionFor(
@@ -320,6 +321,21 @@ test.group('Approvals web + settings (K040)', (group) => {
     late.assertFlashMessage('error', 'This approval is no longer waiting for an answer.')
     await successor.refresh()
     assert.equal(successor.status, 'pending')
+  })
+
+  test('ACC-36: the chat panel counts what waits for the user, not what was decided', async ({
+    assert,
+  }) => {
+    const user = await createUser('approvals-sidebar@test.local')
+    const sidebar = await app.container.make(ChatSidebarService)
+
+    const approval = await makePendingApproval(user)
+    const waiting = await sidebar.forUser(user.id)
+    assert.equal(waiting.pendingApprovalsCount, 1)
+
+    await approval.merge({ status: 'rejected' }).save()
+    const decided = await sidebar.forUser(user.id)
+    assert.equal(decided.pendingApprovalsCount, 0)
   })
 
   test('Q2: POST /approvals/:id/withdraw withdraws (owner) and 404s for foreign users', async ({

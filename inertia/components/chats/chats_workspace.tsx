@@ -284,14 +284,14 @@ export default function ChatsWorkspace({
           // Both the open history and this conversation's own sidebar
           // preview refresh (K091-R1).
           inertiaRouter.reload({
-            only: ['history', 'chats'],
+            only: ['history', 'chats', 'pendingApprovalsCount'],
             onSuccess: () => setDraft(null),
           })
         }
       } else if (event.type === 'conversation.changed') {
         // Another conversation moved: refresh the sidebar list on
         // both chats pages (index and show).
-        inertiaRouter.reload({ only: ['chats'] })
+        inertiaRouter.reload({ only: ['chats', 'pendingApprovalsCount'] })
       }
     })
   }, [openConversationId])
