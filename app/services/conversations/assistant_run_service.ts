@@ -1958,7 +1958,6 @@ export default class AssistantRunService {
     }
     const stopRenewal = this.lockService.startAutoRenewal(handle)
     try {
-      this.showActivity(userId, 'thinking')
       return await this.showingOutcome(userId, () =>
         this.resumeParkedTurnLocked({
           approvalId: input.approvalId,
@@ -2037,6 +2036,8 @@ export default class AssistantRunService {
       })
       return 'stale'
     }
+    // Only now: an overtaken turn has nothing to show, and nothing to end it.
+    this.showActivity(userId, 'thinking')
 
     // K040-R2 re-entry recovery: a crash after the step transitioned
     // to `executing` leaves the outcome unknowable — mark it

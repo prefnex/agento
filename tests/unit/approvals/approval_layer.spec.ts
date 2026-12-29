@@ -36,6 +36,7 @@ import {
   type OutboundButton,
 } from '#contracts/channel_sender'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
+import { LiveUpdates, type AssistantExpressionUpdate } from '#contracts/live_updates'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import type { AssistantTool } from '#contracts/assistant_tool'
@@ -1116,7 +1117,15 @@ test.group('Approval layer (K040)', (group) => {
       'completed'
     )
 
+    const shown: AssistantExpressionUpdate[] = []
+    const live = Object.create(await app.container.make(LiveUpdates)) as LiveUpdates
+    live.assistantExpression = (_userId, update) => shown.push(update)
+    app.container.swap(LiveUpdates, () => live)
+    cleanup(() => app.container.restore(LiveUpdates))
+
     await resume(approvalId, taskId)
+    // ACC-36: nothing would end the thinking of a turn that is over.
+    assert.deepEqual(shown, [])
     assert.lengthOf(executions, 0)
     const step = await TaskStep.findOrFail(stepId)
     assert.equal(step.status, 'skipped')
