@@ -146,6 +146,22 @@ export default class RunRepository {
   }
 
   /**
+   * Turns still `running` in a conversation whose lock the caller
+   * holds: their worker died, so nobody will finish them (K111).
+   */
+  findRunningTurnTasks(
+    userId: string,
+    conversationId: string,
+    trx?: TransactionClientContract
+  ): Promise<Task[]> {
+    return Task.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('conversationId', conversationId)
+      .where('status', 'running')
+      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
+  }
+
+  /**
    * K086 (AG-19): the conversation's latest TURN task excluding
    * `excludeTaskId` (the current turn's task), used to seed the
    * follow-up turn's loaded categories from the previous turn's
