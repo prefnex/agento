@@ -22,6 +22,7 @@ import yawning from '~/assets/assistant/yawning.mp4'
 import LiveFace from '~/components/assistant/live_face'
 import type { AssistantClip, CharacterExpression } from '~/lib/assistant_expression'
 import { characterLook } from '~/lib/character_look'
+import { HEAD_AT_REST, headBetween, headOfPose, moveHead, type Head } from '~/lib/character_swap'
 import { createCharacterStage, POSE_SIZE, type CharacterStage } from '~/lib/character_stage'
 import { prefersReducedMotion } from '~/lib/theme_preview'
 import { cn } from '~/lib/utils'
@@ -72,8 +73,8 @@ const FPS = 24
 /** `poses.json` holds whole numbers: tenths of a unit, and thousandths. */
 const POSE_SCALE = [10, 10, 1000, 1000, 1000, 10, 10, 10, 10, 10, 10, 1000] as const
 
-/** Each half of a swap: see `useFade`. */
-const FADE_MS = 140
+/** See `useSwap`. */
+const SWAP_MS = 320
 /** How long a clip may go without a frame worth drawing before the live face takes over. */
 const PATIENCE_MS = 400
 /** The live face; clip layers count up from 1. */
@@ -124,35 +125,66 @@ function subscribeToMotion(onChange: () => void): () => void {
   }
 }
 
+/** One picture of him on the page, and where his head is in it right now. */
+interface Picture {
+  node: HTMLElement
+  head: Head
+}
+
+const smooth = (part: number) => {
+  const p = Math.min(1, Math.max(0, part))
+  return p * p * (3 - 2 * p)
+}
+
 /**
- * Swaps two pictures of him without a flicker: the new one comes in while
- * the old one is still whole, and only then does the old one go. Fading
- * both at once would let the background through halfway. The steps are ours,
- * because WebKitGTK shows the old picture again for one frame when a CSS
- * transition ends.
+ * Swaps two pictures of him as if it were one: his head goes from where it
+ * was to where the new picture has it, both pictures following. The new one
+ * comes in while the old one is still whole, and only then does the old one
+ * go, since fading both at once would let the background through halfway.
+ * The steps are ours, because WebKitGTK shows the old picture again for one
+ * frame when a CSS transition ends.
  */
-function useFade(ref: RefObject<HTMLElement | null>, shown: boolean, ms: number) {
-  const opacity = useRef<number | null>(null)
+function useSwap(pictures: RefObject<Map<number, Picture>>, shownId: number, ms: number) {
+  const lastShown = useRef(shownId)
+  /** Where the head is during a swap, for another swap to go on from. */
+  const midway = useRef<Head | null>(null)
+  const duration = useRef(ms)
   useEffect(() => {
-    const to = shown ? 1 : 0
-    const from = opacity.current ?? (ref.current ? Number(ref.current.style.opacity) : to)
-    const start = performance.now() + (shown ? 0 : ms)
+    duration.current = ms
+  }, [ms])
+  useEffect(() => {
+    const from = midway.current ?? pictures.current.get(lastShown.current)?.head
+    if (lastShown.current === shownId) {
+      return
+    }
+    lastShown.current = shownId
+    const start = performance.now()
+    const lasts = duration.current
+    const opacityAtStart = new Map(
+      [...pictures.current].map(([id, { node }]) => [id, Number(node.style.opacity)])
+    )
     let frame = 0
     const step = () => {
-      const part = ms ? Math.min(1, Math.max(0, (performance.now() - start) / ms)) : 1
-      opacity.current = from + (to - from) * part * part * (3 - 2 * part)
-      if (ref.current) {
-        ref.current.style.opacity = String(opacity.current)
+      const part = lasts ? Math.min(1, (performance.now() - start) / lasts) : 1
+      const shown = pictures.current.get(shownId)
+      const at = shown && from && part < 1 ? headBetween(from, shown.head, smooth(part)) : null
+      midway.current = at
+      for (const [id, { node, head }] of pictures.current) {
+        const before = opacityAtStart.get(id) ?? 0
+        node.style.opacity = String(
+          id === shownId
+            ? before + (1 - before) * smooth(part * 2)
+            : before * (1 - smooth(part * 2 - 1))
+        )
+        node.style.transform = at ? moveHead(head, at, node.offsetWidth) : ''
       }
       if (part < 1) {
         frame = requestAnimationFrame(step)
       }
     }
-    if (from !== to) {
-      step()
-    }
+    step()
     return () => cancelAnimationFrame(frame)
-  }, [ref, shown, ms])
+  }, [pictures, shownId])
 }
 
 /**
@@ -179,6 +211,12 @@ export default function AssistantCharacter({
   const animated = useSyncExternalStore(subscribeToMotion, motionAllowed, () => false)
   const rootRef = useRef<HTMLButtonElement | null>(null)
   const liveRef = useRef<HTMLSpanElement | null>(null)
+  const pictures = useRef(new Map<number, Picture>())
+  useEffect(() => {
+    if (liveRef.current) {
+      pictures.current.set(LIVE, { node: liveRef.current, head: HEAD_AT_REST })
+    }
+  }, [])
   const lastId = useRef(LIVE)
   /** Layers below this id were called off before they could show. */
   const wantedFrom = useRef(LIVE)
@@ -229,16 +267,13 @@ export default function AssistantCharacter({
 
   // Drop the layers under the one on screen once they have faded.
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => {
-        setLayers((current) => {
-          const keepFrom = shownId === LIVE ? wantedFrom.current : shownId
-          const kept = current.filter((layer) => layer.id >= keepFrom)
-          return kept.length === current.length ? current : kept
-        })
-      },
-      FADE_MS * 2 + 60
-    )
+    const timer = window.setTimeout(() => {
+      setLayers((current) => {
+        const keepFrom = shownId === LIVE ? wantedFrom.current : shownId
+        const kept = current.filter((layer) => layer.id >= keepFrom)
+        return kept.length === current.length ? current : kept
+      })
+    }, SWAP_MS + 60)
     return () => window.clearTimeout(timer)
   }, [shownId])
 
@@ -254,8 +289,7 @@ export default function AssistantCharacter({
     }
   }
   const isCut = layers.some((layer) => layer.id === shownId && layer.cut)
-  const fadeMs = isCut || !animated ? 0 : FADE_MS
-  useFade(liveRef, shownId === LIVE, fadeMs)
+  useSwap(pictures, shownId, isCut || !animated ? 0 : SWAP_MS)
 
   return (
     <button
@@ -277,6 +311,10 @@ export default function AssistantCharacter({
           preset={preset}
           animated={animated && shownId === LIVE}
           talking={expression === 'talking'}
+          onHead={(head) => {
+            const live = pictures.current.get(LIVE)
+            if (live) live.head = head
+          }}
         />
       </span>
       {layers.map((layer) => (
@@ -288,7 +326,7 @@ export default function AssistantCharacter({
           size={size}
           animated={animated}
           shown={layer.id === shownId}
-          fadeMs={fadeMs}
+          pictures={pictures}
           // A clip with an intro waits, on its first frame, for it to end.
           onReady={layer.cut ? undefined : () => show(layer.id)}
           onEnded={() => show(layer.id + 1)}
@@ -312,7 +350,7 @@ function ClipLayer({
   size,
   animated,
   shown,
-  fadeMs,
+  pictures,
   onReady,
   onEnded,
   onBroken,
@@ -322,14 +360,15 @@ function ClipLayer({
   size: number
   animated: boolean
   shown: boolean
-  fadeMs: number
+  pictures: RefObject<Map<number, Picture>>
   onReady?: () => void
   onEnded: () => void
   onBroken: () => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  useFade(canvasRef, shown, fadeMs)
+  // From here on `useSwap` moves it. Only a new look mounts on screen.
+  const [opacity] = useState(shown ? 1 : 0)
   const events = useRef({ onReady, onEnded, onBroken })
   useEffect(() => {
     events.current = { onReady, onEnded, onBroken }
@@ -341,6 +380,11 @@ function ClipLayer({
       return
     }
     let stage: CharacterStage | null = null
+    const look = characterLook(preset)
+    const zoom = look.headwear?.zoom ?? 1
+    const picture: Picture = { node: canvas, head: HEAD_AT_REST }
+    const all = pictures.current
+    all.set(layer.id, picture)
     let stopped = false
     let ready = false
     let lostSince = 0
@@ -357,7 +401,8 @@ function ClipLayer({
 
     const paint = (seconds: number) => {
       if (stopped || !stage) return
-      if (!stage.draw(video, poseAt(layer, Math.floor(seconds * FPS + 0.01)))) {
+      const pose = poseAt(layer, Math.floor(seconds * FPS + 0.01))
+      if (!stage.draw(video, pose)) {
         // The first frame is often still empty while another clip plays, so
         // look again; after that, the next frame comes by itself.
         lostSince ||= performance.now()
@@ -371,6 +416,7 @@ function ClipLayer({
         return
       }
       lostSince = 0
+      picture.head = headOfPose(pose, zoom)
       if (!ready) {
         ready = true
         events.current.onReady?.()
@@ -398,10 +444,7 @@ function ClipLayer({
         video.addEventListener('error', reject, { once: true })
       })
       video.src = url
-      ;[stage] = await Promise.all([
-        createCharacterStage(canvas, characterLook(preset), layer.clip.front),
-        loaded,
-      ])
+      ;[stage] = await Promise.all([createCharacterStage(canvas, look, layer.clip.front), loaded])
       if (stopped) {
         stage.dispose()
         return
@@ -423,6 +466,7 @@ function ClipLayer({
     start().catch(() => undefined)
 
     return () => {
+      if (all.get(layer.id) === picture) all.delete(layer.id)
       stopped = true
       video.pause()
       video.removeAttribute('src')
@@ -453,7 +497,7 @@ function ClipLayer({
         'absolute inset-0 size-full will-change-[opacity]',
         layer.mirror && 'rtl:-scale-x-100'
       )}
-      style={{ opacity: 0 }}
+      style={{ opacity }}
     />
   )
 }

@@ -4,6 +4,7 @@ import layerBack from '~/assets/assistant/live-back.webp'
 import layerHead from '~/assets/assistant/live-head.webp'
 import layerHood from '~/assets/assistant/live-hood.webp'
 import { useRecoloredImage } from '~/hooks/use_recolored_image'
+import { headOfLiveFace, type Head } from '~/lib/character_swap'
 import {
   characterLook,
   EAR,
@@ -105,10 +106,13 @@ export default function LiveFace({
   preset,
   animated,
   talking,
+  onHead,
 }: {
   preset: AvatarPreset
   animated: boolean
   talking: boolean
+  /** Told where the head is on every frame. */
+  onHead?: (head: Head) => void
 }) {
   const look = useMemo(() => characterLook(preset), [preset])
   const body = look.body && { body: look.body }
@@ -143,10 +147,12 @@ export default function LiveFace({
   const openRef = useRef<SVGEllipseElement | null>(null)
   const wearRef = useRef<SVGGElement | null>(null)
   const talkingRef = useRef(talking)
+  const onHeadRef = useRef(onHead)
 
   useEffect(() => {
     talkingRef.current = talking
-  }, [talking])
+    onHeadRef.current = onHead
+  }, [talking, onHead])
 
   // The resting place; the loop below takes over when he moves.
   useLayoutEffect(() => {
@@ -207,10 +213,21 @@ export default function LiveFace({
       const since = (now - squashedAt) / 1000
       const squash = since < 1.2 ? Math.exp(-since * 4.5) * Math.cos(since * 17) * 0.07 : 0
 
+      const moved = { x: gaze.x * 6, y: gaze.y * 4 - breath * 1.4 }
+      const tilt = gaze.x * 2.4
+      const scale = { x: 1 + squash, y: 1 - squash + breath * 0.004 }
       headRef.current?.setAttribute(
         'transform',
-        `translate(${gaze.x * 6} ${gaze.y * 4 - breath * 1.4}) rotate(${gaze.x * 2.4} 200 330) ` +
-          `translate(200 370) scale(${1 + squash} ${1 - squash + breath * 0.004}) translate(-200 -370)`
+        `translate(${moved.x} ${moved.y}) rotate(${tilt} 200 330) ` +
+          `translate(200 370) scale(${scale.x} ${scale.y}) translate(-200 -370)`
+      )
+      onHeadRef.current?.(
+        headOfLiveFace(
+          { x: moved.x / UNIT, y: moved.y / UNIT },
+          (tilt * Math.PI) / 180,
+          scale,
+          look.headwear?.zoom ?? 1
+        )
       )
       const eyeX = gaze.x * 24
       const eyeY = gaze.y * 17
