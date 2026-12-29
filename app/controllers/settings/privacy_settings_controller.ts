@@ -3,7 +3,6 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import i18nManager from '@adonisjs/i18n/services/main'
 import AccountPolicy from '#policies/account_policy'
-import ReauthService from '#services/account/reauth_service'
 import ThemeService from '#services/appearance/theme_service'
 import { pageMessages } from '#services/i18n/page_messages'
 import DataExportService from '#services/privacy/data_export_service'
@@ -13,7 +12,6 @@ import {
   retentionUpdateValidator,
   updateAutoMemoryValidator,
 } from '#validators/privacy/privacy_settings_validators'
-import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
 import InvalidRetentionChoiceException from '#exceptions/privacy/invalid_retention_choice_exception'
 
 /**
@@ -30,8 +28,7 @@ export default class PrivacySettingsController {
   constructor(
     private theme: ThemeService,
     private erasures: ErasureService,
-    private dataExport: DataExportService,
-    private reauth: ReauthService
+    private dataExport: DataExportService
   ) {}
 
   async show({ bouncer, inertia, i18n }: HttpContext) {
@@ -112,19 +109,10 @@ export default class PrivacySettingsController {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(eraseEverythingValidator)
-    const expected = i18nManager.locale(i18n.locale).t('settings.privacy.erase.word')
-    if (payload.confirmationWord !== expected) {
-      throw new InvalidEraseConfirmationException(
-        i18nManager.locale(i18n.locale).t('settings.privacy.erase.invalidWord')
-      )
-    }
-    this.reauth.assertFresh(session.get('reauthenticatedAt'))
-    const preview = await this.erasures.createPendingPreview(
-      user.id,
-      'everything',
-      {},
-      { reauthenticatedAtMs: session.get('reauthenticatedAt') }
-    )
+    const preview = await this.erasures.previewEverything(user.id, payload.confirmationWord, {
+      locale: i18n.locale,
+      reauthenticatedAtMs: session.get('reauthenticatedAt'),
+    })
     if (!preview.deletionRequestId) {
       return response.redirect().back()
     }

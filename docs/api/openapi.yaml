@@ -1139,6 +1139,776 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /memories:
+    get:
+      operationId: listMemories
+      summary: What the assistant remembers
+      parameters:
+        - { name: type, in: query, schema: { enum: [preference, fact, commitment, person] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: The memory screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/MemoryScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/auto:
+    patch:
+      operationId: setAutoMemory
+      summary: Turn automatic saving on or off
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [autoMemory]
+              properties:
+                autoMemory: { type: boolean }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: correctMemory
+      summary: Correct a memory
+      description: |
+        Errors: `MEMORY_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200':
+          description: Corrected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Memory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteMemory
+      summary: Delete this memory alone
+      description: |
+        To delete what came from it too, start an erasure.
+
+        Errors: `MEMORY_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/pending/{id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: confirmMemory
+      summary: Keep a sensitive memory that waits for the user
+      description: |
+        Errors: `MEMORY_NOT_FOUND`.
+      responses:
+        '204': { description: Kept }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memories/pending/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: dismissMemory
+      summary: Drop a sensitive memory that waits for the user
+      description: |
+        Errors: `MEMORY_NOT_FOUND`.
+      responses:
+        '204': { description: Dropped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memory-imports:
+    post:
+      operationId: importMemories
+      summary: Read memories out of text from another assistant
+      description: |
+        The text itself is not kept.
+
+        Errors: `MEMORY_IMPORT_CLASSIFICATION_FAILED`, `MEMORY_IMPORT_TOO_LARGE` and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rawText]
+              properties:
+                rawText: { type: string, description: Up to `importMaxChars` of the memory screen. }
+      responses:
+        '201':
+          description: Found. Nothing is saved yet.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/MemoryImport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memory-imports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getMemoryImport
+      summary: What an import found
+      description: |
+        Errors: `MEMORY_IMPORT_NOT_FOUND`.
+      responses:
+        '200':
+          description: The import
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/MemoryImport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: cancelMemoryImport
+      summary: Drop an import
+      description: |
+        Errors: `MEMORY_IMPORT_NOT_FOUND`.
+      responses:
+        '204': { description: Dropped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /memory-imports/{id}/select:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: saveMemoryImport
+      summary: Save the chosen ones
+      description: |
+        Errors: `MEMORY_IMPORT_NOT_FOUND`, `MEMORY_IMPORT_EMPTY_SELECTION` and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [indexes]
+              properties:
+                indexes: { type: array, items: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [savedCount]
+                    additionalProperties: false
+                    properties:
+                      savedCount: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures:
+    post:
+      operationId: previewErasure
+      summary: See what forgetting something would delete
+      description: |
+        Send the field its scope needs: `memoryId`, `topicText`, `conversationId`,
+        `fileId`, or `confirmationWord`.
+
+        Errors: `ERASURE_NOT_FOUND`, `INVALID_ERASURE_REQUEST`, `E_VALIDATION_ERROR`, and
+        for `everything` `INVALID_ERASE_CONFIRMATION` and `REAUTH_REQUIRED` (423).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: { enum: [item, topic, conversation, file, everything] }
+                memoryId: { type: string, format: uuid }
+                topicText: { type: string, maxLength: 500 }
+                conversationId: { type: string, format: uuid }
+                fileId: { type: string, format: uuid }
+                confirmationWord:
+                  {
+                    type: string,
+                    description: 'For `everything`: the word shown to the user, in their language.',
+                  }
+      responses:
+        '201':
+          description: Nothing is deleted yet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Erasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getErasure
+      summary: The same preview again
+      description: |
+        Errors: `ERASURE_NOT_FOUND`.
+      responses:
+        '200':
+          description: The preview
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/Erasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures/{id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: confirmErasure
+      summary: Delete what the preview showed
+      description: |
+        It can't be undone.
+
+        Errors: `ERASURE_NOT_FOUND`, and `REAUTH_REQUIRED` (423) for `everything`.
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [scope, counts]
+                    additionalProperties: false
+                    properties:
+                      scope: { type: string }
+                      counts: { $ref: '#/components/schemas/ErasureCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /erasures/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelErasure
+      summary: Drop a preview and delete nothing
+      description: |
+        Errors: `ERASURE_NOT_FOUND`, and `INVALID_ERASURE_REQUEST` when it is already done.
+      responses:
+        '204': { description: Dropped }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault:
+    get:
+      operationId: getVault
+      summary: Files, folders and storage
+      parameters:
+        - {
+            name: folderId,
+            in: query,
+            schema: { type: string },
+            description: A folder's id,
+            or `root`.,
+          }
+        - {
+            name: type,
+            in: query,
+            schema: { enum: [document, image, video, audio, other, generated] },
+          }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: view, in: query, schema: { enum: [files, trash] } }
+      responses:
+        '200':
+          description: The vault screen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/VaultScreen' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/deep-search:
+    patch:
+      operationId: setDeepSearch
+      summary: Let search read inside files
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files:
+    post:
+      operationId: uploadVaultFile
+      summary: Upload a file
+      description: |
+        Errors: `VAULT_FILE_REQUIRED`, `VAULT_FILE_TOO_LARGE` and `VAULT_QUOTA_EXCEEDED`
+        (413), `VAULT_FOLDER_NOT_FOUND`, `STORAGE_LOCATION_UNAVAILABLE` and
+        `VAULT_NO_BACKEND_AVAILABLE` (503), `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                folderId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/VaultFile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: renameVaultFile
+      summary: Rename a file
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+      responses:
+        '204': { description: Renamed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: trashVaultFile
+      summary: Move a file to the trash, for 30 days
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '204': { description: In the trash }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/download:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: downloadVaultFile
+      summary: The file itself
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, `STORAGE_AUTH_EXPIRED` (409) and
+        `STORAGE_LOCATION_UNAVAILABLE` (503).
+      responses:
+        '200':
+          description: The file, decrypted
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/preview:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: previewVaultFile
+      summary: An image, to show in place
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, also for a file that is not an image.
+      responses:
+        '200':
+          description: The image, decrypted
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/move:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: moveVaultFile
+      summary: Move a file to a folder
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, `VAULT_FOLDER_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [folderId]
+              properties:
+                folderId: { type: [string, 'null'], format: uuid }
+      responses:
+        '204': { description: Moved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: restoreVaultFile
+      summary: Take a file out of the trash
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '204': { description: Restored }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/transfer:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: transferVaultFile
+      summary: Move a file to another storage location
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`, `STORAGE_LOCATION_NOT_FOUND`,
+        `VAULT_INVALID_OPERATION`, `VAULT_QUOTA_EXCEEDED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locationId]
+              properties:
+                locationId: { type: string, format: uuid }
+      responses:
+        '202': { description: Started. `activeTransfer` shows its progress. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/files/{id}/understand-retry:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: retryFileUnderstanding
+      summary: Read a file again after it failed
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '202': { description: Started }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/folders:
+    post:
+      operationId: createVaultFolder
+      summary: Add a folder
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+                parentId: { type: [string, 'null'], format: uuid }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/VaultFolder' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/folders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: renameVaultFolder
+      summary: Rename a folder
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+      responses:
+        '204': { description: Renamed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteVaultFolder
+      summary: Delete a folder
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND`.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/folders/{id}/move:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: moveVaultFolder
+      summary: Move a folder into another
+      description: |
+        Errors: `VAULT_FOLDER_NOT_FOUND`, `VAULT_INVALID_OPERATION` and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parentId]
+              properties:
+                parentId: { type: [string, 'null'], format: uuid }
+      responses:
+        '204': { description: Moved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/locations:
+    post:
+      operationId: addStorageLocation
+      summary: Add a storage account
+      description: |
+        Both come from `oauthSecrets` of the vault screen.
+
+        Errors: `VAULT_INVALID_OPERATION`, `STORAGE_AUTH_EXPIRED` (409) and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessSecretId, refreshSecretId]
+              properties:
+                accessSecretId: { type: string, format: uuid }
+                refreshSecretId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/StorageLocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/locations/{id}/default:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: setDefaultStorageLocation
+      summary: Save new files in this location
+      description: |
+        Errors: `STORAGE_LOCATION_NOT_FOUND` and `STORAGE_LOCATION_UNAVAILABLE` (503).
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/locations/{id}/disconnect:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: disconnectStorageLocation
+      summary: Disconnect a storage account
+      description: |
+        Errors: `STORAGE_LOCATION_NOT_FOUND`, `VAULT_INVALID_OPERATION`,
+        `VAULT_QUOTA_EXCEEDED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode:
+                  {
+                    enum: [move, abandon],
+                    description: Move its files to Agento first,
+                    or leave them there.,
+                  }
+      responses:
+        '204': { description: Disconnected, or its files started moving }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/transfers/{id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: resumeVaultTransfer
+      summary: Continue a transfer that failed
+      description: |
+        Errors: `VAULT_INVALID_OPERATION`, also for a transfer that is not there.
+      responses:
+        '202': { description: Started }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/download-all:
+    post:
+      operationId: requestVaultArchive
+      summary: Prepare one archive of every file
+      description: |
+        Ask for its status until it is `ready`, then download it once.
+      responses:
+        '202':
+          description: Being prepared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [token, expiresAt]
+                    additionalProperties: false
+                    properties:
+                      token: { type: string }
+                      expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/download-all/{token}/status:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getVaultArchiveStatus
+      summary: Is the archive ready?
+      responses:
+        '200':
+          description: Its status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    additionalProperties: false
+                    properties:
+                      status: { enum: [pending, ready, expired] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /vault/download-all/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: downloadVaultArchive
+      summary: The archive, once
+      description: |
+        Errors: `VAULT_FILE_NOT_FOUND`.
+      responses:
+        '200':
+          description: A ZIP file
+          content:
+            application/octet-stream: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
   requestBodies:
     LiveSubscription:
@@ -1897,3 +2667,217 @@ components:
         fetchedAt: { type: [string, 'null'], format: date-time }
         discussed: { type: boolean }
         discussedConversationId: { type: [string, 'null'], format: uuid }
+
+    MemoryScreen:
+      type: object
+      required: [memories, pending, autoMemory, importMaxChars]
+      additionalProperties: false
+      properties:
+        memories: { type: array, items: { $ref: '#/components/schemas/Memory' } }
+        pending:
+          {
+            type: array,
+            description: 'Sensitive, waiting for the user.',
+            items: { $ref: '#/components/schemas/Memory' },
+          }
+        autoMemory: { type: boolean }
+        importMaxChars: { type: integer }
+
+    Memory:
+      type: object
+      required:
+        [
+          id,
+          type,
+          content,
+          sensitive,
+          source,
+          sourceMessageId,
+          sourceConnectionId,
+          confirmedAt,
+          createdAt,
+          updatedAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        type: { enum: [preference, fact, commitment, person] }
+        content: { type: string }
+        sensitive: { type: boolean }
+        source: { enum: [chat, connector, dashboard, import] }
+        sourceMessageId: { type: [string, 'null'], format: uuid }
+        sourceConnectionId: { type: [string, 'null'], format: uuid }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    MemoryImport:
+      type: object
+      required: [id, status, savedCount, expiresAt, candidates]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string }
+        savedCount: { type: integer }
+        expiresAt: { type: string, format: date-time }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [index, type, content, sensitive]
+            additionalProperties: false
+            properties:
+              index: { type: integer }
+              type: { enum: [preference, fact, commitment, person] }
+              content: { type: string }
+              sensitive: { type: boolean }
+
+    Erasure:
+      type: object
+      required: [id, preview]
+      additionalProperties: false
+      properties:
+        id:
+          {
+            type: [string, 'null'],
+            format: uuid,
+            description: Null when there is nothing to confirm.,
+          }
+        preview:
+          type: object
+          required: [scope, items, counts, externalActionsNote, unavailable]
+          additionalProperties: false
+          properties:
+            scope: { type: string }
+            items:
+              type: array
+              items:
+                type: object
+                required: [kind, id, label]
+                additionalProperties: false
+                properties:
+                  kind: { enum: [memory, message, conversation, file, task, approval] }
+                  id: { type: string }
+                  label: { type: string }
+            counts: { $ref: '#/components/schemas/ErasureCounts' }
+            externalActionsNote:
+              type: boolean
+              description: Something was already done outside Agento, and stays done.
+            unavailable: { type: [string, 'null'] }
+
+    ErasureCounts:
+      type: object
+      description: How many of each kind.
+      additionalProperties: { type: integer }
+
+    VaultScreen:
+      type: object
+      required:
+        [
+          files,
+          folders,
+          locations,
+          oauthSecrets,
+          activeTransfer,
+          latestTransfer,
+          usedBytes,
+          quotaBytes,
+          maxFileSizeBytes,
+          deepFileSearch,
+        ]
+      additionalProperties: false
+      properties:
+        files: { type: array, items: { $ref: '#/components/schemas/VaultFile' } }
+        folders: { type: array, items: { $ref: '#/components/schemas/VaultFolder' } }
+        locations: { type: array, items: { $ref: '#/components/schemas/StorageLocation' } }
+        oauthSecrets:
+          type: array
+          description: Saved storage accounts that can be added as a location.
+          items:
+            type: object
+            required: [id, kind, label, allowedHost]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string }
+              label: { type: string }
+              allowedHost: { type: string }
+        activeTransfer:
+          oneOf: [{ $ref: '#/components/schemas/VaultTransfer' }, { type: 'null' }]
+        latestTransfer:
+          oneOf: [{ $ref: '#/components/schemas/VaultTransfer' }, { type: 'null' }]
+        usedBytes: { type: integer }
+        quotaBytes: { type: [integer, 'null'] }
+        maxFileSizeBytes: { type: integer }
+        deepFileSearch: { type: boolean }
+
+    VaultFile:
+      type: object
+      required:
+        [
+          id,
+          folderId,
+          locationId,
+          name,
+          mimeType,
+          mediaKind,
+          sizeBytes,
+          origin,
+          status,
+          understandingStatus,
+          deletedAt,
+          createdAt,
+        ]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        folderId: { type: [string, 'null'], format: uuid }
+        locationId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        mimeType: { type: string }
+        mediaKind: { enum: [document, image, video, audio, other, null] }
+        sizeBytes: { type: integer }
+        origin: { enum: [user, generated, draft] }
+        status: { enum: [pending_upload, available, missing, transferring] }
+        understandingStatus: { enum: [pending, ready, failed] }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    VaultFolder:
+      type: object
+      required: [id, parentId, name, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    StorageLocation:
+      type: object
+      required: [id, kind, label, isDefault, status, fileCount, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        label: { type: [string, 'null'] }
+        isDefault: { type: boolean }
+        status: { type: string }
+        fileCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    VaultTransfer:
+      type: object
+      required:
+        [id, fromLocationId, toLocationId, fileId, status, filesTotal, filesDone, error, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        fromLocationId: { type: [string, 'null'], format: uuid }
+        toLocationId: { type: [string, 'null'], format: uuid }
+        fileId: { type: [string, 'null'], format: uuid }
+        status: { enum: [pending, running, done, failed] }
+        filesTotal: { type: integer }
+        filesDone: { type: integer }
+        error: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }

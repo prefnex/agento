@@ -18,6 +18,17 @@
   "INVALID_MONITOR_REQUEST": "The change could not be saved. Check its details.",
   "INVALID_FEED_REQUEST": "The feed could not be saved. Check its details.",
   "FEED_REFRESH_RATE_LIMITED": "The feed was refreshed a short while ago. Try again later.",
+  "VAULT_FILE_REQUIRED": "Choose a file to upload.",
+  "VAULT_FILE_NOT_FOUND": "The file was not found.",
+  "VAULT_FOLDER_NOT_FOUND": "The folder was not found.",
+  "VAULT_FILE_TOO_LARGE": "The file is larger than the maximum allowed size.",
+  "E_REQUEST_ENTITY_TOO_LARGE": "The file is larger than the maximum allowed size.",
+  "VAULT_QUOTA_EXCEEDED": "There is not enough vault space for this file.",
+  "VAULT_INVALID_OPERATION": "This can't be done in the vault now.",
+  "VAULT_NO_BACKEND_AVAILABLE": "File storage is not available right now. Try again later.",
+  "STORAGE_LOCATION_NOT_FOUND": "The storage location was not found.",
+  "STORAGE_LOCATION_UNAVAILABLE": "This storage location is not available right now.",
+  "STORAGE_AUTH_EXPIRED": "The storage account needs to be connected again.",
   "api": {
     "notFound": "This was not found.",
     "invalidRequest": "The request could not be completed."

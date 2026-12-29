@@ -260,6 +260,42 @@ export type ScannedRoutes = {
     'api.v1.feed.status': { paramsTuple?: []; params?: {} }
     'api.v1.feed.refresh': { paramsTuple?: []; params?: {} }
     'api.v1.feed.items.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.index': { paramsTuple?: []; params?: {} }
+    'api.v1.memories.auto': { paramsTuple?: []; params?: {} }
+    'api.v1.memories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.pending.confirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.pending.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memory_imports.store': { paramsTuple?: []; params?: {} }
+    'api.v1.memory_imports.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memory_imports.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memory_imports.select': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.store': { paramsTuple?: []; params?: {} }
+    'api.v1.erasures.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.confirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.show': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.deep_search': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.files.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.understand_retry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.folders.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.folders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.locations.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.locations.default': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.locations.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.download_all.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.download_all.status': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'api.v1.vault.download_all.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
   }
   GET: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -329,6 +365,14 @@ export type ScannedRoutes = {
     'api.v1.ideas.index': { paramsTuple?: []; params?: {} }
     'api.v1.schedule.index': { paramsTuple?: []; params?: {} }
     'api.v1.feed.show': { paramsTuple?: []; params?: {} }
+    'api.v1.memories.index': { paramsTuple?: []; params?: {} }
+    'api.v1.memory_imports.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.show': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.download_all.status': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'api.v1.vault.download_all.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
   }
   HEAD: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -398,6 +442,14 @@ export type ScannedRoutes = {
     'api.v1.ideas.index': { paramsTuple?: []; params?: {} }
     'api.v1.schedule.index': { paramsTuple?: []; params?: {} }
     'api.v1.feed.show': { paramsTuple?: []; params?: {} }
+    'api.v1.memories.index': { paramsTuple?: []; params?: {} }
+    'api.v1.memory_imports.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.show': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.files.download': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.preview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.download_all.status': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'api.v1.vault.download_all.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
   }
   POST: {
     'subscribe': { paramsTuple?: []; params?: {} }
@@ -534,6 +586,23 @@ export type ScannedRoutes = {
     'api.v1.feed.status': { paramsTuple?: []; params?: {} }
     'api.v1.feed.refresh': { paramsTuple?: []; params?: {} }
     'api.v1.feed.items.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memory_imports.store': { paramsTuple?: []; params?: {} }
+    'api.v1.memory_imports.select': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.store': { paramsTuple?: []; params?: {} }
+    'api.v1.erasures.confirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.erasures.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.files.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.understand_retry': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.folders.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.folders.move': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.locations.store': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.locations.default': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.locations.disconnect': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.transfers.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.download_all.store': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
     'tasks.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -576,6 +645,12 @@ export type ScannedRoutes = {
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
     'api.v1.goals.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.reminders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.auto': { paramsTuple?: []; params?: {} }
+    'api.v1.memories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.pending.confirm': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.deep_search': { paramsTuple?: []; params?: {} }
+    'api.v1.vault.files.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.folders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'memory.importCancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -592,6 +667,11 @@ export type ScannedRoutes = {
     'settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.pending.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memory_imports.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.files.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.vault.folders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }

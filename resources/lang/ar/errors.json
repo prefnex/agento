@@ -18,6 +18,17 @@
   "INVALID_MONITOR_REQUEST": "تعذّر حفظ التغيير. راجع بياناته.",
   "INVALID_FEED_REQUEST": "تعذّر حفظ الـFeed. راجع بياناته.",
   "FEED_REFRESH_RATE_LIMITED": "تم تحديث الـFeed منذ قليل. حاول لاحقاً.",
+  "VAULT_FILE_REQUIRED": "اختر ملفاً لرفعه.",
+  "VAULT_FILE_NOT_FOUND": "لم يتم العثور على الملف.",
+  "VAULT_FOLDER_NOT_FOUND": "لم يتم العثور على المجلد.",
+  "VAULT_FILE_TOO_LARGE": "الملف أكبر من الحد الأقصى المسموح.",
+  "E_REQUEST_ENTITY_TOO_LARGE": "الملف أكبر من الحد الأقصى المسموح.",
+  "VAULT_QUOTA_EXCEEDED": "لا توجد مساحة كافية في الخزنة لهذا الملف.",
+  "VAULT_INVALID_OPERATION": "لا يمكن تنفيذ ذلك في الخزنة الآن.",
+  "VAULT_NO_BACKEND_AVAILABLE": "تخزين الملفات غير متاح الآن. حاول لاحقاً.",
+  "STORAGE_LOCATION_NOT_FOUND": "لم يتم العثور على مكان التخزين.",
+  "STORAGE_LOCATION_UNAVAILABLE": "مكان التخزين هذا غير متاح الآن.",
+  "STORAGE_AUTH_EXPIRED": "يحتاج حساب التخزين إلى الربط من جديد.",
   "api": {
     "notFound": "العنصر المطلوب غير موجود.",
     "invalidRequest": "تعذر إكمال الطلب."

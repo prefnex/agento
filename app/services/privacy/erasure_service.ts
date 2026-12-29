@@ -28,6 +28,7 @@ import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import type { Actor } from '#services/actor'
+import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
 import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
 import InvalidErasureRequestException from '#exceptions/privacy/invalid_erasure_request_exception'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
@@ -293,6 +294,20 @@ export default class ErasureService {
       purgeBefore: null,
     })
     return { ...resolved.preview, deletionRequestId: row.id }
+  }
+
+  /** Erasing everything needs the word typed in the user's language, and a confirmed identity. */
+  async previewEverything(
+    userId: string,
+    confirmationWord: string,
+    options: { locale: string; reauthenticatedAtMs: unknown }
+  ): Promise<ErasurePreviewWithRequest> {
+    const i18n = i18nManager.locale(options.locale)
+    if (confirmationWord !== i18n.t('settings.privacy.erase.word')) {
+      throw new InvalidEraseConfirmationException(i18n.t('settings.privacy.erase.invalidWord'))
+    }
+    this.reauth.assertFresh(options.reauthenticatedAtMs)
+    return this.createPendingPreview(userId, 'everything', {}, options)
   }
 
   /** Rebuild the preview of a stored pending request (dashboard + card). */

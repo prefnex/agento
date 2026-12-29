@@ -50,6 +50,13 @@ export const controllers = {
       live: {
         Live: () => import('#controllers/api/v1/live/live_controller'),
       },
+      memory: {
+        Memories: () => import('#controllers/api/v1/memory/memories_controller'),
+        MemoryImports: () => import('#controllers/api/v1/memory/memory_imports_controller'),
+      },
+      privacy: {
+        Erasures: () => import('#controllers/api/v1/privacy/erasures_controller'),
+      },
       schedule: {
         Reminders: () => import('#controllers/api/v1/schedule/reminders_controller'),
         Schedule: () => import('#controllers/api/v1/schedule/schedule_controller'),
@@ -61,6 +68,11 @@ export const controllers = {
         Goals: () => import('#controllers/api/v1/tasks/goals_controller'),
         Ideas: () => import('#controllers/api/v1/tasks/ideas_controller'),
         Tasks: () => import('#controllers/api/v1/tasks/tasks_controller'),
+      },
+      vault: {
+        Vault: () => import('#controllers/api/v1/vault/vault_controller'),
+        VaultFiles: () => import('#controllers/api/v1/vault/vault_files_controller'),
+        VaultFolders: () => import('#controllers/api/v1/vault/vault_folders_controller'),
       },
     },
   },
@@ -118,5 +130,6 @@ export const controllers = {
   vault: {
     SupportOpen: () => import('#controllers/vault/support_open_controller'),
     Vault: () => import('#controllers/vault/vault_controller'),
+    VaultResponses: () => import('#controllers/vault/vault_responses'),
   },
 }

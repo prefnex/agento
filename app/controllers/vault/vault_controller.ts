@@ -1,12 +1,12 @@
 import { createReadStream } from 'node:fs'
-import { Readable } from 'node:stream'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { streamVaultArchive, streamVaultFile } from '#controllers/vault/vault_responses'
 import AccountPolicy from '#policies/account_policy'
 import { pageMessages } from '#services/i18n/page_messages'
 import ThemeService from '#services/appearance/theme_service'
 import FileUnderstandingService from '#services/vault/file_understanding_service'
-import VaultService, { type VaultOpenedFile } from '#services/vault/vault_service'
+import VaultService from '#services/vault/vault_service'
 import StorageLocationService from '#services/vault/storage_location_service'
 import VaultTransferService from '#services/vault/vault_transfer_service'
 import VaultFileTransformer from '#transformers/vault/vault_file_transformer'
@@ -27,23 +27,6 @@ import {
 
 function actorOf(ctx: HttpContext) {
   return { userId: ctx.auth.getUserOrFail().id, via: 'dashboard' as const }
-}
-
-function streamOpened(
-  ctx: HttpContext,
-  opened: VaultOpenedFile,
-  disposition: 'attachment' | 'inline'
-) {
-  const { file, stream } = opened
-  const filename = encodeURIComponent(file.name)
-  ctx.response.header('content-type', file.mimeType)
-  ctx.response.header('content-length', String(file.sizeBytes))
-  ctx.response.header(
-    'content-disposition',
-    `${disposition}; filename="${file.name.replaceAll('"', '')}"; filename*=UTF-8''${filename}`
-  )
-  ctx.response.header('cache-control', 'private, no-store')
-  return ctx.response.stream(Readable.from(stream))
 }
 
 /**
@@ -127,13 +110,13 @@ export default class VaultController {
   async download(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const opened = await this.vault.download(actorOf(ctx), ctx.params.id)
-    return streamOpened(ctx, opened, 'attachment')
+    return streamVaultFile(ctx, opened, 'attachment')
   }
 
   async preview(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const opened = await this.vault.preview(actorOf(ctx), ctx.params.id)
-    return streamOpened(ctx, opened, 'inline')
+    return streamVaultFile(ctx, opened, 'inline')
   }
 
   async renameFile(ctx: HttpContext) {
@@ -262,16 +245,6 @@ export default class VaultController {
   async consumeDownloadAll(ctx: HttpContext) {
     await ctx.bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const { path, archiveKey } = await this.vault.consumeDownloadAll(actorOf(ctx), ctx.params.token)
-    ctx.response.header('content-type', 'application/zip')
-    ctx.response.header('content-disposition', 'attachment; filename="vault-files.zip"')
-    ctx.response.header('cache-control', 'private, no-store')
-    const stream = createReadStream(path)
-    stream.once('end', () => {
-      void this.vault.deleteArchiveFile(archiveKey)
-    })
-    stream.once('error', () => {
-      void this.vault.deleteArchiveFile(archiveKey)
-    })
-    return ctx.response.stream(stream)
+    return streamVaultArchive(ctx, path, () => this.vault.deleteArchiveFile(archiveKey))
   }
 }

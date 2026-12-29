@@ -485,6 +485,62 @@ export interface ApiDefinition {
           discuss: typeof routes['api.v1.feed.items.discuss']
         }
       }
+      memories: {
+        index: typeof routes['api.v1.memories.index']
+        auto: typeof routes['api.v1.memories.auto']
+        update: typeof routes['api.v1.memories.update']
+        destroy: typeof routes['api.v1.memories.destroy']
+        pending: {
+          confirm: typeof routes['api.v1.memories.pending.confirm']
+          destroy: typeof routes['api.v1.memories.pending.destroy']
+        }
+      }
+      memoryImports: {
+        store: typeof routes['api.v1.memory_imports.store']
+        show: typeof routes['api.v1.memory_imports.show']
+        destroy: typeof routes['api.v1.memory_imports.destroy']
+        select: typeof routes['api.v1.memory_imports.select']
+      }
+      erasures: {
+        store: typeof routes['api.v1.erasures.store']
+        show: typeof routes['api.v1.erasures.show']
+        confirm: typeof routes['api.v1.erasures.confirm']
+        cancel: typeof routes['api.v1.erasures.cancel']
+      }
+      vault: {
+        show: typeof routes['api.v1.vault.show']
+        deepSearch: typeof routes['api.v1.vault.deep_search']
+        files: {
+          store: typeof routes['api.v1.vault.files.store']
+          download: typeof routes['api.v1.vault.files.download']
+          preview: typeof routes['api.v1.vault.files.preview']
+          update: typeof routes['api.v1.vault.files.update']
+          destroy: typeof routes['api.v1.vault.files.destroy']
+          move: typeof routes['api.v1.vault.files.move']
+          restore: typeof routes['api.v1.vault.files.restore']
+          transfer: typeof routes['api.v1.vault.files.transfer']
+          understandRetry: typeof routes['api.v1.vault.files.understand_retry']
+        }
+        folders: {
+          store: typeof routes['api.v1.vault.folders.store']
+          update: typeof routes['api.v1.vault.folders.update']
+          destroy: typeof routes['api.v1.vault.folders.destroy']
+          move: typeof routes['api.v1.vault.folders.move']
+        }
+        locations: {
+          store: typeof routes['api.v1.vault.locations.store']
+          default: typeof routes['api.v1.vault.locations.default']
+          disconnect: typeof routes['api.v1.vault.locations.disconnect']
+        }
+        transfers: {
+          resume: typeof routes['api.v1.vault.transfers.resume']
+        }
+        downloadAll: {
+          store: typeof routes['api.v1.vault.download_all.store']
+          status: typeof routes['api.v1.vault.download_all.status']
+          show: typeof routes['api.v1.vault.download_all.show']
+        }
+      }
     }
   }
 }

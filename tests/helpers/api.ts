@@ -62,6 +62,8 @@ export function assertContract(method: Method, path: string, response: ApiRespon
       if (response.text()) throw new Error(`${label} must have no body`)
       return
     }
+    // A file's bytes have no schema.
+    if (!('application/json' in content)) return
     const base = name
       ? pointer('components', 'responses', name)
       : pointer('paths', template, method, 'responses', key)

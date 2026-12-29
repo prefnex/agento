@@ -27,7 +27,8 @@ import {
   vaultUploadLimiter,
 } from '#start/limiter'
 
-const { account, approvals, chats, feed, live, schedule, system, tasks } = controllers.api.v1
+const { account, approvals, chats, feed, live, memory, privacy, schedule, system, tasks, vault } =
+  controllers.api.v1
 
 router
   .group(() => {
@@ -198,6 +199,134 @@ router
               .post('/feed/items/:id/discuss', [feed.Feed, 'discuss'])
               .as('feed.items.discuss')
               .where('id', router.matchers.uuid())
+
+            router.get('/memories', [memory.Memories, 'index']).as('memories.index')
+            router.patch('/memories/auto', [memory.Memories, 'updateAuto']).as('memories.auto')
+            router
+              .patch('/memories/:id', [memory.Memories, 'update'])
+              .as('memories.update')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/memories/:id', [memory.Memories, 'destroy'])
+              .as('memories.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .patch('/memories/pending/:id/confirm', [memory.Memories, 'confirmPending'])
+              .as('memories.pending.confirm')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/memories/pending/:id', [memory.Memories, 'dismissPending'])
+              .as('memories.pending.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/memory-imports', [memory.MemoryImports, 'store'])
+              .as('memory_imports.store')
+            router
+              .get('/memory-imports/:id', [memory.MemoryImports, 'show'])
+              .as('memory_imports.show')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/memory-imports/:id', [memory.MemoryImports, 'destroy'])
+              .as('memory_imports.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/memory-imports/:id/select', [memory.MemoryImports, 'select'])
+              .as('memory_imports.select')
+              .where('id', router.matchers.uuid())
+            router.post('/erasures', [privacy.Erasures, 'store']).as('erasures.store')
+            router
+              .get('/erasures/:id', [privacy.Erasures, 'show'])
+              .as('erasures.show')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/erasures/:id/confirm', [privacy.Erasures, 'confirm'])
+              .as('erasures.confirm')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/erasures/:id/cancel', [privacy.Erasures, 'cancel'])
+              .as('erasures.cancel')
+              .where('id', router.matchers.uuid())
+
+            router.get('/vault', [vault.Vault, 'show']).as('vault.show')
+            router
+              .patch('/vault/deep-search', [vault.Vault, 'updateDeepSearch'])
+              .as('vault.deep_search')
+            router
+              .post('/vault/files', [vault.VaultFiles, 'store'])
+              .as('vault.files.store')
+              .use(middleware.vaultBodyParser())
+              .use(vaultUploadLimiter)
+            router
+              .get('/vault/files/:id/download', [vault.VaultFiles, 'download'])
+              .as('vault.files.download')
+              .where('id', router.matchers.uuid())
+            router
+              .get('/vault/files/:id/preview', [vault.VaultFiles, 'preview'])
+              .as('vault.files.preview')
+              .where('id', router.matchers.uuid())
+            router
+              .patch('/vault/files/:id', [vault.VaultFiles, 'update'])
+              .as('vault.files.update')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/vault/files/:id', [vault.VaultFiles, 'destroy'])
+              .as('vault.files.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/files/:id/move', [vault.VaultFiles, 'move'])
+              .as('vault.files.move')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/files/:id/restore', [vault.VaultFiles, 'restore'])
+              .as('vault.files.restore')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/files/:id/transfer', [vault.VaultFiles, 'transfer'])
+              .as('vault.files.transfer')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/files/:id/understand-retry', [vault.VaultFiles, 'retryUnderstanding'])
+              .as('vault.files.understand_retry')
+              .where('id', router.matchers.uuid())
+            router.post('/vault/folders', [vault.VaultFolders, 'store']).as('vault.folders.store')
+            router
+              .patch('/vault/folders/:id', [vault.VaultFolders, 'update'])
+              .as('vault.folders.update')
+              .where('id', router.matchers.uuid())
+            router
+              .delete('/vault/folders/:id', [vault.VaultFolders, 'destroy'])
+              .as('vault.folders.destroy')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/folders/:id/move', [vault.VaultFolders, 'move'])
+              .as('vault.folders.move')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/locations', [vault.Vault, 'storeLocation'])
+              .as('vault.locations.store')
+            router
+              .post('/vault/locations/:id/default', [vault.Vault, 'setDefaultLocation'])
+              .as('vault.locations.default')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/locations/:id/disconnect', [vault.Vault, 'disconnectLocation'])
+              .as('vault.locations.disconnect')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/transfers/:id/resume', [vault.Vault, 'resumeTransfer'])
+              .as('vault.transfers.resume')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/vault/download-all', [vault.Vault, 'requestDownloadAll'])
+              .as('vault.download_all.store')
+            router
+              .get('/vault/download-all/:token/status', [vault.Vault, 'downloadAllStatus'])
+              .as('vault.download_all.status')
+              .where('token', /^[\w-]+$/)
+            router
+              .get('/vault/download-all/:token', [vault.Vault, 'downloadAll'])
+              .as('vault.download_all.show')
+              .where('token', /^[\w-]+$/)
           })
           .use(middleware.apiAccountState())
       })

@@ -3336,6 +3336,474 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/feed/feed_controller').default['discuss']>>>
     }
   }
+  'api.v1.memories.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/memories'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/memory/memory_validators').memoryIndexQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.memories.auto': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/memories/auto'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').updateAutoMemoryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').updateAutoMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['updateAuto']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['updateAuto']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['updateAuto']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.memories.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/memories/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').updateMemoryValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').updateMemoryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.memories.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/memories/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['destroy']>>>
+    }
+  }
+  'api.v1.memories.pending.confirm': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/memories/pending/:id/confirm'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['confirmPending']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['confirmPending']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['confirmPending']>>>
+    }
+  }
+  'api.v1.memories.pending.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/memories/pending/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['dismissPending']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['dismissPending']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['dismissPending']>>>
+    }
+  }
+  'api.v1.memory_imports.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/memory-imports'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').createMemoryImportPasteValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').createMemoryImportPasteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.memory_imports.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/memory-imports/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['show']>>>
+    }
+  }
+  'api.v1.memory_imports.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/memory-imports/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['destroy']>>>
+    }
+  }
+  'api.v1.memory_imports.select': {
+    methods: ["POST"]
+    pattern: '/api/v1/memory-imports/:id/select'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').memoryImportSelectValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').memoryImportSelectValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['select']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['select']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memory_imports_controller').default['select']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.erasures.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/erasures'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/privacy/erasure_validators').createErasureValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/privacy/erasure_validators').createErasureValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.erasures.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/erasures/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['show']>>>
+    }
+  }
+  'api.v1.erasures.confirm': {
+    methods: ["POST"]
+    pattern: '/api/v1/erasures/:id/confirm'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['confirm']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['confirm']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['confirm']>>>
+    }
+  }
+  'api.v1.erasures.cancel': {
+    methods: ["POST"]
+    pattern: '/api/v1/erasures/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['cancel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['cancel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/privacy/erasures_controller').default['cancel']>>>
+    }
+  }
+  'api.v1.vault.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/vault'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/vault/vault_validators').vaultIndexQueryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.deep_search': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/vault/deep-search'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').appDeepSearchValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').appDeepSearchValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['updateDeepSearch']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['updateDeepSearch']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['updateDeepSearch']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.files.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/files'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').vaultUploadValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').vaultUploadValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.files.download': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/vault/files/:id/download'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['download']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['download']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['download']>>>
+    }
+  }
+  'api.v1.vault.files.preview': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/vault/files/:id/preview'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['preview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['preview']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['preview']>>>
+    }
+  }
+  'api.v1.vault.files.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/vault/files/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').renameVaultFileValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').renameVaultFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.files.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/vault/files/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['destroy']>>>
+    }
+  }
+  'api.v1.vault.files.move': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/files/:id/move'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').moveVaultFileValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').moveVaultFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['move']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['move']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['move']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.files.restore': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/files/:id/restore'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['restore']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['restore']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['restore']>>>
+    }
+  }
+  'api.v1.vault.files.transfer': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/files/:id/transfer'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').transferVaultFileValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').transferVaultFileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['transfer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['transfer']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['transfer']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.files.understand_retry': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/files/:id/understand-retry'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['retryUnderstanding']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['retryUnderstanding']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_files_controller').default['retryUnderstanding']>>>
+    }
+  }
+  'api.v1.vault.folders.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/folders'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').createVaultFolderValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').createVaultFolderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.folders.update': {
+    methods: ["PATCH"]
+    pattern: '/api/v1/vault/folders/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').renameVaultFolderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').renameVaultFolderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.folders.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/vault/folders/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['destroy']>>>
+    }
+  }
+  'api.v1.vault.folders.move': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/folders/:id/move'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').moveVaultFolderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').moveVaultFolderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['move']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['move']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_folders_controller').default['move']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.locations.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/locations'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').createStorageLocationValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').createStorageLocationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['storeLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['storeLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['storeLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.locations.default': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/locations/:id/default'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['setDefaultLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['setDefaultLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['setDefaultLocation']>>>
+    }
+  }
+  'api.v1.vault.locations.disconnect': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/locations/:id/disconnect'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vault/vault_validators').disconnectStorageLocationValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vault/vault_validators').disconnectStorageLocationValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['disconnectLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['disconnectLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['disconnectLocation']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.vault.transfers.resume': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/transfers/:id/resume'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['resumeTransfer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['resumeTransfer']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['resumeTransfer']>>>
+    }
+  }
+  'api.v1.vault.download_all.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/vault/download-all'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['requestDownloadAll']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['requestDownloadAll']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['requestDownloadAll']>>>
+    }
+  }
+  'api.v1.vault.download_all.status': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/vault/download-all/:token/status'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['downloadAllStatus']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['downloadAllStatus']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['downloadAllStatus']>>>
+    }
+  }
+  'api.v1.vault.download_all.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/vault/download-all/:token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['downloadAll']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['downloadAll']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/vault/vault_controller').default['downloadAll']>>>
+    }
+  }
 }
 
 export namespace Route {

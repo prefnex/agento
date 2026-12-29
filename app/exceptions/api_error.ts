@@ -16,7 +16,16 @@ interface ValidationMessage {
   rule: string
 }
 
+/**
+ * A `401` tells the app that its token ended. An expired connection or
+ * storage account is another matter, so it answers `409` with its own code.
+ */
 function errorStatus(error: unknown): number {
+  const status = declaredStatus(error)
+  return status === 401 && errorCode(error) !== 'E_UNAUTHORIZED_ACCESS' ? 409 : status
+}
+
+function declaredStatus(error: unknown): number {
   if (typeof error === 'object' && error !== null && 'status' in error) {
     const { status } = error
     if (typeof status === 'number' && status >= 400 && status < 600) {
@@ -74,17 +83,19 @@ export function describeApiError(
     }
   }
 
-  if (status >= 500 || !code) {
+  // A `503` with a code is expected: something the user relies on is away for now.
+  const unexpected = status >= 500 && !(status === 503 && code)
+  if (unexpected || !code) {
     const message = translated(
       ctx,
-      status >= 500 ? 'errors.pages.server_error.message' : genericKey(status),
+      unexpected ? 'errors.pages.server_error.message' : genericKey(status),
       'The request failed.'
     )
     return {
       status,
       body: {
         errors: [
-          status >= 500
+          unexpected
             ? { code: 'INTERNAL_ERROR', message, requestId: ctx.request.id() ?? '' }
             : { code: 'REQUEST_FAILED', message },
         ],
