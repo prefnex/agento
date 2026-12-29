@@ -39,46 +39,74 @@
       "workingOn": "يعمل على {task}",
       "paused": "موقوف مؤقتًا"
     },
-    "builder": {
-      "random": "عشوائي",
-      "shape": {
-        "title": "الشكل",
-        "round": "دائري",
-        "drop": "قطرة",
-        "blob": "ليّن",
-        "squircle": "مربع ناعم"
-      },
-      "eyes": {
-        "title": "العينان",
-        "dots": "هادئ",
-        "happy": "سعيد",
-        "curious": "فضولي",
-        "sleepy": "ناعس"
-      },
-      "mouth": {
-        "title": "الفم",
-        "smile": "ابتسامة",
-        "grin": "ضحكة",
-        "open": "متعجب",
-        "flat": "جاد"
-      },
-      "accessory": {
-        "title": "الإكسسوار",
-        "none": "بلا",
-        "glasses": "نظارة",
-        "headset": "سماعة",
-        "sprout": "برعم",
-        "bow": "فيونكة"
-      },
-      "color": {
-        "title": "اللون",
-        "accent": "لون المظهر",
-        "sky": "سماوي",
-        "mint": "نعناعي",
-        "peach": "خوخي",
-        "lilac": "ليلكي",
-        "sun": "شمسي"
-      }
+    "expression": {
+      "thinking": "يفكّر",
+      "searching": "يبحث",
+      "coding": "يعمل",
+      "talking": "يكتب",
+      "listening": "يستمع إليك",
+      "approval": "ينتظر موافقتك",
+      "problem": "حدثت مشكلة"
+    },
+    "looks": {
+      "title": "الشكل",
+      "classic": "الأصلي",
+      "hooded": "بالزنط",
+      "engineer": "المهندس",
+      "christmas": "الكريسماس",
+      "arab": "العربي",
+      "gamer": "الجيمر",
+      "chef": "الشيف"
+    },
+    "headwear": {
+      "title": "على الرأس",
+      "none": "بدون",
+      "hood": "زنط",
+      "hardhat": "خوذة مهندس",
+      "santa": "طاقية الكريسماس",
+      "ghutra": "غترة وعقال",
+      "headset": "سماعات",
+      "chef": "طاقية شيف",
+      "cap": "كاب",
+      "beanie": "طاقية صوف",
+      "turban": "عمامة",
+      "fez": "طربوش",
+      "graduation": "قبعة التخرج",
+      "cowboy": "قبعة كاوبوي",
+      "crown": "تاج",
+      "party": "قبعة عيد ميلاد"
+    },
+    "eyewear": {
+      "title": "النظارة",
+      "none": "بدون نظارة",
+      "glasses": "نظارة دائرية",
+      "sunglasses": "نظارة شمس",
+      "hearts": "نظارة قلوب",
+      "goggles": "نظارة تزلج"
+    },
+    "outfits": {
+      "title": "الملابس",
+      "navy": "كحلي",
+      "black": "أسود",
+      "white": "أبيض",
+      "red": "أحمر",
+      "orange": "برتقالي",
+      "green": "أخضر",
+      "violet": "بنفسجي"
+    },
+    "editor": {
+      "hint": "اضغط عليه لتراه يتحرك"
+    },
+    "colors": {
+      "title": "اللون",
+      "sky": "أزرق سماوي",
+      "teal": "فيروزي",
+      "mint": "نعناعي",
+      "lilac": "بنفسجي",
+      "rose": "وردي",
+      "peach": "خوخي",
+      "sun": "أصفر مشمس",
+      "silver": "فضي"
     },
     "system": {
       "identity": "أنت {name}، المساعد الشخصي الذكي للمستخدم.",

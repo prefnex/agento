@@ -12,6 +12,10 @@ import {
   ReactToMessageTool,
   resolveReactionToolDepsFromContainer,
 } from '#agent/tools/reaction_tools'
+import {
+  ShowExpressionTool,
+  resolveExpressionToolDepsFromContainer,
+} from '#agent/tools/expression_tools'
 import { TELEGRAM_ALLOWED_REACTIONS } from '#integrations/telegram/telegram_sender'
 import { ForgetTool, resolveForgetToolDepsFromContainer } from '#agent/tools/forget_tool'
 import {
@@ -177,6 +181,8 @@ export default class AiServiceProvider {
           telegram: TELEGRAM_ALLOWED_REACTIONS,
         })
       )
+      // ACC-36: the assistant picks its character's expression on the site.
+      registry.register(new ShowExpressionTool(resolveExpressionToolDepsFromContainer))
       // K086: meta-tool that loads tool categories on demand (AG-19);
       // exempt from category assignment.
       registry.register(new LoadToolsTool(resolveLoadToolsDepsFromContainer))

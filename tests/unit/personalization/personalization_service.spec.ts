@@ -13,7 +13,7 @@ import {
   STARTER_STYLE_PRESET_ID,
 } from '#services/settings/assistant_defaults_settings_service'
 import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
-import { serializeAvatarPreset } from '#theme/avatar_parts'
+import { defaultAvatarPreset, serializeAvatarPreset } from '#theme/avatar_parts'
 import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
 import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
 
@@ -81,13 +81,7 @@ test.group('Personalization service (K024)', (group) => {
         defaultName: 'Nova',
         defaultPersonalityPresetId: friendly.id,
         defaultStylePresetId: detailed.id,
-        defaultAvatarPreset: serializeAvatarPreset({
-          shape: 'round',
-          eyes: 'happy',
-          mouth: 'grin',
-          accessory: 'bow',
-          color: 'sky',
-        }),
+        defaultAvatarPreset: serializeAvatarPreset({ ...defaultAvatarPreset, color: 'sky' }),
         allowCustomDescription: true,
         maxCustomDescriptionLength: 500,
       }
@@ -101,13 +95,7 @@ test.group('Personalization service (K024)', (group) => {
     assert.equal(profile.stylePresetId, detailed.id)
     assert.equal(
       profile.avatarPreset,
-      serializeAvatarPreset({
-        shape: 'round',
-        eyes: 'happy',
-        mouth: 'grin',
-        accessory: 'bow',
-        color: 'sky',
-      })
+      serializeAvatarPreset({ ...defaultAvatarPreset, color: 'sky' })
     )
   })
 

@@ -9,7 +9,7 @@ import Message from '#models/message'
 import ConversationService from '#services/conversations/conversation_service'
 import ChannelMessageService from '#services/conversations/channel_message_service'
 import PersonalizationService from '#services/personalization/personalization_service'
-import { LiveUpdates } from '#contracts/live_updates'
+import { LiveUpdates, type AssistantExpressionUpdate } from '#contracts/live_updates'
 
 const PASSWORD = 'secret-password'
 
@@ -17,6 +17,7 @@ class RecordingLiveUpdates extends LiveUpdates {
   drafts: Array<{ userId: string; conversationId: string; taskId: string; text: string }> = []
   changed: Array<{ userId: string; conversationId: string }> = []
   assistantChangedCalls: string[] = []
+  expressions: AssistantExpressionUpdate[] = []
   throwOnAssistantChanged = false
 
   conversationDraft(userId: string, conversationId: string, taskId: string, text: string): void {
@@ -25,6 +26,10 @@ class RecordingLiveUpdates extends LiveUpdates {
 
   conversationChanged(userId: string, conversationId: string): void {
     this.changed.push({ userId, conversationId })
+  }
+
+  assistantExpression(_userId: string, update: AssistantExpressionUpdate): void {
+    this.expressions.push(update)
   }
 
   assistantChanged(userId: string): void {

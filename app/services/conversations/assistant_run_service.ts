@@ -36,7 +36,8 @@ import ConversationLockService, {
 } from '#services/conversations/conversation_lock_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
 import PinnedToolsService from '#services/conversations/pinned_tools_service'
-import { LiveUpdates } from '#contracts/live_updates'
+import { LiveUpdates, type AssistantExpression } from '#contracts/live_updates'
+import { expressionForTool } from '#services/personalization/assistant_expression_service'
 import {
   formatReactionMarker,
   formatReplyContext,
@@ -371,7 +372,7 @@ export default class AssistantRunService {
     }
     const stopRenewal = this.lockService.startAutoRenewal(handle)
     try {
-      return await this.runTurnLocked(input, handle)
+      return await this.showingOutcome(input.userId, () => this.runTurnLocked(input, handle))
     } finally {
       stopRenewal()
       // K039-R11: a release failure must never mask a finished turn.
@@ -388,6 +389,43 @@ export default class AssistantRunService {
         )
       }
     }
+  }
+
+  /** ACC-36: tells the user's open pages what the assistant is doing. */
+  private showActivity(userId: string, expression: AssistantExpression | null): void {
+    this.liveUpdates.assistantExpression(userId, { source: 'activity', expression })
+  }
+
+  private showToolActivity(userId: string, toolName: string): void {
+    const expression = expressionForTool(toolName)
+    if (expression) {
+      this.showActivity(userId, expression)
+    }
+  }
+
+  /**
+   * Runs a turn and shows how it ended (ACC-36). A `stale` turn says
+   * nothing: a newer one owns the conversation and shows itself.
+   */
+  private async showingOutcome(
+    userId: string,
+    run: () => Promise<RunTurnOutcome>
+  ): Promise<RunTurnOutcome> {
+    let outcome: RunTurnOutcome
+    try {
+      outcome = await run()
+    } catch (error) {
+      this.showActivity(userId, null)
+      throw error
+    }
+    if (outcome === 'parked') {
+      this.showActivity(userId, 'approval')
+    } else if (outcome === 'failed' || outcome === 'waiting_input') {
+      this.showActivity(userId, 'problem')
+    } else if (outcome === 'completed' || outcome === 'noop') {
+      this.showActivity(userId, null)
+    }
+    return outcome
   }
 
   /** Test seam (OutboundDeliveryService precedent): fake wall clock for limit tests. */
@@ -450,6 +488,7 @@ export default class AssistantRunService {
       return created
     })
 
+    this.showActivity(userId, 'thinking')
     if (identity) {
       await this.outbound.sendTyping(identity).catch((error: unknown) => {
         logger.use('app').warn(
@@ -539,7 +578,7 @@ export default class AssistantRunService {
       recipient,
       conversationId,
       { kind: conversation.kind, queryText: through.content ?? '' },
-      identity?.channel ?? null
+      { channel: identity?.channel ?? null, asksAlways: askAlways }
     )
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
@@ -580,6 +619,7 @@ export default class AssistantRunService {
 
     const turn: AssistantToolTurn = {
       channel: identity?.channel ?? null,
+      asksAlways: askAlways,
       availableAssistantPresets,
     }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
@@ -1133,7 +1173,7 @@ export default class AssistantRunService {
     recipient: { timezone: string } | null,
     conversationId: string,
     recall?: { kind: string; queryText: string | null },
-    channel: string | null = null
+    turn: Pick<AssistantToolTurn, 'channel' | 'asksAlways'> = { channel: null }
   ): Promise<{ systemText: string; availableAssistantPresets: AvailableAssistantPreset[] }> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
     const presets = await this.personalization.listEnabledPresets()
@@ -1162,7 +1202,7 @@ export default class AssistantRunService {
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
       spaceContext,
-      toolHints: this.toolRegistry.promptHints({ channel, availableAssistantPresets }),
+      toolHints: this.toolRegistry.promptHints({ ...turn, availableAssistantPresets }),
       memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
@@ -1682,6 +1722,7 @@ export default class AssistantRunService {
     if (!moved) {
       return { output: { error: 'step_not_pending' } }
     }
+    this.showToolActivity(userId, args.toolName)
     if (!tool) {
       await this.recordStepOutcome({
         handle,
@@ -1917,12 +1958,14 @@ export default class AssistantRunService {
     }
     const stopRenewal = this.lockService.startAutoRenewal(handle)
     try {
-      return await this.resumeParkedTurnLocked({
-        approvalId: input.approvalId,
-        userId,
-        task,
-        handle,
-      })
+      return await this.showingOutcome(userId, () =>
+        this.resumeParkedTurnLocked({
+          approvalId: input.approvalId,
+          userId,
+          task,
+          handle,
+        })
+      )
     } finally {
       stopRenewal()
       try {
@@ -1993,6 +2036,8 @@ export default class AssistantRunService {
       })
       return 'stale'
     }
+    // Only now: an overtaken turn has nothing to show, and nothing to end it.
+    this.showActivity(userId, 'thinking')
 
     // K040-R2 re-entry recovery: a crash after the step transitioned
     // to `executing` leaves the outcome unknowable — mark it
@@ -2341,7 +2386,7 @@ export default class AssistantRunService {
         kind: args.conversationKind,
         queryText: null,
       },
-      identity?.channel ?? null
+      { channel: identity?.channel ?? null, asksAlways: askAlways }
     )
     const messages = await this.buildMessages(
       userId,
@@ -2374,6 +2419,7 @@ export default class AssistantRunService {
 
     const turn: AssistantToolTurn = {
       channel: identity?.channel ?? null,
+      asksAlways: askAlways,
       availableAssistantPresets,
     }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
@@ -2924,6 +2970,8 @@ export default class AssistantRunService {
       })
       return { output: { error: 'invalid_tool_arguments' } }
     }
+
+    this.showToolActivity(userId, tool.name)
 
     // K068 (EX-02/EX-19): an isolated tool never runs here — the
     // step above is already `executing` with its idempotency key

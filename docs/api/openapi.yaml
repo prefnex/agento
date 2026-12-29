@@ -3458,6 +3458,7 @@ components:
             - $ref: '#/components/schemas/ConversationDraftEvent'
             - $ref: '#/components/schemas/ConversationChangedEvent'
             - $ref: '#/components/schemas/AssistantChangedEvent'
+            - $ref: '#/components/schemas/AssistantExpressionEvent'
             - $ref: '#/components/schemas/AccountChangedEvent'
 
     ConversationDraftEvent:
@@ -3490,6 +3491,47 @@ components:
       additionalProperties: false
       properties:
         type: { const: assistant.changed }
+
+    AssistantExpressionEvent:
+      type: object
+      description: |
+        What the assistant's character shows now. Nothing is stored, so an app
+        that misses one shows its own idle character. New expressions can be
+        added: treat one you do not know as null.
+      required: [type, source, expression]
+      additionalProperties: false
+      properties:
+        type: { const: assistant.expression }
+        source:
+          enum: [activity, assistant]
+          description: |
+            `activity` is what the running turn is doing, null once it ends.
+            `assistant` is a feeling the assistant picked itself.
+        expression:
+          type: [string, 'null']
+          enum:
+            - happy
+            - greeting
+            - listening
+            - thinking
+            - searching
+            - coding
+            - approval
+            - problem
+            - peeking
+            - bored
+            - yawning
+            - celebrating
+            - loving
+            - coffee
+            - reading
+            - running
+            - scared
+            - sleeping
+            - null
+        hold:
+          type: boolean
+          description: Only with `assistant`. Keep it until the user's next message.
 
     AccountChangedEvent:
       type: object

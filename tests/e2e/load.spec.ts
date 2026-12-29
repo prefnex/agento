@@ -48,7 +48,8 @@ test.group('E2E load (K103)', (group) => {
         })
         for (const device of devices) {
           for (const { type, conversationId, text } of device.events) {
-            if (type === 'assistant.changed') continue
+            // These two are about the assistant, not about a conversation.
+            if (type === 'assistant.changed' || type === 'assistant.expression') continue
             assert.equal(conversationId, chat)
             if (text) assert.isTrue(words.startsWith(text.trim()), text)
           }

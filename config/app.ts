@@ -42,6 +42,13 @@ export const http = defineConfig({
    */
   redirect: {
     /**
+     * Hosts trusted by `redirect().back()` besides the request's own `Host`.
+     * A tunnel or reverse proxy may rewrite `Host`, so the public host from
+     * `APP_URL` is always trusted. Otherwise every form would land on `/`.
+     */
+    allowedHosts: [new URL(appUrl).host],
+
+    /**
      * When enabled, all redirects automatically carry over the current
      * request's query string parameters to the redirect destination.
      * Use withQs(false) to opt out for a specific redirect.

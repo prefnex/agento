@@ -55,6 +55,8 @@ Needed for a Passkey, and works for every other way too.
    - `conversation.changed`: a message was stored. Read the conversation again
      and drop its draft.
    - `assistant.changed`: read `/me` again.
+   - `assistant.expression`: what the assistant's character shows now. Skip it if
+     your app has no character.
    - `account.changed`: something else changed, here or on another device. Read
      what is on the screen again.
 

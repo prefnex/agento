@@ -8,6 +8,7 @@ import DeviceService from '#services/account/device_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import TwoFactorService from '#services/account/two_factor_service'
 import { TOTP } from 'otpauth'
+import { defaultAvatarPreset, serializeAvatarPreset } from '#theme/avatar_parts'
 
 /** Admins are funnelled to 2FA setup by the mandate (ACC-08); enable it. */
 async function enableTwoFactor(user: User): Promise<void> {
@@ -287,8 +288,7 @@ test.group('Assistant settings (K024)', (group) => {
         defaultName: 'Nova',
         defaultPersonalityPresetId: '',
         defaultStylePresetId: '',
-        defaultAvatarPreset:
-          '{"shape":"round","eyes":"happy","mouth":"grin","accessory":"bow","color":"sky"}',
+        defaultAvatarPreset: '{"color":"mint"}',
         allowCustomDescription: 'false',
         maxCustomDescriptionLength: '250',
       })
@@ -303,7 +303,7 @@ test.group('Assistant settings (K024)', (group) => {
     assert.equal(defaults.allowCustomDescription, false)
     assert.equal(
       defaults.defaultAvatarPreset,
-      '{"shape":"round","eyes":"happy","mouth":"grin","accessory":"bow","color":"sky"}'
+      serializeAvatarPreset({ ...defaultAvatarPreset, color: 'mint' })
     )
 
     const deleted = await client

@@ -3,7 +3,7 @@ import { Head } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import AdminLayout from '~/layouts/admin'
 import { PresetPicker } from '~/components/common/segmented'
-import AvatarBuilder from '~/components/assistant/avatar_builder'
+import AvatarEditor from '~/components/assistant/avatar_editor'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
 import {
@@ -205,7 +205,7 @@ export default function AssistantPresets({ presets, defaults }: Data.Admin.Assis
                   <FieldLabel>
                     {t('admin.assistantPresets.defaults.defaultAvatarPreset.label')}
                   </FieldLabel>
-                  <AvatarBuilder name="defaultAvatarPreset" value={defaults.defaultAvatarPreset} />
+                  <AvatarEditor name="defaultAvatarPreset" value={defaults.defaultAvatarPreset} />
                   {errors.defaultAvatarPreset && (
                     <FieldError id="defaultAvatarPreset-error">
                       {errors.defaultAvatarPreset}

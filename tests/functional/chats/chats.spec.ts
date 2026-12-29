@@ -195,7 +195,13 @@ test.group('Web chats dashboard (K042)', (group) => {
       .withSession(await authSessionFor(other))
       .withInertia()
     foreign.assertStatus(200)
-    assert.deepEqual(foreign.inertiaProps.chats, [])
+    // Only their own new main chat, never one of the owner's.
+    assert.lengthOf(foreign.inertiaProps.chats, 1)
+    const own = await Conversation.query().where('user_id', other.id)
+    assert.deepEqual(
+      own.map((conversation) => conversation.id),
+      [foreign.inertiaProps.chats[0].id]
+    )
   })
 
   test('AC1: unlinked-since channel chat stays listed with the channel-name fallback', async ({
@@ -710,7 +716,7 @@ test.group('Web chats dashboard (K042)', (group) => {
     guestView.assertHeader('location', '/login')
   })
 
-  test('empty states: fresh user has no conversations; a fresh main conversation has no messages', async ({
+  test('empty states: opening chats without a main conversation provisions one empty main, once', async ({
     assert,
     client,
   }) => {
@@ -721,11 +727,14 @@ test.group('Web chats dashboard (K042)', (group) => {
     const index = await client.get('/chats').withSession(session).withInertia()
     index.assertStatus(200)
     index.assertInertiaComponent('chats/index')
-    assert.deepEqual(index.inertiaProps.chats, [])
+    assert.lengthOf(index.inertiaProps.chats, 1)
+    assert.equal(index.inertiaProps.chats[0].kind, 'main')
+    assert.equal(index.inertiaProps.canSend, true)
     assert.isString(index.inertiaProps.pageMessages['conversations.chats.emptyList'])
 
-    // Listing never provisions a main conversation on read.
-    assert.lengthOf(await Conversation.query().where('user_id', user.id), 0)
+    // A second visit reuses the same main conversation (PRV-07).
+    await client.get('/chats').withSession(session).withInertia()
+    assert.lengthOf(await Conversation.query().where('user_id', user.id), 1)
 
     const main = await conversations.getOrProvisionMain(user.id)
     const view = await client.get(`/chats/${main.id}`).withSession(session).withInertia()

@@ -19,7 +19,7 @@ import {
   readableAvatarAccent,
   readableShade,
 } from '#theme/contrast'
-import { avatarPalettes, serializeAvatarPreset } from '#theme/avatar_parts'
+import { avatarPalettes, defaultAvatarPreset, serializeAvatarPreset } from '#theme/avatar_parts'
 
 async function createUser(email: string, overrides: Partial<User> = {}) {
   return User.create({
@@ -86,29 +86,10 @@ test.group('Theme engine service & contrast (K026)', (group) => {
     }
 
     const fromSky = resolveFromAvatarBrand(
-      serializeAvatarPreset({
-        shape: 'blob',
-        eyes: 'dots',
-        mouth: 'smile',
-        accessory: 'none',
-        color: 'sky',
-      })
+      serializeAvatarPreset({ ...defaultAvatarPreset, color: 'sky' })
     )
-    assert.exists(fromSky)
-    assert.isAtLeast(contrastRatio(ON_BRAND.light, fromSky!.light), 4.5)
-    assert.isAtLeast(contrastRatio(ON_BRAND.dark, fromSky!.dark), 4.5)
-
-    // K026-Q1=A: the 'accent' avatar part has no fixed hex, so it resolves to null (admin default).
-    const fromAccent = resolveFromAvatarBrand(
-      serializeAvatarPreset({
-        shape: 'blob',
-        eyes: 'dots',
-        mouth: 'smile',
-        accessory: 'none',
-        color: 'accent',
-      })
-    )
-    assert.isNull(fromAccent)
+    assert.isAtLeast(contrastRatio(ON_BRAND.light, fromSky.light), 4.5)
+    assert.isAtLeast(contrastRatio(ON_BRAND.dark, fromSky.dark), 4.5)
   })
 
   test('AC1: three-layer precedence defaults -> admin -> user, guest cookie mode overrides admin mode only', async ({
@@ -246,9 +227,7 @@ test.group('Theme engine service & contrast (K026)', (group) => {
     assert.equal(guest.variables['--brand-dark'], '#4c9bff')
   })
 
-  test('AC4: from_avatar resolves to a readable brand, and to the admin default when the avatar color is accent', async ({
-    assert,
-  }) => {
+  test('AC4: from_avatar resolves to a readable brand', async ({ assert }) => {
     const themes = await app.container.make(ThemeService)
     const settings = await app.container.make(ThemeSettingsService)
     const admin = await createUser('avatar-admin@test.local', { role: 'instance_admin' })
@@ -265,29 +244,12 @@ test.group('Theme engine service & contrast (K026)', (group) => {
       { themeAccent: 'from_avatar' }
     )
 
-    const skyPreset = serializeAvatarPreset({
-      shape: 'round',
-      eyes: 'happy',
-      mouth: 'smile',
-      accessory: 'none',
-      color: 'mint',
-    })
-    const fromAvatar = await themes.resolve({ userId: user.id, avatarPreset: skyPreset })
+    const mintPreset = serializeAvatarPreset({ ...defaultAvatarPreset, color: 'mint' })
+    const fromAvatar = await themes.resolve({ userId: user.id, avatarPreset: mintPreset })
     assert.equal(fromAvatar.attributes['data-accent'], 'custom')
     assert.exists(fromAvatar.variables['--brand-light'])
     assert.isAtLeast(contrastRatio(ON_BRAND.light, fromAvatar.variables['--brand-light']!), 4.5)
     assert.isAtLeast(contrastRatio(ON_BRAND.dark, fromAvatar.variables['--brand-dark']!), 4.5)
-
-    const accentPart = serializeAvatarPreset({
-      shape: 'round',
-      eyes: 'happy',
-      mouth: 'smile',
-      accessory: 'none',
-      color: 'accent',
-    })
-    const fallback = await themes.resolve({ userId: user.id, avatarPreset: accentPart })
-    assert.equal(fallback.attributes['data-accent'], 'violet')
-    assert.isUndefined(fallback.variables['--brand-light'])
   })
 
   test('AC3: semantic status colors never change with the accent (THM-02)', async ({ assert }) => {

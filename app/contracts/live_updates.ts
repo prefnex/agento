@@ -32,12 +32,57 @@ export abstract class LiveUpdates {
   abstract assistantChanged(userId: string): void
 
   /**
+   * What the assistant's character should show right now (ACC-36): what
+   * the running turn is doing, or a feeling the assistant picked itself.
+   * Fire-and-forget and never stored — a page that missed it simply
+   * shows its own idle character (RT-04).
+   */
+  abstract assistantExpression(userId: string, update: AssistantExpressionUpdate): void
+
+  /**
    * Something of the user's was changed, by them, by the assistant or by a
    * background job: a task, a reminder, a file, a setting. Only the area is
    * sent (RT-03); an open screen reads its own data again.
    */
   accountChanged(_userId: string, _area: string): void {}
 }
+
+/** The character's expressions, one clip each on the site. */
+export const ASSISTANT_EXPRESSIONS = [
+  'happy',
+  'greeting',
+  'listening',
+  'thinking',
+  'searching',
+  'coding',
+  'approval',
+  'problem',
+  'peeking',
+  'bored',
+  'yawning',
+  'celebrating',
+  'loving',
+  'coffee',
+  'reading',
+  'running',
+  'scared',
+  'sleeping',
+] as const
+
+export type AssistantExpression = (typeof ASSISTANT_EXPRESSIONS)[number]
+
+export type AssistantExpressionUpdate =
+  | {
+      /** The running turn: null once it ends with nothing left to show. */
+      source: 'activity'
+      expression: AssistantExpression | null
+    }
+  | {
+      /** Picked by the assistant; `hold` keeps it until the user's next message. */
+      source: 'assistant'
+      expression: AssistantExpression
+      hold: boolean
+    }
 
 export type ConversationDraftEvent = {
   type: 'conversation.draft'
@@ -55,13 +100,21 @@ export type AssistantChangedEvent = {
   type: 'assistant.changed'
 }
 
+export type AssistantExpressionEvent = {
+  type: 'assistant.expression'
+} & AssistantExpressionUpdate
+
 export type AccountChangedEvent = {
   type: 'account.changed'
   area: string
 }
 
 export type LiveUpdateEvent =
-  ConversationDraftEvent | ConversationChangedEvent | AssistantChangedEvent | AccountChangedEvent
+  | ConversationDraftEvent
+  | ConversationChangedEvent
+  | AssistantChangedEvent
+  | AssistantExpressionEvent
+  | AccountChangedEvent
 
 export function liveChannelForUser(userId: string): string {
   return `users/${userId}/live`

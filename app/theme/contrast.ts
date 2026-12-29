@@ -223,16 +223,10 @@ export interface AvatarAccentColors {
 
 /**
  * Derives the light/dark accent pair for "From assistant avatar" from a
- * palette's strong stop, adjusting each scheme until the `--on-brand`
- * text on it passes WCAG AA (THM-11). The mid stop is used as the
- * starting point for the dark scheme when it already reads better
- * there, keeping the avatar's character where possible.
+ * avatar color's hex, adjusting each scheme until the `--on-brand` text
+ * on it passes WCAG AA (THM-11).
  */
-export function readableAvatarAccent(palette: {
-  light: string
-  mid: string
-  strong: string
-}): AvatarAccentColors {
+export function readableAvatarAccent(palette: { strong: string }): AvatarAccentColors {
   return {
     light: readableShade(palette.strong, ON_BRAND.light),
     dark: readableShade(palette.strong, ON_BRAND.dark),
