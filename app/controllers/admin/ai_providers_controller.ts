@@ -101,6 +101,16 @@ export default class AiProvidersController {
     return ctx.response.redirect().back()
   }
 
+  async deleteModel(ctx: HttpContext) {
+    await this.catalog.deleteModel(
+      this.actor(ctx),
+      ctx.params.id as string,
+      ctx.params.modelId as string
+    )
+    ctx.session.flash('success', ctx.i18n.t('admin.aiProviders.modelDeleted'))
+    return ctx.response.redirect().back()
+  }
+
   async updateModel(ctx: HttpContext) {
     // R9a: HTML forms cannot submit a real null, so the dialog sends the
     // literal sentinel 'null' for emptied optional numerics — normalize it

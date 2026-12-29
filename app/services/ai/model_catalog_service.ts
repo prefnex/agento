@@ -25,6 +25,7 @@ import type AiProvider from '#models/ai_provider'
 import AiProviderNotFoundException from '#exceptions/ai/ai_provider_not_found_exception'
 import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exception'
 import AiModelExistsException from '#exceptions/ai/ai_model_exists_exception'
+import AiModelInUseException from '#exceptions/ai/ai_model_in_use_exception'
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import EmbeddingDimsMismatchException from '#exceptions/ai/embedding_dims_mismatch_exception'
@@ -529,6 +530,30 @@ export default class ModelCatalogService {
         trx
       )
       return model
+    })
+  }
+
+  /** AIM-10: only a model the admin added, and only while it was never used. */
+  async deleteModel(actor: Actor, providerId: string, modelId: string): Promise<void> {
+    await db.transaction(async (trx) => {
+      const model = await this.modelRepository.findById(modelId, trx)
+      if (!model || model.providerId !== providerId || !model.addedManually) {
+        throw new AiModelNotFoundException()
+      }
+      if (!(await this.modelRepository.deleteUnused(modelId, trx))) {
+        throw new AiModelInUseException()
+      }
+      await this.activityService.append(
+        actor,
+        {
+          action: 'ai_model.deleted',
+          service: 'ai',
+          decisionSource: 'user',
+          result: 'success',
+          params: { modelId, providerId },
+        },
+        trx
+      )
     })
   }
 

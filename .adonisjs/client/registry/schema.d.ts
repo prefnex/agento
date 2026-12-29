@@ -2647,6 +2647,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['updateModel']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'admin.aiProviders.deleteModel': {
+    methods: ["DELETE"]
+    pattern: '/admin/ai-providers/:id/models/:modelId'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { id: ParamValue; modelId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['deleteModel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['deleteModel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['deleteModel']>>>
+    }
+  }
   'app.authorize': {
     methods: ["GET","HEAD"]
     pattern: '/app/authorize'

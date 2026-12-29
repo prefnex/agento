@@ -1226,6 +1226,12 @@ const routes = {
     tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
     types: placeholder as Registry['admin.aiProviders.updateModel']['types'],
   },
+  'admin.aiProviders.deleteModel': {
+    methods: ["DELETE"],
+    pattern: '/admin/ai-providers/:id/models/:modelId',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
+    types: placeholder as Registry['admin.aiProviders.deleteModel']['types'],
+  },
   'app.authorize': {
     methods: ["GET","HEAD"],
     pattern: '/app/authorize',

@@ -302,6 +302,12 @@
     "addModel": "Add model",
     "addedManually": "Added by hand",
     "modelAdded": "Model added. Turn it on when you are ready to use it.",
+    "modelDeleted": "Model deleted.",
+    "deleteModel": {
+      "action": "Delete",
+      "title": "Delete this model?",
+      "body": "{model} will be removed from this provider. You can add it again by its ID."
+    },
     "noMatches": "No models match your search or filters.",
     "clearFilters": "Clear filters",
     "searchPlaceholder": "Search models…",
@@ -417,6 +423,7 @@
       "modelNotFound": "The AI model was not found.",
       "fetchFailed": "The provider model list could not be fetched. Check the address and the key, or add its models by hand.",
       "modelExists": "This provider already has a model with this ID.",
+      "modelInUse": "This model has usage records, so it cannot be deleted. Turn it off instead.",
       "requestRejected": "The provider rejected the request.",
       "unavailable": "No AI model is currently available.",
       "embeddingDims": "An embedding model must use exactly 1024 dimensions."

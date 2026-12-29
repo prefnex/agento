@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   Server,
+  Trash2,
   Volume2,
   Wrench,
 } from 'lucide-react'
@@ -23,6 +24,15 @@ import { AiProviderBrandIcon } from '~/components/common/brand_icons'
 import EmptyState from '~/components/common/empty_state'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '~/components/ui/alert_dialog'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent } from '~/components/ui/card'
@@ -246,6 +256,7 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
 
   // Add model by its ID (AIM-09)
   const [addModelOpen, setAddModelOpen] = useState(false)
+  const [modelToDelete, setModelToDelete] = useState<AiModel | null>(null)
   const [newCapabilities, setNewCapabilities] = useState<Capability[]>(['chat'])
 
   const selectedProvider = providers.find((p) => p.id === selectedId) ?? providers[0] ?? null
@@ -733,6 +744,19 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
                             >
                               {t('admin.aiProviders.edit')}
                             </Button>
+                            {model.addedManually ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-9"
+                                aria-label={t('admin.aiProviders.deleteModel.action')}
+                                title={t('admin.aiProviders.deleteModel.action')}
+                                onClick={() => setModelToDelete(model)}
+                              >
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </Button>
+                            ) : null}
                           </div>
                         </div>
                       </GroupedListRow>
@@ -1137,6 +1161,42 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={modelToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setModelToDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('admin.aiProviders.deleteModel.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('admin.aiProviders.deleteModel.body', { model: modelToDelete?.modelKey ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {modelToDelete ? (
+            <Form
+              route="admin.aiProviders.deleteModel"
+              routeParams={{ id: modelToDelete.providerId, modelId: modelToDelete.id }}
+              method="delete"
+              options={{ preserveScroll: true }}
+              onFinish={() => setModelToDelete(null)}
+            >
+              {({ processing }) => (
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={processing}>
+                    {t('admin.aiProviders.modelEditor.cancel')}
+                  </AlertDialogCancel>
+                  <Button type="submit" variant="destructive" disabled={processing}>
+                    {t('admin.aiProviders.deleteModel.action')}
+                  </Button>
+                </AlertDialogFooter>
+              )}
+            </Form>
+          ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Edit model dialog (grouped into Capabilities / Cost / Routing) */}
       <Dialog open={modelEditorOpen} onOpenChange={setModelEditorOpen}>

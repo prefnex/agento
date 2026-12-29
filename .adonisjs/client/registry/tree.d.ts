@@ -267,6 +267,7 @@ export interface ApiDefinition {
       fetchModels: typeof routes['admin.aiProviders.fetchModels']
       addModel: typeof routes['admin.aiProviders.addModel']
       updateModel: typeof routes['admin.aiProviders.updateModel']
+      deleteModel: typeof routes['admin.aiProviders.deleteModel']
     }
   }
   privacy: {

@@ -5,6 +5,7 @@ import { TOTP } from 'otpauth'
 import User from '#models/user'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
+import UsageRecord from '#models/usage_record'
 import DeviceService from '#services/account/device_service'
 import TwoFactorService from '#services/account/two_factor_service'
 import AiGateway, {
@@ -126,6 +127,12 @@ test.group('Admin AI providers (K037)', (group) => {
           .redirects(0),
       () =>
         client
+          .delete(`/admin/ai-providers/${providerId}/models/${modelId}`)
+          .withSession(session)
+          .withCsrfToken()
+          .redirects(0),
+      () =>
+        client
           .patch(`/admin/ai-providers/${providerId}/models/${modelId}`)
           .withSession(session)
           .form({ enabled: true })
@@ -232,6 +239,35 @@ test.group('Admin AI providers (K037)', (group) => {
     assert.deepEqual(
       models.map((model) => [model.modelKey, model.capabilities, model.enabled]),
       [['vendor/by-hand:v1', ['chat', 'vision'], false]]
+    )
+  })
+
+  test('only an unused model added by hand can be deleted (AIM-10)', async ({ assert, client }) => {
+    const admin = await createAdmin('ai-admin-delete@test.local')
+    const session = await authSessionFor(admin)
+    const provider = await AiProvider.create({
+      name: 'Delete Co',
+      sdkProvider: 'openai',
+      enabled: true,
+    })
+    const row = { providerId: provider.id, capabilities: ['chat'] }
+    const unused = await AiModel.create({ ...row, modelKey: 'unused', addedManually: true })
+    const used = await AiModel.create({ ...row, modelKey: 'used', addedManually: true })
+    const listed = await AiModel.create({ ...row, modelKey: 'listed' })
+    await UsageRecord.create({ userId: admin.id, modelId: used.id, kind: 'chat' })
+
+    for (const model of [unused, used, listed]) {
+      await client
+        .delete(`/admin/ai-providers/${provider.id}/models/${model.id}`)
+        .withSession(session)
+        .withCsrfToken()
+        .redirects(0)
+    }
+
+    const left = await AiModel.query().where('provider_id', provider.id).orderBy('model_key')
+    assert.deepEqual(
+      left.map((model) => model.modelKey),
+      ['listed', 'used']
     )
   })
 

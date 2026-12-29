@@ -1020,6 +1020,16 @@ router
       .where('modelId', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
+    router
+      .delete('/admin/ai-providers/:id/models/:modelId', [
+        controllers.admin.AiProviders,
+        'deleteModel',
+      ])
+      .as('admin.aiProviders.deleteModel')
+      .where('id', router.matchers.uuid())
+      .where('modelId', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
   })
   .use(middleware.auth())
   .use(middleware.requireActiveAccount())

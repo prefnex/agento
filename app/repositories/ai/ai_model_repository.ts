@@ -88,6 +88,17 @@ export default class AiModelRepository {
     return model
   }
 
+  /** Deletes the model unless usage records point at it. */
+  async deleteUnused(id: string, trx: TransactionClientContract): Promise<boolean> {
+    const [deleted] = await AiModel.query({ client: trx })
+      .where('id', id)
+      .whereNotExists((usage) => {
+        usage.from('usage_records').whereColumn('usage_records.model_id', 'ai_models.id')
+      })
+      .delete()
+    return Number(deleted) > 0
+  }
+
   /**
    * Resolution candidates for a capability (AIM-07): enabled models that
    * have not vanished from their provider, under an enabled provider,
