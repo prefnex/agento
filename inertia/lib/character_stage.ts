@@ -33,6 +33,9 @@ import {
 export const POSE_SIZE = 12
 
 const SCENE = 720
+
+/** A spot of every clip that is this same gray in all its frames. */
+const GRAY = { x: 20, y: 20, level: 90, tolerance: 40 }
 /** The render's own middle of the head, and its eyes. */
 const HEAD = { x: 360, y: 380 }
 const EYES = { x: 360, y: 355, apart: 216 }
@@ -210,7 +213,11 @@ void main() {
 }`
 
 export interface CharacterStage {
-  draw(video: HTMLVideoElement, pose: readonly number[]): void
+  /**
+   * False, with nothing drawn, for a frame that lost its colors: some video
+   * drivers on Linux hand over a green picture now and then.
+   */
+  draw(video: HTMLVideoElement, pose: readonly number[]): boolean
   dispose(): void
 }
 
@@ -275,6 +282,16 @@ export async function createCharacterStage(
     }
   }
   texture(0, 'clip')
+  const clip = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null
+  const clipBuffer = gl.createFramebuffer()
+  const pixel = new Uint8Array(4)
+  const keptItsColors = () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, clipBuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, clip, 0)
+    gl.readPixels(GRAY.x, GRAY.y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return pixel.subarray(0, 3).every((c) => Math.abs(c - GRAY.level) <= GRAY.tolerance)
+  }
 
   const m = look.body ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]
   gl.uniformMatrix3fv(uniform('body'), false, [
@@ -318,6 +335,12 @@ export async function createCharacterStage(
 
   return {
     draw(video, pose) {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video)
+      if (!keptItsColors()) {
+        return false
+      }
+
       const [x, y, turn, width, height, leftX, leftY, rightX, rightY, moveX, moveY, lean] = pose
       gl.uniform4f(at.moved, 360 + moveX, SCENE + moveY, Math.cos(lean), Math.sin(lean))
       const cos = Math.cos(turn)
@@ -358,9 +381,8 @@ export async function createCharacterStage(
       }
 
       gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      return true
     },
     dispose() {
       gl.getExtension('WEBGL_lose_context')?.loseContext()

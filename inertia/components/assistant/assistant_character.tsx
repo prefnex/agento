@@ -126,8 +126,8 @@ function subscribeToMotion(onChange: () => void): () => void {
  * transparent background so it sits on light and dark alike, dressed in
  * the user's look (ACC-28). `idle` and `talking` are the live face that
  * follows the pointer; every other expression is a clip that fades in over
- * it once its first frame is drawn, so a slow or failed download just
- * leaves the live face. Reduced motion shows one frame (UI-42).
+ * it once its first frame is drawn, so a slow or failed download, or a
+ * video that loses its colors, just leaves the live face. Reduced motion shows one frame (UI-42).
  */
 export default function AssistantCharacter({
   expression,
@@ -209,6 +209,12 @@ export default function AssistantCharacter({
       setShownId((current) => Math.max(current, id))
     }
   }
+  const giveUp = (id: number) => {
+    if (id >= wantedFrom.current) {
+      wantedFrom.current = lastId.current + 1
+      setShownId(LIVE)
+    }
+  }
   const fadeMs = layers.some((layer) => layer.id === shownId && layer.cut) ? 0 : FADE_MS
 
   return (
@@ -245,6 +251,7 @@ export default function AssistantCharacter({
           // A clip with an intro waits, on its first frame, for it to end.
           onReady={layer.cut ? undefined : () => show(layer.id)}
           onEnded={() => show(layer.id + 1)}
+          onBroken={() => giveUp(layer.id)}
         />
       ))}
     </button>
@@ -267,6 +274,7 @@ function ClipLayer({
   fadeMs,
   onReady,
   onEnded,
+  onBroken,
 }: {
   layer: Layer
   preset: AvatarPreset
@@ -276,12 +284,13 @@ function ClipLayer({
   fadeMs: number
   onReady?: () => void
   onEnded: () => void
+  onBroken: () => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const events = useRef({ onReady, onEnded })
+  const events = useRef({ onReady, onEnded, onBroken })
   useEffect(() => {
-    events.current = { onReady, onEnded }
+    events.current = { onReady, onEnded, onBroken }
   })
 
   useEffect(() => {
@@ -305,7 +314,12 @@ function ClipLayer({
 
     const paint = (seconds: number) => {
       if (stopped || !stage) return
-      stage.draw(video, poseAt(layer, Math.floor(seconds * FPS + 0.01)))
+      if (!stage.draw(video, poseAt(layer, Math.floor(seconds * FPS + 0.01)))) {
+        stopped = true
+        video.pause()
+        events.current.onBroken()
+        return
+      }
       if (!ready) {
         ready = true
         events.current.onReady?.()
