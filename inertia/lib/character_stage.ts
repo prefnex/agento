@@ -214,8 +214,8 @@ void main() {
 
 export interface CharacterStage {
   /**
-   * False, with nothing drawn, for a frame that lost its colors: some video
-   * drivers on Linux hand over a green picture now and then.
+   * False, with nothing drawn, for a frame without its colors: one that is
+   * still empty, or the green picture some video drivers on Linux hand over.
    */
   draw(video: HTMLVideoElement, pose: readonly number[]): boolean
   dispose(): void

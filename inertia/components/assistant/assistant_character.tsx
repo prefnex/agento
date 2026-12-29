@@ -73,6 +73,8 @@ const FPS = 24
 const POSE_SCALE = [10, 10, 1000, 1000, 1000, 10, 10, 10, 10, 10, 10, 1000] as const
 
 const FADE_MS = 220
+/** How long a clip may go without a frame worth drawing before the live face takes over. */
+const PATIENCE_MS = 400
 /** The live face; clip layers count up from 1. */
 const LIVE = 0
 
@@ -301,6 +303,7 @@ function ClipLayer({
     let stage: CharacterStage | null = null
     let stopped = false
     let ready = false
+    let lostSince = 0
     const url = URL.createObjectURL(layer.file)
     const video = document.createElement('video')
     video.muted = true
@@ -315,11 +318,19 @@ function ClipLayer({
     const paint = (seconds: number) => {
       if (stopped || !stage) return
       if (!stage.draw(video, poseAt(layer, Math.floor(seconds * FPS + 0.01)))) {
-        stopped = true
-        video.pause()
-        events.current.onBroken()
+        // The first frame is often still empty while another clip plays, so
+        // look again; after that, the next frame comes by itself.
+        lostSince ||= performance.now()
+        if (performance.now() - lostSince > PATIENCE_MS) {
+          stopped = true
+          video.pause()
+          events.current.onBroken()
+        } else if (!ready) {
+          requestAnimationFrame(() => paint(video.currentTime))
+        }
         return
       }
+      lostSince = 0
       if (!ready) {
         ready = true
         events.current.onReady?.()
@@ -360,7 +371,11 @@ function ClipLayer({
         video.currentTime = (layer.clip.still + 0.5) / FPS
         return
       }
-      paint(0)
+      // Moving before it fades in, or he would freeze on the first frame.
+      if (!layer.cut) {
+        video.play().catch(() => undefined)
+      }
+      paint(video.currentTime)
       follow()
       video.addEventListener('ended', () => events.current.onEnded())
     }
