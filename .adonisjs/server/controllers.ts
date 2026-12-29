@@ -35,6 +35,10 @@ export const controllers = {
         PasswordReset: () => import('#controllers/api/v1/account/password_reset_controller'),
         Terms: () => import('#controllers/api/v1/account/terms_controller'),
       },
+      chats: {
+        Conversations: () => import('#controllers/api/v1/chats/conversations_controller'),
+        Messages: () => import('#controllers/api/v1/chats/messages_controller'),
+      },
       system: {
         Instance: () => import('#controllers/api/v1/system/instance_controller'),
       },

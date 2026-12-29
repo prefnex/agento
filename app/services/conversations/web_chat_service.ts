@@ -2,8 +2,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type Conversation from '#models/conversation'
 import type Message from '#models/message'
+import MessageRepository from '#repositories/conversations/message_repository'
 import EmailVerificationService from '#services/account/email_verification_service'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboxService from '#services/queue/outbox_service'
@@ -28,7 +30,26 @@ export interface WebChatUploadFile {
 }
 
 /**
- * Talking to the assistant from the site (K089, PRV-08): the dashboard
+ * The full declared type of a multipart file. The body parser splits it,
+ * and half of it (`application`) never matches the content (ACC-33).
+ */
+export function uploadedMimeType(file: { type?: string; subtype?: string }): string {
+  return file.type && file.subtype ? `${file.type}/${file.subtype}` : 'application/octet-stream'
+}
+
+/** `message_dedupe_keys.channel` of messages the app names itself (T109 API-33). */
+const APP_DEDUPE_CHANNEL = 'app'
+
+/** Rolls back the message that lost the race for its `clientMessageId`. */
+class DuplicateMessageSignal extends Error {}
+
+/** PRV-08: the site and the app write in these; other kinds are read-only there. */
+export function acceptsWebMessages(kind: string): boolean {
+  return kind === 'main' || kind === 'side'
+}
+
+/**
+ * Talking to the assistant from the site and the app (K089, PRV-08): the dashboard
  * twin of the Telegram ingest path. Only the user's own `main` and
  * `side` conversations accept web messages — channel conversations are
  * read-only here and `temporary` ones never take input this way.
@@ -48,8 +69,57 @@ export default class WebChatService {
     private outbox: OutboxService,
     private understanding: FileUnderstandingService,
     private vault: VaultService,
-    private emailVerification: EmailVerificationService
+    private emailVerification: EmailVerificationService,
+    private messages: MessageRepository
   ) {}
+
+  /**
+   * Stores a message once per `clientMessageId` (API-33): the id is claimed
+   * in the message's own transaction, so a repeat, even at the same time,
+   * returns the stored message and queues nothing.
+   */
+  private async storeOnce(
+    actor: Actor,
+    conversationId: string,
+    clientMessageId: string | undefined,
+    store: (trx: TransactionClientContract) => Promise<Message>
+  ): Promise<Message> {
+    if (!clientMessageId) {
+      return db.transaction(store)
+    }
+
+    const key = {
+      channel: APP_DEDUPE_CHANNEL,
+      externalChatId: conversationId,
+      externalMessageId: clientMessageId,
+    }
+    const sent = await this.messages.findByDedupeKey(actor.userId, key)
+    if (sent) {
+      return sent
+    }
+    try {
+      return await db.transaction(async (trx) => {
+        const message = await store(trx)
+        const claimed = await this.messages.insertDedupeKey(
+          { ...key, userId: actor.userId, conversationId, messageId: message.id },
+          trx
+        )
+        if (!claimed) {
+          throw new DuplicateMessageSignal()
+        }
+        return message
+      })
+    } catch (error) {
+      const winner =
+        error instanceof DuplicateMessageSignal
+          ? await this.messages.findByDedupeKey(actor.userId, key)
+          : null
+      if (!winner) {
+        throw error
+      }
+      return winner
+    }
+  }
 
   /** The user's own main/side conversation, or a hiding 404 (PRV-08). */
   private async loadWebConversation(actor: Actor, conversationId: string): Promise<Conversation> {
@@ -57,17 +127,22 @@ export default class WebChatService {
       actor.userId,
       conversationId
     )
-    if (conversation.kind !== 'main' && conversation.kind !== 'side') {
+    if (!acceptsWebMessages(conversation.kind)) {
       throw new ConversationNotFoundException()
     }
     return conversation
   }
 
-  async sendText(actor: Actor, conversationId: string, text: string): Promise<Message> {
+  async sendText(
+    actor: Actor,
+    conversationId: string,
+    text: string,
+    clientMessageId?: string
+  ): Promise<Message> {
     await this.emailVerification.assertVerifiedForUser(actor.userId)
     const conversation = await this.loadWebConversation(actor, conversationId)
 
-    return db.transaction(async (trx) => {
+    return this.storeOnce(actor, conversation.id, clientMessageId, async (trx) => {
       const message = await this.conversations.appendMessage(
         actor,
         {
@@ -110,7 +185,8 @@ export default class WebChatService {
     actor: Actor,
     conversationId: string,
     file: WebChatUploadFile,
-    caption?: string | null
+    caption?: string | null,
+    clientMessageId?: string
   ): Promise<Message> {
     await this.emailVerification.assertVerifiedForUser(actor.userId)
     const conversation = await this.loadWebConversation(actor, conversationId)
@@ -152,7 +228,7 @@ export default class WebChatService {
 
     const trimmedCaption = caption?.trim() ? caption.trim() : null
 
-    return db.transaction(async (trx) => {
+    return this.storeOnce(actor, conversation.id, clientMessageId, async (trx) => {
       const message = await this.conversations.appendMessage(
         actor,
         {

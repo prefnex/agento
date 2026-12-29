@@ -279,13 +279,173 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /conversations:
+    get:
+      operationId: listConversations
+      summary: Every conversation, the main one first, then channels, then side chats
+      responses:
+        '200':
+          description: The conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ConversationSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations/sidebar:
+    get:
+      operationId: getChatSidebar
+      summary: The panel beside the chat
+      responses:
+        '200':
+          description: The panel. A part that could not load is empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/ChatSidebar' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: listMessages
+      summary: Up to 50 messages, oldest first
+      description: |
+        Without a cursor this is the newest page. For the page before it, send
+        `nextCursor` back as `beforeCreatedAt` and `beforeId`, both URL-encoded.
+
+        Errors: `CONVERSATION_NOT_FOUND` (404), `INVALID_CONVERSATION_REQUEST` and
+        `E_VALIDATION_ERROR` for a bad cursor.
+      parameters:
+        - name: beforeCreatedAt
+          in: query
+          schema: { type: string, format: date-time }
+        - name: beforeId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversation, canSend, messages, nextCursor]
+                    additionalProperties: false
+                    properties:
+                      conversation: { $ref: '#/components/schemas/Conversation' }
+                      canSend:
+                        type: boolean
+                        description: False for a channel conversation, which is read-only here.
+                      messages:
+                        type: array
+                        maxItems: 50
+                        items: { $ref: '#/components/schemas/Message' }
+                      nextCursor:
+                        description: '`null` when there is nothing older.'
+                        type: [object, 'null']
+                        required: [createdAt, id]
+                        additionalProperties: false
+                        properties:
+                          createdAt: { type: string, format: date-time }
+                          id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendMessage
+      summary: Send a text message
+      description: |
+        The reply comes later, in the conversation. Repeat a request that got no
+        answer with the same `clientMessageId`: the message is stored once.
+
+        Errors: `CONVERSATION_NOT_FOUND` (404, also when `canSend` is false),
+        `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, clientMessageId]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4096 }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '202': { $ref: '#/components/responses/MessageAccepted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /conversations/{id}/files:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: sendFile
+      summary: Send a file, with an optional caption
+      description: |
+        Repeating it follows the rule of a text message. The assistant reads the
+        file; it is not saved to the vault.
+
+        Errors: `INVALID_WEB_CHAT_FILE` with `reason` `file_required`, `too_large`,
+        `type_mismatch` or `unsupported_type`, `CONVERSATION_NOT_FOUND` (404),
+        `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, clientMessageId]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+                caption: { type: string, minLength: 1, maxLength: 4096 }
+                clientMessageId: { type: string, format: uuid }
+      responses:
+        '202': { $ref: '#/components/responses/MessageAccepted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
 
   responses:
+    MessageAccepted:
+      description: Stored, and waiting for the assistant
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            additionalProperties: false
+            properties:
+              data: { $ref: '#/components/schemas/Message' }
     Unauthorized:
       description: No token, a wrong one, or its device is signed out. `code` is `E_UNAUTHORIZED_ACCESS`.
       content:
@@ -396,6 +556,199 @@ components:
         changeSummary:
           type: [string, 'null']
           description: What changed, in the account's language when there is a translation.
+
+    ConversationSummary:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - channel
+        - channelDisplayName
+        - linked
+        - lastMessagePreview
+        - lastActivityAt
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [main, channel, side] }
+        title: { type: [string, 'null'] }
+        channel: { type: [string, 'null'] }
+        channelDisplayName: { type: [string, 'null'] }
+        linked:
+          type: boolean
+          description: Whether the channel account is still linked.
+        lastMessagePreview: { type: [string, 'null'] }
+        lastActivityAt: { type: [string, 'null'], format: date-time }
+
+    Conversation:
+      type: object
+      required: [id, kind, title, channel, channelDisplayName, linked, spaces]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [main, channel, side] }
+        title: { type: [string, 'null'] }
+        channel: { type: [string, 'null'] }
+        channelDisplayName: { type: [string, 'null'] }
+        linked: { type: boolean }
+        spaces:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+
+    Message:
+      type: object
+      required: [id, role, content, createdAt, card, replyTo, reactions]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        role: { enum: [user, assistant, system] }
+        content:
+          type: [string, 'null']
+          description: '`null` for a card or a file without text.'
+        createdAt: { type: [string, 'null'], format: date-time }
+        card:
+          oneOf:
+            - $ref: '#/components/schemas/Card'
+            - type: 'null'
+        replyTo:
+          description: The message this one answers.
+          type: [object, 'null']
+          required: [id, role, excerpt]
+          additionalProperties: false
+          properties:
+            id:
+              type: [string, 'null']
+              format: uuid
+              description: '`null` when the quoted message is not stored here.'
+            role: { enum: [user, assistant, system, unknown] }
+            excerpt: { type: string }
+        reactions:
+          type: array
+          items:
+            type: object
+            required: [actor, emoji, fallback]
+            additionalProperties: false
+            properties:
+              actor: { enum: [user, assistant] }
+              emoji: { type: [string, 'null'] }
+              fallback:
+                type: string
+                description: What to show when `emoji` is `null`.
+
+    Card:
+      type: object
+      description: |
+        A live view of the item the message is about. `type` is one of `approval`,
+        `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`
+        and `feed_item`; show an unknown one as a plain card. `status` is `null`
+        when the item is gone.
+      required:
+        - type
+        - id
+        - status
+        - actionType
+        - targetAccount
+        - recipient
+        - amountMinor
+        - currency
+        - title
+      additionalProperties: false
+      properties:
+        type: { type: string }
+        id: { type: [string, 'null'] }
+        status: { type: [string, 'null'] }
+        actionType: { type: [string, 'null'] }
+        targetAccount: { type: [string, 'null'] }
+        recipient: { type: [string, 'null'] }
+        amountMinor: { type: [integer, 'null'], description: In the currency's smallest unit. }
+        currency: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        items:
+          description: '`forget_confirm`: what will be erased.'
+          type: array
+          items:
+            type: object
+            required: [kind, label]
+            additionalProperties: false
+            properties:
+              kind: { type: string }
+              label: { type: string }
+        overflowCount:
+          type: integer
+          description: '`forget_confirm`: how many more items are not in `items`.'
+        nextFireAt: { type: [string, 'null'], format: date-time }
+        recurrence: { type: [string, 'null'] }
+        recurrenceLabel:
+          type: [string, 'null']
+          description: The recurrence in the account's language.
+        snoozedUntil: { type: [string, 'null'], format: date-time }
+        occurrenceAt:
+          type: [string, 'null']
+          description: '`reminder`: send it back when snoozing.'
+        kind:
+          type: [string, 'null']
+          description: '`reminder`: `self` or `third_party`.'
+
+    ChatSidebar:
+      type: object
+      required: [upcomingReminders, recentActivity, pendingApprovalsCount, memorySummary]
+      additionalProperties: false
+      properties:
+        upcomingReminders:
+          type: array
+          items:
+            type: object
+            required: [id, body, nextFireAt, recurrence]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              body: { type: string }
+              nextFireAt: { type: [string, 'null'], format: date-time }
+              recurrence: { type: [string, 'null'] }
+        recentActivity:
+          type: array
+          items:
+            type: object
+            required: [id, action, occurredAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              action: { type: string }
+              occurredAt: { type: [string, 'null'], format: date-time }
+        pendingApprovalsCount: { type: integer }
+        memorySummary:
+          type: object
+          required: [counts, latest]
+          additionalProperties: false
+          properties:
+            counts:
+              type: object
+              required: [fact, person, commitment, preference]
+              additionalProperties: false
+              properties:
+                fact: { type: integer }
+                person: { type: integer }
+                commitment: { type: integer }
+                preference: { type: integer }
+            latest:
+              type: [object, 'null']
+              required: [id, content, type, pending, createdAt]
+              additionalProperties: false
+              properties:
+                id: { type: string, format: uuid }
+                content: { type: string }
+                type: { type: string }
+                pending:
+                  type: boolean
+                  description: True while it waits for the user's decision.
+                createdAt: { type: string, format: date-time }
 
     User:
       type: object

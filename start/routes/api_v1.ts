@@ -17,15 +17,17 @@ import { middleware } from '#start/kernel'
 import router from '@adonisjs/core/services/router'
 import { API_PREFIX } from '#config/api'
 import {
+  assistantMessageLimiter,
   authLoginLimiter,
   authSignupLimiter,
   emailVerificationResendLimiter,
   passwordResetLimiter,
   reauthLimiter,
   twoFactorLimiter,
+  vaultUploadLimiter,
 } from '#start/limiter'
 
-const { account, system } = controllers.api.v1
+const { account, chats, system } = controllers.api.v1
 
 router
   .group(() => {
@@ -74,6 +76,31 @@ router
               allow: ['TWO_FACTOR_MANDATORY', 'TERMS_ACCEPTANCE_REQUIRED'],
             })
           )
+
+        router
+          .group(() => {
+            router.get('/conversations', [chats.Conversations, 'index']).as('conversations.index')
+            router
+              .get('/conversations/sidebar', [chats.Conversations, 'sidebar'])
+              .as('conversations.sidebar')
+            router
+              .get('/conversations/:id/messages', [chats.Conversations, 'messages'])
+              .as('conversations.messages.index')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/conversations/:id/messages', [chats.Messages, 'store'])
+              .as('conversations.messages.store')
+              .where('id', router.matchers.uuid())
+              .use(assistantMessageLimiter)
+            router
+              .post('/conversations/:id/files', [chats.Messages, 'storeFile'])
+              .as('conversations.files.store')
+              .where('id', router.matchers.uuid())
+              .use(middleware.vaultBodyParser())
+              .use(assistantMessageLimiter)
+              .use(vaultUploadLimiter)
+          })
+          .use(middleware.apiAccountState())
       })
       .use(middleware.apiAuth())
   })

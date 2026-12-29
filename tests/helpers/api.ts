@@ -87,7 +87,13 @@ export async function api(
   client: ApiClient,
   method: Method,
   path: string,
-  options: { token?: string; json?: object; headers?: Record<string, string> } = {}
+  options: {
+    token?: string
+    json?: object
+    headers?: Record<string, string>
+    file?: { contents: Buffer; name: string; type: string }
+    fields?: Record<string, string>
+  } = {}
 ): Promise<ApiResponse> {
   const request: ApiRequest = client[method](path).redirects(0)
   for (const [name, value] of Object.entries(options.headers ?? {})) {
@@ -95,6 +101,13 @@ export async function api(
   }
   if (options.token) request.header('Authorization', `Bearer ${options.token}`)
   if (options.json) request.json(options.json as Json)
+  if (options.file) {
+    const { contents, name, type } = options.file
+    request.file('file', contents, { filename: name, contentType: type })
+  }
+  for (const [name, value] of Object.entries(options.fields ?? {})) {
+    request.field(name, value)
+  }
   const response = await request
   assertContract(method, path, response)
   return response

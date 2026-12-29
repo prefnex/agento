@@ -441,6 +441,19 @@ export default class MessageRepository {
     return rows.reverse()
   }
 
+  /** The stored message behind a dedupe key, strictly user-scoped (T109 API-33). */
+  async findByDedupeKey(
+    userId: string,
+    key: { channel: string; externalChatId: string; externalMessageId: string },
+    trx?: TransactionClientContract
+  ): Promise<Message | null> {
+    const claimed = await MessageDedupeKey.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where(key)
+      .first()
+    return claimed?.messageId ? this.findByIdForUser(userId, claimed.messageId, trx) : null
+  }
+
   /**
    * Insert the dedupe key for one inbound update. The insert runs in a
    * savepoint so a replay (PK conflict, DAC-41) reports `false` without
