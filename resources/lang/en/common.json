@@ -39,46 +39,74 @@
       "workingOn": "Working on {task}",
       "paused": "Paused"
     },
-    "builder": {
-      "random": "Random",
-      "shape": {
-        "title": "Shape",
-        "round": "Round",
-        "drop": "Drop",
-        "blob": "Soft",
-        "squircle": "Squircle"
-      },
-      "eyes": {
-        "title": "Eyes",
-        "dots": "Calm",
-        "happy": "Happy",
-        "curious": "Curious",
-        "sleepy": "Sleepy"
-      },
-      "mouth": {
-        "title": "Mouth",
-        "smile": "Smile",
-        "grin": "Grin",
-        "open": "Surprised",
-        "flat": "Serious"
-      },
-      "accessory": {
-        "title": "Accessory",
-        "none": "None",
-        "glasses": "Glasses",
-        "headset": "Headset",
-        "sprout": "Sprout",
-        "bow": "Bow"
-      },
-      "color": {
-        "title": "Color",
-        "accent": "Match theme accent",
-        "sky": "Sky",
-        "mint": "Mint",
-        "peach": "Peach",
-        "lilac": "Lilac",
-        "sun": "Sun"
-      }
+    "expression": {
+      "thinking": "Thinking",
+      "searching": "Looking it up",
+      "coding": "Working on it",
+      "talking": "Writing",
+      "listening": "Listening",
+      "approval": "Waiting for your approval",
+      "problem": "Something went wrong"
+    },
+    "looks": {
+      "title": "Look",
+      "classic": "Classic",
+      "hooded": "Hood up",
+      "engineer": "Engineer",
+      "christmas": "Christmas",
+      "arab": "Arab",
+      "gamer": "Gamer",
+      "chef": "Chef"
+    },
+    "headwear": {
+      "title": "On his head",
+      "none": "Nothing",
+      "hood": "Hood",
+      "hardhat": "Hard hat",
+      "santa": "Christmas hat",
+      "ghutra": "Ghutra and agal",
+      "headset": "Headphones",
+      "chef": "Chef hat",
+      "cap": "Cap",
+      "beanie": "Wool hat",
+      "turban": "Turban",
+      "fez": "Fez",
+      "graduation": "Graduation cap",
+      "cowboy": "Cowboy hat",
+      "crown": "Crown",
+      "party": "Party hat"
+    },
+    "eyewear": {
+      "title": "Glasses",
+      "none": "No glasses",
+      "glasses": "Round glasses",
+      "sunglasses": "Sunglasses",
+      "hearts": "Heart glasses",
+      "goggles": "Ski goggles"
+    },
+    "outfits": {
+      "title": "Clothes",
+      "navy": "Navy",
+      "black": "Black",
+      "white": "White",
+      "red": "Red",
+      "orange": "Orange",
+      "green": "Green",
+      "violet": "Violet"
+    },
+    "editor": {
+      "hint": "Tap him to see him move"
+    },
+    "colors": {
+      "title": "Color",
+      "sky": "Sky blue",
+      "teal": "Teal",
+      "mint": "Mint",
+      "lilac": "Lilac",
+      "rose": "Rose",
+      "peach": "Peach",
+      "sun": "Sunny yellow",
+      "silver": "Silver"
     },
     "system": {
       "identity": "You are {name}, the user's personal AI assistant.",

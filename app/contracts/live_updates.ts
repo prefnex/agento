@@ -30,7 +30,52 @@ export abstract class LiveUpdates {
    * re-reads them from its always-props.
    */
   abstract assistantChanged(userId: string): void
+
+  /**
+   * What the assistant's character should show right now (ACC-36): what
+   * the running turn is doing, or a feeling the assistant picked itself.
+   * Fire-and-forget and never stored — a page that missed it simply
+   * shows its own idle character (RT-04).
+   */
+  abstract assistantExpression(userId: string, update: AssistantExpressionUpdate): void
 }
+
+/** The character's expressions, one clip each on the site. */
+export const ASSISTANT_EXPRESSIONS = [
+  'happy',
+  'greeting',
+  'listening',
+  'thinking',
+  'searching',
+  'coding',
+  'approval',
+  'problem',
+  'peeking',
+  'bored',
+  'yawning',
+  'celebrating',
+  'loving',
+  'coffee',
+  'reading',
+  'running',
+  'scared',
+  'sleeping',
+] as const
+
+export type AssistantExpression = (typeof ASSISTANT_EXPRESSIONS)[number]
+
+export type AssistantExpressionUpdate =
+  | {
+      /** The running turn: null once it ends with nothing left to show. */
+      source: 'activity'
+      expression: AssistantExpression | null
+    }
+  | {
+      /** Picked by the assistant; `hold` keeps it until the user's next message. */
+      source: 'assistant'
+      expression: AssistantExpression
+      hold: boolean
+    }
 
 export type ConversationDraftEvent = {
   type: 'conversation.draft'
@@ -48,8 +93,15 @@ export type AssistantChangedEvent = {
   type: 'assistant.changed'
 }
 
+export type AssistantExpressionEvent = {
+  type: 'assistant.expression'
+} & AssistantExpressionUpdate
+
 export type LiveUpdateEvent =
-  ConversationDraftEvent | ConversationChangedEvent | AssistantChangedEvent
+  | ConversationDraftEvent
+  | ConversationChangedEvent
+  | AssistantChangedEvent
+  | AssistantExpressionEvent
 
 export function liveChannelForUser(userId: string): string {
   return `users/${userId}/live`

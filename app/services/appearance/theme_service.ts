@@ -20,7 +20,7 @@ import {
   type ThemeBrand,
 } from '#theme/defaults'
 import { normalizeThemeMode, resolveTheme, type ResolveThemeResult } from '#theme/resolve_theme'
-import { avatarPalettes, parseAvatarPreset, type AvatarPaletteColor } from '#theme/avatar_parts'
+import { avatarPalettes, parseAvatarPreset } from '#theme/avatar_parts'
 import { readableAvatarAccent } from '#theme/contrast'
 
 export interface ResolveThemeInput {
@@ -55,18 +55,11 @@ export interface UserAppearanceState {
 }
 
 /**
- * Brand hexes for "From assistant avatar" (THM-11): the avatar palette's
- * strong stop adjusted per scheme to a WCAG-readable shade. When the
- * avatar's color part is `'accent'` there is no fixed hex to derive
- * from, so this returns null and the caller keeps the admin-default
- * accent (K026-Q1=A).
+ * Brand hexes for "From assistant avatar" (THM-11): the avatar color's
+ * hex adjusted per scheme to a WCAG-readable shade.
  */
-export function resolveFromAvatarBrand(avatarPresetRaw: unknown): ThemeBrand | null {
-  const color = parseAvatarPreset(avatarPresetRaw).color
-  if (color === 'accent') {
-    return null
-  }
-  return readableAvatarAccent(avatarPalettes[color as AvatarPaletteColor])
+export function resolveFromAvatarBrand(avatarPresetRaw: unknown): ThemeBrand {
+  return readableAvatarAccent(avatarPalettes[parseAvatarPreset(avatarPresetRaw).color])
 }
 
 /**
@@ -356,12 +349,8 @@ export default class ThemeService {
           if (preference.themeAccent) {
             if (preference.themeAccent === 'from_avatar') {
               if (instance.allow.accents.includes('from_avatar')) {
-                const brand = resolveFromAvatarBrand(input.avatarPreset)
-                if (brand) {
-                  source.brand = brand
-                  source.accent = 'custom'
-                }
-                // 'accent' avatar part: keep the admin-default accent (K026-Q1=A).
+                source.brand = resolveFromAvatarBrand(input.avatarPreset)
+                source.accent = 'custom'
               }
             } else if (instance.allow.accents.includes(preference.themeAccent)) {
               source.accent = preference.themeAccent as Theme['accent']

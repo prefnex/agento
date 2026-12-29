@@ -270,7 +270,7 @@ export default function Dashboard({
           <div className="glass-regular flex flex-col items-center gap-3.5 rounded-2xl p-5 text-center">
             {assistantSummary ? (
               <AssistantAvatar
-                preset={assistantSummary.avatarPreset ?? 'blob'}
+                preset={assistantSummary.avatarPreset}
                 size={88}
                 status={statusState}
                 label={t('common.assistant.avatar.label')}

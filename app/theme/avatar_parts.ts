@@ -1,99 +1,161 @@
 /**
- * Shared avatar catalog (K025, ACC-28): the single source of truth for the
- * `avatar_preset` vocabulary stored on `assistant_profiles` and in the
- * admin `assistant_defaults`. Both the server (validators, K026's THM-11
- * accent resolution) and `inertia/` (avatar renderer and builder) import
- * this file — the server via the `#theme/*` package import, the client via
- * the `#theme/*` Vite/tsconfig alias. Pure TypeScript: no Adonis imports.
+ * Shared assistant avatar catalog (ACC-28): the single source of truth
+ * for the `avatar_preset` vocabulary stored on `assistant_profiles` and in
+ * the admin `assistant_defaults`. The avatar is Agento's slime character;
+ * the user picks its color and dresses it: headwear, eyewear, and an
+ * outfit color, either piece by piece or as a ready-made look. Both the
+ * server (validators, THM-11 accent resolution) and `inertia/` (renderers
+ * and editor) import this file — the server via the `#theme/*` package
+ * import, the client via the `#theme/*` Vite/tsconfig alias. Pure
+ * TypeScript: no Adonis imports.
  *
- * Serialized form: a JSON string with the five part ids in a fixed key
- * order, e.g. `{"shape":"blob","eyes":"dots","mouth":"smile","accessory":"none","color":"accent"}`.
- * Legacy or partial stored values (empty string from K024, unknown ids)
- * resolve per-part to the defaults in {@link parseAvatarPreset}; submissions
- * are validated strictly by {@link isValidAvatarPreset} so bad ids are
- * rejected instead of silently stored.
+ * Serialized form: a JSON string,
+ * `{"color":"mint","headwear":"santa","eyewear":"none","outfit":"red"}`.
+ * Older rows carry only a color, or the parts of the previous built
+ * avatar, or the retired `accent` color, or are empty;
+ * {@link parseAvatarPreset} reads what it knows and falls back to the
+ * character as he comes. Submissions are validated strictly by
+ * {@link isValidAvatarPreset} so bad ids are rejected instead of silently
+ * stored.
  */
 
-export const avatarShapes = ['round', 'drop', 'blob', 'squircle'] as const
-export const avatarEyes = ['dots', 'happy', 'curious', 'sleepy'] as const
-export const avatarMouths = ['smile', 'grin', 'open', 'flat'] as const
-export const avatarAccessories = ['none', 'glasses', 'headset', 'sprout', 'bow'] as const
-export const avatarColors = ['accent', 'sky', 'mint', 'peach', 'lilac', 'sun'] as const
+export const avatarColors = [
+  'sky',
+  'teal',
+  'mint',
+  'lilac',
+  'rose',
+  'peach',
+  'sun',
+  'silver',
+] as const
 
-export type AvatarShape = (typeof avatarShapes)[number]
-export type AvatarEyes = (typeof avatarEyes)[number]
-export type AvatarMouth = (typeof avatarMouths)[number]
-export type AvatarAccessory = (typeof avatarAccessories)[number]
+export const avatarHeadwear = [
+  'none',
+  'hood',
+  'cap',
+  'beanie',
+  'ghutra',
+  'turban',
+  'fez',
+  'headset',
+  'hardhat',
+  'chef',
+  'graduation',
+  'cowboy',
+  'crown',
+  'party',
+  'santa',
+] as const
+
+export const avatarEyewear = ['none', 'glasses', 'sunglasses', 'hearts', 'goggles'] as const
+
+export const avatarOutfits = ['navy', 'black', 'white', 'red', 'orange', 'green', 'violet'] as const
+
 export type AvatarColor = (typeof avatarColors)[number]
+export type AvatarHeadwear = (typeof avatarHeadwear)[number]
+export type AvatarEyewear = (typeof avatarEyewear)[number]
+export type AvatarOutfit = (typeof avatarOutfits)[number]
 
 export interface AvatarPreset {
-  shape: AvatarShape
-  eyes: AvatarEyes
-  mouth: AvatarMouth
-  accessory: AvatarAccessory
   color: AvatarColor
+  headwear: AvatarHeadwear
+  eyewear: AvatarEyewear
+  outfit: AvatarOutfit
 }
 
 export const defaultAvatarPreset: AvatarPreset = {
-  shape: 'blob',
-  eyes: 'dots',
-  mouth: 'smile',
-  accessory: 'none',
-  color: 'accent',
+  color: 'sky',
+  headwear: 'none',
+  eyewear: 'none',
+  outfit: 'navy',
 }
 
-/**
- * Curated palettes for the non-accent avatar colors (Avatar mockup):
- * light stop, mid stop, and strong stop used for the working ring.
- * `'accent'` has no fixed hex — it renders from `var(--brand)` and is
- * resolved to the active theme accent by K026 (THM-11), which needs
- * these hexes for its WCAG contrast check against the muted stops.
- */
-export const avatarPalettes = {
-  sky: { light: '#cfe8ff', mid: '#6fb2ff', strong: '#2f7fe0' },
-  mint: { light: '#d4f7e6', mid: '#6fd3a4', strong: '#1f9a63' },
-  peach: { light: '#ffe2d2', mid: '#ffaa86', strong: '#e2643a' },
-  lilac: { light: '#eadfff', mid: '#b49bff', strong: '#6d4ae0' },
-  sun: { light: '#fff3c4', mid: '#ffd25e', strong: '#d99a00' },
-} as const satisfies Record<Exclude<AvatarColor, 'accent'>, Record<string, string>>
+/** Ready-made looks; the color stays the user's own. */
+export const avatarLooks = {
+  classic: { headwear: 'none', eyewear: 'none', outfit: 'navy' },
+  hooded: { headwear: 'hood', eyewear: 'none', outfit: 'navy' },
+  engineer: { headwear: 'hardhat', eyewear: 'glasses', outfit: 'orange' },
+  christmas: { headwear: 'santa', eyewear: 'none', outfit: 'red' },
+  arab: { headwear: 'ghutra', eyewear: 'none', outfit: 'white' },
+  gamer: { headwear: 'headset', eyewear: 'glasses', outfit: 'violet' },
+  chef: { headwear: 'chef', eyewear: 'none', outfit: 'white' },
+} as const satisfies Record<string, Omit<AvatarPreset, 'color'>>
 
-export type AvatarPaletteColor = Exclude<AvatarColor, 'accent'>
+export type AvatarLook = keyof typeof avatarLooks
+
 export interface AvatarPalette {
-  light: string
-  mid: string
+  /** How the character's blue renders are recolored, in CSS filter terms. */
+  hue: number
+  saturation: number
+  brightness: number
+  /** The color as a hex: the working ring, and the THM-11 theme accent. */
   strong: string
 }
 
-/** Accent palette: derived from the active theme brand token, no fixed hex. */
-export const avatarAccentPalette: AvatarPalette = {
-  light: 'color-mix(in oklab, var(--brand) 22%, white)',
-  mid: 'color-mix(in oklab, var(--brand) 62%, white)',
-  strong: 'var(--brand)',
-}
-
-export function avatarPaletteForColor(color: AvatarColor): AvatarPalette {
-  return color === 'accent' ? avatarAccentPalette : avatarPalettes[color]
+export const avatarPalettes: Record<AvatarColor, AvatarPalette> = {
+  sky: { hue: 0, saturation: 1, brightness: 1, strong: '#2f7fe0' },
+  teal: { hue: -28, saturation: 1.1, brightness: 1, strong: '#0f8f95' },
+  mint: { hue: -62, saturation: 1.05, brightness: 1.04, strong: '#1f9a63' },
+  lilac: { hue: 48, saturation: 1.1, brightness: 1.02, strong: '#6d4ae0' },
+  rose: { hue: 118, saturation: 1.35, brightness: 1.08, strong: '#d93a78' },
+  peach: { hue: 172, saturation: 1.5, brightness: 1.1, strong: '#e2643a' },
+  sun: { hue: -168, saturation: 1.7, brightness: 1.22, strong: '#d99a00' },
+  silver: { hue: 0, saturation: 0.08, brightness: 1.08, strong: '#6b7280' },
 }
 
 /**
- * Fixed artwork colors used inside the SVG face (ink features, blush,
- * accessory accents). Kept here with the palettes so `inertia/` carries
- * no raw color literals (theme foundation rule).
+ * Cloth colors, from its shadows to its highlights. `navy` is what the
+ * renders wear, so it needs none.
  */
-export const avatarArtworkColors = {
-  ink: '#1b1b2f',
-  white: '#ffffff',
-  blush: '#ff7a90',
-  sproutDark: '#1f7a3a',
-  sproutLight: '#3fbf6a',
-  sproutMid: '#5fd486',
-  bow: '#ff5c86',
+export const outfitRamps: Record<AvatarOutfit, readonly [string, string, string] | null> = {
+  navy: null,
+  black: ['#08090c', '#24262d', '#646a78'],
+  white: ['#8e96a8', '#dde1e9', '#ffffff'],
+  red: ['#5c0a12', '#c21f2c', '#f26a66'],
+  orange: ['#8a3200', '#f27a12', '#ffb95e'],
+  green: ['#0c3a22', '#1f8a4f', '#74cf97'],
+  violet: ['#2a1563', '#6a43cf', '#ad92f5'],
+}
+
+/** The arms of the glasses, or the strap of the goggles. */
+export const eyewearArms: Record<Exclude<AvatarEyewear, 'none'>, string> = {
+  glasses: '#0d0d10',
+  sunglasses: '#0d0d10',
+  hearts: '#a80f18',
+  goggles: '#3a3d4c',
+}
+
+/** The swatch shown for each outfit in the editor. */
+export const outfitSwatches: Record<AvatarOutfit, string> = {
+  navy: '#23264a',
+  black: '#24262d',
+  white: '#f1f3f7',
+  red: '#c21f2c',
+  orange: '#f27a12',
+  green: '#1f8a4f',
+  violet: '#6a43cf',
+}
+
+/**
+ * Fixed colors of the vector eyes and mouth drawn over the character's
+ * render. Kept here so `inertia/` carries no raw color literals.
+ */
+export const characterInk = {
+  /** Flat ink of the small avatar's features. */
+  flat: '#2a2740',
+  eyeLight: '#4d4a63',
+  eyeMid: '#2f2c42',
+  eyeDark: '#23213a',
+  eyeRim: '#3d5fb0',
+  eyeShine: '#a9adc6',
+  eyeGlint: '#c3c8dc',
+  smile: '#56658f',
+  mouth: '#2c3a78',
 } as const
 
-function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
-  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : fallback
+function oneOf<T extends string>(options: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (options as readonly string[]).includes(value)
 }
 
 function asRecord(raw: unknown): Record<string, unknown> | null {
@@ -112,68 +174,37 @@ function asRecord(raw: unknown): Record<string, unknown> | null {
   return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null
 }
 
-/**
- * Resolves a stored `avatar_preset` (serialized string, already-parsed
- * object, or anything else) to a complete preset. Each part falls back
- * independently to the builder default, so a partial or legacy value
- * (for example K024's empty string) still yields a usable avatar.
- */
+/** Resolves any stored `avatar_preset` to a usable one. */
 export function parseAvatarPreset(raw: unknown): AvatarPreset {
-  const record = asRecord(raw)
-  if (!record) {
-    return { ...defaultAvatarPreset }
-  }
+  const { color, headwear, eyewear, outfit } = asRecord(raw) ?? {}
   return {
-    shape: pick(avatarShapes, record.shape, defaultAvatarPreset.shape),
-    eyes: pick(avatarEyes, record.eyes, defaultAvatarPreset.eyes),
-    mouth: pick(avatarMouths, record.mouth, defaultAvatarPreset.mouth),
-    accessory: pick(avatarAccessories, record.accessory, defaultAvatarPreset.accessory),
-    color: pick(avatarColors, record.color, defaultAvatarPreset.color),
+    color: oneOf(avatarColors, color) ? color : defaultAvatarPreset.color,
+    headwear: oneOf(avatarHeadwear, headwear) ? headwear : defaultAvatarPreset.headwear,
+    eyewear: oneOf(avatarEyewear, eyewear) ? eyewear : defaultAvatarPreset.eyewear,
+    outfit: oneOf(avatarOutfits, outfit) ? outfit : defaultAvatarPreset.outfit,
   }
 }
 
 /**
- * Strict shape check for submissions: every part must be present and an
- * allowed id. The empty string (the K024 "no avatar preset stored"
- * sentinel) stays valid so existing unset values keep round-tripping.
+ * Strict check for submissions: a color is required, and whatever else is
+ * sent has to be known. The empty string (nothing chosen yet) stays valid
+ * so existing unset values keep round-tripping.
  */
 export function isValidAvatarPreset(raw: unknown): boolean {
   if (typeof raw === 'string' && raw.trim() === '') {
     return true
   }
   const record = asRecord(raw)
-  if (!record) {
-    return false
-  }
   return (
-    (avatarShapes as readonly string[]).includes(record.shape as string) &&
-    (avatarEyes as readonly string[]).includes(record.eyes as string) &&
-    (avatarMouths as readonly string[]).includes(record.mouth as string) &&
-    (avatarAccessories as readonly string[]).includes(record.accessory as string) &&
-    (avatarColors as readonly string[]).includes(record.color as string)
+    record !== null &&
+    oneOf(avatarColors, record.color) &&
+    (record.headwear === undefined || oneOf(avatarHeadwear, record.headwear)) &&
+    (record.eyewear === undefined || oneOf(avatarEyewear, record.eyewear)) &&
+    (record.outfit === undefined || oneOf(avatarOutfits, record.outfit))
   )
 }
 
 /** Canonical serialized form stored in `avatar_preset` columns. */
 export function serializeAvatarPreset(preset: Partial<AvatarPreset>): string {
-  const resolved = parseAvatarPreset(preset)
-  return JSON.stringify({
-    shape: resolved.shape,
-    eyes: resolved.eyes,
-    mouth: resolved.mouth,
-    accessory: resolved.accessory,
-    color: resolved.color,
-  })
-}
-
-export function randomAvatarPreset(random: () => number = Math.random): AvatarPreset {
-  const pickRandom = <T>(options: readonly T[]): T =>
-    options[Math.min(options.length - 1, Math.floor(random() * options.length))]
-  return {
-    shape: pickRandom(avatarShapes),
-    eyes: pickRandom(avatarEyes),
-    mouth: pickRandom(avatarMouths),
-    accessory: pickRandom(avatarAccessories),
-    color: pickRandom(avatarColors),
-  }
+  return JSON.stringify(parseAvatarPreset(preset))
 }

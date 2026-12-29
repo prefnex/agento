@@ -9,6 +9,7 @@ import ChannelIdentity from '#models/channel_identity'
 import Message from '#models/message'
 import DeviceService from '#services/account/device_service'
 import ConversationService from '#services/conversations/conversation_service'
+import ErasureService from '#services/privacy/erasure_service'
 import FileUnderstandingService, {
   chatAttachmentTempPath,
 } from '#services/vault/file_understanding_service'
@@ -145,6 +146,41 @@ test.group('Web chat endpoint (K089)', (group) => {
     const channelPage = await client.get(`/chats/${channel.id}`).withSession(session).withInertia()
     channelPage.assertStatus(200)
     assert.equal(channelPage.inertiaProps.canSend, false)
+  })
+
+  test('after the main chat is erased, /chats opens a new empty main with the composer', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('webchat-erased-main@test.local')
+    const conversations = await app.container.make(ConversationService)
+    const erasures = await app.container.make(ErasureService)
+    const main = await conversations.getOrProvisionMain(user.id)
+    const identity = await makeIdentity(user, 'webchat-erased-main-1')
+    const channel = await db.transaction((trx) =>
+      conversations.getOrCreateChannelConversation(user.id, identity.id, trx)
+    )
+    const session = await authSessionFor(user)
+
+    const preview = await erasures.createPendingPreview(user.id, 'conversation', {
+      conversationId: main.id,
+    })
+    await client
+      .post(`/privacy/forget/${preview.deletionRequestId}/confirm`)
+      .withSession(session)
+      .withCsrfToken()
+      .redirects(0)
+
+    const page = await client.get('/chats').withSession(session).withInertia()
+    page.assertStatus(200)
+    assert.equal(page.inertiaProps.conversation.kind, 'main')
+    assert.notEqual(page.inertiaProps.conversation.id, main.id)
+    assert.deepEqual(page.inertiaProps.history.messages, [])
+    assert.equal(page.inertiaProps.canSend, true)
+    assert.include(
+      page.inertiaProps.chats.map((chat: { id: string }) => chat.id),
+      channel.id
+    )
   })
 
   test('POST stores the user message and redirects back', async ({ assert, client }) => {

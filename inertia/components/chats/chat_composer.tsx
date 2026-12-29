@@ -3,6 +3,7 @@ import { Form } from '@adonisjs/inertia/react'
 import { FileText, Plus, Send, X } from 'lucide-react'
 import { Button } from '~/components/ui/button'
 import { Textarea } from '~/components/ui/textarea'
+import { notifyComposer } from '~/hooks/use_assistant_expression'
 import { useTranslation } from '~/hooks/use_translation'
 import { formatBytes } from '~/lib/format'
 import { cn } from '~/lib/utils'
@@ -46,6 +47,7 @@ export default function ChatComposer({ conversationId }: { conversationId: strin
       method="post"
       options={{ preserveScroll: true }}
       onSuccess={() => {
+        notifyComposer('sent')
         setText('')
         clearFile()
         if (textareaRef.current) {
@@ -124,6 +126,7 @@ export default function ChatComposer({ conversationId }: { conversationId: strin
                   disabled={processing}
                   onChange={(event) => {
                     setText(event.target.value)
+                    notifyComposer('typing')
                     grow(event.currentTarget)
                   }}
                   onKeyDown={(event) => {

@@ -1,10 +1,15 @@
 import { useId } from 'react'
 import {
-  avatarArtworkColors,
-  avatarPaletteForColor,
+  characterInk,
+  avatarPalettes,
   parseAvatarPreset,
   type AvatarPreset,
 } from '#theme/avatar_parts'
+import face from '~/assets/assistant/face.webp'
+import { useRecoloredImage } from '~/hooks/use_recolored_image'
+import { bodyFilter, characterLook, HEAD_DOME, WEAR_BOX } from '~/lib/character_look'
+import { cn } from '~/lib/utils'
+
 export type AssistantStatusState = 'idle' | 'working' | 'paused'
 
 /** `ui/avatar` sizes (components.md §1.1): sm 28px, md 36px, lg 56px. */
@@ -12,19 +17,35 @@ const sizePx = { sm: 28, md: 36, lg: 56 } as const
 
 export type AssistantAvatarSize = keyof typeof sizePx
 
-const bodies: Record<AvatarPreset['shape'], string> = {
-  round: 'M50 12a40 40 0 1 1 0 80a40 40 0 1 1 0-80z',
-  drop: 'M50 8C66 26 90 44 90 62a40 40 0 0 1-80 0C10 44 34 26 50 8z',
-  blob: 'M54 10c22 2 37 18 36 40s-14 42-40 42S10 78 11 52 30 8 54 10z',
-  squircle: 'M50 12c32 0 40 8 40 40s-8 40-40 40-40-8-40-40 8-40 40-40z',
+/** Where the face picture sits in the 720 render the look is measured on. */
+const FACE = { x: 72, y: 64.8, size: 576 }
+const percent = (value: number) => `${(value / FACE.size) * 100}%`
+const wearStyle = {
+  left: percent(WEAR_BOX.x - FACE.x),
+  top: percent(WEAR_BOX.y - FACE.y),
+  width: percent(WEAR_BOX.size),
+  height: percent(WEAR_BOX.size),
 }
+/** Cuts his antennae off where cloth covers them. */
+const domeClip = (() => {
+  const [left, right, y] = [
+    HEAD_DOME.cx - HEAD_DOME.rx - FACE.x,
+    HEAD_DOME.cx + HEAD_DOME.rx - FACE.x,
+    HEAD_DOME.cy - FACE.y,
+  ].map((value) => value / FACE.size)
+  const [rx, ry] = [HEAD_DOME.rx / FACE.size, HEAD_DOME.ry / FACE.size]
+  return `M0 1V${y}H${left}A${rx} ${ry} 0 0 1 ${right} ${y}H1V1Z`
+})()
 
 /**
- * Parts-based assistant avatar (ACC-28, Avatar mockup). Composes shape,
- * eyes, mouth, accessory, and color into an inline SVG; `accent` renders
- * from the theme brand token. Status motion (idle breath/blink, working
- * float + spinning ring, paused still with sleepy eyes and the pause
- * glyph) lives in `app.css` and stops under reduced motion (UI-42).
+ * The assistant's avatar (ACC-28): the slime character's face, cut from
+ * the same render as the chats page character, in the user's color and
+ * wearing what they chose. Eyes
+ * and mouth are vectors so they stay crisp at 28px. Status motion (idle
+ * breath/blink, working float + spinning ring, paused still with closed
+ * eyes and the pause glyph) lives in `app.css` and stops under reduced
+ * motion (UI-42). The color filter sits on the `img`: Safari ignores CSS
+ * filters on elements inside an SVG.
  */
 export default function AssistantAvatar({
   preset,
@@ -39,141 +60,113 @@ export default function AssistantAvatar({
   label?: string
   className?: string
 }) {
-  const reactId = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const gid = `agav-${reactId}`
-  const parts = parseAvatarPreset(preset)
-  const eyes = status === 'paused' ? 'sleepy' : parts.eyes
+  const chosen = parseAvatarPreset(preset)
+  const palette = avatarPalettes[chosen.color]
+  const { headwear, eyewear, cloth } = characterLook(chosen)
+  const hat = useRecoloredImage(headwear?.src ?? null, headwear?.cloth && cloth ? { cloth } : null)
+  const clipId = useId()
   const px = typeof size === 'number' ? size : sizePx[size]
 
-  const palette = avatarPaletteForColor(parts.color)
-  const ink = avatarArtworkColors.ink
-  const display = (on: boolean) => (on ? 'inline' : 'none')
-
   return (
-    <svg
-      viewBox="-6 -6 112 112"
-      width={px}
-      height={px}
-      role="img"
+    <span
+      role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : 'true'}
       data-slot="assistant-avatar"
       data-status={status}
-      className={`assistant-avatar${status === 'working' ? ' working' : ''}${status === 'paused' ? ' paused' : ''}${className ? ` ${className}` : ''}`}
-      style={{ flex: 'none' }}
+      className={cn(
+        'assistant-avatar relative block flex-none',
+        status === 'working' && 'working',
+        status === 'paused' && 'paused',
+        className
+      )}
+      style={{ width: px, height: px }}
     >
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0.4" y2="1">
-          <stop offset="0" style={{ stopColor: palette.light }} />
-          <stop offset="1" style={{ stopColor: palette.mid }} />
-        </linearGradient>
-      </defs>
-      {status === 'working' ? (
-        <circle
-          className="agav-ring"
-          cx="50"
-          cy="52"
-          r="52"
-          fill="none"
-          style={{ stroke: palette.strong }}
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeDasharray="40 290"
-        />
-      ) : null}
-      <g className="agav-float">
-        <path d={bodies[parts.shape]} fill={`url(#${gid})`} />
-        <path
-          d={bodies[parts.shape]}
-          fill="none"
-          stroke="rgba(255,255,255,.55)"
-          strokeWidth="1.2"
-        />
-        <ellipse
-          cx="36"
-          cy="30"
-          rx="12"
-          ry="7"
-          fill="rgba(255,255,255,.35)"
-          transform="rotate(-24 36 30)"
-        />
-        <circle cx="30" cy="62" r="5" fill={avatarArtworkColors.blush} opacity="0.3" />
-        <circle cx="70" cy="62" r="5" fill={avatarArtworkColors.blush} opacity="0.3" />
-        <g
-          className="agav-eyes"
-          fill={ink}
-          stroke={ink}
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      <span className="agav-float absolute inset-[5%] block">
+        <span
+          className="absolute inset-0 block origin-bottom"
+          style={{ transform: headwear ? `scale(${headwear.faceZoom})` : undefined }}
         >
-          <g style={{ display: display(eyes === 'dots') }}>
-            <ellipse cx="39" cy="50" rx="3.6" ry="4.6" stroke="none" />
-            <ellipse cx="61" cy="50" rx="3.6" ry="4.6" stroke="none" />
-          </g>
-          <g style={{ display: display(eyes === 'happy') }}>
-            <path d="M33 52q6-7 12 0M55 52q6-7 12 0" fill="none" />
-          </g>
-          <g style={{ display: display(eyes === 'curious') }}>
-            <circle cx="39" cy="50" r="5.5" stroke="none" />
-            <circle cx="61" cy="51" r="3.6" stroke="none" />
-            <circle cx="40.5" cy="48.5" r="1.6" fill={avatarArtworkColors.white} stroke="none" />
-            <path d="M56 42l9-2" fill="none" />
-          </g>
-          <g style={{ display: display(eyes === 'sleepy') }}>
-            <path d="M33 51q6 5 12 0M55 51q6 5 12 0" fill="none" />
-          </g>
-        </g>
-        <g fill={ink} stroke={ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-          <g style={{ display: display(parts.mouth === 'smile') }}>
-            <path d="M43 63q7 6 14 0" fill="none" />
-          </g>
-          <g style={{ display: display(parts.mouth === 'open') }}>
-            <ellipse cx="50" cy="65" rx="4.5" ry="4" stroke="none" />
-          </g>
-          <g style={{ display: display(parts.mouth === 'flat') }}>
-            <path d="M45 64h10" fill="none" />
-          </g>
-          <g style={{ display: display(parts.mouth === 'grin') }}>
-            <path d="M40 61q10 13 20 0z" strokeWidth="2" />
-          </g>
-        </g>
-        {parts.accessory === 'glasses' ? (
-          <g fill="rgba(255,255,255,.18)" stroke={ink} strokeWidth="2.4">
-            <circle cx="39" cy="50" r="9.5" />
-            <circle cx="61" cy="50" r="9.5" />
-            <path d="M48.5 50h3M29.5 48l-8-3M70.5 48l-8-3" fill="none" />
-          </g>
-        ) : null}
-        {parts.accessory === 'headset' ? (
-          <g fill="none" stroke={ink} strokeWidth="3.4" strokeLinecap="round">
-            <path d="M16 50a34 34 0 0 1 68 0" />
-            <rect x="9" y="46" width="10" height="16" rx="5" fill={ink} />
-            <rect x="81" y="46" width="10" height="16" rx="5" fill={ink} />
-            <path d="M14 62q2 12 22 12" strokeWidth="2.4" />
-          </g>
-        ) : null}
-        {parts.accessory === 'sprout' ? (
-          <g stroke={avatarArtworkColors.sproutDark} strokeWidth="2.6" strokeLinecap="round">
-            <path d="M50 16v-10" fill="none" />
-            <path d="M50 9c-2-8-12-9-14-6 3 6 10 7 14 6z" fill={avatarArtworkColors.sproutLight} />
-            <path d="M50 7c3-7 12-7 13-4-3 5-9 5-13 4z" fill={avatarArtworkColors.sproutMid} />
-          </g>
-        ) : null}
-        {parts.accessory === 'bow' ? (
-          <g fill={avatarArtworkColors.bow} stroke={ink} strokeWidth="1.6" strokeLinejoin="round">
-            <path d="M64 18l12-8v14zM64 18l-11-9v15z" />
-            <circle cx="64" cy="18" r="3.4" />
-          </g>
-        ) : null}
-      </g>
-      {status === 'paused' ? (
-        <g>
-          <circle cx="86" cy="86" r="11" fill="var(--card)" />
-          <rect x="81" y="80" width="3.4" height="12" rx="1.5" fill={ink} />
-          <rect x="87.6" y="80" width="3.4" height="12" rx="1.5" fill={ink} />
-        </g>
-      ) : null}
-    </svg>
+          <img
+            src={face}
+            alt=""
+            draggable={false}
+            className="size-full"
+            style={{
+              filter: bodyFilter(chosen.color),
+              clipPath: headwear?.wrap && `url(#${clipId})`,
+            }}
+          />
+          <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden="true">
+            {headwear?.wrap && (
+              <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+                <path d={domeClip} />
+              </clipPath>
+            )}
+            {status === 'paused' ? (
+              <path
+                d="M32 54q5.5 5 11 0M57 54q5.5 5 11 0"
+                fill="none"
+                stroke={characterInk.flat}
+                strokeWidth="3.4"
+                strokeLinecap="round"
+              />
+            ) : (
+              <g className="agav-eyes" fill={characterInk.flat}>
+                <ellipse cx="37.5" cy="54" rx="4.2" ry="6.6" />
+                <ellipse cx="62.5" cy="54" rx="4.2" ry="6.6" />
+              </g>
+            )}
+            <path
+              d="M45 65.5q5 4.6 10 0"
+              fill="none"
+              stroke={characterInk.flat}
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          {[eyewear?.src, hat].map(
+            (src) =>
+              src && (
+                <img
+                  key={src}
+                  src={src}
+                  alt=""
+                  draggable={false}
+                  className="absolute max-w-none"
+                  style={wearStyle}
+                />
+              )
+          )}
+        </span>
+      </span>
+      {status === 'idle' ? null : (
+        <svg viewBox="0 0 112 112" className="absolute inset-0 size-full" aria-hidden="true">
+          {status === 'working' ? (
+            <circle
+              className="agav-ring"
+              cx="56"
+              cy="56"
+              r="54"
+              fill="none"
+              stroke={palette.strong}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray="40 299.3"
+            />
+          ) : (
+            <g>
+              <circle cx="93" cy="93" r="14" fill="var(--card)" />
+              <path
+                d="M89 87v12M97 87v12"
+                stroke="var(--foreground)"
+                strokeWidth="3.8"
+                strokeLinecap="round"
+              />
+            </g>
+          )}
+        </svg>
+      )}
+    </span>
   )
 }

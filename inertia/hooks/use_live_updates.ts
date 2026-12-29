@@ -1,12 +1,20 @@
 import { useEffect } from 'react'
 import { usePage, router as inertiaRouter } from '@inertiajs/react'
 import { Transmit } from '@adonisjs/transmit-client'
+import type { AssistantClip } from '~/lib/assistant_expression'
 
 /** Mirrors `app/contracts/live_updates.ts` (K089/K091, T108). */
 export type LiveUpdateEvent =
   | { type: 'conversation.draft'; conversationId: string; taskId: string; text: string }
   | { type: 'conversation.changed'; conversationId: string }
   | { type: 'assistant.changed' }
+  | { type: 'assistant.expression'; source: 'activity'; expression: AssistantClip | null }
+  | {
+      type: 'assistant.expression'
+      source: 'assistant'
+      expression: AssistantClip
+      hold: boolean
+    }
 
 export type LiveEventHandler = (event: LiveUpdateEvent) => void
 

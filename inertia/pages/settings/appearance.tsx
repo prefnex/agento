@@ -83,7 +83,6 @@ export default function AppearanceSettings({
       reduceMotion: nextReduceMotion,
       customAccent: defaults.customAccent,
       avatarPreset,
-      fallbackAccent: defaults.accent,
     })
   }
 

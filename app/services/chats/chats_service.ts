@@ -140,6 +140,20 @@ export default class ChatsService {
     private spaces: SpaceService
   ) {}
 
+  /**
+   * The chats home list. Every user has a main conversation (PRV-07), but
+   * erasing it (FGT) leaves none, and the composer lives only in main/side
+   * chats (PRV-08). Opening the chats home gives the user a fresh empty one.
+   */
+  async openChats(userId: string): Promise<ChatSummaryResource[]> {
+    const chats = await this.listChats(userId)
+    if (chats.some((chat) => chat.kind === 'main')) {
+      return chats
+    }
+    await this.conversations.getOrProvisionMain(userId)
+    return this.listChats(userId)
+  }
+
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
   async listChats(userId: string): Promise<ChatSummaryResource[]> {
     const conversations = await this.conversations.listConversations(userId, {

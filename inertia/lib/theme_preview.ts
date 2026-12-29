@@ -1,5 +1,5 @@
 import { fonts, presets, type Density, type FontName, type PresetName } from '#theme/defaults'
-import { avatarPalettes, parseAvatarPreset, type AvatarPaletteColor } from '#theme/avatar_parts'
+import { avatarPalettes, parseAvatarPreset } from '#theme/avatar_parts'
 import { readableAvatarAccent } from '#theme/contrast'
 
 export interface ThemePreviewCustom {
@@ -19,8 +19,6 @@ export interface ThemePreviewInput {
   customAccent?: { light: string; dark: string } | null
   /** Serialized avatar preset used when `accent` is `from_avatar`. */
   avatarPreset?: string | null
-  /** Accent to preview when the avatar color part is `accent` (K026-Q1=A). */
-  fallbackAccent?: string
 }
 
 const spacingDensities: Record<Density, number> = {
@@ -31,19 +29,6 @@ const spacingDensities: Record<Density, number> = {
 
 function isPresetName(value: string): value is PresetName {
   return value in presets
-}
-
-/**
- * Brand hexes for "From assistant avatar" (THM-11): the palette strong
- * stop adjusted per scheme to a WCAG-readable shade, or null when the
- * avatar color part is `accent` (no fixed hex exists).
- */
-export function avatarAccentBrand(avatarPresetRaw: string | null | undefined) {
-  const color = parseAvatarPreset(avatarPresetRaw).color
-  if (color === 'accent') {
-    return null
-  }
-  return readableAvatarAccent(avatarPalettes[color as AvatarPaletteColor])
 }
 
 function schemeForMode(mode: ThemePreviewInput['mode']): 'light' | 'dark' {
@@ -74,16 +59,9 @@ export function applyThemePreview(element: HTMLElement, input: ThemePreviewInput
   let accent = input.accent
   let brand: { light: string; dark: string } | null = null
   if (accent === 'from_avatar') {
-    brand = avatarAccentBrand(input.avatarPreset)
-    if (brand) {
-      accent = 'custom'
-    } else {
-      accent =
-        input.fallbackAccent && input.fallbackAccent !== 'custom' ? input.fallbackAccent : 'custom'
-      if (accent === 'custom') {
-        brand = input.customAccent ?? null
-      }
-    }
+    // THM-11: the avatar color's hex, adjusted per scheme to stay readable.
+    brand = readableAvatarAccent(avatarPalettes[parseAvatarPreset(input.avatarPreset).color])
+    accent = 'custom'
   } else if (accent === 'custom' && input.customAccent) {
     brand = input.customAccent
   }

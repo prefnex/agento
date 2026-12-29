@@ -229,13 +229,7 @@ test.group('Appearance settings & admin theme (K026)', (group) => {
     await personalization.updateProfile(
       { userId: user.id, via: 'dashboard' },
       {
-        avatarPreset: serializeAvatarPreset({
-          shape: 'blob',
-          eyes: 'dots',
-          mouth: 'smile',
-          accessory: 'none',
-          color: 'sky',
-        }),
+        avatarPreset: serializeAvatarPreset({ color: 'sky' }),
       }
     )
 

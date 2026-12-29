@@ -82,7 +82,7 @@
         "label": "Default communication style preset"
       },
       "defaultAvatarPreset": {
-        "label": "Default avatar preset"
+        "label": "Default avatar color"
       },
       "allowCustomDescription": {
         "label": "Allow custom descriptions",

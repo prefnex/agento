@@ -1,5 +1,5 @@
 import logger from '@adonisjs/core/services/logger'
-import type { LiveUpdates } from '#contracts/live_updates'
+import type { AssistantExpressionUpdate, LiveUpdates } from '#contracts/live_updates'
 import { liveChannelForUser } from '#contracts/live_updates'
 
 /** The slice of the Transmit adapter this integration needs. */
@@ -36,6 +36,13 @@ export default class TransmitLiveUpdates implements LiveUpdates {
   assistantChanged(userId: string): void {
     this.broadcast(userId, {
       type: 'assistant.changed',
+    })
+  }
+
+  assistantExpression(userId: string, update: AssistantExpressionUpdate): void {
+    this.broadcast(userId, {
+      type: 'assistant.expression',
+      ...update,
     })
   }
 

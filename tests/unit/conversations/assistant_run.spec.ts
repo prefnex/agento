@@ -41,7 +41,7 @@ import {
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import { PinnedToolsStore } from '#contracts/pinned_tools_store'
-import { LiveUpdates } from '#contracts/live_updates'
+import { LiveUpdates, type AssistantExpressionUpdate } from '#contracts/live_updates'
 import { ExecTransport, type ExecRecord, type ExecRequest } from '#contracts/exec_transport'
 import type { AssistantTool } from '#contracts/assistant_tool'
 import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
@@ -234,6 +234,7 @@ class RecordingLiveUpdates extends LiveUpdates {
   drafts: Array<{ conversationId: string; taskId: string; text: string }> = []
   changed: Array<{ conversationId: string }> = []
   assistantChangedCalls: string[] = []
+  expressions: AssistantExpressionUpdate[] = []
 
   conversationDraft(_userId: string, conversationId: string, taskId: string, text: string): void {
     this.drafts.push({ conversationId, taskId, text })
@@ -241,6 +242,10 @@ class RecordingLiveUpdates extends LiveUpdates {
 
   conversationChanged(_userId: string, conversationId: string): void {
     this.changed.push({ conversationId })
+  }
+
+  assistantExpression(_userId: string, update: AssistantExpressionUpdate): void {
+    this.expressions.push(update)
   }
 
   assistantChanged(userId: string): void {
@@ -2421,6 +2426,11 @@ test.group('Web chat live stream (K089)', (group) => {
     const stored = await assistantMessages(conversationId)
     assert.lengthOf(stored, 1)
     assert.equal(stored[0].content, 'abcde')
+    // ACC-36: the character thinks for the length of the turn.
+    assert.deepEqual(liveUpdates.expressions, [
+      { source: 'activity', expression: 'thinking' },
+      { source: 'activity', expression: null },
+    ])
   })
 
   test('fenced-out web turn broadcasts nothing after takeover and no changed event', async ({

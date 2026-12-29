@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
+import AssistantHero from '~/components/assistant/assistant_hero'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
@@ -273,7 +274,7 @@ export default function ChatsWorkspace({
   const openConversationId = conversation?.id ?? null
   useEffect(() => {
     return subscribeLiveEvents((event) => {
-      if (event.type === 'assistant.changed') {
+      if (event.type === 'assistant.changed' || event.type === 'assistant.expression') {
         return
       }
       if (openConversationId && event.conversationId === openConversationId) {
@@ -1001,50 +1002,25 @@ export default function ChatsWorkspace({
           </div>
 
           {/* Identity hero */}
-          <div className="flex flex-col items-center gap-2.5 px-5 pb-5 text-center">
-            <div className="relative">
-              <div
-                aria-hidden="true"
-                className="bg-brand/12 pointer-events-none absolute -inset-3 rounded-full blur-2xl"
-              />
-              {assistantSummary ? (
-                <div className="relative">
-                  <AssistantAvatar
-                    preset={assistantSummary.avatarPreset}
-                    size={88}
-                    status={statusState}
-                    label={t('common.assistant.avatar.label')}
-                  />
-                </div>
-              ) : null}
-              <Link
-                route="settings.assistant.show"
-                aria-label={isAr ? 'تعديل المساعد' : 'Edit assistant'}
-                title={isAr ? 'تعديل المساعد' : 'Edit assistant'}
-                className="bg-background border-border/70 text-muted-foreground hover:text-foreground shadow-elevation-1 absolute -bottom-0.5 -end-0.5 flex size-7 items-center justify-center rounded-full border transition-all hover:scale-105"
-              >
-                <Pencil className="size-3" aria-hidden="true" />
-              </Link>
-            </div>
-            <div className="flex flex-col items-center gap-1.5">
-              <p className="text-foreground text-[17px] font-semibold tracking-tight">
-                {assistantName}
-              </p>
-              <span className="bg-muted/70 text-muted-foreground inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-[11px] font-medium">
-                <span
-                  className={cn(
-                    'inline-block size-1.5 rounded-full',
-                    statusState === 'working'
-                      ? 'bg-brand'
-                      : statusState === 'paused'
-                        ? 'bg-warning'
-                        : 'bg-success'
-                  )}
-                />
-                <span>{t(`common.assistant.status.${statusState}`)}</span>
-              </span>
-            </div>
-          </div>
+          {assistantSummary ? (
+            <AssistantHero
+              name={assistantName}
+              avatarPreset={assistantSummary.avatarPreset}
+              status={statusState}
+              approvalWaiting={pendingApprovalsCount > 0}
+              draftText={draftText}
+              action={
+                <Link
+                  route="settings.assistant.show"
+                  aria-label={isAr ? 'تعديل المساعد' : 'Edit assistant'}
+                  title={isAr ? 'تعديل المساعد' : 'Edit assistant'}
+                  className="bg-background border-border/70 text-muted-foreground hover:text-foreground shadow-elevation-1 absolute bottom-1.5 end-1.5 flex size-7 items-center justify-center rounded-full border transition-all hover:scale-105"
+                >
+                  <Pencil className="size-3" aria-hidden="true" />
+                </Link>
+              }
+            />
+          ) : null}
 
           {/* Refined slim segmented tabs */}
           <div className="px-4 pb-4">

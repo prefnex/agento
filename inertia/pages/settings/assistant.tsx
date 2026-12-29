@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { PresetPicker } from '~/components/common/segmented'
-import AvatarBuilder from '~/components/assistant/avatar_builder'
+import AvatarEditor from '~/components/assistant/avatar_editor'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
 import { Button } from '~/components/ui/button'
@@ -32,7 +32,7 @@ export default function AssistantSettings({
           <div className="flex flex-col gap-6">
             <GroupedList title={t('settings.assistant.avatar.title')}>
               <GroupedListRow className="flex-col items-stretch">
-                <AvatarBuilder name="avatarPreset" value={profile.avatarPreset} />
+                <AvatarEditor name="avatarPreset" value={profile.avatarPreset} />
                 {errors.avatarPreset && (
                   <FieldError id="avatarPreset-error">{errors.avatarPreset}</FieldError>
                 )}

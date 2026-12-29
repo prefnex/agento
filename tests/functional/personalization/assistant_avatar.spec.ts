@@ -12,14 +12,12 @@ import { serializeAvatarPreset } from '#theme/avatar_parts'
 import { TOTP } from 'otpauth'
 
 const VALID_AVATAR = serializeAvatarPreset({
-  shape: 'drop',
-  eyes: 'happy',
-  mouth: 'grin',
-  accessory: 'bow',
   color: 'peach',
+  headwear: 'santa',
+  eyewear: 'glasses',
+  outfit: 'red',
 })
-const INVALID_AVATAR =
-  '{"shape":"hexagon","eyes":"dots","mouth":"smile","accessory":"none","color":"accent"}'
+const INVALID_AVATAR = '{"color":"peach","headwear":"anchor"}'
 
 async function enableTwoFactor(user: User): Promise<void> {
   const service = await app.container.make(TwoFactorService)
@@ -55,7 +53,7 @@ async function createUser(email: string, overrides: Partial<User> = {}) {
 test.group('Assistant avatar and status (K025)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
-  test('AC1: invalid avatar part ids are rejected on PATCH /settings/assistant without persisting', async ({
+  test('AC1: an unknown avatar part is rejected on PATCH /settings/assistant without persisting', async ({
     assert,
     client,
   }) => {
@@ -113,13 +111,9 @@ test.group('Assistant avatar and status (K025)', (group) => {
       status: { state: 'idle', taskTitle: null },
     })
 
-    // Shared messages carry the status/builder labels (never raw keys).
+    // Shared messages carry the status/color labels (never raw keys).
     assert.equal(dashboard.inertiaProps.messages['common.assistant.status.idle'], 'Idle')
-    assert.equal(dashboard.inertiaProps.messages['common.assistant.builder.random'], 'Random')
-    assert.equal(
-      dashboard.inertiaProps.messages['common.assistant.builder.color.accent'],
-      'Match theme accent'
-    )
+    assert.equal(dashboard.inertiaProps.messages['common.assistant.colors.mint'], 'Mint')
   })
 
   test('AC2: AssistantStatusService follows K023 pause semantics incl. expired pause', async ({

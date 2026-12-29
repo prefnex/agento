@@ -164,7 +164,7 @@ export default class ChatsController {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = auth.getUserOrFail()
     const [chatList, sidebar] = await Promise.all([
-      this.chats.listChats(user.id),
+      this.chats.openChats(user.id),
       this.loadSidebarData(user.id),
     ])
 

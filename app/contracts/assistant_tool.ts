@@ -137,6 +137,11 @@ export interface AvailableAssistantPreset {
 export interface AssistantToolTurn {
   channel: string | null
   /**
+   * APR-25: the user is asked before every tool call. A tool that only
+   * decorates the chat hides itself here, so it never raises an approval.
+   */
+  asksAlways?: boolean
+  /**
    * K086: categories with at least one available tool on this turn,
    * populated by `AssistantToolRegistry` for `load_tools`'s dynamic
    * description, schema, and validation.

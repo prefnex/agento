@@ -28,6 +28,12 @@ export default defineConfig({
      * websocket goes through nginx too (/__vite_hmr -> :24678).
      */
     allowedHosts: ['agento.test'],
+    /**
+     * Vite serves `app.css` as a stylesheet and as a module from the same
+     * URL. A Cloudflare tunnel caches `.css` by URL and mixes the two up,
+     * which leaves the page blank, so it must not cache dev files.
+     */
+    headers: { 'Cloudflare-CDN-Cache-Control': 'no-store' },
     hmr: {
       path: '/__vite_hmr',
       clientPort: 443,
