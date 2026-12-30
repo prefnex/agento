@@ -31,6 +31,13 @@ const staticServerConfig = defineConfig({
   lastModified: true,
 
   /**
+   * A built file has its hash in its name, so its content never changes: the
+   * browser keeps it, and the next page asks for nothing.
+   */
+  headers: (path): Record<string, string> =>
+    /-[\w-]{8}\.\w+$/.test(path) ? { 'Cache-Control': 'public, max-age=31536000, immutable' } : {},
+
+  /**
    * Policy for files starting with a dot.
    */
   dotFiles: 'ignore',
