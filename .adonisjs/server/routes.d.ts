@@ -204,6 +204,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.chooseFunctionModel': { paramsTuple: [ParamValue]; params: {'function': ParamValue} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.addModel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
@@ -810,6 +811,7 @@ export type ScannedRoutes = {
     'api.v1.settings.channels.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
+    'admin.aiProviders.chooseFunctionModel': { paramsTuple: [ParamValue]; params: {'function': ParamValue} }
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }
   }

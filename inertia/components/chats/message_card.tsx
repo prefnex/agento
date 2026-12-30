@@ -2,6 +2,7 @@ import { Link } from '@adonisjs/inertia/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Paperclip, ShieldCheck, ListChecks, Brain, Bell } from 'lucide-react'
 import ApprovalCard from '~/components/chats/approval_card'
+import ScreenControlOffer from '~/components/chats/screen_control_offer'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
@@ -30,6 +31,10 @@ export default function MessageCard({ card }: { card: ChatCard }) {
 
   if (card.type === 'approval' && card.status) {
     return <ApprovalCard card={card} />
+  }
+
+  if (card.type === 'screen_control_offer' && card.status) {
+    return <ScreenControlOffer card={card} />
   }
 
   if (card.type === 'task' && (card.status || card.title)) {

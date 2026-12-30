@@ -301,6 +301,15 @@ class ProviderHttpError extends Error {
  * OpenAI `GET /v1/models`, Anthropic `GET /v1/models` (paginated).
  * Error bodies are never read into our errors — they can echo key material.
  */
+/** Families whose chat models all read images, for a provider that lists only names. */
+const READS_IMAGES =
+  /(^|[/:._-])(claude-(?!2|v2|instant)|gpt-4(o|\.1|-turbo)|gpt-[5-9]|gemini-|gemma-[34]|pixtral|llama-4|grok-4)|[._-]vl([._:-]|$)|vision/i
+const NOT_A_CHAT_MODEL = /audio|tts|transcribe|realtime|image|embed|search/i
+
+function readsImagesByName(id: string): boolean {
+  return READS_IMAGES.test(id) && !NOT_A_CHAT_MODEL.test(id)
+}
+
 /**
  * Infers catalog capabilities (`chat`, `vision`, `embedding`, `transcribe`,
  * `speech`) from a provider's model-list metadata when available (e.g.
@@ -385,6 +394,9 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
   if (caps.size === 0 && !isNonChatCategory && !isImageGen) {
     caps.add('chat')
   }
+  if (caps.has('chat') && inMods.length === 0 && readsImagesByName(id)) {
+    caps.add('vision')
+  }
   return [...caps]
 }
 
@@ -433,7 +445,7 @@ async function listModelsViaRest(
       }
       for (const row of body.data ?? []) {
         if (typeof row.id === 'string') {
-          models.push({ id: row.id, capabilities: ['chat'] })
+          models.push({ id: row.id, capabilities: inferCapabilitiesFromMetadata({ id: row.id }) })
         }
       }
       if (body.has_more !== true || typeof body.last_id !== 'string') {

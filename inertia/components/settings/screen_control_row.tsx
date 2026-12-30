@@ -1,44 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import { Check, Eye, Square } from 'lucide-react'
 import { toast } from 'sonner'
-import AssistantAvatar from '~/components/assistant/assistant_avatar'
+import ScreenControlDialog from '~/components/common/screen_control_dialog'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Switch } from '~/components/ui/switch'
 import { useTranslation } from '~/hooks/use_translation'
-import {
-  openScreenControlPermissions,
-  readScreenControlSupport,
-  saveScreenControl,
-  type ScreenControlSupport,
-} from '~/lib/screen_control'
+import { useScreenControlSupport } from '~/hooks/use_screen_control_support'
+import { openScreenControlPermissions, saveScreenControl } from '~/lib/screen_control'
 import type { Data } from '@generated/data'
 
 type DeviceRow = Data.Settings.SecuritySettings['devices'][number]
 type Assistant = { name: string; avatarPreset: string }
-
-const NOTICES = [
-  { key: 'session', Icon: Check },
-  { key: 'stop', Icon: Square },
-  { key: 'privacy', Icon: Eye },
-] as const
-
-/** What this device's system allows, read again when the user comes back from its settings. */
-function useLocalSupport(isCurrent: boolean): ScreenControlSupport | null {
-  const [support, setSupport] = useState<ScreenControlSupport | null>(null)
-  useEffect(() => {
-    if (!isCurrent) return
-    const read = () => {
-      readScreenControlSupport().then(setSupport, () => setSupport(null))
-    }
-    read()
-    window.addEventListener('focus', read)
-    return () => window.removeEventListener('focus', read)
-  }, [isCurrent])
-  return support
-}
 
 /**
  * Screen control of one device, under it in the devices list (P026 SCN-01,
@@ -52,7 +25,7 @@ export default function ScreenControlRow({
   assistant: Assistant
 }) {
   const { t } = useTranslation()
-  const support = useLocalSupport(device.isCurrent)
+  const support = useScreenControlSupport(device.isCurrent)
   const [isAsking, setIsAsking] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const text = (key: string) =>
@@ -67,12 +40,11 @@ export default function ScreenControlRow({
   // Null for another device, whose own app is the one that knows more.
   const state = support && !enabled && support !== 'unsupported' ? 'off' : support
 
-  const save = async (next: boolean) => {
+  const turnOff = async () => {
     if (support === null) return
     setIsSaving(true)
     try {
-      await saveScreenControl(next, support)
-      setIsAsking(false)
+      await saveScreenControl(false, support)
       router.reload()
     } catch {
       toast.error(text('failed'))
@@ -106,7 +78,7 @@ export default function ScreenControlRow({
             checked={enabled}
             disabled={isSaving}
             aria-labelledby={`screen-control-${device.id}`}
-            onCheckedChange={(next) => (next ? setIsAsking(true) : void save(false))}
+            onCheckedChange={(next) => (next ? setIsAsking(true) : void turnOff())}
           />
         )}
       </div>
@@ -128,42 +100,14 @@ export default function ScreenControlRow({
         </div>
       ) : null}
 
-      <Dialog open={isAsking} onOpenChange={setIsAsking}>
-        <DialogContent className="glass-thick max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-4">
-              <AssistantAvatar preset={assistant.avatarPreset} size={56} />
-              <DialogTitle>{text('ask.title')}</DialogTitle>
-            </div>
-          </DialogHeader>
-          <ul className="mt-4 flex flex-col gap-4">
-            {NOTICES.map(({ key, Icon }) => (
-              <li key={key} className="flex items-start gap-3">
-                <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
-                <span>{text(`ask.${key}`)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={isSaving}
-              aria-busy={isSaving}
-              onClick={() => void save(true)}
-            >
-              {text('ask.confirm')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={isSaving}
-              onClick={() => setIsAsking(false)}
-            >
-              {text('ask.cancel')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {support ? (
+        <ScreenControlDialog
+          assistant={assistant}
+          support={support}
+          open={isAsking}
+          onOpenChange={setIsAsking}
+        />
+      ) : null}
     </div>
   )
 }
