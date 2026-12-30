@@ -29,6 +29,7 @@ import AssistantHero from '~/components/assistant/assistant_hero'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
+import LiveBubble from '~/components/chats/live_bubble'
 import ChatComposer from '~/components/chats/chat_composer'
 import { subscribeLiveEvents } from '~/hooks/use_live_updates'
 import { chatLabel } from '~/components/chats/chat_label'
@@ -211,6 +212,9 @@ export default function ChatsWorkspace({
   const [chatFilter, setChatFilter] = useState<'all' | 'channels' | 'side'>('all')
 
   const [draft, setDraft] = useState<{ conversationId: string; text: string } | null>(null)
+  // The reply that just arrived, while it still appears word after word.
+  const [arrivingId, setArrivingId] = useState<string | null>(null)
+  const typedRef = useRef('')
   const [messages, setMessages] = useState<ChatMessage[]>(history?.messages ?? [])
   const [nextCursor, setNextCursor] = useState(history?.nextCursor ?? null)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -235,6 +239,14 @@ export default function ChatsWorkspace({
     if (sameConversation && messages.length > 0) {
       // A live partial reload returns only the newest page; keep any
       // older pages the user already loaded (K089-R3) by merging on id.
+      const newest = incoming.at(-1)
+      if (
+        newest?.role === 'assistant' &&
+        newest.content &&
+        !messages.some(({ id }) => id === newest.id)
+      ) {
+        setArrivingId(newest.id)
+      }
       const incomingIds = new Set(incoming.map((m) => m.id))
       const older = messages.filter((m) => !incomingIds.has(m.id))
       setMessages(older.length > 0 ? [...older, ...incoming] : incoming)
@@ -244,6 +256,7 @@ export default function ChatsWorkspace({
     } else {
       setMessages(incoming)
       setNextCursor(history?.nextCursor ?? null)
+      setArrivingId(null)
     }
   }
 
@@ -311,12 +324,16 @@ export default function ChatsWorkspace({
   const draftText =
     draft !== null && draft.conversationId === openConversationId ? draft.text : null
 
-  // Keep the growing draft in view while it streams.
-  useEffect(() => {
-    if (draftText !== null && !showScrollBottom) {
+  // Keep the growing reply in view while it streams.
+  const keepInView = useCallback(() => {
+    if (!showScrollBottom) {
       scrollToBottom('auto')
     }
-  }, [draftText, showScrollBottom, scrollToBottom])
+  }, [showScrollBottom, scrollToBottom])
+  const finishTyping = useCallback(() => {
+    typedRef.current = ''
+    setArrivingId(null)
+  }, [])
 
   const focusMessage = useCallback((targetId: string) => {
     const node = messageRefs.current.get(targetId)
@@ -846,6 +863,25 @@ export default function ChatsWorkspace({
                   }
 
                   const isUser = message.role === 'user'
+                  const bubble = {
+                    isUser,
+                    highlighted: highlightedId === message.id,
+                    header: message.replyTo ? (
+                      <ReplyQuote
+                        role={message.replyTo.role}
+                        excerpt={message.replyTo.excerpt}
+                        assistantName={assistantName}
+                        onJump={
+                          message.replyTo.id ? () => jumpToReply(message.replyTo?.id) : undefined
+                        }
+                      />
+                    ) : undefined,
+                    footer: message.card ? (
+                      <div className="mt-2">
+                        <MessageCard card={message.card} />
+                      </div>
+                    ) : undefined,
+                  }
                   return (
                     <li
                       key={message.id}
@@ -858,32 +894,17 @@ export default function ChatsWorkspace({
                         isUser ? 'items-end' : 'items-start'
                       )}
                     >
-                      <ChatBubble
-                        isUser={isUser}
-                        text={message.content}
-                        highlighted={highlightedId === message.id}
-                        header={
-                          message.replyTo ? (
-                            <ReplyQuote
-                              role={message.replyTo.role}
-                              excerpt={message.replyTo.excerpt}
-                              assistantName={assistantName}
-                              onJump={
-                                message.replyTo.id
-                                  ? () => jumpToReply(message.replyTo?.id)
-                                  : undefined
-                              }
-                            />
-                          ) : undefined
-                        }
-                        footer={
-                          message.card ? (
-                            <div className="mt-2">
-                              <MessageCard card={message.card} />
-                            </div>
-                          ) : undefined
-                        }
-                      />
+                      {message.id === arrivingId && message.content ? (
+                        <LiveBubble
+                          {...bubble}
+                          text={message.content}
+                          typed={typedRef}
+                          onGrow={keepInView}
+                          onDone={finishTyping}
+                        />
+                      ) : (
+                        <ChatBubble {...bubble} text={message.content} />
+                      )}
                       {message.reactions && message.reactions.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1 px-1">
                           {message.reactions.map((reaction, idx) => (
@@ -923,9 +944,14 @@ export default function ChatsWorkspace({
                     </li>
                   )
                 })}
-                {draftText !== null ? (
+                {draftText !== null && arrivingId === null ? (
                   <li className="flex flex-col items-start gap-1">
-                    <ChatBubble isUser={false} text={draftText} />
+                    <LiveBubble
+                      isUser={false}
+                      text={draftText}
+                      typed={typedRef}
+                      onGrow={keepInView}
+                    />
                   </li>
                 ) : null}
               </ol>
