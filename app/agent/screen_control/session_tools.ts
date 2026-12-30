@@ -38,7 +38,35 @@ const KEY_NAMES = [
   'page_down',
   ...Array.from({ length: 12 }, (_, index) => `f${index + 1}`),
 ]
+/** The names models use for the same keys. */
+const OTHER_NAMES: Record<string, string> = {
+  control: 'ctrl',
+  option: 'alt',
+  super: 'meta',
+  win: 'meta',
+  windows: 'meta',
+  cmd: 'meta',
+  command: 'meta',
+  return: 'enter',
+  esc: 'escape',
+  del: 'delete',
+  pageup: 'page_up',
+  pagedown: 'page_down',
+  arrowup: 'up',
+  arrowdown: 'down',
+  arrowleft: 'left',
+  arrowright: 'right',
+}
 const KEY = new RegExp(`^(?:${KEY_NAMES.join('|')}|[^\\s\\p{C}])$`, 'u')
+
+/** `Return` and `Super` are keys too. A single character stays as it is. */
+function keyName(name: unknown): unknown {
+  if (typeof name !== 'string' || [...name].length === 1) {
+    return name
+  }
+  const plain = name.trim().toLowerCase()
+  return OTHER_NAMES[plain] ?? plain
+}
 
 const MAX_TYPED_CHARACTERS = 2000
 const MAX_WAIT_SECONDS = 10
@@ -70,6 +98,7 @@ const pressArgs = vine.create({
   keys: vine.array(vine.string().regex(KEY)).minLength(1).maxLength(4),
 })
 const waitArgs = vine.create({ seconds: vine.number().min(1).max(MAX_WAIT_SECONDS) })
+const openAppArgs = vine.create({ name: vine.string().trim().minLength(1).maxLength(80) })
 const needUserArgs = vine.create({ message: vine.string().trim().minLength(1).maxLength(500) })
 const doneArgs = vine.create({
   success: vine.boolean(),
@@ -201,7 +230,9 @@ const SESSION_TOOLS: readonly SessionTool[] = [
     `Press one key, or several together as a shortcut (["ctrl", "l"]). A key is a single character or one of: ${KEY_NAMES.join(', ')}. meta is Command on macOS and the Windows key elsewhere.`,
     object({ keys: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4 } }),
     async (args) => {
-      const { keys } = await pressArgs.validate(args)
+      const { keys } = await pressArgs.validate({
+        keys: Array.isArray(args.keys) ? args.keys.map(keyName) : args.keys,
+      })
       return device({ type: 'press', keys })
     }
   ),
@@ -212,6 +243,17 @@ const SESSION_TOOLS: readonly SessionTool[] = [
     async (args) => {
       const { seconds } = await waitArgs.validate(args)
       return device({ type: 'wait', seconds })
+    }
+  ),
+  tool(
+    'open_app',
+    'Open an installed program by its name, or its window when it is already open. Use this first whenever a program is needed: it is faster and surer than looking for an icon. It may still be loading in the screenshot: then wait.',
+    object({
+      name: { type: 'string', description: 'Its full name, such as "Visual Studio Code".' },
+    }),
+    async (args) => {
+      const { name } = await openAppArgs.validate(args)
+      return device({ type: 'open_app', name })
     }
   ),
   tool(
@@ -257,10 +299,16 @@ export async function readSessionStep(
   try {
     step = await found.read(call.args)
   } catch {
-    return { kind: 'invalid', error: 'invalid_arguments' }
+    return {
+      kind: 'invalid',
+      error: `invalid_arguments: ${call.name} takes ${JSON.stringify(found.definition.parametersSchema.properties)}`,
+    }
   }
   return step.kind === 'device' && !isOnScreen(step.action, view)
-    ? { kind: 'invalid', error: 'outside_the_screenshot' }
+    ? {
+        kind: 'invalid',
+        error: `outside_the_screenshot${view ? `: it is ${view.width}x${view.height} pixels` : ''}`,
+      }
     : step
 }
 

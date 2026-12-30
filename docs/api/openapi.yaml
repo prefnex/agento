@@ -4554,6 +4554,12 @@ components:
           properties:
             type: { const: wait }
             seconds: { type: number }
+        - type: object
+          required: [type, name]
+          additionalProperties: false
+          properties:
+            type: { const: open_app }
+            name: { type: string, maxLength: 80 }
 
     DeviceCommandResult:
       type: object

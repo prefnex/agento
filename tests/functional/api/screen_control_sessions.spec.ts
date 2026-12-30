@@ -622,6 +622,42 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.include(told, 'You were paused: the user used the mouse')
   })
 
+  test('P026 SCN-15: a program opens by its name with no other approval, on a computer the model knows', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const device = await UserDevice.findOrFail(deviceId)
+    await device.merge({ systemInfo: { os: 'Deepin', desktop: 'DDE' } }).save()
+    const session = await run.start(deviceId)
+    const player = playDevice(cleanup, client, token, run.commands)
+    run.gateway.session = [
+      { calls: [['open_app', { name: 'Visual Studio Code' }]] },
+      { calls: [['press', { keys: ['Control', 'Return'] }]] },
+      { calls: [['done', { success: true, summary: 'It is open.' }]] },
+    ]
+    await run.loop.run(session.id)
+    await player.stop()
+
+    assert.deepEqual(
+      player.taken.map(({ action }) => action),
+      [
+        { type: 'screenshot' },
+        { type: 'open_app', name: 'Visual Studio Code' },
+        { type: 'press', keys: ['ctrl', 'enter'] },
+      ]
+    )
+    // Only the keys were looked at first.
+    assert.lengthOf(
+      run.gateway.seen.filter(({ kind }) => kind === 'check'),
+      1
+    )
+    assert.include(JSON.stringify(run.gateway.seen[0].input.messages), 'Deepin, DDE')
+    assert.equal(await stateOf(session), 'completed')
+  })
+
   const SEND = { verdict: 'sensitive', target: 'Send, to Sara', sameTarget: true }
   const clickSend: Reply = { calls: [['click', { x: 700, y: 500 }]] }
   const finish: Reply = { calls: [['done', { success: true, summary: 'Finished.' }]] }

@@ -118,6 +118,8 @@ export type DeviceAction =
   | { readonly type: 'type'; readonly text: string }
   | { readonly type: 'press'; readonly keys: readonly string[] }
   | { readonly type: 'wait'; readonly seconds: number }
+  /** Started by the system, not through the screen. The app finds it there by its name. */
+  | { readonly type: 'open_app'; readonly name: string }
 
 /** The last picture of a whole screen, which the coordinates belong to (DC-42). */
 export interface ScreenView {
