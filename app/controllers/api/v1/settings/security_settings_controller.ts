@@ -15,8 +15,12 @@ import env from '#start/env'
 import { changePasswordValidator } from '#validators/account/password_validators'
 import { confirmTwoFactorValidator } from '#validators/account/two_factor_validators'
 import { rotateVaultKeyValidator } from '#validators/keys/vault_key_validators'
+import { updateScreenControlValidator } from '#validators/screen_control/screen_control_validators'
 
-/** Everything that changes here needs an identity confirmed in the last 15 minutes (IAM-14). */
+/**
+ * Everything that changes here needs an identity confirmed in the last 15
+ * minutes (IAM-14), except screen control, which is not a way to sign in.
+ */
 @inject()
 export default class SecuritySettingsController {
   constructor(
@@ -107,6 +111,18 @@ export default class SecuritySettingsController {
   async revokeOtherDevices(ctx: HttpContext) {
     const actor = await appActor(ctx)
     await this.devices.revokeOtherDevices(actor, await this.confirmedDevice(ctx))
+    return ctx.response.noContent()
+  }
+
+  /** Always the device of the token: no other one can be named (SCN-01). */
+  async updateScreenControl(ctx: HttpContext) {
+    const actor = await appActor(ctx)
+    const { deviceId } = await this.deviceState(ctx)
+    await this.devices.updateScreenControl(
+      actor,
+      deviceId,
+      await ctx.request.validateUsing(updateScreenControlValidator)
+    )
     return ctx.response.noContent()
   }
 

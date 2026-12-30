@@ -161,6 +161,7 @@ export default class WebChatService {
           userId: actor.userId,
           conversationId: conversation.id,
           triggerMessageId: message.id,
+          deviceId: actor.deviceId,
         },
         trx,
         { delay: BURST_DEBOUNCE_MS }
@@ -276,6 +277,7 @@ export default class WebChatService {
           userId: actor.userId,
           conversationId: conversation.id,
           triggerMessageId: message.id,
+          deviceId: actor.deviceId,
         },
         trx,
         { delay: BURST_DEBOUNCE_MS }

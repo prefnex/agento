@@ -232,6 +232,12 @@ export type ScannedRoutes = {
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.show': { paramsTuple?: []; params?: {} }
+    'api.v1.screen_control.session.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.commands.take': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.commands.answer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.live.stream': { paramsTuple?: []; params?: {} }
     'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
     'api.v1.live.unsubscribe': { paramsTuple?: []; params?: {} }
@@ -329,6 +335,7 @@ export type ScannedRoutes = {
     'api.v1.settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.settings.security.devices.revoke_others': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
@@ -414,6 +421,7 @@ export type ScannedRoutes = {
     'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.show': { paramsTuple?: []; params?: {} }
     'api.v1.live.stream': { paramsTuple?: []; params?: {} }
     'api.v1.approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.tasks.index': { paramsTuple?: []; params?: {} }
@@ -505,6 +513,7 @@ export type ScannedRoutes = {
     'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.show': { paramsTuple?: []; params?: {} }
     'api.v1.live.stream': { paramsTuple?: []; params?: {} }
     'api.v1.approvals.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.tasks.index': { paramsTuple?: []; params?: {} }
@@ -647,6 +656,11 @@ export type ScannedRoutes = {
     'api.v1.settings.security.two_factor.confirm': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.session.stop': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.commands.take': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.screen_control.commands.answer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.live.subscribe': { paramsTuple?: []; params?: {} }
     'api.v1.live.unsubscribe': { paramsTuple?: []; params?: {} }
     'api.v1.approvals.decide': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -797,6 +811,7 @@ export type ScannedRoutes = {
   }
   PUT: {
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

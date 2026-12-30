@@ -1958,6 +1958,12 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"security"],[0,"devices"],[0,"revoke-others"]],
     types: placeholder as Registry['api.v1.settings.security.devices.revoke_others']['types'],
   },
+  'api.v1.settings.security.screen_control.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/settings/security/screen-control',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"security"],[0,"screen-control"]],
+    types: placeholder as Registry['api.v1.settings.security.screen_control.update']['types'],
+  },
   'api.v1.settings.security.vault_key.export': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/settings/security/vault-key/export',

@@ -64,6 +64,9 @@ export const controllers = {
         Reminders: () => import('#controllers/api/v1/schedule/reminders_controller'),
         Schedule: () => import('#controllers/api/v1/schedule/schedule_controller'),
       },
+      screenControl: {
+        ScreenControl: () => import('#controllers/api/v1/screen_control/screen_control_controller'),
+      },
       settings: {
         AccountSettings: () => import('#controllers/api/v1/settings/account_settings_controller'),
         ChannelSettings: () => import('#controllers/api/v1/settings/channel_settings_controller'),

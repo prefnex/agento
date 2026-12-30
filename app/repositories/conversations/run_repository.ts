@@ -129,7 +129,8 @@ export default class RunRepository {
    * K052-R1: planner-created rows (`plan.source = 'planner'`) are
    * excluded — `create_task` inserts a newer row mid-turn, and
    * counting it would fence the live turn (reply dropped, turn task
-   * stuck running). Planned tasks never mint fences or watermarks.
+   * stuck running). Planned tasks never mint fences or watermarks, and
+   * neither do screen control sessions (K114), which outlive their turn.
    */
   findLatestTaskForConversation(
     userId: string,
@@ -139,7 +140,7 @@ export default class RunRepository {
     return Task.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
-      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
+      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()
@@ -158,7 +159,7 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .where('status', 'running')
-      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
+      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
   }
 
   /**
@@ -177,7 +178,7 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .whereNot('id', excludeTaskId)
-      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
+      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()
@@ -198,7 +199,7 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .whereIn('status', [...TURN_CONSUMING_STATUSES])
-      .whereRaw(`COALESCE(plan->>'source', '') <> 'planner'`)
+      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()

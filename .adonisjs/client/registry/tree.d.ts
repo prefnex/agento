@@ -434,6 +434,9 @@ export interface ApiDefinition {
             destroy: typeof routes['api.v1.settings.security.devices.destroy']
             revokeOthers: typeof routes['api.v1.settings.security.devices.revoke_others']
           }
+          screenControl: {
+            update: typeof routes['api.v1.settings.security.screen_control.update']
+          }
           vaultKey: {
             export: typeof routes['api.v1.settings.security.vault_key.export']
             rotate: typeof routes['api.v1.settings.security.vault_key.rotate']

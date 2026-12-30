@@ -57,6 +57,9 @@
       "approvalEditCancel": "Cancel",
       "approvalEditHint": "You'll be asked to approve the new version.",
       "fields": {
+        "step": "Step",
+        "goal": "What it will do",
+        "device": "Device",
         "to": "To",
         "cc": "Cc",
         "bcc": "Bcc",

@@ -41,6 +41,7 @@ export const assistantTurnJob = defineJob({
     userId: vine.string().uuid(),
     conversationId: vine.string().uuid(),
     triggerMessageId: vine.string().uuid().optional(),
+    deviceId: vine.string().uuid().optional(),
   }),
   async handle(data) {
     const conversations = await app.container.make(ConversationService)
@@ -104,6 +105,7 @@ export const assistantTurnJob = defineJob({
       userId: data.userId,
       conversationId: data.conversationId,
       triggerMessageId: data.triggerMessageId ?? null,
+      deviceId: data.deviceId,
       identity,
     })
 

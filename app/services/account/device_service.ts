@@ -9,6 +9,8 @@ import UserDeviceRepository from '#repositories/account/user_device_repository'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor, ActorVia } from '#services/actor'
 import type UserDevice from '#models/user_device'
+import type { ScreenControlSupport } from '#contracts/screen_control'
+import ScreenControlUnsupportedException from '#exceptions/account/screen_control_unsupported_exception'
 import DeviceNotFoundException from '#exceptions/account/device_not_found_exception'
 
 /** IAM-16: a valid device is cached in Redis for at most 60 seconds. */
@@ -350,6 +352,60 @@ export default class DeviceService {
     }
 
     return revokedIds
+  }
+
+  /** The signed-in devices the user turned screen control on for (P026 SCN-01). */
+  listScreenControlEnabled(userId: string): Promise<UserDevice[]> {
+    return this.devices.listScreenControlEnabledForUser(userId)
+  }
+
+  hasScreenControlApp(userId: string): Promise<boolean> {
+    return this.devices.hasScreenControlApp(userId)
+  }
+
+  /**
+   * Saves what the app on this device reports about its system, and the
+   * user's choice when it sends one (SCN-01, SCN-05). Only a real change of
+   * the choice is logged (LOG-02).
+   */
+  async updateScreenControl(
+    actor: Actor,
+    deviceId: string,
+    { enabled, support }: { enabled?: boolean; support: ScreenControlSupport }
+  ): Promise<void> {
+    if (enabled && support === 'unsupported') {
+      throw new ScreenControlUnsupportedException()
+    }
+
+    await db.transaction(async (trx) => {
+      const device = await this.devices.lockActiveByIdForUser(actor.userId, deviceId, trx)
+      if (!device) {
+        throw new DeviceNotFoundException()
+      }
+
+      const wasEnabled = device.screenControlEnabledAt !== null
+      const isEnabled = enabled ?? wasEnabled
+      device.screenControlSupport = support
+      if (isEnabled !== wasEnabled) {
+        device.screenControlEnabledAt = isEnabled ? DateTime.now() : null
+      }
+      await device.save()
+
+      if (isEnabled !== wasEnabled) {
+        await this.activity.append(
+          actor,
+          {
+            action: isEnabled
+              ? 'account.screen_control_enabled'
+              : 'account.screen_control_disabled',
+            params: { deviceId, device: device.deviceLabel },
+            decisionSource: 'user',
+            result: 'success',
+          },
+          trx
+        )
+      }
+    })
   }
 
   listActiveForUser(userId: string): Promise<UserDevice[]> {

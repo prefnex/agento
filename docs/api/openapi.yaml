@@ -559,7 +559,8 @@ paths:
         `editedPayload`, and opens a new approval for that version.
 
         Errors: `APPROVAL_NOT_FOUND`, `INVALID_APPROVAL_DECISION`, `E_VALIDATION_ERROR`,
-        and `APPROVAL_CLOSED` (409) with the status now as its `reason`.
+        `APPROVAL_CLOSED` (409) with the status now as its `reason`, and
+        `SCREEN_CONTROL_ACTIVE` (409) while the assistant controls a screen of the user.
       requestBody:
         required: true
         content:
@@ -2635,6 +2636,142 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /screen-control/session:
+    get:
+      operationId: getScreenControlSession
+      summary: The screen control session on this device
+      description: |
+        Read it when the app starts and on `account.changed` with the area `screen_control`.
+      responses:
+        '200':
+          description: The session, or null when none runs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [session]
+                    additionalProperties: false
+                    properties:
+                      session:
+                        oneOf:
+                          - $ref: '#/components/schemas/ScreenControlSession'
+                          - type: 'null'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /screen-control/sessions/{id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: pauseScreenControlSession
+      summary: Pause the session
+      description: |
+        Only the session's own device. Errors: `SCREEN_CONTROL_SESSION_NOT_FOUND`.
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /screen-control/sessions/{id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: resumeScreenControlSession
+      summary: Continue a paused session
+      description: |
+        Only the session's own device. Errors: `SCREEN_CONTROL_SESSION_NOT_FOUND`.
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /screen-control/sessions/{id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: stopScreenControlSession
+      summary: End the session
+      description: |
+        Only the session's own device. Errors: `SCREEN_CONTROL_SESSION_NOT_FOUND`.
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /screen-control/commands/{id}/take:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: takeDeviceCommand
+      summary: Read a command, once
+      description: |
+        Call it on `device.command`. A command can be read once, by the session's own
+        device, while the session runs. Never run one twice.
+
+        Errors: `DEVICE_COMMAND_NOT_FOUND` and `E_TOO_MANY_REQUESTS`.
+      responses:
+        '200':
+          description: The command
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/DeviceCommand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /screen-control/commands/{id}/result:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: answerDeviceCommand
+      summary: Send what a command did
+      description: |
+        Once, with a picture of the screen after it. The body may be 1 MB at most.
+
+        Errors: `DEVICE_COMMAND_NOT_FOUND`, `E_VALIDATION_ERROR` and `E_TOO_MANY_REQUESTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceCommandResult' }
+      responses:
+        '204': { description: Received }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/security/screen-control:
+    put:
+      operationId: updateScreenControl
+      summary: Turn screen control on or off for this device
+      description: |
+        Always the device of the token. Without `enabled`, only what the system allows is
+        saved: send it when the app starts and when it changes.
+
+        Errors: `SCREEN_CONTROL_UNSUPPORTED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [support]
+              properties:
+                enabled: { type: boolean }
+                support: { $ref: '#/components/schemas/ScreenControlSupport' }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
   /settings/security/devices/revoke-others:
     post:
       operationId: revokeOtherDevices
@@ -3460,6 +3597,7 @@ components:
             - $ref: '#/components/schemas/AssistantChangedEvent'
             - $ref: '#/components/schemas/AssistantExpressionEvent'
             - $ref: '#/components/schemas/AccountChangedEvent'
+            - $ref: '#/components/schemas/DeviceCommandEvent'
 
     ConversationDraftEvent:
       type: object
@@ -4299,6 +4437,148 @@ components:
         pausedUntil: { type: [string, 'null'], format: date-time }
         closureGraceDays: { type: integer }
 
+    DeviceCommandEvent:
+      type: object
+      description: |
+        A device of the user has a command to read. Only the one with a screen control
+        session takes it.
+      required: [type, commandId]
+      additionalProperties: false
+      properties:
+        type: { const: device.command }
+        commandId: { type: string, format: uuid }
+
+    ScreenControlSession:
+      type: object
+      required: [id, status, goal, startedAt, expiresAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { enum: [running, paused, waiting_approval] }
+        goal: { type: string }
+        startedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+
+    ScreenView:
+      type: object
+      description: The picture of a whole screen that a command's coordinates belong to.
+      required: [screen, width, height]
+      additionalProperties: false
+      properties:
+        screen: { type: integer, minimum: 1 }
+        width: { type: integer, minimum: 1 }
+        height: { type: integer, minimum: 1 }
+
+    DeviceCommand:
+      type: object
+      required: [id, sessionId, expiresAt, action, view]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+        action: { $ref: '#/components/schemas/DeviceAction' }
+        view:
+          oneOf:
+            - $ref: '#/components/schemas/ScreenView'
+            - type: 'null'
+
+    DeviceAction:
+      description: Coordinates are pixels of `view`.
+      oneOf:
+        - type: object
+          required: [type]
+          additionalProperties: false
+          properties:
+            type: { const: screenshot }
+            screen: { type: integer, minimum: 1 }
+        - type: object
+          required: [type, x, y, width, height]
+          additionalProperties: false
+          properties:
+            type: { const: zoom }
+            x: { type: integer, minimum: 0 }
+            y: { type: integer, minimum: 0 }
+            width: { type: integer, minimum: 0 }
+            height: { type: integer, minimum: 0 }
+        - type: object
+          required: [type, x, y]
+          additionalProperties: false
+          properties:
+            type: { const: move }
+            x: { type: integer, minimum: 0 }
+            y: { type: integer, minimum: 0 }
+        - type: object
+          required: [type, x, y, button, count]
+          additionalProperties: false
+          properties:
+            type: { const: click }
+            x: { type: integer, minimum: 0 }
+            y: { type: integer, minimum: 0 }
+            button: { enum: [left, middle, right] }
+            count: { type: integer, minimum: 1, maximum: 3 }
+        - type: object
+          required: [type, x, y, toX, toY]
+          additionalProperties: false
+          properties:
+            type: { const: drag }
+            x: { type: integer, minimum: 0 }
+            y: { type: integer, minimum: 0 }
+            toX: { type: integer, minimum: 0 }
+            toY: { type: integer, minimum: 0 }
+        - type: object
+          required: [type, x, y, direction, amount]
+          additionalProperties: false
+          properties:
+            type: { const: scroll }
+            x: { type: integer, minimum: 0 }
+            y: { type: integer, minimum: 0 }
+            direction: { enum: [up, down, left, right] }
+            amount: { type: integer, minimum: 1 }
+        - type: object
+          required: [type, text]
+          additionalProperties: false
+          properties:
+            type: { const: type }
+            text: { type: string }
+        - type: object
+          required: [type, keys]
+          additionalProperties: false
+          properties:
+            type: { const: press }
+            keys: { type: array, items: { type: string }, minItems: 1 }
+        - type: object
+          required: [type, seconds]
+          additionalProperties: false
+          properties:
+            type: { const: wait }
+            seconds: { type: number }
+
+    DeviceCommandResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          enum: [done, refused, failed]
+          description: |
+            `refused`: nothing was done. `failed`: it was tried, and a part may have happened.
+        reason: { type: string, pattern: '^[a-z_]{1,60}$' }
+        screens: { type: integer, minimum: 1, description: How many screens the device has. }
+        image:
+          type: object
+          description: The screen after the command, or the area a `zoom` asked for.
+          required: [screen, width, height, mimeType, data]
+          properties:
+            screen: { type: integer, minimum: 1 }
+            width: { type: integer, minimum: 1 }
+            height: { type: integer, minimum: 1 }
+            mimeType: { const: image/jpeg }
+            data: { type: string, maxLength: 900000, description: Base64. }
+
+    ScreenControlSupport:
+      type: string
+      enum: [ready, permission_required, unsupported]
+
     SecuritySettings:
       type: object
       required:
@@ -4334,7 +4614,17 @@ components:
           type: array
           items:
             type: object
-            required: [id, deviceLabel, approxLocation, signedInAt, lastUsedAt, isCurrent]
+            required:
+              [
+                id,
+                deviceLabel,
+                approxLocation,
+                signedInAt,
+                lastUsedAt,
+                isCurrent,
+                screenControlEnabled,
+                screenControlSupport,
+              ]
             additionalProperties: false
             properties:
               id: { type: string, format: uuid }
@@ -4343,6 +4633,12 @@ components:
               signedInAt: { type: string, format: date-time }
               lastUsedAt: { type: string, format: date-time }
               isCurrent: { type: boolean }
+              screenControlEnabled: { type: boolean }
+              screenControlSupport:
+                description: What the app on it last reported. Null when it never did.
+                oneOf:
+                  - $ref: '#/components/schemas/ScreenControlSupport'
+                  - type: 'null'
         vaultKey:
           type: object
           required: [rotationState, rotationDone, rotationTotal, hasVaultFiles]

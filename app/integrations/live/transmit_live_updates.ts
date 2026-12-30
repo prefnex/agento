@@ -53,6 +53,10 @@ export default class TransmitLiveUpdates implements LiveUpdates {
     })
   }
 
+  deviceCommand(userId: string, commandId: string): void {
+    this.broadcast(userId, { type: 'device.command', commandId })
+  }
+
   private broadcast(userId: string, payload: Record<string, unknown>): void {
     try {
       this.transmit.broadcast(liveChannelForUser(userId), payload)

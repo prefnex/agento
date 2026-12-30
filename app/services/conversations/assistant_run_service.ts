@@ -51,6 +51,8 @@ import PersonalizationService, {
   type AssistantPresetRecord,
 } from '#services/personalization/personalization_service'
 import UserRecipientService from '#services/account/user_recipient_service'
+import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
+import type { ScreenControlAvailability } from '#contracts/screen_control'
 import RunLimitSettingsService from '#services/settings/run_limit_settings_service'
 import ExecDispatcherService from '#services/execution/exec_dispatcher_service'
 import SpaceService from '#services/spaces/space_service'
@@ -78,6 +80,8 @@ export interface RunTurnInput {
   userId: string
   conversationId: string
   triggerMessageId?: string | null
+  /** The device whose app sent the message, if one did (SCN-04). */
+  deviceId?: string
   /** Channel delivery identity; null for dashboard-side conversations. */
   identity: OutboundIdentity | null
 }
@@ -354,7 +358,8 @@ export default class AssistantRunService {
     private execDispatcher: ExecDispatcherService,
     private spaces: SpaceService,
     private pinnedTools: PinnedToolsService,
-    private liveUpdates: LiveUpdates
+    private liveUpdates: LiveUpdates,
+    private screenControl: ScreenControlAvailabilityService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -572,13 +577,14 @@ export default class AssistantRunService {
       })
     }
 
-    const { systemText, availableAssistantPresets } = await this.assembleSystemText(
+    const { systemText, availableAssistantPresets, screenControl } = await this.assembleSystemText(
       userId,
       locale,
       recipient,
       conversationId,
       { kind: conversation.kind, queryText: through.content ?? '' },
-      { channel: identity?.channel ?? null, asksAlways: askAlways }
+      { channel: identity?.channel ?? null, asksAlways: askAlways },
+      input.deviceId
     )
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
@@ -621,6 +627,7 @@ export default class AssistantRunService {
       channel: identity?.channel ?? null,
       asksAlways: askAlways,
       availableAssistantPresets,
+      screenControl,
     }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
     const loadedCategories = await this.seedLoadedCategories(userId, conversationId, task.id)
@@ -793,7 +800,7 @@ export default class AssistantRunService {
             continue
           }
 
-          if (sensitive || askAlways) {
+          if (sensitive || (askAlways && !tool?.neverAsks)) {
             stepsUsed++
             const handled = await this.handleSensitiveCall({
               tool,
@@ -889,6 +896,7 @@ export default class AssistantRunService {
             actor,
             identity,
             locale,
+            screenControl,
           })
           if (result.unknownOutcome) {
             unknownToolName = call.name
@@ -1173,8 +1181,13 @@ export default class AssistantRunService {
     recipient: { timezone: string } | null,
     conversationId: string,
     recall?: { kind: string; queryText: string | null },
-    turn: Pick<AssistantToolTurn, 'channel' | 'asksAlways'> = { channel: null }
-  ): Promise<{ systemText: string; availableAssistantPresets: AvailableAssistantPreset[] }> {
+    turn: Pick<AssistantToolTurn, 'channel' | 'asksAlways'> = { channel: null },
+    deviceId?: string
+  ): Promise<{
+    systemText: string
+    availableAssistantPresets: AvailableAssistantPreset[]
+    screenControl: ScreenControlAvailability
+  }> {
     const profile = await this.personalization.getOrProvisionProfile(userId)
     const presets = await this.personalization.listEnabledPresets()
     const availableAssistantPresets: AvailableAssistantPreset[] = presets.flatMap((preset) =>
@@ -1194,6 +1207,7 @@ export default class AssistantRunService {
     const styleText = this.presetText(style, locale)
     const memories = recall ? await this.recallMemories(userId, recall) : []
     const spaceContext = await this.spaceContextLines(userId, conversationId)
+    const screenControl = await this.screenControl.forUser(userId, deviceId)
     const systemText = this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       personaLabel: personaText.label,
@@ -1202,12 +1216,17 @@ export default class AssistantRunService {
       styleInstructions: styleText.instructions,
       customDescription: profile.customDescription,
       spaceContext,
-      toolHints: this.toolRegistry.promptHints({ ...turn, availableAssistantPresets }),
+      toolHints: this.toolRegistry.promptHints({
+        ...turn,
+        availableAssistantPresets,
+        screenControl,
+      }),
+      screenControl,
       memories,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
-    return { systemText, availableAssistantPresets }
+    return { systemText, availableAssistantPresets, screenControl }
   }
 
   /**
@@ -1428,12 +1447,14 @@ export default class AssistantRunService {
       : []
     const summary = text('summary')
     const start = text('start')
+    const goal = text('goal')
     return {
-      where: text('account', 'targetAccount', 'target_account'),
+      where: text('account', 'targetAccount', 'target_account', 'device'),
       to: text('to', 'recipient', 'counterparty'),
       amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
       currency: text('currency'),
       reversible: args.reversible === true,
+      ...(goal ? { whatParams: { goal } } : {}),
       ...(summary || start || attendees.length > 0 ? { summary, start, attendees } : {}),
     }
   }
@@ -1734,13 +1755,16 @@ export default class AssistantRunService {
       })
       return { output: { error: 'tool_unavailable' } }
     }
+    const screenControl = await this.screenControl.forUser(userId)
     let validated: Record<string, unknown>
     try {
       const validator = tool.parametersValidatorFor
         ? tool.parametersValidatorFor({
             channel: args.identity?.channel ?? null,
+            screenControl,
             availableCategories: this.toolRegistry.availableCategories({
               channel: args.identity?.channel ?? null,
+              screenControl,
             }),
           })
         : tool.parametersValidator
@@ -1875,6 +1899,7 @@ export default class AssistantRunService {
             signal: controller.signal,
             attachmentMessageIds,
             channel: args.identity?.channel ?? null,
+            screenControl,
             gatedConnectionId: gatedStep?.connectionId ?? undefined,
             approved: true,
           },
@@ -2377,7 +2402,7 @@ export default class AssistantRunService {
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
-    const { systemText, availableAssistantPresets } = await this.assembleSystemText(
+    const { systemText, availableAssistantPresets, screenControl } = await this.assembleSystemText(
       userId,
       locale,
       args.recipient,
@@ -2421,6 +2446,7 @@ export default class AssistantRunService {
       channel: identity?.channel ?? null,
       asksAlways: askAlways,
       availableAssistantPresets,
+      screenControl,
     }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
     const loadedCategories = await this.seedLoadedCategories(userId, conversationId, taskId, {
@@ -2620,7 +2646,7 @@ export default class AssistantRunService {
             })
             continue
           }
-          if (sensitive || askAlways) {
+          if (sensitive || (askAlways && !tool?.neverAsks)) {
             stepsUsed++
             const handled = await this.handleSensitiveCall({
               tool,
@@ -2683,6 +2709,7 @@ export default class AssistantRunService {
             actor,
             identity,
             locale,
+            screenControl,
           })
           if (result.unknownOutcome) {
             unknownName = call.name
@@ -2904,8 +2931,18 @@ export default class AssistantRunService {
     actor: Actor
     identity: OutboundIdentity | null
     locale: string
+    screenControl: ScreenControlAvailability
   }): Promise<ToolExecutionResult> {
-    const { tool, call, userId, conversationId, taskId, handle, attachmentMessageIds } = args
+    const {
+      tool,
+      call,
+      userId,
+      conversationId,
+      taskId,
+      handle,
+      attachmentMessageIds,
+      screenControl,
+    } = args
 
     const idempotencyKey = this.stepKey(taskId, call)
 
@@ -2952,8 +2989,10 @@ export default class AssistantRunService {
       const validator = tool.parametersValidatorFor
         ? tool.parametersValidatorFor({
             channel: args.identity?.channel ?? null,
+            screenControl,
             availableCategories: this.toolRegistry.availableCategories({
               channel: args.identity?.channel ?? null,
+              screenControl,
             }),
           })
         : tool.parametersValidator
@@ -3090,6 +3129,7 @@ export default class AssistantRunService {
               signal: controller.signal,
               attachmentMessageIds,
               channel: args.identity?.channel ?? null,
+              screenControl,
               gatedConnectionId: tool.connectionPermission
                 ? (step.connectionId ?? undefined)
                 : undefined,

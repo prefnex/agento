@@ -694,3 +694,51 @@ test.group('K086 AssistantRunService on-demand category loading', (group) => {
     assert.include(resumedNames, 'gmail_send')
   })
 })
+
+test.group('K113 the screen control state reaches the whole turn', (group) => {
+  group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
+
+  test('AC1: the instructions, offered tools and load_tools see the same state (DC-01)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const seen: unknown[] = []
+    const { gateway } = await setupRun(cleanup, [
+      {
+        ...makeFakeTool('device_probe', 'memory'),
+        isAvailable: (turn) => turn.screenControl?.status === 'no_vision_model',
+        execute: async (ctx) => {
+          seen.push(ctx.screenControl?.status)
+          return { ok: true }
+        },
+      },
+    ])
+    gateway.legs = [
+      { toolCalls: [{ id: 'c1', name: LOAD_TOOLS_TOOL_NAME, args: { categories: ['memory'] } }] },
+      { toolCalls: [{ id: 'c2', name: 'device_probe', args: {} }] },
+      { chunks: ['done'] },
+    ]
+    const { user, identity, conversationId } = await makeChannelUser()
+    await AiModel.query().whereRaw(`'vision' = ANY (capabilities)`).update({ enabled: false })
+    const message = await appendUser(user.id, conversationId, 'Can you control my computer?')
+
+    const service = await app.container.make(AssistantRunService)
+    const outcome = await service.runTurn({
+      userId: user.id,
+      conversationId,
+      triggerMessageId: message.id,
+      identity,
+    })
+
+    assert.equal(outcome, 'completed')
+    assert.include(
+      JSON.stringify(gateway.inputs[0].messages),
+      'Screen control: it is not available'
+    )
+    assert.include(
+      gateway.inputs[1].tools.map((tool) => tool.name),
+      'device_probe'
+    )
+    assert.deepEqual(seen, ['no_vision_model'])
+  })
+})

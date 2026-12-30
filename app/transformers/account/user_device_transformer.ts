@@ -1,4 +1,5 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type { ScreenControlSupport } from '#contracts/screen_control'
 import type UserDevice from '#models/user_device'
 
 export type UserDeviceData = {
@@ -8,6 +9,9 @@ export type UserDeviceData = {
   signedInAt: string
   lastUsedAt: string
   isCurrent: boolean
+  screenControlEnabled: boolean
+  /** What the app on it last reported (P026 SCN-05); null when it never did. */
+  screenControlSupport: ScreenControlSupport | null
 }
 
 /**
@@ -31,6 +35,8 @@ export default class UserDeviceTransformer extends BaseTransformer<UserDevice> {
       signedInAt: this.resource.signedInAt.toISO() ?? '',
       lastUsedAt: this.resource.lastSeenAt.toISO() ?? '',
       isCurrent: this.resource.id === this.currentDeviceId,
+      screenControlEnabled: this.resource.screenControlEnabledAt !== null,
+      screenControlSupport: this.resource.screenControlSupport,
     }
   }
 }

@@ -806,6 +806,31 @@ export class ReminderSchema extends BaseModel {
   declare userId: string
 }
 
+export class ScreenControlSessionSchema extends BaseModel {
+  static $columns = ['deviceId', 'endReason', 'endedAt', 'expiresAt', 'id', 'startedAt', 'status', 'stepsCount', 'taskId', 'userId'] as const
+  $columns = ScreenControlSessionSchema.$columns
+  @column()
+  declare deviceId: string
+  @column()
+  declare endReason: string | null
+  @column.dateTime()
+  declare endedAt: DateTime | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare startedAt: DateTime
+  @column()
+  declare status: string
+  @column()
+  declare stepsCount: number
+  @column()
+  declare taskId: string
+  @column()
+  declare userId: string
+}
+
 export class SpaceItemSchema extends BaseModel {
   static $columns = ['addedAt', 'id', 'itemId', 'itemType', 'spaceId', 'userId'] as const
   $columns = SpaceItemSchema.$columns
@@ -1047,7 +1072,7 @@ export class UsageRecordSchema extends BaseModel {
 }
 
 export class UserDeviceSchema extends BaseModel {
-  static $columns = ['approxLocation', 'deviceLabel', 'id', 'lastIp', 'lastSeenAt', 'revokedAt', 'signedInAt', 'userAgent', 'userId'] as const
+  static $columns = ['approxLocation', 'deviceLabel', 'id', 'lastIp', 'lastSeenAt', 'revokedAt', 'screenControlEnabledAt', 'screenControlSupport', 'signedInAt', 'userAgent', 'userId'] as const
   $columns = UserDeviceSchema.$columns
   @column()
   declare approxLocation: string | null
@@ -1061,6 +1086,10 @@ export class UserDeviceSchema extends BaseModel {
   declare lastSeenAt: DateTime
   @column.dateTime()
   declare revokedAt: DateTime | null
+  @column.dateTime()
+  declare screenControlEnabledAt: DateTime | null
+  @column()
+  declare screenControlSupport: string | null
   @column.dateTime()
   declare signedInAt: DateTime
   @column()

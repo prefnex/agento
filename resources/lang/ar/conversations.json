@@ -57,6 +57,9 @@
       "approvalEditCancel": "إلغاء",
       "approvalEditHint": "هنطلب موافقتك على النسخة الجديدة.",
       "fields": {
+        "step": "الخطوة",
+        "goal": "ما سيفعله",
+        "device": "الجهاز",
         "to": "إلى",
         "cc": "نسخة",
         "bcc": "نسخة مخفية",

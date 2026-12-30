@@ -962,6 +962,11 @@ export default class ConversationService {
     return this.runRepository.findStepByIdForUser(userId, stepId, trx)
   }
 
+  /** Records one step of a task that adds its steps as it goes (K114). */
+  appendTaskStep(record: NewStepRecord): Promise<TaskStep> {
+    return db.transaction((trx) => this.runRepository.appendStep(record, trx))
+  }
+
   /** Conditional step transition (K053 runner claims/outcomes, DAC-33). */
   async transitionStep(
     userId: string,
