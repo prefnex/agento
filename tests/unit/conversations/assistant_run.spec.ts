@@ -1372,7 +1372,7 @@ test.group('AssistantRunService (K039)', (group) => {
 
     const turnDispatch = enqueues.find((call) => call.jobName === 'assistant.turn')
     assert.isDefined(turnDispatch)
-    assert.equal(turnDispatch?.options.delay, 2000)
+    assert.equal(turnDispatch?.options.delay, 1200)
     assert.equal(turnDispatch?.payload.triggerMessageId, message.id)
 
     const before = enqueues.length
@@ -2417,7 +2417,7 @@ async function appendWebUser(userId: string, conversationId: string, content: st
 test.group('Web chat live stream (K089)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
 
-  test('web turn drafts are throttled to 250ms and changed fires once after the stored reply', async ({
+  test('web turn drafts are throttled and changed fires once after the stored reply', async ({
     assert,
     cleanup,
   }) => {
@@ -2426,7 +2426,7 @@ test.group('Web chat live stream (K089)', (group) => {
     gateway.legs.push({
       chunks: ['a', 'b', 'c', 'd', 'e'],
       onChunk: () => {
-        now += 100
+        now += 30
       },
     })
     const { user, conversationId } = await makeMainUser()
@@ -2450,7 +2450,7 @@ test.group('Web chat live stream (K089)', (group) => {
     )
 
     // Broadcasts at cumulative text after chunk 1 (clock start) and
-    // chunk 4 (+300ms); chunks 2/3/5 fall inside the 250ms throttle.
+    // chunk 4 (+90ms); chunks 2/3/5 fall inside the 80ms throttle.
     assert.deepEqual(
       liveUpdates.drafts.map((draft) => draft.text),
       ['a', 'abcd']
@@ -2522,7 +2522,7 @@ test.group('Web chat live stream (K089)', (group) => {
     gateway.legs.push({
       chunks: ['a', 'b', 'c', 'd', 'e'],
       onChunk: () => {
-        now += 100
+        now += 30
       },
     })
     const { user, identity, conversationId } = await makeChannelUser()
@@ -2543,7 +2543,7 @@ test.group('Web chat live stream (K089)', (group) => {
       'completed'
     )
 
-    // Same 250ms throttle as web drafts; telegram delivery still ran.
+    // Same throttle as web drafts; telegram delivery still ran.
     assert.deepEqual(
       liveUpdates.drafts.map((draft) => draft.text),
       ['a', 'abcd']

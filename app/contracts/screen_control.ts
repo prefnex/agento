@@ -135,12 +135,16 @@ export interface DeviceCommand {
   readonly expiresAt: string
   readonly action: DeviceAction
   readonly view: ScreenView | null
+  /** Why the assistant does it, for the user who watches (P026 SCN-12). Kept nowhere. */
+  readonly note?: string
 }
 
 export interface DeviceCommandResult {
   /** `refused`: the app did nothing. `failed`: it tried, and may have done a part. */
   readonly status: 'done' | 'refused' | 'failed'
   readonly reason?: string
+  /** The program in front, as its system names it: surer than a picture. */
+  readonly window?: string
   /** The number of screens on the device. */
   readonly screens?: number
   readonly image?: ScreenView & { readonly data: string; readonly mimeType: 'image/jpeg' }

@@ -5,7 +5,7 @@ import type { DeviceAction, ScreenView } from '#contracts/screen_control'
 
 /** What the loop does with a call: an action on the device, or a word to the session. */
 export type SessionStep =
-  | { readonly kind: 'device'; readonly action: DeviceAction }
+  | { readonly kind: 'device'; readonly action: DeviceAction; readonly note?: string }
   | { readonly kind: 'need_user'; readonly message: string }
   | { readonly kind: 'done'; readonly success: boolean; readonly summary: string }
 
@@ -109,6 +109,20 @@ function object(properties: Record<string, unknown>, required = Object.keys(prop
   return { type: 'object', properties, required, additionalProperties: false }
 }
 
+/** The user reads it on the screen while the step runs. */
+const MAX_NOTE = 120
+const note = {
+  type: 'string',
+  maxLength: MAX_NOTE,
+  description:
+    "What you see and why you do this, in one short sentence for the user, in the user's language. Never a text you type.",
+}
+
+function readNote(value: unknown): string | undefined {
+  const line = typeof value === 'string' ? value.replace(/[\s\p{C}]+/gu, ' ').trim() : ''
+  return line ? line.slice(0, MAX_NOTE) : undefined
+}
+
 function tool(
   name: string,
   description: string,
@@ -116,7 +130,23 @@ function tool(
   read: SessionTool['read'],
   execution: SessionTool['execution'] = 'device'
 ): SessionTool {
-  return { definition: { name, description, parametersSchema }, execution, read }
+  if (execution !== 'device') {
+    return { definition: { name, description, parametersSchema }, execution, read }
+  }
+  const schema = parametersSchema as { properties: object; required: string[] }
+  return {
+    definition: {
+      name,
+      description,
+      parametersSchema: {
+        ...schema,
+        properties: { note, ...schema.properties },
+        required: ['note', ...schema.required],
+      },
+    },
+    execution,
+    read,
+  }
 }
 
 const device = (action: DeviceAction): SessionStep => ({ kind: 'device', action })
@@ -268,7 +298,7 @@ const SESSION_TOOLS: readonly SessionTool[] = [
   ),
   tool(
     'done',
-    'End the session, when what was asked for is on the screen or can not be done.',
+    'End the session, when what was asked for is on the screen or can not be done. Someone else checks the screen before success is accepted.',
     object({
       success: { type: 'boolean', description: 'Whether you saw that all of it was done.' },
       summary: {
@@ -303,6 +333,9 @@ export async function readSessionStep(
       kind: 'invalid',
       error: `invalid_arguments: ${call.name} takes ${JSON.stringify(found.definition.parametersSchema.properties)}`,
     }
+  }
+  if (step.kind === 'device') {
+    step = { ...step, note: readNote(call.args.note) }
   }
   return step.kind === 'device' && !isOnScreen(step.action, view)
     ? {

@@ -111,7 +111,7 @@ test.group('WebChatService (K089)', (group) => {
       assert.equal(recorder.calls[0].payload.userId, user.id)
       assert.equal(recorder.calls[0].payload.conversationId, main.id)
       assert.equal(recorder.calls[0].payload.triggerMessageId, message.id)
-      assert.equal(recorder.calls[0].options.delay, 2000)
+      assert.equal(recorder.calls[0].options.delay, 250)
     } finally {
       recorder.restore()
     }
@@ -235,7 +235,7 @@ test.group('WebChatService.sendFile (K090)', (group) => {
       assert.notProperty(extract.payload, 'fileId')
       assert.equal(turn.jobName, 'assistant.turn')
       assert.equal(turn.payload.triggerMessageId, message.id)
-      assert.equal(turn.options.delay, 2000)
+      assert.equal(turn.options.delay, 250)
 
       // The extraction leg reads the persisted bytes and stages them.
       const staged = await understanding.stageChatAttachment({

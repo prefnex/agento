@@ -4483,6 +4483,12 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ScreenView'
             - type: 'null'
+        note:
+          {
+            type: string,
+            maxLength: 120,
+            description: 'What the assistant sees and why it does this, for the user who watches.',
+          }
 
     DeviceAction:
       description: Coordinates are pixels of `view`.
@@ -4575,6 +4581,12 @@ components:
           description: |
             `user_took_over`: the user touched the mouse or the keyboard. The session is
             paused until the device resumes it.
+        window:
+          {
+            type: string,
+            maxLength: 200,
+            description: 'The program in front, as the system names it.',
+          }
         screens: { type: integer, minimum: 1, description: How many screens the device has. }
         image:
           type: object
