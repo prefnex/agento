@@ -132,6 +132,8 @@ export interface WorkCheckInput {
   readonly isSandboxed: boolean
   /** Files this session wrote, so it may delete them again. */
   readonly made: readonly string[]
+  /** The app's list of the folder when the work began, or null when it is not known. */
+  readonly atStart: string | null
   /** Lines it wrote that could send something, by file. */
   readonly reachingOut: Readonly<Record<string, readonly string[]>>
 }
@@ -171,6 +173,7 @@ export default class WorkCheck {
     action,
     isSandboxed,
     made,
+    atStart,
     reachingOut,
   }: WorkCheckInput) {
     const limits =
@@ -188,6 +191,11 @@ export default class WorkCheck {
             `The folder: ${JSON.stringify(folder)}`,
             limits,
             `Files the work made so far: ${JSON.stringify(made)}`,
+            ...(atStart === null
+              ? []
+              : [
+                  `What was in the folder before the work, two levels deep. A file or a folder of it that is not here was made by the work, by a command too: ${JSON.stringify(atStart)}`,
+                ]),
             `Lines in files it wrote that use the network, for when the step runs them: ${JSON.stringify(reachingOut)}`,
             `The kind of step: ${action.type}`,
             `The step: ${JSON.stringify(describeWork(action))}`,

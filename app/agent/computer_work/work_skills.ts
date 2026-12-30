@@ -45,7 +45,7 @@ Always end with look_at_image on all pages at once (file.pdf#1, file.pdf#2). Fix
 
 ## Slides and office files
 uv run --with python-pptx python script.py for PPTX, --with python-docx for DOCX, --with openpyxl for XLSX.
-- New slides: 16:9 (13.333 x 7.5 inches). One idea a slide, a title that says it, few words, one font pair, two or three colours, margins of at least 0.5 inch. Use a chart or a picture where it says more than text. Arabic: right-to-left paragraphs (a:pPr rtl="1", algn="r"), and a font that has it set in each run for complex scripts too: <a:cs typeface="Noto Sans Arabic"/> after a:latin. python-pptx's font.name sets a:latin alone, and Arabic then shows in a wrong font.
+- New slides: 16:9 (13.333 x 7.5 inches). One idea a slide, a title that says it, few words, one font pair, two or three colours, margins of at least 0.5 inch. Use a chart or a picture where it says more than text. Arabic: rtl="1" and algn="r" on the a:pPr of every paragraph, or its last comma jumps to the other end; the first card, step or number is on the right; and a font that has it set in each run for complex scripts too: <a:cs typeface="Noto Sans Arabic"/> after a:latin. python-pptx's font.name sets a:latin alone, and Arabic then shows in a wrong font.
 - Edit: open the file and list each slide, shape and text first. Change the runs, not the whole text frame, so the style stays. Keep the original as a copy unless the user wants it replaced.
 - Excel: write formulas, not computed numbers, and keep the formats.
 - See it: soffice --headless --convert-to pdf --outdir out file.pptx, then look_at_image on all slides at once (out/file.pdf#1, #2 and so on). Fix every fault, and look again. One text belongs in one text box: do not make a line of it a box of its own.`

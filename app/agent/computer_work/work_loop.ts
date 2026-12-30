@@ -118,6 +118,8 @@ interface Run {
   readonly allowedServers: Set<string>
   /** Files it created, which are its own to delete. */
   readonly made: Set<string>
+  /** What was in the folder when it began. Null after another worker: it is no longer known. */
+  atStart: string | null
   /** Lines it wrote that could send something, by file. */
   readonly reachingOut: Map<string, string[]>
 }
@@ -197,6 +199,7 @@ export default class WorkLoop {
       isClosing: false,
       allowedServers: new Set(),
       made: new Set(),
+      atStart: null,
       reachingOut: new Map(),
     }
     const isResumed = session.stepsCount > 0
@@ -261,6 +264,9 @@ export default class WorkLoop {
   ) {
     run.isSandboxed = sandboxed === true
     run.folder = folder || '.'
+    run.atStart = isResumed
+      ? null
+      : (/^## Files\n(.*?)(?=\n## |$(?![\s\S]))/ms.exec(text)?.[1] ?? null)
     run.messages.push({
       role: 'user',
       content: [
@@ -406,6 +412,7 @@ export default class WorkLoop {
       action,
       isSandboxed,
       made,
+      atStart: run.atStart,
       reachingOut: Object.fromEntries([...run.reachingOut].slice(-MAX_REACHING_OUT)),
     })
     if (verdict === 'forbidden') {
