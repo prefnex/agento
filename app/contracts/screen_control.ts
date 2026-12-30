@@ -31,9 +31,19 @@ export interface KnownComputer {
   readonly isHere: boolean
 }
 
+/** What a session does on the device: uses its screen (P026), or its files and commands (P027). */
+export const DEVICE_SESSION_KINDS = ['screen', 'work'] as const
+
+export type DeviceSessionKind = (typeof DEVICE_SESSION_KINDS)[number]
+
 export interface ScreenControlDevice {
   readonly id: string
   readonly label: string
+}
+
+export interface ComputerWorkAvailability {
+  readonly status: 'ready' | 'offline' | 'not_enabled'
+  readonly devices: readonly ScreenControlDevice[]
 }
 
 /**
@@ -50,8 +60,11 @@ export type ScreenControlAvailability = (
   /** Turning it on is not enough: no model here reads images either (DC-03). */
   readonly needsVisionModel?: true
   readonly computers?: readonly KnownComputer[]
-  /** What the assistant is doing on a screen of the user meanwhile. */
+  /** Whether it can work with files and commands there (P027 WRK-06). */
+  readonly work?: ComputerWorkAvailability
+  /** What the assistant is doing on the user's computers meanwhile. */
   readonly sessions?: readonly {
+    readonly kind: DeviceSessionKind
     readonly device: string
     readonly goal: string
     readonly status: 'running' | 'paused' | 'waiting_approval'
@@ -121,6 +134,72 @@ export type DeviceAction =
   /** Started by the system, not through the screen. The app finds it there by its name. */
   | { readonly type: 'open_app'; readonly name: string }
 
+/**
+ * What the app does in a work session (T307 CW-10). A path is in the
+ * session's folder unless it is absolute.
+ */
+export type WorkAction =
+  /** The computer, the folder, its notes, skills, AI programs and MCP servers. */
+  | { readonly type: 'look_around' }
+  | { readonly type: 'list_files'; readonly path: string; readonly depth: number }
+  | {
+      readonly type: 'search_files'
+      readonly path: string
+      /** A regular expression in the text of files, or a part of their names. */
+      readonly query: string
+      readonly inNames: boolean
+    }
+  | {
+      readonly type: 'read_file'
+      readonly path: string
+      readonly from: number
+      readonly lines: number
+    }
+  | { readonly type: 'write_file'; readonly path: string; readonly content: string }
+  | {
+      readonly type: 'edit_file'
+      readonly path: string
+      readonly find: string
+      readonly replace: string
+      readonly all: boolean
+    }
+  | {
+      readonly type: 'run'
+      readonly command: string
+      readonly folder?: string
+      readonly wait: number
+      /** Without the sandbox, once the user approved exactly this command (CW-14). */
+      readonly outside: boolean
+    }
+  | { readonly type: 'check_process'; readonly process: string; readonly wait: number }
+  | { readonly type: 'stop_process'; readonly process: string }
+  | {
+      readonly type: 'start_worker'
+      readonly worker: string
+      readonly task: string
+      readonly folder?: string
+      /** An earlier conversation of the same worker. */
+      readonly conversation?: string
+      readonly model?: string
+    }
+  | { readonly type: 'read_skill'; readonly name: string }
+  | {
+      readonly type: 'mcp_tools'
+      readonly server: string
+      /** The user allowed a server that came with the project's files (WRK-24). */
+      readonly isApproved?: boolean
+    }
+  | {
+      readonly type: 'mcp_call'
+      readonly server: string
+      readonly tool: string
+      readonly args: Record<string, unknown>
+      readonly isApproved?: boolean
+    }
+  | { readonly type: 'remember'; readonly note: string; readonly insteadOf?: number }
+  | { readonly type: 'look_at_image'; readonly path: string }
+  | { readonly type: 'open_program'; readonly name: string }
+
 /** The last picture of a whole screen, which the coordinates belong to (DC-42). */
 export interface ScreenView {
   readonly screen: number
@@ -133,7 +212,7 @@ export interface DeviceCommand {
   readonly sessionId: string
   /** When the session ends, in ISO 8601. */
   readonly expiresAt: string
-  readonly action: DeviceAction
+  readonly action: DeviceAction | WorkAction
   readonly view: ScreenView | null
   /** Why the assistant does it, for the user who watches (P026 SCN-12). Kept nowhere. */
   readonly note?: string
@@ -145,6 +224,11 @@ export interface DeviceCommandResult {
   readonly reason?: string
   /** The program in front, as its system names it: surer than a picture. */
   readonly window?: string
+  /** What a work action found or did, for the model. Kept nowhere (WRK-30). */
+  readonly text?: string
+  /** The session's folder on the device, and whether commands are kept inside it. */
+  readonly folder?: string
+  readonly sandboxed?: boolean
   /** The number of screens on the device. */
   readonly screens?: number
   readonly image?: ScreenView & { readonly data: string; readonly mimeType: 'image/jpeg' }

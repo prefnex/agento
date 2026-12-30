@@ -4,12 +4,17 @@ import InstanceSettingStoreService from '#services/settings/instance_setting_sto
 /** `{ "maxMinutes": 15, "maxSteps": 150 }`, each one optional. */
 export const SCREEN_CONTROL_LIMITS_KEY = 'screen_control_limits'
 
+/** The same for work sessions (P027 WRK-04, T307 CW-02). */
+export const COMPUTER_WORK_LIMITS_KEY = 'computer_work_limits'
+
 export interface ScreenControlLimits {
   maxMinutes: number
   maxSteps: number
 }
 
 export const DEFAULT_SCREEN_CONTROL_LIMITS: ScreenControlLimits = { maxMinutes: 15, maxSteps: 150 }
+
+export const DEFAULT_COMPUTER_WORK_LIMITS: ScreenControlLimits = { maxMinutes: 60, maxSteps: 400 }
 
 function boundedInt(value: unknown, fallback: number, max: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max
@@ -22,13 +27,25 @@ function boundedInt(value: unknown, fallback: number, max: number): number {
 export default class ScreenControlSettingsService {
   constructor(private store: InstanceSettingStoreService) {}
 
-  async getLimits(): Promise<ScreenControlLimits> {
-    const setting = await this.store.read(SCREEN_CONTROL_LIMITS_KEY)
+  getLimits(): Promise<ScreenControlLimits> {
+    return this.read(SCREEN_CONTROL_LIMITS_KEY, DEFAULT_SCREEN_CONTROL_LIMITS, 120, 1000)
+  }
+
+  getWorkLimits(): Promise<ScreenControlLimits> {
+    return this.read(COMPUTER_WORK_LIMITS_KEY, DEFAULT_COMPUTER_WORK_LIMITS, 480, 3000)
+  }
+
+  private async read(
+    key: string,
+    defaults: ScreenControlLimits,
+    mostMinutes: number,
+    mostSteps: number
+  ): Promise<ScreenControlLimits> {
+    const setting = await this.store.read(key)
     const value = setting?.value
-    const defaults = DEFAULT_SCREEN_CONTROL_LIMITS
     return {
-      maxMinutes: boundedInt(value?.maxMinutes, defaults.maxMinutes, 120),
-      maxSteps: boundedInt(value?.maxSteps, defaults.maxSteps, 1000),
+      maxMinutes: boundedInt(value?.maxMinutes, defaults.maxMinutes, mostMinutes),
+      maxSteps: boundedInt(value?.maxSteps, defaults.maxSteps, mostSteps),
     }
   }
 }

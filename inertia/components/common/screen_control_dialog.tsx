@@ -6,7 +6,11 @@ import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { useTranslation } from '~/hooks/use_translation'
-import { saveScreenControl, type ScreenControlSupport } from '~/lib/screen_control'
+import {
+  saveComputerWork,
+  saveScreenControl,
+  type ScreenControlSupport,
+} from '~/lib/screen_control'
 
 const NOTICES = [
   { key: 'session', Icon: Check },
@@ -14,13 +18,18 @@ const NOTICES = [
   { key: 'privacy', Icon: Eye },
 ] as const
 
-/** Turns screen control on for this device, after saying what it means (P026 SCN-01, SCN-30). */
+/** `screen`: the mouse and the keyboard (P026). `work`: files and commands (P027). */
+export type DeviceAccess = 'screen' | 'work'
+
+/** Turns one of them on for this device, after saying what it means (SCN-30, WRK-30). */
 export default function ScreenControlDialog({
+  kind = 'screen',
   assistant,
   support,
   open,
   onOpenChange,
 }: {
+  kind?: DeviceAccess
   assistant: { name: string; avatarPreset: string }
   support: ScreenControlSupport
   open: boolean
@@ -29,12 +38,14 @@ export default function ScreenControlDialog({
   const { t } = useTranslation()
   const [isSaving, setIsSaving] = useState(false)
   const text = (key: string) =>
-    t(`settings.security.screenControl.${key}`, { name: assistant.name })
+    t(`settings.security.${kind === 'work' ? 'computerWork' : 'screenControl'}.${key}`, {
+      name: assistant.name,
+    })
 
   const turnOn = async () => {
     setIsSaving(true)
     try {
-      await saveScreenControl(true, support)
+      await (kind === 'work' ? saveComputerWork : saveScreenControl)(true, support)
       onOpenChange(false)
       router.reload()
     } catch {

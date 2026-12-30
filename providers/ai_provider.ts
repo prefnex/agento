@@ -40,11 +40,13 @@ import {
 import { createMonitorTools, resolveMonitorToolDepsFromContainer } from '#agent/tools/monitor_tools'
 import {
   ControlComputerTool,
+  OfferComputerWorkTool,
   OfferScreenControlTool,
   resolveConversationsFromContainer,
   resolveScreenControlSessionsFromContainer,
   StopScreenControlTool,
 } from '#agent/tools/screen_control_tools'
+import { WorkOnComputerTool } from '#agent/tools/computer_work_tools'
 import { createSpaceTools, resolveSpaceToolDepsFromContainer } from '#agent/tools/spaces_tools'
 import {
   createConnectionTools,
@@ -148,6 +150,8 @@ export default class AiServiceProvider {
       registry.register(new ControlComputerTool(resolveScreenControlSessionsFromContainer))
       registry.register(new StopScreenControlTool(resolveScreenControlSessionsFromContainer))
       registry.register(new OfferScreenControlTool(resolveConversationsFromContainer))
+      registry.register(new WorkOnComputerTool(resolveScreenControlSessionsFromContainer))
+      registry.register(new OfferComputerWorkTool(resolveConversationsFromContainer))
       // K062: connection tools (INT-06 chat half, INT-05 picking) —
       // deps resolve lazily from the container at call time.
       for (const tool of createConnectionTools(resolveConnectionToolDepsFromContainer)) {

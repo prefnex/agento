@@ -8,6 +8,9 @@ import UsageGate from '#contracts/extensions/usage_gate'
 import UsageRecorder from '#contracts/extensions/usage_recorder'
 import type ScreenControlSession from '#models/screen_control_session'
 
+/** What the parts of a session pass around. */
+export type DeviceSession = ScreenControlSession
+
 /** Every model call of a session, counted (T800 EXT-01, EXT-02). */
 @inject()
 export default class SessionModel {
@@ -25,11 +28,12 @@ export default class SessionModel {
   async ask(
     { userId, taskId }: ScreenControlSession,
     messages: AiGatewayMessage[],
-    tools: AiToolDefinition[]
+    tools: AiToolDefinition[],
+    capability: 'vision' | 'chat' = 'vision'
   ): Promise<AiGenerateTextResult> {
     const reply = await this.gateway.generateText({
       userId,
-      capability: 'vision',
+      capability,
       messages,
       tools,
       taskId,

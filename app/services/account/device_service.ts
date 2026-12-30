@@ -364,9 +364,15 @@ export default class DeviceService {
     deviceId: string,
     {
       enabled,
+      workEnabled,
       support,
       system,
-    }: { enabled?: boolean; support: ScreenControlSupport; system?: DeviceSystem }
+    }: {
+      enabled?: boolean
+      workEnabled?: boolean
+      support: ScreenControlSupport
+      system?: DeviceSystem
+    }
   ): Promise<void> {
     if (enabled && support === 'unsupported') {
       throw new ScreenControlUnsupportedException()
@@ -387,8 +393,25 @@ export default class DeviceService {
       if (isEnabled !== wasEnabled) {
         device.screenControlEnabledAt = isEnabled ? DateTime.now() : null
       }
+      const couldWork = device.workEnabledAt !== null
+      const canWork = workEnabled ?? couldWork
+      if (canWork !== couldWork) {
+        device.workEnabledAt = canWork ? DateTime.now() : null
+      }
       await device.save()
 
+      if (canWork !== couldWork) {
+        await this.activity.append(
+          actor,
+          {
+            action: canWork ? 'account.computer_work_enabled' : 'account.computer_work_disabled',
+            params: { deviceId, device: device.deviceLabel },
+            decisionSource: 'user',
+            result: 'success',
+          },
+          trx
+        )
+      }
       if (isEnabled !== wasEnabled) {
         await this.activity.append(
           actor,

@@ -530,7 +530,10 @@ export default function SecuritySettings({
                 {t('settings.security.devices.signOut')}
               </Button>
               {assistantSummary ? (
-                <ScreenControlRow device={device} assistant={assistantSummary} />
+                <>
+                  <ScreenControlRow device={device} assistant={assistantSummary} />
+                  <ScreenControlRow kind="work" device={device} assistant={assistantSummary} />
+                </>
               ) : null}
             </GroupedListRow>
           ))}

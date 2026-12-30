@@ -33,7 +33,8 @@ export default function MessageCard({ card }: { card: ChatCard }) {
     return <ApprovalCard card={card} />
   }
 
-  if (card.type === 'screen_control_offer' && card.status) {
+  const isDeviceOffer = card.type === 'screen_control_offer' || card.type === 'computer_work_offer'
+  if (isDeviceOffer && card.status) {
     return <ScreenControlOffer card={card} />
   }
 

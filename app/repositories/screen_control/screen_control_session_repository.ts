@@ -1,12 +1,18 @@
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { DateTime } from 'luxon'
-import type { ScreenControlEndReason, ScreenControlSessionStatus } from '#contracts/screen_control'
+import type {
+  DeviceSessionKind,
+  ScreenControlEndReason,
+  ScreenControlSessionStatus,
+} from '#contracts/screen_control'
 import ScreenControlSession from '#models/screen_control_session'
 
 export interface NewScreenControlSession {
   userId: string
   taskId: string
   deviceId: string
+  kind: DeviceSessionKind
+  folder: string | null
   startedAt: DateTime
   expiresAt: DateTime
 }

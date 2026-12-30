@@ -5,7 +5,7 @@ import type { ScreenControlSessionView } from '#services/screen_control/screen_c
 export default class ScreenControlSessionTransformer extends BaseTransformer<ScreenControlSessionView> {
   toObject() {
     return {
-      ...this.pick(this.resource, ['id', 'status', 'goal']),
+      ...this.pick(this.resource, ['id', 'kind', 'folder', 'status', 'goal']),
       startedAt: this.resource.startedAt.toISO()!,
       expiresAt: this.resource.expiresAt.toISO()!,
     }

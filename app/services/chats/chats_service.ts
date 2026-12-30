@@ -495,13 +495,15 @@ export default class ChatsService {
         throw error
       }
     }
-    if (stub.type === 'screen_control_offer' && stub.id) {
+    if ((stub.type === 'screen_control_offer' || stub.type === 'computer_work_offer') && stub.id) {
       const devices = await this.devices.listActiveForUser(userId)
       const device = devices.find(({ id }) => id === stub.id)
+      const isOn =
+        stub.type === 'computer_work_offer' ? device?.workEnabledAt : device?.screenControlEnabledAt
       return device
         ? {
             ...unresolvedCard(stub),
-            status: device.screenControlEnabledAt ? 'accepted' : 'pending',
+            status: isOn ? 'accepted' : 'pending',
             title: device.deviceLabel,
           }
         : unresolvedCard(stub)

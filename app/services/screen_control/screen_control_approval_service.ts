@@ -1,6 +1,6 @@
 import { inject } from '@adonisjs/core'
 import i18nManager from '@adonisjs/i18n/services/main'
-import type { DeviceAction } from '#contracts/screen_control'
+import type { DeviceAction, WorkAction } from '#contracts/screen_control'
 import type ScreenControlSession from '#models/screen_control_session'
 import UserRecipientService from '#services/account/user_recipient_service'
 import ApprovalService from '#services/approvals/approval_service'
@@ -33,19 +33,40 @@ export default class ScreenControlApprovalService {
     action: DeviceAction,
     target: string | null
   ): Promise<StepApproval | null> {
+    const locale = await this.localeOf(session.userId)
+    return this.request(session, action.type, describe(locale, action, target))
+  }
+
+  /** The user reads the command itself, not a model's words about it (T307 CW-21). */
+  async askForWork(
+    session: ScreenControlSession,
+    type: WorkAction['type'],
+    what: string
+  ): Promise<StepApproval | null> {
+    const i18n = i18nManager.locale(await this.localeOf(session.userId))
+    return this.request(
+      session,
+      type,
+      i18n.t(`common.assistant.computerWork.steps.${type}`, { what })
+    )
+  }
+
+  private async request(
+    session: ScreenControlSession,
+    type: string,
+    step: string
+  ): Promise<StepApproval | null> {
     if (!(await this.sessions.waitForApproval(session))) {
       return null
     }
     const { userId, taskId } = session
-    const locale = await this.localeOf(userId)
     const device = await this.sessions.deviceLabel(session)
-    const step = describe(locale, action, target)
     const recorded = await this.conversations.appendTaskStep({
       userId,
       taskId,
       kind: 'tool',
       status: 'pending',
-      input: { type: 'approval', for: action.type },
+      input: { type: 'approval', for: type },
     })
     const { approvalId } = await this.approvals.requestApproval(
       { userId, via: 'job' },

@@ -10,6 +10,8 @@ export type UserDeviceData = {
   lastUsedAt: string
   isCurrent: boolean
   screenControlEnabled: boolean
+  /** Files and commands (P027 WRK-01). */
+  workEnabled: boolean
   /** What the app on it last reported (P026 SCN-05); null when it never did. */
   screenControlSupport: ScreenControlSupport | null
 }
@@ -36,6 +38,7 @@ export default class UserDeviceTransformer extends BaseTransformer<UserDevice> {
       lastUsedAt: this.resource.lastSeenAt.toISO() ?? '',
       isCurrent: this.resource.id === this.currentDeviceId,
       screenControlEnabled: this.resource.screenControlEnabledAt !== null,
+      workEnabled: this.resource.workEnabledAt !== null,
       screenControlSupport: this.resource.screenControlSupport,
     }
   }

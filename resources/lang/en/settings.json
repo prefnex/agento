@@ -295,6 +295,26 @@
         "cancel": "Not now"
       }
     },
+    "computerWork": {
+      "title": "Files and commands",
+      "on": "On",
+      "off": "Off",
+      "unsupported": "Not supported",
+      "otherDevice": "Can be changed only from that device.",
+      "failed": "That could not be done. Try again.",
+      "states": {
+        "off": "{name} works with files, commands and the AI programs on this device, with your permission.",
+        "ready": "Ready. {name} asks for your permission before every session."
+      },
+      "ask": {
+        "title": "Let {name} work on this device?",
+        "session": "Asks for your permission at the start of every session. It then decides by itself, for 60 minutes at most, and writes only in that session's folder.",
+        "stop": "You can stop it at any moment, and it asks before publishing, sending, or anything that reaches outside the folder.",
+        "privacy": "The files it reads and the output of commands are sent to the AI provider during the session, and are not kept. AI programs on this device work with your own accounts.",
+        "confirm": "Turn on for this device",
+        "cancel": "Not now"
+      }
+    },
     "twoFactor": {
       "title": "Two-factor authentication",
       "enabled": "On",

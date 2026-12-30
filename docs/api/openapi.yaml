@@ -2753,8 +2753,9 @@ paths:
       operationId: updateScreenControl
       summary: Turn screen control on or off for this device
       description: |
-        Always the device of the token. Without `enabled`, only what the system allows is
-        saved: send it when the app starts and when it changes.
+        Always the device of the token. `workEnabled` is the switch for files and commands.
+        Without `enabled` and `workEnabled`, only what the system allows is saved: send it when
+        the app starts and when it changes.
 
         Errors: `SCREEN_CONTROL_UNSUPPORTED` and `E_VALIDATION_ERROR`.
       requestBody:
@@ -2766,6 +2767,7 @@ paths:
               required: [support]
               properties:
                 enabled: { type: boolean }
+                workEnabled: { type: boolean }
                 support: { $ref: '#/components/schemas/ScreenControlSupport' }
                 system: { $ref: '#/components/schemas/DeviceSystem' }
       responses:
@@ -3470,7 +3472,7 @@ components:
       description: |
         A live view of the item the message is about. `type` is one of `approval`,
         `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`,
-        `screen_control_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
+        `screen_control_offer`, `computer_work_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
         when the item is gone.
       required:
         - type
@@ -4451,10 +4453,17 @@ components:
 
     ScreenControlSession:
       type: object
-      required: [id, status, goal, startedAt, expiresAt]
+      required: [id, kind, folder, status, goal, startedAt, expiresAt]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
+        kind:
+          enum: [screen, work]
+          description: |
+            `screen` uses the screen, the mouse and the keyboard. `work` uses files and commands.
+        folder:
+          type: [string, 'null']
+          description: Where a `work` session works. `null` asks the app to make a new folder.
         status: { enum: [running, paused, waiting_approval] }
         goal: { type: string }
         startedAt: { type: string, format: date-time }
@@ -4478,7 +4487,10 @@ components:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
         expiresAt: { type: string, format: date-time }
-        action: { $ref: '#/components/schemas/DeviceAction' }
+        action:
+          oneOf:
+            - $ref: '#/components/schemas/DeviceAction'
+            - $ref: '#/components/schemas/WorkAction'
         view:
           oneOf:
             - $ref: '#/components/schemas/ScreenView'
@@ -4567,6 +4579,128 @@ components:
             type: { const: open_app }
             name: { type: string, maxLength: 80 }
 
+    WorkAction:
+      description: |
+        What the app does in a `work` session. A path is in the session's folder unless it is absolute.
+      oneOf:
+        - type: object
+          required: [type]
+          additionalProperties: false
+          properties:
+            type: { const: look_around }
+        - type: object
+          required: [type, path, depth]
+          additionalProperties: false
+          properties:
+            type: { const: list_files }
+            path: { type: string }
+            depth: { type: integer, minimum: 1, maximum: 5 }
+        - type: object
+          required: [type, path, query, inNames]
+          additionalProperties: false
+          properties:
+            type: { const: search_files }
+            path: { type: string }
+            query: { type: string }
+            inNames: { type: boolean }
+        - type: object
+          required: [type, path, from, lines]
+          additionalProperties: false
+          properties:
+            type: { const: read_file }
+            path: { type: string }
+            from: { type: integer, minimum: 1 }
+            lines: { type: integer, minimum: 1 }
+        - type: object
+          required: [type, path, content]
+          additionalProperties: false
+          properties:
+            type: { const: write_file }
+            path: { type: string }
+            content: { type: string }
+        - type: object
+          required: [type, path, find, replace, all]
+          additionalProperties: false
+          properties:
+            type: { const: edit_file }
+            path: { type: string }
+            find: { type: string }
+            replace: { type: string }
+            all: { type: boolean }
+        - type: object
+          required: [type, command, wait, outside]
+          additionalProperties: false
+          properties:
+            type: { const: run }
+            command: { type: string }
+            folder: { type: string }
+            wait: { type: integer, minimum: 0, maximum: 40 }
+            outside: { type: boolean, description: Without the sandbox. The user approved this command. }
+        - type: object
+          required: [type, process, wait]
+          additionalProperties: false
+          properties:
+            type: { const: check_process }
+            process: { type: string }
+            wait: { type: integer, minimum: 0, maximum: 40 }
+        - type: object
+          required: [type, process]
+          additionalProperties: false
+          properties:
+            type: { const: stop_process }
+            process: { type: string }
+        - type: object
+          required: [type, worker, task]
+          additionalProperties: false
+          properties:
+            type: { const: start_worker }
+            worker: { type: string }
+            task: { type: string }
+            folder: { type: string }
+            conversation: { type: string }
+            model: { type: string }
+        - type: object
+          required: [type, name]
+          additionalProperties: false
+          properties:
+            type: { const: read_skill }
+            name: { type: string }
+        - type: object
+          required: [type, server]
+          additionalProperties: false
+          properties:
+            type: { const: mcp_tools }
+            server: { type: string }
+            isApproved: { type: boolean }
+        - type: object
+          required: [type, server, tool, args]
+          additionalProperties: false
+          properties:
+            type: { const: mcp_call }
+            server: { type: string }
+            tool: { type: string }
+            args: { type: object, additionalProperties: true }
+            isApproved: { type: boolean }
+        - type: object
+          required: [type, note]
+          additionalProperties: false
+          properties:
+            type: { const: remember }
+            note: { type: string, maxLength: 500 }
+            insteadOf: { type: integer, minimum: 1 }
+        - type: object
+          required: [type, path]
+          additionalProperties: false
+          properties:
+            type: { const: look_at_image }
+            path: { type: string }
+        - type: object
+          required: [type, name]
+          additionalProperties: false
+          properties:
+            type: { const: open_program }
+            name: { type: string, maxLength: 80 }
+
     DeviceCommandResult:
       type: object
       required: [status]
@@ -4587,6 +4721,9 @@ components:
             maxLength: 200,
             description: 'The program in front, as the system names it.',
           }
+        text: { type: string, maxLength: 40000, description: What a `work` action found or did. }
+        folder: { type: string, maxLength: 1000, description: The folder of the session. }
+        sandboxed: { type: boolean, description: Whether commands can write only in that folder. }
         screens: { type: integer, minimum: 1, description: How many screens the device has. }
         image:
           type: object
@@ -4666,6 +4803,7 @@ components:
                 lastUsedAt,
                 isCurrent,
                 screenControlEnabled,
+                workEnabled,
                 screenControlSupport,
               ]
             additionalProperties: false
@@ -4677,6 +4815,7 @@ components:
               lastUsedAt: { type: string, format: date-time }
               isCurrent: { type: boolean }
               screenControlEnabled: { type: boolean }
+              workEnabled: { type: boolean }
               screenControlSupport:
                 description: What the app on it last reported. Null when it never did.
                 oneOf:
