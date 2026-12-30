@@ -28,6 +28,7 @@ import ReminderService, {
 import ReminderNotFoundException from '#exceptions/schedule/reminder_not_found_exception'
 import UserRecipientService from '#services/account/user_recipient_service'
 import SpaceService from '#services/spaces/space_service'
+import DeviceService from '#services/account/device_service'
 
 /** History page size (K038 default): the service fetches one extra row
  * to know whether an older page exists without a second query. */
@@ -161,7 +162,8 @@ export default class ChatsService {
     private erasures: ErasureService,
     private reminders: ReminderService,
     private recipients: UserRecipientService,
-    private spaces: SpaceService
+    private spaces: SpaceService,
+    private devices: DeviceService
   ) {}
 
   /**
@@ -492,6 +494,17 @@ export default class ChatsService {
         }
         throw error
       }
+    }
+    if (stub.type === 'screen_control_offer' && stub.id) {
+      const devices = await this.devices.listActiveForUser(userId)
+      const device = devices.find(({ id }) => id === stub.id)
+      return device
+        ? {
+            ...unresolvedCard(stub),
+            status: device.screenControlEnabledAt ? 'accepted' : 'pending',
+            title: device.deviceLabel,
+          }
+        : unresolvedCard(stub)
     }
     if (stub.type === 'suggestion') {
       // K056/SCH-06: the suggestion card resolves from its own

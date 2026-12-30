@@ -1087,7 +1087,7 @@ export class UsageRecordSchema extends BaseModel {
 }
 
 export class UserDeviceSchema extends BaseModel {
-  static $columns = ['approxLocation', 'deviceLabel', 'id', 'lastIp', 'lastSeenAt', 'revokedAt', 'screenControlEnabledAt', 'screenControlSupport', 'signedInAt', 'userAgent', 'userId'] as const
+  static $columns = ['approxLocation', 'deviceLabel', 'id', 'lastIp', 'lastSeenAt', 'revokedAt', 'screenControlEnabledAt', 'screenControlSupport', 'signedInAt', 'systemInfo', 'userAgent', 'userId'] as const
   $columns = UserDeviceSchema.$columns
   @column()
   declare approxLocation: string | null
@@ -1107,6 +1107,8 @@ export class UserDeviceSchema extends BaseModel {
   declare screenControlSupport: string | null
   @column.dateTime()
   declare signedInAt: DateTime
+  @column()
+  declare systemInfo: any | null
   @column()
   declare userAgent: string | null
   @column()

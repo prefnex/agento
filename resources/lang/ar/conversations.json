@@ -81,7 +81,12 @@
         "calendarRef": "التقويم",
         "pageRef": "الصفحة",
         "name": "الاسم"
-      }
+      },
+      "screenControl": "التحكم في الشاشة",
+      "screenControlOff": "غير مفعّل على {device}. فعّله لأتمكن من رؤية الشاشة واستخدام الماوس ولوحة المفاتيح، بإذنك في كل مرة.",
+      "screenControlOn": "مفعّل",
+      "screenControlTurnOn": "تفعيل",
+      "screenControlWhere": "افتح تطبيق Agento على ذلك الحاسوب لتفعيله: من هنا، أو من الإعدادات > الأمان."
     },
     "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",
     "status": {

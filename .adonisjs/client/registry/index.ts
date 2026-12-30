@@ -1208,6 +1208,12 @@ const routes = {
     tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"]],
     types: placeholder as Registry['admin.aiProviders.update']['types'],
   },
+  'admin.aiProviders.chooseFunctionModel': {
+    methods: ["PUT"],
+    pattern: '/admin/ai-providers/functions/:function',
+    tokens: [[0,"admin"],[0,"ai-providers"],[0,"functions"],[1,"function"]],
+    types: placeholder as Registry['admin.aiProviders.chooseFunctionModel']['types'],
+  },
   'admin.aiProviders.fetchModels': {
     methods: ["POST"],
     pattern: '/admin/ai-providers/:id/fetch-models',

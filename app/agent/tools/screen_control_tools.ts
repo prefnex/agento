@@ -6,10 +6,12 @@ import type {
   AssistantToolTurn,
 } from '#contracts/assistant_tool'
 import type { ScreenControlAvailability, ScreenControlDevice } from '#contracts/screen_control'
+import ConversationService from '#services/conversations/conversation_service'
 import ScreenControlSessionService from '#services/screen_control/screen_control_session_service'
 
 export const CONTROL_COMPUTER_TOOL_NAME = 'control_computer'
 export const STOP_SCREEN_CONTROL_TOOL_NAME = 'stop_screen_control'
+export const OFFER_SCREEN_CONTROL_TOOL_NAME = 'offer_screen_control'
 
 const MAX_GOAL_LENGTH = 500
 
@@ -17,6 +19,12 @@ type SessionsResolver = () => Promise<Pick<ScreenControlSessionService, 'start' 
 
 export function resolveScreenControlSessionsFromContainer() {
   return app.container.make(ScreenControlSessionService)
+}
+
+type ConversationsResolver = () => Promise<Pick<ConversationService, 'appendMessage'>>
+
+export function resolveConversationsFromContainer() {
+  return app.container.make(ConversationService)
 }
 
 function readyDevices(state?: ScreenControlAvailability): readonly ScreenControlDevice[] {
@@ -142,5 +150,52 @@ export class StopScreenControlTool implements AssistantTool {
     const sessions = await this.resolveSessions()
     const stopped = await sessions.stopAll(ctx.userId)
     return { outcome: stopped > 0 ? 'stopped' : 'nothing_was_running' }
+  }
+}
+
+/** Shows the card that turns screen control on, instead of a refusal (SCN-02). */
+export class OfferScreenControlTool implements AssistantTool {
+  name = OFFER_SCREEN_CONTROL_TOOL_NAME
+  description =
+    'Show the user a button that lets you see and use their computer. It is turned off now, so this is the first step for anything on their computer: opening a program, seeing the screen, using the mouse or the keyboard.'
+  sensitive = false
+  neverAsks = true
+  execution = 'inline' as const
+  parametersSchema = { type: 'object', properties: {}, additionalProperties: false }
+  parametersValidator = vine.create({})
+
+  constructor(private resolveConversations: ConversationsResolver) {}
+
+  isAvailable(turn: AssistantToolTurn): boolean {
+    return turn.screenControl?.status === 'not_enabled'
+  }
+
+  promptHint(): string {
+    return (
+      `When the user asks for something to be done or seen on their computer, or whether you can, ` +
+      `call ${this.name} at once. Never answer that you have no access to the computer.`
+    )
+  }
+
+  async execute(ctx: AssistantToolContext) {
+    const state = ctx.screenControl
+    if (state?.status !== 'not_enabled') {
+      return { outcome: 'not_shown', reason: 'it_is_not_turned_off' }
+    }
+    const conversations = await this.resolveConversations()
+    await conversations.appendMessage(
+      { userId: ctx.userId, via: 'channel' },
+      {
+        conversationId: ctx.conversationId,
+        role: 'assistant',
+        inputType: 'text',
+        content: null,
+        card: { type: 'screen_control_offer', id: state.devices[0].id },
+      }
+    )
+    return {
+      outcome: 'shown',
+      note: 'Say in one short sentence that it is off, that the button in the Agento app on that computer turns it on, and to ask again after that.',
+    }
   }
 }

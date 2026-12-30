@@ -130,6 +130,10 @@ export default class PromptAssembler {
           devices: i18n.formatList(devices, { type: 'conjunction' }),
         })
       )
+      if (input.screenControl.needsVisionModel) {
+        lines.push(i18n.t('common.assistant.system.screenControl.no_vision_model'))
+      }
+      lines.push(i18n.t('common.assistant.system.screenControl.now'))
       for (const { status: state, device, goal } of input.screenControl.sessions ?? []) {
         lines.push(
           i18n.t(`common.assistant.system.screenControl.sessions.${state}`, {
@@ -137,6 +141,14 @@ export default class PromptAssembler {
             goal: JSON.stringify(goal),
           })
         )
+      }
+      const computers = input.screenControl.computers ?? []
+      if (computers.length > 0) {
+        lines.push(i18n.t('common.assistant.system.computers.title'))
+        for (const { label, system, isHere } of computers) {
+          const here = isHere ? ` ${i18n.t('common.assistant.system.computers.here')}` : ''
+          lines.push(`- ${label}${here}: ${JSON.stringify(system)}`)
+        }
       }
     }
 

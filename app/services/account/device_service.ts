@@ -9,7 +9,7 @@ import UserDeviceRepository from '#repositories/account/user_device_repository'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor, ActorVia } from '#services/actor'
 import type UserDevice from '#models/user_device'
-import type { ScreenControlSupport } from '#contracts/screen_control'
+import type { DeviceSystem, ScreenControlSupport } from '#contracts/screen_control'
 import ScreenControlUnsupportedException from '#exceptions/account/screen_control_unsupported_exception'
 import DeviceNotFoundException from '#exceptions/account/device_not_found_exception'
 
@@ -354,24 +354,19 @@ export default class DeviceService {
     return revokedIds
   }
 
-  /** The signed-in devices the user turned screen control on for (P026 SCN-01). */
-  listScreenControlEnabled(userId: string): Promise<UserDevice[]> {
-    return this.devices.listScreenControlEnabledForUser(userId)
-  }
-
-  hasScreenControlApp(userId: string): Promise<boolean> {
-    return this.devices.hasScreenControlApp(userId)
-  }
-
   /**
    * Saves what the app on this device reports about its system, and the
-   * user's choice when it sends one (SCN-01, SCN-05). Only a real change of
+   * user's choice when it sends one (SCN-01, SCN-05, SCN-06). Only a real change of
    * the choice is logged (LOG-02).
    */
   async updateScreenControl(
     actor: Actor,
     deviceId: string,
-    { enabled, support }: { enabled?: boolean; support: ScreenControlSupport }
+    {
+      enabled,
+      support,
+      system,
+    }: { enabled?: boolean; support: ScreenControlSupport; system?: DeviceSystem }
   ): Promise<void> {
     if (enabled && support === 'unsupported') {
       throw new ScreenControlUnsupportedException()
@@ -386,6 +381,9 @@ export default class DeviceService {
       const wasEnabled = device.screenControlEnabledAt !== null
       const isEnabled = enabled ?? wasEnabled
       device.screenControlSupport = support
+      if (system) {
+        device.systemInfo = system
+      }
       if (isEnabled !== wasEnabled) {
         device.screenControlEnabledAt = isEnabled ? DateTime.now() : null
       }

@@ -706,7 +706,7 @@ test.group('K113 the screen control state reaches the whole turn', (group) => {
     const { gateway } = await setupRun(cleanup, [
       {
         ...makeFakeTool('device_probe', 'memory'),
-        isAvailable: (turn) => turn.screenControl?.status === 'no_vision_model',
+        isAvailable: (turn) => turn.screenControl?.status === 'no_app',
         execute: async (ctx) => {
           seen.push(ctx.screenControl?.status)
           return { ok: true }
@@ -739,6 +739,6 @@ test.group('K113 the screen control state reaches the whole turn', (group) => {
       gateway.inputs[1].tools.map((tool) => tool.name),
       'device_probe'
     )
-    assert.deepEqual(seen, ['no_vision_model'])
+    assert.deepEqual(seen, ['no_app'])
   })
 })

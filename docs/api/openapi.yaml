@@ -2767,6 +2767,7 @@ paths:
               properties:
                 enabled: { type: boolean }
                 support: { $ref: '#/components/schemas/ScreenControlSupport' }
+                system: { $ref: '#/components/schemas/DeviceSystem' }
       responses:
         '204': { description: Saved }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -3468,8 +3469,8 @@ components:
       type: object
       description: |
         A live view of the item the message is about. `type` is one of `approval`,
-        `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`
-        and `feed_item`; show an unknown one as a plain card. `status` is `null`
+        `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`,
+        `screen_control_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
         when the item is gone.
       required:
         - type
@@ -4579,6 +4580,25 @@ components:
             height: { type: integer, minimum: 1 }
             mimeType: { const: image/jpeg }
             data: { type: string, maxLength: 900000, description: Base64. }
+
+    DeviceSystem:
+      type: object
+      description: |
+        The computer the app runs on, for the assistant to know. Each text is one line of 80
+        characters at most. Never the computer's or the user's name, files or programs.
+      required: [os]
+      properties:
+        os: { type: string }
+        version: { type: string }
+        kernel: { type: string }
+        arch: { type: string }
+        desktop: { type: string }
+        displayServer: { type: string }
+        cpu: { type: string }
+        cores: { type: integer }
+        memoryGb: { type: integer }
+        diskGb: { type: integer }
+        language: { type: string }
 
     ScreenControlSupport:
       type: string

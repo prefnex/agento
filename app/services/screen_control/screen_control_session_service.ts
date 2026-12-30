@@ -143,8 +143,9 @@ export default class ScreenControlSessionService {
     if (session.expiresAt <= DateTime.now()) {
       return 'time_limit'
     }
-    const enabled = await this.devices.listScreenControlEnabled(session.userId)
-    if (!enabled.some((device) => device.id === session.deviceId)) {
+    const devices = await this.devices.listActiveForUser(session.userId)
+    const device = devices.find(({ id }) => id === session.deviceId)
+    if (!device?.screenControlEnabledAt) {
       return 'device_unavailable'
     }
     const online = await this.presence.onlineAmong([session.deviceId])

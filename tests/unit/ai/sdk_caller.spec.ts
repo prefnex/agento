@@ -192,6 +192,38 @@ test.group('Model capability inference', () => {
     )
   })
 
+  test('K120: a provider that lists only names still says which models read images', ({
+    assert,
+  }) => {
+    const readsImages = (id: string) => inferCapabilitiesFromMetadata({ id }).includes('vision')
+    for (const id of [
+      'claude-sonnet-5-6',
+      'anthropic/claude-opus-5-6',
+      'gpt-4o-mini',
+      'gpt-6-luna',
+      'google/gemini-3-pro',
+      'qwen3-vl-plus',
+    ]) {
+      assert.isTrue(readsImages(id), id)
+    }
+    for (const id of [
+      'claude-2.1',
+      'gpt-3.5-turbo',
+      'gpt-4o-mini-tts',
+      'deepseek-chat',
+      'gemini-embedding-001',
+    ]) {
+      assert.isFalse(readsImages(id), id)
+    }
+    assert.isFalse(
+      inferCapabilitiesFromMetadata({
+        id: 'gpt-6-luna',
+        category: 'text',
+        input_modalities: ['text'],
+      }).includes('vision')
+    )
+  })
+
   test('a plain text model is still chat', ({ assert }) => {
     assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'gpt-x', category: 'text' }), ['chat'])
   })

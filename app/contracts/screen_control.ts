@@ -9,6 +9,28 @@ export type ScreenControlSupport = (typeof SCREEN_CONTROL_SUPPORT)[number]
  */
 export const USER_TOOK_OVER = 'user_took_over'
 
+/** What the app says about the computer it runs on (P026 SCN-06). Never a name, a file or a program. */
+export interface DeviceSystem {
+  readonly os: string
+  readonly version?: string
+  readonly kernel?: string
+  readonly arch?: string
+  readonly desktop?: string
+  readonly displayServer?: string
+  readonly cpu?: string
+  readonly cores?: number
+  readonly memoryGb?: number
+  readonly diskGb?: number
+  readonly language?: string
+}
+
+export interface KnownComputer {
+  readonly label: string
+  readonly system: DeviceSystem
+  /** The message came from the app on it. */
+  readonly isHere: boolean
+}
+
 export interface ScreenControlDevice {
   readonly id: string
   readonly label: string
@@ -20,11 +42,14 @@ export interface ScreenControlDevice {
  */
 export type ScreenControlAvailability = (
   | {
-      readonly status: 'ready' | 'offline' | 'permission_required' | 'unsupported'
+      readonly status: 'ready' | 'offline' | 'permission_required' | 'unsupported' | 'not_enabled'
       readonly devices: readonly ScreenControlDevice[]
     }
-  | { readonly status: 'no_app' | 'not_enabled' | 'no_vision_model' }
+  | { readonly status: 'no_app' | 'no_vision_model' }
 ) & {
+  /** Turning it on is not enough: no model here reads images either (DC-03). */
+  readonly needsVisionModel?: true
+  readonly computers?: readonly KnownComputer[]
   /** What the assistant is doing on a screen of the user meanwhile. */
   readonly sessions?: readonly {
     readonly device: string
