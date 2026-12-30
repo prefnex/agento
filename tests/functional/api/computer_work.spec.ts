@@ -198,6 +198,31 @@ test.group('api/computer_work (K121)', (group) => {
     assert.equal(t.gateway.seen[0].input.capability, 'chat')
   })
 
+  test('a closing worker hands the session over, and the next one repeats nothing', async ({
+    assert,
+    cleanup,
+  }) => {
+    const t = await setup(cleanup)
+    const worker = new AbortController()
+    t.serve(({ type }) => {
+      if (type === 'run') worker.abort()
+      return { status: 'done', text: 'ok' }
+    })
+    t.gateway.work = [[run('node a.js')], done()]
+    const session = await t.start()
+
+    assert.isTrue(await t.loop.run(session.id, worker.signal))
+    await session.refresh()
+    assert.equal(session.status, 'running')
+    assert.isFalse(await t.loop.run(session.id, new AbortController().signal))
+    await session.refresh()
+    assert.equal(session.endReason, 'completed')
+    assert.deepEqual(
+      t.actions.map(({ type }) => type),
+      ['look_around', 'run', 'look_around']
+    )
+  })
+
   test('a sensitive or outside command waits for the user, who reads the command itself', async ({
     assert,
     cleanup,

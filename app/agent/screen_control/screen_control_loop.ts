@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import { readSessionStep, sessionToolDefinitions } from '#agent/screen_control/session_tools'
+import { unlessClosing } from '#agent/screen_control/closing'
 import SessionModel from '#agent/screen_control/session_model'
 import { programSkill, systemSkill } from '#agent/screen_control/skills'
 import OutcomeCheck from '#agent/screen_control/outcome_check'
@@ -50,6 +51,7 @@ type Session = NonNullable<Awaited<ReturnType<ScreenControlSessionService['curre
 
 interface Run {
   session: Session
+  readonly closing: AbortSignal | undefined
   readonly goal: string
   readonly locale: string
   readonly messages: AiGatewayMessage[]
@@ -108,11 +110,17 @@ export default class ScreenControlLoop {
     this.pausedCheckMs = timing.pausedCheckMs
   }
 
-  /** Never throws: the error may carry what was on the screen (SCN-30). */
-  async run(sessionId: string): Promise<void> {
+  /**
+   * True when this worker is closing and the next one has to go on (DC-22).
+   * Never throws: the error may carry what was on the screen (SCN-30).
+   */
+  async run(sessionId: string, closing?: AbortSignal): Promise<boolean> {
     try {
-      await this.work(sessionId)
+      await this.work(sessionId, closing)
     } catch (error) {
+      if (closing?.aborted) {
+        return true
+      }
       logger
         .use('app')
         .error(
@@ -124,9 +132,10 @@ export default class ScreenControlLoop {
         await this.sessions.end(session, 'failed')
       }
     }
+    return false
   }
 
-  private async work(sessionId: string): Promise<void> {
+  private async work(sessionId: string, closing?: AbortSignal): Promise<void> {
     const session = await this.sessions.current(sessionId)
     if (!session) {
       return
@@ -140,6 +149,7 @@ export default class ScreenControlLoop {
     const locale = await this.approvals.localeOf(session.userId)
     const run: Run = {
       session,
+      closing,
       goal,
       locale,
       messages: [
@@ -162,7 +172,7 @@ export default class ScreenControlLoop {
     let silentReplies = 0
 
     while (true) {
-      const state = await this.untilRunning(sessionId)
+      const state = await unlessClosing(this.untilRunning(sessionId), closing)
       if (!state || state.session.stepsCount !== run.steps) {
         return
       }
@@ -296,7 +306,10 @@ export default class ScreenControlLoop {
   }
 
   private async think(run: Run) {
-    const reply = await this.model.ask(run.session, run.messages, sessionToolDefinitions)
+    const reply = await unlessClosing(
+      this.model.ask(run.session, run.messages, sessionToolDefinitions),
+      run.closing
+    )
     const content: AiGatewayContentPart[] = reply.toolCalls.map((call) => ({
       type: 'tool-call',
       toolCallId: call.id,
@@ -383,6 +396,7 @@ export default class ScreenControlLoop {
       if (answer) {
         return answer
       }
+      run.closing?.throwIfAborted()
       await new Promise((resolve) => setTimeout(resolve, this.pausedCheckMs))
     }
     return 'interrupted'
