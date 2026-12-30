@@ -271,6 +271,30 @@
       "cancel": "Cancel",
       "attribution": "IP Geolocation by DB-IP"
     },
+    "screenControl": {
+      "title": "Screen control",
+      "on": "On",
+      "off": "Off",
+      "unsupported": "Not supported",
+      "otherDevice": "Can be changed only from that device.",
+      "permissions": "The system needs your permission: Screen Recording and Accessibility.",
+      "openSystemSettings": "Open system settings",
+      "failed": "That could not be done. Try again.",
+      "states": {
+        "off": "{name} sees the screen and uses the mouse and keyboard, with your permission.",
+        "ready": "Ready. {name} asks for your permission before every session.",
+        "permission_required": "On, but it won't work until the system permissions are complete.",
+        "unsupported": "The desktop of this device does not allow remote control."
+      },
+      "ask": {
+        "title": "Let {name} control this device?",
+        "session": "Asks for your permission at the start of every session, for 15 minutes at most.",
+        "stop": "You can stop it at any moment, and it asks before sending, paying or deleting.",
+        "privacy": "During a session, pictures of your screen are sent to the AI provider, and are not kept. Close what you don't want seen.",
+        "confirm": "Turn on for this device",
+        "cancel": "Not now"
+      }
+    },
     "twoFactor": {
       "title": "Two-factor authentication",
       "enabled": "On",

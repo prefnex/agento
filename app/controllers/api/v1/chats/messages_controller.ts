@@ -1,7 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { appActor } from '#controllers/api/v1/app_actor'
 import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
-import AccountPolicy from '#policies/account_policy'
 import WebChatService, { uploadedMimeType } from '#services/conversations/web_chat_service'
 import ChatMessageTransformer, {
   type ChatMessageResource,
@@ -25,28 +25,25 @@ function toResource(message: SentMessage): ChatMessageResource {
 export default class MessagesController {
   constructor(private webChat: WebChatService) {}
 
-  async store({ auth, bouncer, params, request, response, serialize }: HttpContext) {
-    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+  async store(ctx: HttpContext) {
+    const { params, request, response, serialize } = ctx
+    const actor = await appActor(ctx)
     const { text, clientMessageId } = await request.validateUsing(appChatTextValidator)
-    const message = await this.webChat.sendText(
-      { userId: auth.getUserOrFail().id, via: 'app' },
-      params.id,
-      text,
-      clientMessageId
-    )
+    const message = await this.webChat.sendText(actor, params.id, text, clientMessageId)
     response.status(202)
     return serialize(ChatMessageTransformer.transform(toResource(message)))
   }
 
-  async storeFile({ auth, bouncer, params, request, response, serialize }: HttpContext) {
-    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+  async storeFile(ctx: HttpContext) {
+    const { params, request, response, serialize } = ctx
+    const actor = await appActor(ctx)
     const { caption, clientMessageId } = await request.validateUsing(appChatFileValidator)
     const file = request.file('file')
     if (!file?.tmpPath) {
       throw new InvalidWebChatFileException('file_required')
     }
     const message = await this.webChat.sendFile(
-      { userId: auth.getUserOrFail().id, via: 'app' },
+      actor,
       params.id,
       {
         tmpPath: file.tmpPath,

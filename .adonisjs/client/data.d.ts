@@ -32,6 +32,8 @@ import type PrivacyErasurePreviewTransformer from '#transformers/privacy/erasure
 import type PrivacyPrivacySettingsTransformer from '#transformers/privacy/privacy_settings_transformer'
 import type ScheduleMonitorTransformer from '#transformers/schedule/monitor_transformer'
 import type ScheduleReminderTransformer from '#transformers/schedule/reminder_transformer'
+import type ScreenControlDeviceCommandTransformer from '#transformers/screen_control/device_command_transformer'
+import type ScreenControlScreenControlSessionTransformer from '#transformers/screen_control/screen_control_session_transformer'
 import type SecretsUserSecretsTransformer from '#transformers/secrets/user_secrets_transformer'
 import type SettingsAccountSettingsTransformer from '#transformers/settings/account_settings_transformer'
 import type SettingsAdminInstanceSettingsTransformer from '#transformers/settings/admin_instance_settings_transformer'
@@ -175,6 +177,16 @@ export namespace Data {
     export type Reminder = InferData<ScheduleReminderTransformer>
     export namespace Reminder {
       export type Variants = InferVariants<ScheduleReminderTransformer>
+    }
+  }
+  export namespace ScreenControl {
+    export type DeviceCommand = InferData<ScreenControlDeviceCommandTransformer>
+    export namespace DeviceCommand {
+      export type Variants = InferVariants<ScreenControlDeviceCommandTransformer>
+    }
+    export type ScreenControlSession = InferData<ScreenControlScreenControlSessionTransformer>
+    export namespace ScreenControlSession {
+      export type Variants = InferVariants<ScreenControlScreenControlSessionTransformer>
     }
   }
   export namespace Secrets {

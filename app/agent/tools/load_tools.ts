@@ -117,7 +117,10 @@ export class LoadToolsTool implements AssistantTool {
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>): Promise<unknown> {
     const { registry } = await this.resolveDeps()
-    const available = registry.availableCategories({ channel: ctx.channel ?? null })
+    const available = registry.availableCategories({
+      channel: ctx.channel ?? null,
+      screenControl: ctx.screenControl,
+    })
     const byId = new Map(available.map((category) => [category.id, category]))
 
     const raw = Array.isArray(args.categories) ? args.categories : []

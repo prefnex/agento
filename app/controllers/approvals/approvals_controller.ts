@@ -1,7 +1,8 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import AccountPolicy from '#policies/account_policy'
-import ApprovalService from '#services/approvals/approval_service'
+import ScreenControlActiveException from '#exceptions/approvals/screen_control_active_exception'
+import ApprovalService, { type DecideResult } from '#services/approvals/approval_service'
 import ApprovalTransformer from '#transformers/approvals/approval_transformer'
 import { decideApprovalValidator } from '#validators/approvals/approval_validators'
 
@@ -36,14 +37,24 @@ export default class ApprovalsController {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = auth.getUserOrFail()
     const payload = await request.validateUsing(decideApprovalValidator)
-    const result = await this.approvals.decide(
-      { userId: user.id, via: 'dashboard' },
-      params.id,
-      payload.decision,
-      { via: 'dashboard', editedPayload: payload.editedPayload, edits: payload.edits }
-    )
     // The chat card submits a form, and shows the page again after it.
-    if (request.header('X-Inertia')) {
+    const isForm = Boolean(request.header('X-Inertia'))
+    let result: DecideResult
+    try {
+      result = await this.approvals.decide(
+        { userId: user.id, via: 'dashboard' },
+        params.id,
+        payload.decision,
+        { via: 'dashboard', editedPayload: payload.editedPayload, edits: payload.edits }
+      )
+    } catch (error) {
+      if (isForm && error instanceof ScreenControlActiveException) {
+        session.flash('error', i18n.t(`errors.${ScreenControlActiveException.code}`))
+        return response.redirect().back()
+      }
+      throw error
+    }
+    if (isForm) {
       if (result.outcome !== 'decided') {
         session.flash('error', i18n.t('errors.APPROVAL_CLOSED'))
       }

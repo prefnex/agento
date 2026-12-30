@@ -329,6 +329,7 @@ export type ScannedRoutes = {
     'api.v1.settings.security.passkeys.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.settings.security.devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.settings.security.devices.revoke_others': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
@@ -797,6 +798,7 @@ export type ScannedRoutes = {
   }
   PUT: {
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

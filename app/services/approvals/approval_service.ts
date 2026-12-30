@@ -14,6 +14,8 @@ import OutboxService from '#services/queue/outbox_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import { OutboundStateStore } from '#contracts/outbound_state_store'
 import type { Actor } from '#services/actor'
+import ScreenControlActiveException from '#exceptions/approvals/screen_control_active_exception'
+import ActiveScreenControlService from '#services/screen_control/active_screen_control_service'
 import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_exception'
 import PasswordSharingRefusedException from '#exceptions/approvals/password_sharing_refused_exception'
 import InvalidApprovalDecisionException from '#exceptions/approvals/invalid_approval_decision_exception'
@@ -82,6 +84,10 @@ export const NON_PREAPPROVABLE_ACTION_TYPES: Record<string, true> = {
   external_settings: true,
   account_settings_change: true,
   settings_change: true,
+  // SCN-10: every screen control session is approved on its own.
+  control_computer: true,
+  // SCN-20: and every sensitive step inside one.
+  screen_control_step: true,
 }
 
 export function isRefusedApprovalActionType(actionType: string): boolean {
@@ -278,7 +284,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     private outbound: OutboundDeliveryService,
     private outbox: OutboxService,
     private recipients: UserRecipientService,
-    private store: OutboundStateStore
+    private store: OutboundStateStore,
+    private screenControl: ActiveScreenControlService
   ) {
     super()
   }
@@ -591,6 +598,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     if (!approval) {
       throw new ApprovalNotFoundException()
     }
+    await this.refuseWhileControlling(actor.userId)
     const recipient = await this.recipients.findRecipientById(actor.userId)
     const locale = recipient?.locale ?? 'en'
     const toStatus =
@@ -728,31 +736,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         }
       }
 
-      // Approve/reject hand the parked task to the resume job (AG-04);
-      // the outbox row commits with the decision (DAC-22). Planner
-      // tasks (K053) resume through the background dispatch job —
-      // the turn resume owns interactive runs only.
-      const decidedTask = await this.conversations.findTaskForUser(
-        actor.userId,
-        approval.taskId,
-        trx
-      )
-      if (decidedTask && isPlainRecord(decidedTask.plan) && decidedTask.plan.source === 'planner') {
-        await this.outbox.add(
-          actor.userId,
-          TASK_DISPATCH_JOB_NAME,
-          { taskId: approval.taskId },
-          trx,
-          { jobId: taskDispatchJobId(approval.taskId) }
-        )
-      } else {
-        await this.outbox.add(
-          actor.userId,
-          ASSISTANT_RESUME_JOB_NAME,
-          { taskId: approval.taskId, approvalId },
-          trx
-        )
-      }
+      await this.resumeTask(approval, trx)
       return { outcome: 'decided' as const, status: toStatus, approvalId }
     })
   }
@@ -812,31 +796,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         trx
       )
       await this.closeSiblingDeliveries(actor.userId, approval, 'withdrawn', via, locale, trx)
-      const withdrawnTask = await this.conversations.findTaskForUser(
-        actor.userId,
-        approval.taskId,
-        trx
-      )
-      if (
-        withdrawnTask &&
-        isPlainRecord(withdrawnTask.plan) &&
-        withdrawnTask.plan.source === 'planner'
-      ) {
-        await this.outbox.add(
-          actor.userId,
-          TASK_DISPATCH_JOB_NAME,
-          { taskId: approval.taskId },
-          trx,
-          { jobId: taskDispatchJobId(approval.taskId) }
-        )
-      } else {
-        await this.outbox.add(
-          actor.userId,
-          ASSISTANT_RESUME_JOB_NAME,
-          { taskId: approval.taskId, approvalId },
-          trx
-        )
-      }
+      await this.resumeTask(approval, trx)
       return { outcome: 'decided' as const, status: 'withdrawn', approvalId }
     }
     if (options.trx) {
@@ -852,10 +812,19 @@ export default class ApprovalService extends ApprovalDispatchGuard {
    * outcome. Driven by the maintenance job on the shared schedule.
    */
   async expirePending(): Promise<number> {
+    const overdue = await this.approvals.findExpiredPending(DateTime.now())
+    return this.expireAll(overdue)
+  }
+
+  /** Closes what still waits for an answer about a task that is over. */
+  async expireForTask(userId: string, taskId: string): Promise<number> {
+    return this.expireAll(await this.approvals.listPendingForTask(userId, taskId))
+  }
+
+  private async expireAll(approvals: Approval[]): Promise<number> {
     const now = DateTime.now()
-    const overdue = await this.approvals.findExpiredPending(now)
     let flipped = 0
-    for (const pending of overdue) {
+    for (const pending of approvals) {
       const actor: Actor = { userId: pending.userId, via: 'job' }
       const recipient = await this.recipients.findRecipientById(pending.userId)
       const locale = recipient?.locale ?? 'en'
@@ -883,31 +852,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           trx
         )
         await this.closeSiblingDeliveries(pending.userId, pending, 'expired', null, locale, trx)
-        const expiredTask = await this.conversations.findTaskForUser(
-          pending.userId,
-          pending.taskId,
-          trx
-        )
-        if (
-          expiredTask &&
-          isPlainRecord(expiredTask.plan) &&
-          expiredTask.plan.source === 'planner'
-        ) {
-          await this.outbox.add(
-            pending.userId,
-            TASK_DISPATCH_JOB_NAME,
-            { taskId: pending.taskId },
-            trx,
-            { jobId: taskDispatchJobId(pending.taskId) }
-          )
-        } else {
-          await this.outbox.add(
-            pending.userId,
-            ASSISTANT_RESUME_JOB_NAME,
-            { taskId: pending.taskId, approvalId: pending.id },
-            trx
-          )
-        }
+        await this.resumeTask(pending, trx)
         return true
       })
       if (won) {
@@ -915,6 +860,30 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       }
     }
     return flipped
+  }
+
+  /**
+   * Hands the parked task on after its answer (AG-04); the outbox row
+   * commits with the decision (DAC-22). Planner tasks (K053) resume through
+   * the background dispatch job, and a screen control session watches its
+   * approval by itself (K115).
+   */
+  private async resumeTask(
+    { id, userId, taskId }: Approval,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const task = await this.conversations.findTaskForUser(userId, taskId, trx)
+    const source = isPlainRecord(task?.plan) ? task.plan.source : null
+    if (source === 'screen_control') {
+      return
+    }
+    if (source === 'planner') {
+      await this.outbox.add(userId, TASK_DISPATCH_JOB_NAME, { taskId }, trx, {
+        jobId: taskDispatchJobId(taskId),
+      })
+      return
+    }
+    await this.outbox.add(userId, ASSISTANT_RESUME_JOB_NAME, { taskId, approvalId: id }, trx)
   }
 
   /** Every approval attached to one step (K053 runner reads). */
@@ -1058,14 +1027,17 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     if (!parsed) {
       return { outcome: 'ignored', text: await this.callbackAnswerText(input.userId) }
     }
+    const recipient = await this.recipients.findRecipientById(input.userId)
+    const locale = recipient?.locale ?? 'en'
+    if (await this.screenControl.isControlling(input.userId)) {
+      return { outcome: 'ignored', text: this.t(locale, 'callbackScreenControl') }
+    }
     const result = await this.decide(
       { userId: input.userId, via: 'channel' },
       parsed.approvalId,
       parsed.decision,
       { via: 'channel', channelIdentityId: input.channelIdentityId }
     )
-    const recipient = await this.recipients.findRecipientById(input.userId)
-    const locale = recipient?.locale ?? 'en'
     const key =
       result.outcome === 'decided'
         ? parsed.decision === 'approve'
@@ -1095,6 +1067,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     actor: Actor,
     input: CreateStandingApprovalInput
   ): Promise<StandingApproval> {
+    await this.refuseWhileControlling(actor.userId)
     const actionType = normalizeActionType(input.actionType)
     if (!actionType) {
       throw new StandingApprovalValidationException('invalid_constraints')
@@ -1158,6 +1131,16 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     )
     if (!revoked) {
       throw new ApprovalNotFoundException()
+    }
+  }
+
+  /**
+   * SCN-21: with the mouse in its hands, the assistant could press Approve
+   * itself, on the site, in the app or in Telegram.
+   */
+  private async refuseWhileControlling(userId: string): Promise<void> {
+    if (await this.screenControl.isControlling(userId)) {
+      throw new ScreenControlActiveException()
     }
   }
 
@@ -1300,6 +1283,14 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         when: when && when.isValid ? when.toLocaleString(DateTime.DATETIME_MED_WITH_WEEKDAY) : '',
         recurrence: typeof payload.recurrence === 'string' ? payload.recurrence : '',
       }
+    }
+    if (normalizeActionType(approval.actionType) === 'control_computer') {
+      const goal = isPlainRecord(approval.payload) ? approval.payload.goal : null
+      display.whatParams = { goal: typeof goal === 'string' ? goal : '' }
+    }
+    if (normalizeActionType(approval.actionType) === 'screen_control_step') {
+      const step = isPlainRecord(approval.payload) ? approval.payload.step : null
+      display.whatParams = { step: typeof step === 'string' ? step : '' }
     }
     return display
   }

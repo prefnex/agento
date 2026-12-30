@@ -1,3 +1,4 @@
+import type { ScreenControlAvailability } from '#contracts/screen_control'
 import type { VineValidator } from '@vinejs/vine'
 
 /**
@@ -7,7 +8,11 @@ import type { VineValidator } from '@vinejs/vine'
  * and unclassified tools park the turn for approval (K040); only
  * explicitly non-sensitive tools run inline here.
  */
-export type ToolExecutionKind = 'inline' | 'isolated'
+export type ToolExecutionKind =
+  | 'inline'
+  | 'isolated'
+  /** In the app on the user's device, inside a screen control session only (T306 DC-12). */
+  | 'device'
 
 /** Name of the K086 meta-tool that loads tool categories on demand. */
 export const LOAD_TOOLS_TOOL_NAME = 'load_tools'
@@ -120,6 +125,8 @@ export interface AssistantToolContext {
    * act only on that channel.
    */
   channel?: string | null
+  /** The turn's screen control state, as in {@link AssistantToolTurn} (T306 DC-01). */
+  screenControl?: ScreenControlAvailability
 }
 
 /**
@@ -153,6 +160,8 @@ export interface AssistantToolTurn {
    * `update_assistant_profile`'s synchronous `describeFor`.
    */
   availableAssistantPresets?: readonly AvailableAssistantPreset[]
+  /** Whether a screen can be controlled on this turn (T306 DC-01). */
+  screenControl?: ScreenControlAvailability
 }
 
 export interface AssistantTool {
@@ -175,6 +184,11 @@ export interface AssistantTool {
    * Omitted means unclassified — treated as sensitive, always.
    */
   sensitive?: boolean
+  /**
+   * Runs without asking even for a user who is asked before every tool
+   * call (APR-25). Only for a tool that takes a permission back.
+   */
+  neverAsks?: boolean
   /**
    * Execution class (AG-02, EX-01/EX-03): `inline` in the worker or
    * `isolated` in the exec queue (T305). Omitted means unclassified —

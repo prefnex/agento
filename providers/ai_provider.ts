@@ -35,6 +35,11 @@ import {
   resolveReminderToolDepsFromContainer,
 } from '#agent/tools/reminder_tools'
 import { createMonitorTools, resolveMonitorToolDepsFromContainer } from '#agent/tools/monitor_tools'
+import {
+  ControlComputerTool,
+  resolveScreenControlSessionsFromContainer,
+  StopScreenControlTool,
+} from '#agent/tools/screen_control_tools'
 import { createSpaceTools, resolveSpaceToolDepsFromContainer } from '#agent/tools/spaces_tools'
 import {
   createConnectionTools,
@@ -124,6 +129,9 @@ export default class AiServiceProvider {
       for (const tool of createSpaceTools(resolveSpaceToolDepsFromContainer)) {
         registry.register(tool)
       }
+      // K114, K115: screen control. The session's own steps go through StepCheck.
+      registry.register(new ControlComputerTool(resolveScreenControlSessionsFromContainer))
+      registry.register(new StopScreenControlTool(resolveScreenControlSessionsFromContainer))
       // K062: connection tools (INT-06 chat half, INT-05 picking) —
       // deps resolve lazily from the container at call time.
       for (const tool of createConnectionTools(resolveConnectionToolDepsFromContainer)) {

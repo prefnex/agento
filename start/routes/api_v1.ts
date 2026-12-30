@@ -20,6 +20,7 @@ import {
   assistantMessageLimiter,
   authLoginLimiter,
   authSignupLimiter,
+  deviceCommandLimiter,
   emailVerificationResendLimiter,
   passwordResetLimiter,
   reauthLimiter,
@@ -38,6 +39,7 @@ const {
   memory,
   privacy,
   schedule,
+  screenControl,
   settings,
   spaces,
   system,
@@ -131,6 +133,38 @@ router
               .use(middleware.vaultBodyParser())
               .use(assistantMessageLimiter)
               .use(vaultUploadLimiter)
+
+            router
+              .get('/screen-control/session', [screenControl.ScreenControl, 'show'])
+              .as('screen_control.session.show')
+            router
+              .post('/screen-control/sessions/:id/pause', [screenControl.ScreenControl, 'pause'])
+              .as('screen_control.session.pause')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/screen-control/sessions/:id/resume', [screenControl.ScreenControl, 'resume'])
+              .as('screen_control.session.resume')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/screen-control/sessions/:id/stop', [screenControl.ScreenControl, 'stop'])
+              .as('screen_control.session.stop')
+              .where('id', router.matchers.uuid())
+            router
+              .post('/screen-control/commands/:id/take', [
+                screenControl.ScreenControl,
+                'takeCommand',
+              ])
+              .as('screen_control.commands.take')
+              .where('id', router.matchers.uuid())
+              .use(deviceCommandLimiter)
+            router
+              .post('/screen-control/commands/:id/result', [
+                screenControl.ScreenControl,
+                'answerCommand',
+              ])
+              .as('screen_control.commands.answer')
+              .where('id', router.matchers.uuid())
+              .use(deviceCommandLimiter)
 
             router.get('/live', [live.Live, 'stream']).as('live.stream')
             router.post('/live/subscribe', [live.Live, 'subscribe']).as('live.subscribe')
@@ -460,6 +494,12 @@ router
                 'revokeOtherDevices',
               ])
               .as('settings.security.devices.revoke_others')
+            router
+              .put('/settings/security/screen-control', [
+                settings.SecuritySettings,
+                'updateScreenControl',
+              ])
+              .as('settings.security.screen_control.update')
             router
               .get('/settings/security/vault-key/export', [
                 settings.SecuritySettings,

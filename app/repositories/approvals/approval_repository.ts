@@ -137,6 +137,13 @@ export default class ApprovalRepository {
   }
 
   /** Every approval attached to one step, newest last (K053 runner reads). */
+  listPendingForTask(userId: string, taskId: string): Promise<Approval[]> {
+    return Approval.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .where('status', 'pending')
+  }
+
   listForTaskStep(
     userId: string,
     taskId: string,

@@ -4233,6 +4233,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['revokeOtherDevices']>>>
     }
   }
+  'api.v1.settings.security.screen_control.update': {
+    methods: ["PUT"]
+    pattern: '/api/v1/settings/security/screen-control'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/screen_control/screen_control_validators').updateScreenControlValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/screen_control/screen_control_validators').updateScreenControlValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['updateScreenControl']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['updateScreenControl']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/security_settings_controller').default['updateScreenControl']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'api.v1.settings.security.vault_key.export': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/settings/security/vault-key/export'

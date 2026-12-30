@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Copy, Download, Loader2 } from 'lucide-react'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
@@ -33,6 +33,7 @@ import { Input } from '~/components/ui/input'
 import { formatDate } from '~/lib/format'
 import { isPasskeySupported, passkeyErrorKey, registerPasskey } from '~/lib/passkey'
 import PasswordInput from '~/components/auth/password_input'
+import ScreenControlRow from '~/components/settings/screen_control_row'
 import { useTranslation } from '~/hooks/use_translation'
 import type { Data } from '@generated/data'
 
@@ -77,6 +78,7 @@ export default function SecuritySettings({
   vaultKey = { rotationState: 'idle', rotationDone: 0, rotationTotal: 0, hasVaultFiles: false },
 }: Data.Settings.SecuritySettings) {
   const { t, locale } = useTranslation()
+  const { assistantSummary } = usePage().props
   const [reauthOpen, setReauthOpen] = useState(false)
   const [addPasskeyOpen, setAddPasskeyOpen] = useState(false)
   const [passkeyName, setPasskeyName] = useState('')
@@ -499,8 +501,8 @@ export default function SecuritySettings({
       <div className="flex flex-col gap-6">
         <GroupedList title={t('settings.security.devices.title')}>
           {devices.map((device) => (
-            <GroupedListRow key={device.id}>
-              <div className="flex min-w-0 flex-col gap-0.5">
+            <GroupedListRow key={device.id} className="flex-wrap">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   <span dir="auto" className="truncate">
                     {device.deviceLabel}
@@ -527,6 +529,9 @@ export default function SecuritySettings({
               >
                 {t('settings.security.devices.signOut')}
               </Button>
+              {assistantSummary ? (
+                <ScreenControlRow device={device} assistant={assistantSummary} />
+              ) : null}
             </GroupedListRow>
           ))}
 

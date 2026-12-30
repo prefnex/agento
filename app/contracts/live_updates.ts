@@ -45,6 +45,9 @@ export abstract class LiveUpdates {
    * sent (RT-03); an open screen reads its own data again.
    */
   accountChanged(_userId: string, _area: string): void {}
+
+  /** A device has a command to read (T306 DC-20). Never what it says. */
+  deviceCommand(_userId: string, _commandId: string): void {}
 }
 
 /** The character's expressions, one clip each on the site. */
@@ -109,12 +112,18 @@ export type AccountChangedEvent = {
   area: string
 }
 
+export type DeviceCommandEvent = {
+  type: 'device.command'
+  commandId: string
+}
+
 export type LiveUpdateEvent =
   | ConversationDraftEvent
   | ConversationChangedEvent
   | AssistantChangedEvent
   | AssistantExpressionEvent
   | AccountChangedEvent
+  | DeviceCommandEvent
 
 export function liveChannelForUser(userId: string): string {
   return `users/${userId}/live`

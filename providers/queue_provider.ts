@@ -4,11 +4,15 @@ import { OutboundStateStore } from '#contracts/outbound_state_store'
 import { ConversationLockStore } from '#contracts/conversation_lock_store'
 import { PinnedToolsStore } from '#contracts/pinned_tools_store'
 import { ApiStateStore } from '#contracts/api_state_store'
+import { DevicePresenceStore } from '#contracts/device_presence_store'
+import { DeviceCommandTransport } from '#contracts/device_command_transport'
 import BullmqQueue from '#integrations/queue/bullmq_queue'
 import RedisOutboundStateStore from '#integrations/queue/redis_outbound_state_store'
 import RedisConversationLockStore from '#integrations/queue/redis_conversation_lock_store'
 import RedisPinnedToolsStore from '#integrations/queue/redis_pinned_tools_store'
 import RedisApiStateStore from '#integrations/queue/redis_api_state_store'
+import RedisDevicePresenceStore from '#integrations/queue/redis_device_presence_store'
+import RedisDeviceCommandTransport from '#integrations/queue/redis_device_command_transport'
 import execConfig from '#config/exec'
 import { ExecTransport } from '#contracts/exec_transport'
 import RedisExecTransport from '#integrations/queue/redis_exec_transport'
@@ -34,6 +38,8 @@ export default class QueueProvider {
   private conversationLockStore: RedisConversationLockStore | undefined
   private pinnedToolsStore: RedisPinnedToolsStore | undefined
   private apiStateStore: RedisApiStateStore | undefined
+  private devicePresenceStore: RedisDevicePresenceStore | undefined
+  private deviceCommandTransport: RedisDeviceCommandTransport | undefined
   private execTransport: RedisExecTransport | undefined
 
   constructor(protected app: ApplicationService) {}
@@ -68,6 +74,17 @@ export default class QueueProvider {
       this.apiStateStore = new RedisApiStateStore(queueConfig)
       return this.apiStateStore
     })
+    // Which devices have the app's live stream open (T306 DC-02): set by
+    // the web servers, read by the workers.
+    this.app.container.singleton(DevicePresenceStore, () => {
+      this.devicePresenceStore = new RedisDevicePresenceStore(queueConfig)
+      return this.devicePresenceStore
+    })
+    // Screen control commands and their results (T306 DC-20..22).
+    this.app.container.singleton(DeviceCommandTransport, () => {
+      this.deviceCommandTransport = new RedisDeviceCommandTransport(queueConfig)
+      return this.deviceCommandTransport
+    })
     // Isolated exec transport (EX-12): BullMQ on the DEDICATED exec
     // Redis (`EXEC_REDIS_URL`), never the main one. The singleton is
     // lazy and opens no connection until first dispatch; unconfigured
@@ -90,6 +107,8 @@ export default class QueueProvider {
   }
 
   async shutdown(): Promise<void> {
+    this.deviceCommandTransport?.close()
+    this.devicePresenceStore?.close()
     this.apiStateStore?.close()
     this.pinnedToolsStore?.close()
     this.conversationLockStore?.close()

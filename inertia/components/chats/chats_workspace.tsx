@@ -110,6 +110,16 @@ const ACTIVITY_LABELS: Record<string, { ar: string; en: string }> = {
     ar: 'تم تسجيل الخروج من الأجهزة الأخرى',
     en: 'Other devices signed out',
   },
+  'account.screen_control_enabled': {
+    ar: 'تم تفعيل التحكم في الشاشة',
+    en: 'Screen control turned on',
+  },
+  'account.screen_control_disabled': {
+    ar: 'تم إيقاف التحكم في الشاشة',
+    en: 'Screen control turned off',
+  },
+  'screen_control.started': { ar: 'بدأ التحكم في الشاشة', en: 'Screen control started' },
+  'screen_control.ended': { ar: 'انتهى التحكم في الشاشة', en: 'Screen control ended' },
   'settings.security_updated': { ar: 'تم تحديث إعدادات الأمان', en: 'Security settings updated' },
   'settings.account_updated': { ar: 'تم تحديث بيانات الحساب', en: 'Account details updated' },
   'settings.assistant_updated': { ar: 'تم تحديث إعدادات المساعد', en: 'Assistant updated' },

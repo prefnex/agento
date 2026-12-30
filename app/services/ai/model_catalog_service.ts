@@ -20,6 +20,7 @@ import AiProviderRepository, {
 } from '#repositories/ai/ai_provider_repository'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
+import type { AiCapability } from '#models/ai_model'
 import type AiModel from '#models/ai_model'
 import type AiProvider from '#models/ai_provider'
 import AiProviderNotFoundException from '#exceptions/ai/ai_provider_not_found_exception'
@@ -460,6 +461,14 @@ export default class ModelCatalogService {
           providerId: candidate.provider.id,
         }
       : null
+  }
+
+  /** Whether an enabled model with this capability has a provider with a stored key. */
+  async hasServableModel(capability: AiCapability): Promise<boolean> {
+    const providers = await this.providerRepository.listAll()
+    const providersById = new Map(providers.map((provider) => [provider.id, provider]))
+    const candidates = await this.modelRepository.resolveCandidates(capability, providersById)
+    return candidates.some(({ provider }) => provider.apiKeyEncrypted !== null)
   }
 
   /** Catalog model key by row id (the gateway serves ids, VEC-33 records keys). */

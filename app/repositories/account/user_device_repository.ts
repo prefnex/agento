@@ -49,6 +49,43 @@ export default class UserDeviceRepository {
       .exec()
   }
 
+  /** The device's row, locked until the transaction ends. */
+  lockActiveByIdForUser(
+    userId: string,
+    deviceId: string,
+    trx: TransactionClientContract
+  ): Promise<UserDevice | null> {
+    return UserDevice.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .where('id', deviceId)
+      .whereNull('revoked_at')
+      .forUpdate()
+      .first()
+  }
+
+  /** The signed-in devices the user turned screen control on for (SCN-01). */
+  listScreenControlEnabledForUser(
+    userId: string,
+    trx?: TransactionClientContract
+  ): Promise<UserDevice[]> {
+    return UserDevice.query({ client: trx })
+      .withScopes((s) => s.forUser(userId))
+      .whereNull('revoked_at')
+      .whereNotNull('screen_control_enabled_at')
+      .orderBy('last_seen_at', 'desc')
+      .exec()
+  }
+
+  /** Whether an app that can control its screen ever signed in here and still is. */
+  async hasScreenControlApp(userId: string): Promise<boolean> {
+    const device = await UserDevice.query()
+      .withScopes((s) => s.forUser(userId))
+      .whereNull('revoked_at')
+      .whereNotNull('screen_control_support')
+      .first()
+    return device !== null
+  }
+
   async touchLastSeen(
     deviceId: string,
     now: DateTime,

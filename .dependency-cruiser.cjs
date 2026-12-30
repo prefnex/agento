@@ -136,6 +136,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-screen-control-session',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/screen_control_session.ts is owned by the screen_control module.',
+      from: {
+        path: '^app/[^/]+/(?!screen_control/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/screen_control_session\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-passkey',
       severity: 'error',
       comment:
@@ -426,8 +438,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-vault-file',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/vault_file.ts is owned by the vault module (K049).',
+      comment: 'ARC-31: app/models/vault_file.ts is owned by the vault module (K049).',
       from: {
         path: '^app/[^/]+/(?!vault/)[^/]+/',
       },
@@ -438,8 +449,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-vault-folder',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/vault_folder.ts is owned by the vault module (K049).',
+      comment: 'ARC-31: app/models/vault_folder.ts is owned by the vault module (K049).',
       from: {
         path: '^app/[^/]+/(?!vault/)[^/]+/',
       },
@@ -450,8 +460,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-vault-file-embedding',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/vault_file_embedding.ts is owned by the vault module (K049).',
+      comment: 'ARC-31: app/models/vault_file_embedding.ts is owned by the vault module (K049).',
       from: {
         path: '^app/[^/]+/(?!vault/)[^/]+/',
       },
@@ -462,8 +471,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-vault-transfer',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/vault_transfer.ts is owned by the vault module (K049).',
+      comment: 'ARC-31: app/models/vault_transfer.ts is owned by the vault module (K049).',
       from: {
         path: '^app/[^/]+/(?!vault/)[^/]+/',
       },
@@ -474,8 +482,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-storage-backend',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/storage_backend.ts is owned by the vault module (K049).',
+      comment: 'ARC-31: app/models/storage_backend.ts is owned by the vault module (K049).',
       from: {
         path: '^app/[^/]+/(?!vault/)[^/]+/',
       },
@@ -486,8 +493,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-storage-location',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/storage_location.ts is owned by the vault module (K049).',
+      comment: 'ARC-31: app/models/storage_location.ts is owned by the vault module (K049).',
       from: {
         path: '^app/[^/]+/(?!vault/)[^/]+/',
       },
@@ -498,8 +504,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-feed',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/feed.ts is owned by the feed module (K058).',
+      comment: 'ARC-31: app/models/feed.ts is owned by the feed module (K058).',
       from: {
         path: '^app/[^/]+/(?!feed/)[^/]+/',
       },
@@ -510,8 +515,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-feed-item',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/feed_item.ts is owned by the feed module (K058).',
+      comment: 'ARC-31: app/models/feed_item.ts is owned by the feed module (K058).',
       from: {
         path: '^app/[^/]+/(?!feed/)[^/]+/',
       },
@@ -522,8 +526,7 @@ module.exports = {
     {
       name: 'no-cross-module-model-connection',
       severity: 'error',
-      comment:
-        'ARC-31: app/models/connection.ts is owned by the connections module (K062).',
+      comment: 'ARC-31: app/models/connection.ts is owned by the connections module (K062).',
       from: {
         path: '^app/[^/]+/(?!connections/)[^/]+/',
       },

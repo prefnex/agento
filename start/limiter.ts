@@ -166,6 +166,17 @@ export const vaultUploadLimiter = limiter.define('vault_upload', (ctx) => {
 })
 
 /**
+ * Screen control commands and their results, from the device (T306 DC-20):
+ * two requests a step, and a step takes seconds.
+ */
+export const deviceCommandLimiter = limiter.define('device_command', (ctx) => {
+  return limiter
+    .allowRequests(240)
+    .every('1 minute')
+    .usingKey(`device_command:${authenticatedUserId(ctx)}`)
+})
+
+/**
  * Assistant messages: 30 per minute per account (falling back to IP for
  * signed-out previews) (IAM-21).
  */
