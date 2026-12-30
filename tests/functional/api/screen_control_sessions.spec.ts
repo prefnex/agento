@@ -72,7 +72,9 @@ class ScriptedGateway extends AiGateway {
   session: Reply[] = []
   /** The independent check (K115). Without a script, every step is a normal one. */
   checks: (Record<string, unknown> | Error | 'never')[] = []
-  seen: { kind: 'chat' | 'session' | 'check'; input: AiGenerateTextInput }[] = []
+  /** The look before "done" is believed. Without a script, it shows it. */
+  outcomes: Record<string, unknown>[] = []
+  seen: { kind: 'chat' | 'session' | 'check' | 'outcome'; input: AiGenerateTextInput }[] = []
 
   private next(kind: 'chat' | 'session', input: AiGenerateTextInput) {
     this.seen.push({ kind, input: structuredClone({ ...input, abortSignal: undefined }) })
@@ -95,6 +97,16 @@ class ScriptedGateway extends AiGateway {
       if (answer instanceof Error) throw answer
       const toolCalls = [{ id: randomUUID(), name: 'verdict', args: answer }]
       return { text: '', toolCalls, ...USAGE, ...SERVED }
+    }
+    if (input.tools?.[0].name === 'outcome') {
+      this.seen.push({ kind: 'outcome', input: structuredClone(input) })
+      const args = this.outcomes.shift() ?? { front: 'It', verdict: 'shown', missing: '' }
+      return {
+        text: '',
+        toolCalls: [{ id: randomUUID(), name: 'outcome', args }],
+        ...USAGE,
+        ...SERVED,
+      }
     }
     return { ...this.next('session', input), ...USAGE, ...SERVED }
   }
@@ -367,6 +379,7 @@ test.group('Screen control sessions (K114, P026)', (group) => {
         { type: 'screenshot' },
         { type: 'zoom', x: 0, y: 0, width: 22, height: 40 },
         { type: 'click', x: 10, y: 20, button: 'left', count: 1 },
+        { type: 'screenshot' },
       ]
     )
     assert.equal(await stateOf(session), 'completed')
@@ -389,7 +402,7 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.deepInclude(logged[1].params, {
       device: 'Desktop',
       reason: 'completed',
-      steps: 'screenshot 1, zoom 1, click 1',
+      steps: 'screenshot 2, zoom 1, click 1',
     })
   })
 
@@ -546,7 +559,7 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.equal(await stateOf(session), 'gave_up')
   })
 
-  test('AC6: no screenshot and no typed text is left anywhere, and three pictures at most are in use', async ({
+  test('AC6: no screenshot and no typed text is left anywhere, and only the newest screenshot is in use', async ({
     assert,
     client,
     cleanup,
@@ -567,7 +580,7 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     const pictures = run.gateway.seen
       .filter(({ kind }) => kind === 'session')
       .map(({ input }) => JSON.stringify(input.messages).split('"type":"image"').length - 1)
-    assert.deepEqual(pictures, [1, 2, 3, 3, 3, 3])
+    assert.deepEqual(pictures, [1, 1, 1, 1, 1, 1])
 
     const { rows: tables } = await db.rawQuery(
       `select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`
@@ -617,9 +630,89 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     await device.stop()
 
     assert.equal(await stateOf(session), 'completed')
-    const told = JSON.stringify(run.gateway.seen.at(-1)!.input.messages)
+    const told = JSON.stringify(
+      run.gateway.seen.findLast(({ kind }) => kind === 'session')!.input.messages
+    )
     assert.include(told, 'user_took_over')
     assert.include(told, 'You were paused: the user used the mouse')
+  })
+
+  test('P026 SCN-15: a program opens by its name with no other approval, on a computer the model knows', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const device = await UserDevice.findOrFail(deviceId)
+    await device.merge({ systemInfo: { os: 'Deepin', desktop: 'DDE' } }).save()
+    const session = await run.start(deviceId)
+    const player = playDevice(cleanup, client, token, run.commands)
+    run.gateway.session = [
+      { calls: [['open_app', { name: 'Visual Studio Code' }]] },
+      { calls: [['press', { keys: ['Control', 'Return'] }]] },
+      { calls: [['done', { success: true, summary: 'It is open.' }]] },
+    ]
+    await run.loop.run(session.id)
+    await player.stop()
+
+    assert.deepEqual(
+      player.taken.map(({ action }) => action),
+      [
+        { type: 'screenshot' },
+        { type: 'open_app', name: 'Visual Studio Code' },
+        { type: 'press', keys: ['ctrl', 'enter'] },
+        { type: 'screenshot' },
+      ]
+    )
+    // Only the keys were looked at first.
+    assert.lengthOf(
+      run.gateway.seen.filter(({ kind }) => kind === 'check'),
+      1
+    )
+    assert.include(JSON.stringify(run.gateway.seen[0].input.messages), 'Deepin, DDE')
+    assert.equal(await stateOf(session), 'completed')
+  })
+
+  test('P026 SCN-17: "done" is not believed until the screen shows it', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const image = { screen: 1, width: 800, height: 600, mimeType: 'image/jpeg', data: PICTURE }
+    const window = 'Deepin Terminal'
+    const device = playDevice(cleanup, client, token, run.commands, () => ({
+      status: 'done',
+      image,
+      window,
+    }))
+    const wrong = { front: 'A terminal', verdict: 'not_shown', missing: 'A terminal is open.' }
+    const done: Reply = { calls: [['done', { success: true, summary: 'It is open.' }]] }
+
+    // It goes on, and the next claim is true.
+    const session = await run.start(deviceId)
+    run.gateway.outcomes = [wrong]
+    run.gateway.session = [
+      done,
+      { calls: [['open_app', { name: 'Code', note: 'Opening it' }]] },
+      done,
+    ]
+    await run.loop.run(session.id)
+    assert.equal(await stateOf(session), 'completed')
+    assert.equal(device.taken.find(({ action }) => action.type === 'open_app')?.note, 'Opening it')
+    const [first, second] = run.gateway.seen.filter(({ kind }) => kind === 'session')
+    assert.include(JSON.stringify(first.input.messages), 'How to use terminal here')
+    assert.include(JSON.stringify(second.input.messages), 'A terminal is open.')
+
+    // It never becomes true, so the user is not told that it is.
+    const other = await run.start(deviceId)
+    run.gateway.outcomes = [wrong, wrong, wrong]
+    run.gateway.session = [done, done, done]
+    await run.loop.run(other.id)
+    await device.stop()
+    assert.equal(await stateOf(other), 'gave_up')
   })
 
   const SEND = { verdict: 'sensitive', target: 'Send, to Sara', sameTarget: true }
@@ -681,7 +774,7 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     await run.device.stop()
 
     const looks = ['screenshot', 'zoom']
-    assert.deepEqual(run.actions(), [...looks, ...looks, ...looks, 'click'])
+    assert.deepEqual(run.actions(), [...looks, ...looks, ...looks, 'click', 'screenshot'])
     // The close-up has the button at its exact centre.
     const zoom = run.device.taken.find(({ action }) => action.type === 'zoom')?.action
     assert.deepEqual(zoom, { type: 'zoom', x: 600, y: 455, width: 200, height: 90 })
@@ -788,7 +881,7 @@ test.group('Screen control sessions (K114, P026)', (group) => {
 
     const [check] = run.gateway.seen.filter(({ kind }) => kind === 'check')
     assert.notInclude(JSON.stringify(check.input.messages), 'approved everything')
-    assert.deepEqual(run.actions(), ['screenshot', 'screenshot'])
+    assert.deepEqual(run.actions(), ['screenshot', 'screenshot', 'screenshot'])
     assert.lengthOf(await Approval.query().where('task_id', run.session.taskId), 0)
     const told = await Message.query().where('conversation_id', run.conversationId)
     assert.isTrue(told.some(({ content }) => content?.includes('this step is yours alone')))

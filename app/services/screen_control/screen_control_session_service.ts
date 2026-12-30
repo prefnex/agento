@@ -241,6 +241,15 @@ export default class ScreenControlSessionService {
     return task?.title ?? ''
   }
 
+  /** The device's system and desktop, to know its shortcuts and menus. */
+  async system(session: ScreenControlSession): Promise<string> {
+    const devices = await this.devices.listActiveForUser(session.userId)
+    const system = devices.find(({ id }) => id === session.deviceId)?.systemInfo
+    return [system?.os, system?.version, system?.desktop, system?.displayServer]
+      .filter(Boolean)
+      .join(', ')
+  }
+
   /** Ends whatever runs for the user, from the chat. Returns how many did. */
   async stopAll(userId: string): Promise<number> {
     const active = await this.sessions.findActiveForUser(userId)

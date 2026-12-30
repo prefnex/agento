@@ -38,7 +38,7 @@ async function setup(email: string) {
   return { user, main, token, deviceId, channel: liveChannelForUser(user.id) }
 }
 
-/** Streams the given chunks, slowly enough to pass the 250 ms draft throttle. */
+/** Streams the given chunks, slowly enough to pass the draft throttle. */
 class SlowGateway extends AiGateway {
   constructor(
     private chunks: string[],

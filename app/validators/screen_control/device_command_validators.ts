@@ -9,6 +9,7 @@ export const deviceCommandResultValidator = vine.create({
     .string()
     .regex(/^[a-z_]{1,60}$/)
     .optional(),
+  window: vine.string().maxLength(200).optional(),
   screens: vine.number().min(1).max(16).withoutDecimals().optional(),
   image: vine
     .object({

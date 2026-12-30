@@ -11,7 +11,14 @@ import ConversationNotFoundException from '#exceptions/conversations/conversatio
  * after ingest, and re-checks on pickup — a newer user message younger
  * than the window joins this turn instead of starting its own.
  */
-export const BURST_DEBOUNCE_MS = 2000
+export const BURST_DEBOUNCE_MS = 1200
+
+/**
+ * On the site and in the app the user sends one whole message, and the page
+ * shows it at once, so the reply does not wait for more (QL-12). What comes
+ * before the first word still joins the turn.
+ */
+export const WEB_BURST_DEBOUNCE_MS = 250
 
 /**
  * Burst max wait (K039-Q3): once the OLDEST pending user message is
@@ -64,6 +71,7 @@ export const assistantTurnJob = defineJob({
     // streamed yet at this point, so joining is always safe. The
     // oldest pending message caps the wait (K039-Q3): past
     // MAX_BURST_WAIT_MS the turn starts whatever arrived since.
+    const debounceMs = conversation.channelIdentityId ? BURST_DEBOUNCE_MS : WEB_BURST_DEBOUNCE_MS
     const history = await conversations.getHistory(data.userId, data.conversationId, {
       limit: 200,
     })
@@ -80,9 +88,9 @@ export const assistantTurnJob = defineJob({
       oldestPending === undefined || nowMs - oldestPending.createdAt.toMillis() < MAX_BURST_WAIT_MS
     const last = history[history.length - 1]
     if (withinMaxWait && last && last.role === 'user') {
-      const wakeAtMs = last.createdAt.toMillis() + BURST_DEBOUNCE_MS
+      const wakeAtMs = last.createdAt.toMillis() + debounceMs
       if (wakeAtMs > nowMs) {
-        throw new DeferredJobError(Math.max(wakeAtMs, nowMs + 250))
+        throw new DeferredJobError(Math.max(wakeAtMs, nowMs + 50))
       }
     }
 

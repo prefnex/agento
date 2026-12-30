@@ -17,7 +17,7 @@ import VaultService from '#services/vault/vault_service'
 import FileTypeMismatchException from '#exceptions/vault/file_type_mismatch_exception'
 import UnsupportedFileTypeException from '#exceptions/vault/unsupported_file_type_exception'
 import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
-import { assistantTurnJob, BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
+import { assistantTurnJob, WEB_BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import type { Actor } from '#services/actor'
 
@@ -164,7 +164,7 @@ export default class WebChatService {
           deviceId: actor.deviceId,
         },
         trx,
-        { delay: BURST_DEBOUNCE_MS }
+        { delay: WEB_BURST_DEBOUNCE_MS }
       )
       return message
     })
@@ -280,7 +280,7 @@ export default class WebChatService {
           deviceId: actor.deviceId,
         },
         trx,
-        { delay: BURST_DEBOUNCE_MS }
+        { delay: WEB_BURST_DEBOUNCE_MS }
       )
       return message
     })

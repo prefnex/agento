@@ -124,7 +124,7 @@ test.group('API conversations (K097, T109)', (group) => {
     const turns = await recorder.settled(3)
     assert.deepEqual(
       turns.map(({ jobName, options }) => `${jobName} ${options.delay}`),
-      Array.from({ length: 3 }, () => 'assistant.turn 2000')
+      Array.from({ length: 3 }, () => 'assistant.turn 250')
     )
   })
 
