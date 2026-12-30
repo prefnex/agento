@@ -2,6 +2,7 @@ import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import { defineJob } from '#jobs/define_job'
+import FileReembedService from '#services/vault/file_reembed_service'
 import ReembedService, {
   ReembedRunError,
   type ReembedCounts,
@@ -11,7 +12,7 @@ const ZERO_COUNTS: ReembedCounts = { total: 0, done: 0, failed: 0 }
 
 /**
  * Per-user embedding-model migration (VEC-34, K061): re-embeds the
- * user's memories under the model resolved at job start (the payload
+ * user's memories, then the files (AIM-11), under the model resolved at job start (the payload
  * carries only the user; the sweep's jobId digest is just the dedupe
  * key, K061-R4). Enqueued by the daily drift sweep with bounded
  * attempts and exponential backoff, so a crashed run lands in the
@@ -51,5 +52,7 @@ export const reembedJob = defineJob({
       }
       throw error
     }
+    const files = await app.container.make(FileReembedService)
+    await files.reembedUser(data.userId)
   },
 })

@@ -1,12 +1,17 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { RedisConnection } from '@adonisjs/redis'
 import { DateTime } from 'luxon'
+import redisConfig from '#config/redis'
 import User from '#models/user'
+import AiFunctionModel from '#models/ai_function_model'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
 import UsageRecord from '#models/usage_record'
 import { encryptAiProviderKey, type AiExhaustionAlert } from '#contracts/ai_gateway'
 import AiSdkGateway from '#integrations/ai/ai_sdk_gateway'
+import AiRoutingTable from '#integrations/ai/ai_routing_table'
+import AiFunctionModelRepository from '#repositories/ai/ai_function_model_repository'
 import AiModelRepository from '#repositories/ai/ai_model_repository'
 import AiProviderRepository from '#repositories/ai/ai_provider_repository'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
@@ -19,6 +24,7 @@ import {
   type FakeModelBehavior,
 } from './fake_ai_caller.js'
 
+const REDIS_CONFIG = redisConfig.connections.main
 const PROVIDER_SECRET = 'sk-provider-secret-sentinel'
 
 async function createUser(email: string): Promise<User> {
@@ -70,8 +76,11 @@ function makeGateway(
   alerts: AiExhaustionAlert[] = []
 ): AiSdkGateway {
   return new AiSdkGateway(
-    new AiProviderRepository(),
-    new AiModelRepository(),
+    new AiRoutingTable(
+      new AiProviderRepository(),
+      new AiModelRepository(),
+      new AiFunctionModelRepository()
+    ),
     new UsageRecordRepository(),
     fakeCallerFactory(behaviors, record),
     async (alert) => {
@@ -667,5 +676,109 @@ test.group('AI gateway (K037)', (group) => {
     assert.lengthOf(rows, 1)
     assert.equal(rows[0].modelId, model.id)
     assert.equal(rows[0].inputTokens, 0)
+  })
+
+  test('each function goes to the provider the admin chose, then to its fallback (AIM-11)', async ({
+    assert,
+  }) => {
+    const user = await createUser('gw-functions@test.local')
+    const chat = await createProvider({
+      name: 'Chat Co',
+      apiKeyEncrypted: encryptAiProviderKey('chat-key'),
+    })
+    const vectors = await createProvider({
+      name: 'Vectors Co',
+      apiKeyEncrypted: encryptAiProviderKey('vectors-key'),
+    })
+    // Both do everything, and the ones not chosen come first in the order.
+    const both = { capabilities: ['chat', 'embedding'] }
+    await createModel(chat.id, { modelKey: 'first', priority: 9, ...both })
+    const main = await createModel(chat.id, { modelKey: 'main', ...both })
+    const fallback = await createModel(vectors.id, { modelKey: 'fallback', ...both })
+    const embedder = await createModel(vectors.id, { modelKey: 'embedder', ...both })
+    await AiFunctionModel.createMany([
+      { function: 'chat', modelId: main.id, fallbackModelId: fallback.id },
+      { function: 'embedding', modelId: embedder.id, fallbackModelId: null },
+    ])
+
+    const record: FakeCallerCall[] = []
+    const gateway = makeGateway(
+      new Map<string, FakeModelBehavior>([
+        ['main', { generateError: new FakeApiError(503) }],
+        ['embedder', { embeddings: [new Array<number>(1024).fill(0.1)] }],
+      ]),
+      record
+    )
+    await gateway.generateText({ userId: user.id, messages: [{ role: 'user', content: 'hi' }] })
+    await gateway.embed({ userId: user.id, texts: ['x'] })
+
+    assert.deepEqual(
+      record.map(({ modelKey, apiKey }) => [modelKey, apiKey]),
+      [
+        ['main', 'chat-key'],
+        ['fallback', 'vectors-key'],
+        ['embedder', 'vectors-key'],
+      ]
+    )
+  })
+
+  test('the routing stays in memory, and a change reaches the other processes (T300 AI-08)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const provider = await createProvider()
+    await createModel(provider.id, { modelKey: 'a-first' })
+    const second = await createModel(provider.id, { modelKey: 'b-second' })
+
+    // Two tables with a Redis client each stand for two processes.
+    const connections = [1, 2].map(() => new RedisConnection('routing-test', REDIS_CONFIG))
+    cleanup(async () => {
+      await Promise.all(connections.map((connection) => connection.disconnect()))
+    })
+    let reads = 0
+    const [web, worker] = connections.map((connection) => {
+      const providers = new AiProviderRepository()
+      const listAll = providers.listAll.bind(providers)
+      providers.listAll = () => {
+        reads += 1
+        return listAll()
+      }
+      return new AiRoutingTable(
+        providers,
+        new AiModelRepository(),
+        new AiFunctionModelRepository(),
+        connection
+      )
+    })
+    const until = async (check: () => Promise<boolean>) => {
+      const deadline = Date.now() + 5000
+      while (!(await check())) {
+        if (Date.now() > deadline) throw new Error('Waited too long')
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }
+    const readsNothing = async () => {
+      const before = reads
+      await web.candidates('chat')
+      await worker.candidates('chat')
+      return reads === before
+    }
+
+    await until(readsNothing)
+    assert.isTrue(await readsNothing())
+
+    await AiFunctionModel.create({ function: 'chat', modelId: second.id })
+    const chosenByWorker = async () => {
+      const { chosen } = await worker.candidates('chat')
+      return chosen.map(({ model }) => model.modelKey)
+    }
+    assert.deepEqual(await chosenByWorker(), [])
+    await web.changed()
+    await until(async () => {
+      const chosen = await chosenByWorker()
+      return chosen.length > 0
+    })
+    assert.deepEqual(await chosenByWorker(), ['b-second'])
+    await until(readsNothing)
   })
 })

@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { TOTP } from 'otpauth'
 import User from '#models/user'
+import AiFunctionModel from '#models/ai_function_model'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
 import UsageRecord from '#models/usage_record'
@@ -10,6 +11,7 @@ import DeviceService from '#services/account/device_service'
 import TwoFactorService from '#services/account/two_factor_service'
 import AiGateway, {
   decryptAiProviderKey,
+  encryptAiProviderKey,
   type AiEmbedInput,
   type AiEmbedResult,
   type AiGenerateTextInput,
@@ -136,6 +138,13 @@ test.group('Admin AI providers (K037)', (group) => {
           .patch(`/admin/ai-providers/${providerId}/models/${modelId}`)
           .withSession(session)
           .form({ enabled: true })
+          .withCsrfToken()
+          .redirects(0),
+      () =>
+        client
+          .put('/admin/ai-providers/functions/chat')
+          .withSession(session)
+          .json({ modelId, fallbackModelId: null })
           .withCsrfToken()
           .redirects(0),
     ]
@@ -366,5 +375,73 @@ test.group('Admin AI providers (K037)', (group) => {
     const afterClear = await AiModel.findOrFail(model.id)
     assert.isNull(afterClear.costCachePerMtok)
     assert.isNull(afterClear.costPerMinute)
+  })
+
+  test('admin chooses the model of a function, and only one that can serve it (AIM-11)', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const admin = await createAdmin('ai-functions@test.local')
+    const session = await authSessionFor(admin)
+    const provider = await AiProvider.create({
+      name: 'Functions Co',
+      sdkProvider: 'openai',
+      apiKeyEncrypted: encryptAiProviderKey(SECRET),
+      enabled: true,
+    })
+    const createModel = (modelKey: string, overrides: Partial<AiModel> = {}) =>
+      AiModel.create({
+        providerId: provider.id,
+        modelKey,
+        capabilities: ['embedding'],
+        priceTier: '1',
+        priority: 0,
+        costInputPerMtok: '0',
+        costOutputPerMtok: '0',
+        embeddingDims: 1024,
+        enabled: true,
+        ...overrides,
+      })
+    const main = await createModel('main')
+    const fallback = await createModel('fallback')
+    const pricier = await createModel('pricier', { priceTier: '2' })
+    const chat = await createModel('chat', { capabilities: ['chat'] })
+    const queue = await app.container.make('queue')
+    cleanup(() => queue.getQueue('maintenance').obliterate({ force: true }))
+    const sweeps = async () => {
+      const jobs = await queue.getQueue('maintenance').getJobs(['wait'])
+      return jobs.filter((job) => job.name === 'maintenance.sweepEmbeddingDrift').length
+    }
+    const before = await sweeps()
+    const choose = (modelId: string | null, fallbackModelId: string | null) =>
+      client
+        .put('/admin/ai-providers/functions/embedding')
+        .withSession(session)
+        .json({ modelId, fallbackModelId })
+        .withCsrfToken()
+        .redirects(0)
+
+    await choose(chat.id, null)
+    await choose(main.id, pricier.id)
+    assert.isNull(await AiFunctionModel.find('embedding'))
+
+    const saved = await choose(main.id, fallback.id)
+    saved.assertStatus(302)
+    const row = await AiFunctionModel.findOrFail('embedding')
+    assert.deepEqual([row.modelId, row.fallbackModelId], [main.id, fallback.id])
+    // What is stored moves to the new model now, not at the daily sweep.
+    assert.equal(await sweeps(), before + 1)
+
+    const page = await client.get('/admin/ai-providers').withSession(session).withInertia()
+    const { functions } = page.inertiaProps as {
+      functions: Array<{ name: string; modelId: string | null; options: Array<{ id: string }> }>
+    }
+    const embedding = functions.find((entry) => entry.name === 'embedding')
+    assert.equal(embedding?.modelId, main.id)
+    assert.notInclude(embedding?.options.map((option) => option.id) ?? [], chat.id)
+
+    await choose(null, null)
+    assert.isNull(await AiFunctionModel.find('embedding'))
   })
 })

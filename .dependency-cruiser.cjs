@@ -376,6 +376,18 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-module-model-ai-function-model',
+      severity: 'error',
+      comment:
+        'ARC-31: app/models/ai_function_model.ts is owned by the ai module; add a rule per new model as modules are added.',
+      from: {
+        path: '^app/[^/]+/(?!ai/)[^/]+/',
+      },
+      to: {
+        path: '^app/models/ai_function_model\\.ts$',
+      },
+    },
+    {
       name: 'no-cross-module-model-usage-record',
       severity: 'error',
       comment:

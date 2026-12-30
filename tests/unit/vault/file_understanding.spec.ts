@@ -30,6 +30,7 @@ import VaultFileEmbedding from '#models/vault_file_embedding'
 import VaultKeyService, { unwrapFileKey } from '#services/keys/vault_key_service'
 import ConversationService from '#services/conversations/conversation_service'
 import FileSearchService from '#services/vault/file_search_service'
+import FileReembedService from '#services/vault/file_reembed_service'
 import FileUnderstandingService, {
   chatAttachmentTempPath,
 } from '#services/vault/file_understanding_service'
@@ -624,5 +625,36 @@ test.group('K051 chat attachments and deep search (FIL-20/21, ENC-42)', (group) 
     rows = await rowsFor()
     assert.equal(rows.length, 1)
     assert.equal(rows[0]?.chunkIndex, -1)
+  })
+
+  test('another embedding model indexes the stored files again, parts included (AIM-11)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const harness = await makeHarness(cleanup)
+    const user = await makeUser('k119-files@test.local')
+    const uploaded = await uploadBytes(
+      harness,
+      user,
+      Buffer.from('apartment lease '.repeat(120), 'utf8'),
+      'lease.txt',
+      'text/plain'
+    )
+    await harness.understanding.understandVaultFile(user.id, uploaded.id)
+    await harness.understanding.setDeepFileSearch({ userId: user.id, via: 'dashboard' }, true)
+    await harness.understanding.backfillDeepChunks(user.id)
+    const files = await app.container.make(FileReembedService)
+    assert.notInclude(await files.driftedUserIds('fake-k051-model'), user.id)
+
+    await AiModel.query()
+      .where('id', harness.gateway.modelId)
+      .update({ modelKey: 'another-embedding-model' })
+    assert.include(await files.driftedUserIds('another-embedding-model'), user.id)
+    await files.reembedUser(user.id)
+
+    const rows = await VaultFileEmbedding.query().where('fileId', uploaded.id)
+    assert.isAbove(rows.length, 1)
+    assert.isTrue(rows.every((row) => row.model === 'another-embedding-model'))
+    assert.notInclude(await files.driftedUserIds('another-embedding-model'), user.id)
   })
 })

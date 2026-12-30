@@ -36,6 +36,21 @@ export class ActivityLogSchema extends BaseModel {
   declare userId: string
 }
 
+export class AiFunctionModelSchema extends BaseModel {
+  static $columns = ['createdAt', 'fallbackModelId', 'function', 'modelId', 'updatedAt'] as const
+  $columns = AiFunctionModelSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare fallbackModelId: string | null
+  @column({ isPrimary: true })
+  declare function: string
+  @column()
+  declare modelId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
 export class AiModelSchema extends BaseModel {
   static $columns = ['addedManually', 'capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt'] as const
   $columns = AiModelSchema.$columns

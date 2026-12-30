@@ -60,6 +60,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'CUSTOM_ACCENT_CONTRAST',
     'AI_PROVIDER_NOT_FOUND',
     'AI_MODEL_NOT_FOUND',
+    'AI_FUNCTION_MODEL_REJECTED',
     'AI_MODEL_FETCH_FAILED',
     'AI_UNAVAILABLE',
     'AI_REQUEST_REJECTED',

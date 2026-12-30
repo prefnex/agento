@@ -4,11 +4,13 @@ import type { I18n } from '@adonisjs/i18n'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
 import { pageMessages } from '#services/i18n/page_messages'
 import MailSettingsService from '#services/settings/mail_settings_service'
+import FunctionModelService from '#services/ai/function_model_service'
 import ModelCatalogService from '#services/ai/model_catalog_service'
 import type { Actor } from '#services/actor'
 import AdminAiProvidersTransformer from '#transformers/admin/ai_providers_transformer'
 import {
   addAiModelValidator,
+  chooseFunctionModelValidator,
   createAiProviderValidator,
   updateAiProviderValidator,
   updateAiModelValidator,
@@ -19,6 +21,7 @@ import AiModelNotFoundException from '#exceptions/ai/ai_model_not_found_exceptio
 export default class AiProvidersController {
   constructor(
     private catalog: ModelCatalogService,
+    private functionModels: FunctionModelService,
     private mailSettings: MailSettingsService,
     private adminExtensions: AdminExtensions
   ) {}
@@ -29,11 +32,12 @@ export default class AiProvidersController {
 
   private async buildAdminProps(actor: Actor, i18n: I18n) {
     const catalog = await this.catalog.listCatalog()
+    const functions = await this.functionModels.list(catalog)
     const mail = await this.mailSettings.readPublic()
     const pages = await this.adminExtensions.pages(actor)
 
     const data = new AdminAiProvidersTransformer(
-      AdminAiProvidersTransformer.fromCatalog(catalog, mail.configured, pages)
+      AdminAiProvidersTransformer.fromCatalog(catalog, functions, mail.configured, pages)
     ).toObject()
 
     return {
@@ -73,6 +77,13 @@ export default class AiProvidersController {
       apiKey: payload.apiKey,
       enabled: payload.enabled,
     })
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  async chooseFunctionModel(ctx: HttpContext) {
+    const { params, ...choice } = await ctx.request.validateUsing(chooseFunctionModelValidator)
+    await this.functionModels.choose(this.actor(ctx), params.function, choice)
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()
   }

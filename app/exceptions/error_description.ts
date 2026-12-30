@@ -113,6 +113,10 @@ const KNOWN_ERRORS: Record<string, KnownError> = {
   AI_MODEL_NOT_FOUND: { key: 'admin.aiProviders.errors.modelNotFound', site: 'back' },
   AI_MODEL_EXISTS: { key: 'admin.aiProviders.errors.modelExists', site: 'back' },
   AI_MODEL_IN_USE: { key: 'admin.aiProviders.errors.modelInUse', site: 'back' },
+  AI_FUNCTION_MODEL_REJECTED: {
+    key: 'admin.aiProviders.errors.functionModelRejected',
+    site: 'back',
+  },
   AI_MODEL_FETCH_FAILED: { key: 'admin.aiProviders.errors.fetchFailed', site: 'back' },
   AI_UNAVAILABLE: { key: 'admin.aiProviders.errors.unavailable', site: 'back' },
   AI_REQUEST_REJECTED: { key: 'admin.aiProviders.errors.requestRejected', site: 'back' },

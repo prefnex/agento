@@ -7,8 +7,7 @@ import AiProvider from '#models/ai_provider'
 import UsageRecord from '#models/usage_record'
 import { encryptAiProviderKey } from '#contracts/ai_gateway'
 import AiSdkGateway from '#integrations/ai/ai_sdk_gateway'
-import AiModelRepository from '#repositories/ai/ai_model_repository'
-import AiProviderRepository from '#repositories/ai/ai_provider_repository'
+import AiRouting from '#contracts/ai_routing'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import UserSecretService from '#services/secrets/user_secret_service'
 import {
@@ -64,8 +63,7 @@ async function makeGateway(
 ): Promise<AiSdkGateway> {
   const secrets = await app.container.make(UserSecretService)
   return new AiSdkGateway(
-    new AiProviderRepository(),
-    new AiModelRepository(),
+    await app.container.make(AiRouting),
     new UsageRecordRepository(),
     fakeCallerFactory(behaviors, record),
     null,

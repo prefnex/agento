@@ -797,9 +797,14 @@ export default class FileUnderstandingService {
     })
   }
 
-  /** ENC-42 backfill: chunk-embed every live file of one user. */
-  async backfillDeepChunks(userId: string): Promise<{ files: number; chunks: number }> {
-    const files = await this.vaultRepository.listAvailableForUser(userId)
+  /** ENC-42 backfill: chunk-embed every live file of one user, or only `fileIds`. */
+  async backfillDeepChunks(
+    userId: string,
+    fileIds?: readonly string[]
+  ): Promise<{ files: number; chunks: number }> {
+    const files = fileIds
+      ? await this.vaultRepository.findLiveFilesByIds(userId, fileIds)
+      : await this.vaultRepository.listAvailableForUser(userId)
     const limits = await this.limits()
     let chunksTotal = 0
     for (const file of files) {

@@ -8,6 +8,7 @@ import AiGateway, {
   encryptAiProviderKey,
   type AiProviderPreset,
 } from '#contracts/ai_gateway'
+import AiRouting from '#contracts/ai_routing'
 import {
   assertSafeProviderUrl,
   normalizeCustomProviderBaseUrl,
@@ -82,7 +83,8 @@ export default class ModelCatalogService {
     private providerRepository: AiProviderRepository,
     private modelRepository: AiModelRepository,
     private gateway: AiGateway,
-    private activityService: ActivityService
+    private activityService: ActivityService,
+    private routing: AiRouting
   ) {}
 
   /** Provider rows only (K041 BYOK binding options; no keys, no models). */
@@ -162,6 +164,7 @@ export default class ModelCatalogService {
     }
 
     return db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
       const provider = await this.providerRepository.create(data, trx)
       await this.activityService.append(
         actor,
@@ -247,6 +250,7 @@ export default class ModelCatalogService {
     }
 
     return db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
       const provider = await this.providerRepository.update(providerId, data, trx)
       if (!provider) {
         throw new AiProviderNotFoundException()
@@ -312,6 +316,7 @@ export default class ModelCatalogService {
     const liveIds = [...liveById.keys()]
 
     return db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
       const existing = await this.modelRepository.listForProvider(provider.id, trx)
       const existingByKey = new Map(existing.map((model) => [model.modelKey, model]))
       const liveSet = new Set(liveIds)
@@ -421,8 +426,8 @@ export default class ModelCatalogService {
   }
 
   /**
-   * The model that may serve embeddings (VEC-31/32): the first enabled
-   * candidate in resolution order (price tier asc, priority desc) whose
+   * The model that may serve embeddings (VEC-31/32): the admin's choice
+   * (AIM-11), then the first enabled candidate in resolution order (price tier asc, priority desc) whose
    * width is the fixed 1024 AND whose provider can actually serve
    * embeddings through the gateway (AI_SDK_EMBEDDING_SUPPORT — an
    * Anthropic embedding model resolves to null here, not a call-time
@@ -445,10 +450,8 @@ export default class ModelCatalogService {
     modelKey: string
     providerId: string
   } | null> {
-    const providers = await this.providerRepository.listAll()
-    const providersById = new Map(providers.map((provider) => [provider.id, provider]))
-    const candidates = await this.modelRepository.resolveCandidates('embedding', providersById)
-    const candidate = candidates.find(
+    const { chosen, automatic } = await this.routing.candidates('embedding')
+    const candidate = [...chosen, ...automatic].find(
       (entry) =>
         entry.model.embeddingDims === 1024 &&
         AI_SDK_EMBEDDING_SUPPORT[entry.provider.sdkProvider] === true &&
@@ -465,10 +468,8 @@ export default class ModelCatalogService {
 
   /** Whether an enabled model with this capability has a provider with a stored key. */
   async hasServableModel(capability: AiCapability): Promise<boolean> {
-    const providers = await this.providerRepository.listAll()
-    const providersById = new Map(providers.map((provider) => [provider.id, provider]))
-    const candidates = await this.modelRepository.resolveCandidates(capability, providersById)
-    return candidates.some(({ provider }) => provider.apiKeyEncrypted !== null)
+    const { automatic } = await this.routing.candidates(capability)
+    return automatic.some(({ provider }) => provider.apiKeyEncrypted !== null)
   }
 
   /** Catalog model key by row id (the gateway serves ids, VEC-33 records keys). */
@@ -487,6 +488,7 @@ export default class ModelCatalogService {
       throw new AiRequestRejectedException()
     }
     return db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
       const provider = await this.providerRepository.findById(providerId, trx)
       if (!provider) {
         throw new AiProviderNotFoundException()
@@ -545,6 +547,7 @@ export default class ModelCatalogService {
   /** AIM-10: only a model the admin added, and only while it was never used. */
   async deleteModel(actor: Actor, providerId: string, modelId: string): Promise<void> {
     await db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
       const model = await this.modelRepository.findById(modelId, trx)
       if (!model || model.providerId !== providerId || !model.addedManually) {
         throw new AiModelNotFoundException()
@@ -573,6 +576,7 @@ export default class ModelCatalogService {
       throw new AiRequestRejectedException()
     }
     return db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
       // VEC-32: a model enabled for embeddings must produce exactly the
       // fixed 1024 width the vector store holds — enabling the capability
       // (or widening/narrowing the dims of an enabled embedding model)

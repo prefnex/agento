@@ -67,14 +67,39 @@ export interface AdminAiProviderResource {
   models: AdminAiModelResource[]
 }
 
+export interface FunctionModelsRow {
+  name: string
+  modelId: string | null
+  fallbackModelId: string | null
+  options: Array<{ model: AiModelCatalogRow; provider: AiProviderCatalogRow; usable: boolean }>
+}
+
+export interface AdminFunctionModelOption {
+  id: string
+  modelKey: string
+  providerName: string
+  priceTier: string
+  usable: boolean
+}
+
+/** Which model serves one function (AIM-11). */
+export interface AdminFunctionModels {
+  name: string
+  modelId: string | null
+  fallbackModelId: string | null
+  options: AdminFunctionModelOption[]
+}
+
 export interface AdminAiProvidersResource {
   providers: AdminAiProviderResource[]
+  functions: AdminFunctionModels[]
   mailConfigured: boolean
   extensionPages: AdminExtensionPage[]
 }
 
 export interface AdminAiProvidersData {
   providers: AdminAiProviderResource[]
+  functions: AdminFunctionModels[]
   mailConfigured: boolean
   extensionPages: AdminExtensionPage[]
 }
@@ -141,6 +166,10 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
           capabilities: [...model.capabilities],
         })),
       })),
+      functions: this.resource.functions.map((entry) => ({
+        ...entry,
+        options: entry.options.map((option) => ({ ...option })),
+      })),
       mailConfigured: this.resource.mailConfigured,
       extensionPages: this.resource.extensionPages.map((page) => ({ ...page })),
     }
@@ -148,11 +177,22 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
 
   static fromCatalog(
     catalog: Array<{ provider: AiProviderCatalogRow; models: AiModelCatalogRow[] }>,
+    functions: FunctionModelsRow[],
     mailConfigured: boolean,
     extensionPages: readonly AdminExtensionPage[]
   ): AdminAiProvidersResource {
     return {
       providers: catalog.map(({ provider, models }) => toProviderResource(provider, models)),
+      functions: functions.map((entry) => ({
+        ...entry,
+        options: entry.options.map(({ model, provider, usable }) => ({
+          id: model.id,
+          modelKey: model.modelKey,
+          providerName: provider.name,
+          priceTier: model.priceTier,
+          usable,
+        })),
+      })),
       mailConfigured,
       extensionPages: extensionPages.map((page) => ({ ...page })),
     }
