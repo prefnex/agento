@@ -23,6 +23,11 @@ export interface JobContext {
    * True when this execution is the final configured retry attempt.
    */
   isFinalAttempt?: boolean
+  /**
+   * Aborted when the worker starts to shut down. A job that takes minutes
+   * stops there and defers itself, so the next worker goes on with it.
+   */
+  closing?: AbortSignal
 }
 
 /**

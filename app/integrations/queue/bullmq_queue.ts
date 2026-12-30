@@ -213,6 +213,8 @@ export default class BullmqQueue {
   private queueConnection: Redis | undefined
   private definitions = new Map<string, JobDefinition>()
   private closed = false
+  /** Tells the jobs in hand that the workers are closing. */
+  private closing = new AbortController()
   private queueUnavailableUntil = 0
 
   constructor(config: QueueConfig = queueConfig) {
@@ -398,6 +400,9 @@ export default class BullmqQueue {
    * concurrency. Queue names that already have a worker are skipped.
    */
   startWorkers(queueNames: readonly QueueName[]): void {
+    if (this.closing.signal.aborted) {
+      this.closing = new AbortController()
+    }
     for (const queueName of queueNames) {
       if (!(QUEUE_NAMES as readonly string[]).includes(queueName)) {
         throw new Error(`Unknown queue "${queueName}". Valid queues: ${QUEUE_NAMES.join(', ')}`)
@@ -422,9 +427,11 @@ export default class BullmqQueue {
 
   /**
    * Close all running workers. BullMQ's `worker.close()` waits for jobs
-   * already in hand to finish before resolving (OPS-21).
+   * already in hand to finish before resolving (OPS-21); a long one hears
+   * it through `JobContext.closing`.
    */
   async stopWorkers(): Promise<void> {
+    this.closing.abort()
     const entries = [...this.workers.values()]
     this.workers.clear()
     await Promise.all(entries.map(({ worker }) => worker.close()))
@@ -501,6 +508,7 @@ export default class BullmqQueue {
         attempt,
         maxAttempts,
         isFinalAttempt: attempt >= maxAttempts,
+        closing: this.closing.signal,
       })
     } catch (error) {
       // Attempt-free deferral (per-chat pacing, QL-30): move the job

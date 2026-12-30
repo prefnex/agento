@@ -123,6 +123,16 @@ const ACTIVITY_LABELS: Record<string, { ar: string; en: string }> = {
   },
   'screen_control.started': { ar: 'بدأ التحكم في الشاشة', en: 'Screen control started' },
   'screen_control.ended': { ar: 'انتهى التحكم في الشاشة', en: 'Screen control ended' },
+  'account.computer_work_enabled': {
+    ar: 'تم تفعيل العمل بالملفات والأوامر',
+    en: 'Files and commands turned on',
+  },
+  'account.computer_work_disabled': {
+    ar: 'تم إيقاف العمل بالملفات والأوامر',
+    en: 'Files and commands turned off',
+  },
+  'computer_work.started': { ar: 'بدأ العمل على الجهاز', en: 'Work on the computer started' },
+  'computer_work.ended': { ar: 'انتهى العمل على الجهاز', en: 'Work on the computer ended' },
   'settings.security_updated': { ar: 'تم تحديث إعدادات الأمان', en: 'Security settings updated' },
   'settings.account_updated': { ar: 'تم تحديث بيانات الحساب', en: 'Account details updated' },
   'settings.assistant_updated': { ar: 'تم تحديث إعدادات المساعد', en: 'Assistant updated' },

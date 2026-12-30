@@ -976,7 +976,7 @@ export default class AssistantRunService {
     }
 
     if (parkedToolName !== null) {
-      const text = this.turnText(locale, 'approvalPending', { tool: parkedToolName })
+      const text = this.turnText(locale, 'approvalPending')
       return this.finishWithPlainReply({
         userId,
         conversationId,
@@ -1459,7 +1459,7 @@ export default class AssistantRunService {
       amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
       currency: text('currency'),
       reversible: args.reversible === true,
-      ...(goal ? { whatParams: { goal } } : {}),
+      ...(goal ? { whatParams: { goal, folder: text('folder') ?? 'Documents/Agento' } } : {}),
       ...(summary || start || attendees.length > 0 ? { summary, start, attendees } : {}),
     }
   }
@@ -2755,7 +2755,7 @@ export default class AssistantRunService {
           handle,
           actor,
           identity,
-          text: this.turnText(locale, 'approvalPending', { tool: parkedName }),
+          text: this.turnText(locale, 'approvalPending'),
           toStatus: null,
           outcome: 'parked',
         })

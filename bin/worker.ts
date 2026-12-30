@@ -90,6 +90,9 @@ try {
     await queue.stopWorkers()
     await queue.close()
     await app.terminate()
+    // A model's late answer, which a handed over session no longer waits for, can open a
+    // database connection after this. It would keep the process, and the next one, waiting.
+    process.exit()
   }
 
   process.on('SIGTERM', () => void shutdown())

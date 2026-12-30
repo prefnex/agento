@@ -133,13 +133,27 @@ export default class PromptAssembler {
       if (input.screenControl.needsVisionModel) {
         lines.push(i18n.t('common.assistant.system.screenControl.no_vision_model'))
       }
-      lines.push(i18n.t('common.assistant.system.screenControl.now'))
-      for (const { status: state, device, goal } of input.screenControl.sessions ?? []) {
+      const { work } = input.screenControl
+      if (work) {
         lines.push(
-          i18n.t(`common.assistant.system.screenControl.sessions.${state}`, {
-            device,
-            goal: JSON.stringify(goal),
+          i18n.t(`common.assistant.system.computerWork.${work.status}`, {
+            devices: i18n.formatList(
+              work.devices.map(({ label }) => label),
+              { type: 'conjunction' }
+            ),
           })
+        )
+      }
+      lines.push(i18n.t('common.assistant.system.screenControl.now'))
+      for (const { kind, status: state, device, goal } of input.screenControl.sessions ?? []) {
+        lines.push(
+          i18n.t(
+            `common.assistant.system.${kind === 'work' ? 'computerWork' : 'screenControl'}.sessions.${state}`,
+            {
+              device,
+              goal: JSON.stringify(goal),
+            }
+          )
         )
       }
       const computers = input.screenControl.computers ?? []

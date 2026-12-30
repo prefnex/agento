@@ -9,6 +9,7 @@ import { LiveUpdates } from '#contracts/live_updates'
 import type {
   DeviceCommand,
   DeviceCommandResult,
+  DeviceSessionKind,
   ScreenControlEndReason,
 } from '#contracts/screen_control'
 import DeviceCommandNotFoundException from '#exceptions/screen_control/device_command_not_found_exception'
@@ -27,6 +28,12 @@ import ScreenControlSettingsService from '#services/settings/screen_control_sett
 
 export const SCREEN_CONTROL_SESSION_JOB_NAME = 'screen_control.session'
 
+/** The activity log and the texts of each kind of session. */
+const NAMES = {
+  screen: { action: 'screen_control', texts: 'screenControl', plan: 'screen_control' },
+  work: { action: 'computer_work', texts: 'computerWork', plan: 'computer_work' },
+} as const satisfies Record<DeviceSessionKind, object>
+
 /** The live event's area: the app reads its session again. */
 const LIVE_AREA = 'screen_control'
 
@@ -34,10 +41,15 @@ export interface StartScreenControlInput {
   deviceId: string
   goal: string
   conversationId: string
+  kind?: DeviceSessionKind
+  /** Where a work session works. Null: the app makes a new folder (WRK-03). */
+  folder?: string | null
 }
 
 export interface ScreenControlSessionView {
   id: string
+  kind: DeviceSessionKind
+  folder: string | null
   status: ScreenControlSession['status']
   goal: string
   startedAt: DateTime
@@ -71,12 +83,14 @@ export default class ScreenControlSessionService {
    */
   async start(
     actor: Actor,
-    { deviceId, goal, conversationId }: StartScreenControlInput
+    { deviceId, goal, conversationId, kind = 'screen', folder = null }: StartScreenControlInput
   ): Promise<ScreenControlSession | null> {
     if (await this.sessions.findActiveForDevice(actor.userId, deviceId)) {
       return null
     }
-    const { maxMinutes } = await this.settings.getLimits()
+    const { maxMinutes } = await (kind === 'work'
+      ? this.settings.getWorkLimits()
+      : this.settings.getLimits())
     const startedAt = DateTime.now()
 
     return db.transaction(async (trx) => {
@@ -86,7 +100,7 @@ export default class ScreenControlSessionService {
           conversationId,
           title: goal,
           status: 'running',
-          plan: { source: 'screen_control' },
+          plan: { source: NAMES[kind].plan },
         },
         [],
         trx
@@ -97,6 +111,8 @@ export default class ScreenControlSessionService {
           userId: actor.userId,
           taskId: task.id,
           deviceId,
+          kind,
+          folder,
           startedAt,
           expiresAt: startedAt.plus({ minutes: maxMinutes }),
         },
@@ -105,10 +121,15 @@ export default class ScreenControlSessionService {
       await this.activity.append(
         actor,
         {
-          action: 'screen_control.started',
+          action: `${NAMES[kind].action}.started`,
           decisionSource: 'user',
           result: 'success',
-          params: { deviceId, device: await this.deviceLabel(session), goal },
+          params: {
+            deviceId,
+            device: await this.deviceLabel(session),
+            goal,
+            ...(folder ? { folder } : {}),
+          },
           taskId: task.id,
         },
         trx
@@ -145,7 +166,8 @@ export default class ScreenControlSessionService {
     }
     const devices = await this.devices.listActiveForUser(session.userId)
     const device = devices.find(({ id }) => id === session.deviceId)
-    if (!device?.screenControlEnabledAt) {
+    const isOn = session.kind === 'work' ? device?.workEnabledAt : device?.screenControlEnabledAt
+    if (!isOn) {
       return 'device_unavailable'
     }
     const online = await this.presence.onlineAmong([session.deviceId])
@@ -178,7 +200,7 @@ export default class ScreenControlSessionService {
       await this.activity.append(
         { userId: session.userId, via: 'job' },
         {
-          action: 'screen_control.ended',
+          action: `${NAMES[session.kind].action}.ended`,
           decisionSource: reason === 'stopped' ? 'user' : 'automatic',
           result: reason === 'completed' || reason === 'stopped' ? 'success' : 'failed',
           params: {
@@ -186,7 +208,7 @@ export default class ScreenControlSessionService {
             device,
             reason,
             seconds: Math.round(now.diff(session.startedAt).as('seconds')),
-            steps: await this.countSteps(session, trx),
+            ...(await this.countSteps(session, trx)),
           },
           taskId: session.taskId,
         },
@@ -273,6 +295,8 @@ export default class ScreenControlSessionService {
     return session
       ? {
           id: session.id,
+          kind: session.kind,
+          folder: session.folder,
           status: session.status,
           goal: await this.goal(session),
           startedAt: session.startedAt,
@@ -364,7 +388,7 @@ export default class ScreenControlSessionService {
     const recipient = await this.recipients.findRecipientById(userId)
     const text = i18nManager
       .locale(recipient?.locale ?? 'en')
-      .t(`common.assistant.screenControl.${key}`, params)
+      .t(`common.assistant.${NAMES[session.kind].texts}.${key}`, params)
       .trim()
 
     const message = await this.conversations.appendMessage(
@@ -383,22 +407,29 @@ export default class ScreenControlSessionService {
     }
   }
 
-  /** How many of each step the session took: `screenshot 1, click 4` (SCN-31). */
+  /** How many of each step the session took: `screenshot 1, click 4` (SCN-31), and who helped (WRK-31). */
   private async countSteps(
     session: ScreenControlSession,
     trx: TransactionClientContract
-  ): Promise<string> {
+  ): Promise<{ steps: string; workers?: string }> {
     const steps = await this.conversations.findStepsForTask(session.userId, session.taskId, trx)
     const counts: Record<string, number> = {}
+    const workers = new Set<string>()
     for (const { input } of steps) {
-      const type = (input as { type?: unknown } | null)?.type
+      const { type, what } = (input ?? {}) as { type?: unknown; what?: unknown }
       if (typeof type === 'string') {
         counts[type] = (counts[type] ?? 0) + 1
       }
+      if (type === 'start_worker' && typeof what === 'string') {
+        workers.add(what.split(':')[0])
+      }
     }
-    return Object.entries(counts)
-      .map(([type, count]) => `${type} ${count}`)
-      .join(', ')
+    return {
+      steps: Object.entries(counts)
+        .map(([type, count]) => `${type} ${count}`)
+        .join(', '),
+      ...(workers.size > 0 ? { workers: [...workers].join(', ') } : {}),
+    }
   }
 
   async deviceLabel({ userId, deviceId }: ScreenControlSession): Promise<string> {

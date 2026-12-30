@@ -540,6 +540,26 @@ async function listModelIdsViaRest(
 
 const defaultGuardedFetch = createGuardedFetch()
 
+/**
+ * The text of a reply as it comes. Some models write two texts in one reply, a remark
+ * and then the answer, and they are two paragraphs.
+ */
+async function* joinTexts(
+  parts: AsyncIterable<{ readonly type: string; readonly text?: string }>
+): AsyncGenerator<string> {
+  let hasText = false
+  let isNext = false
+  for await (const part of parts) {
+    if (part.type === 'text-start') {
+      isNext = hasText
+    } else if (part.type === 'text-delta' && part.text) {
+      yield isNext ? `\n\n${part.text}` : part.text
+      hasText = true
+      isNext = false
+    }
+  }
+}
+
 /** The production caller factory: real AI SDK + REST model listing. */
 export function createAiSdkCaller(
   providerInput: AiProviderDescriptor,
@@ -580,7 +600,7 @@ export function createAiSdkCaller(
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
       return {
-        textStream: result.textStream,
+        textStream: joinTexts(result.stream),
         usage: result.usage.then(toTokenUsage),
         // The SDK exposes the collected calls as a completion promise
         // like `usage`; normalize both shapes (array or promise) here.

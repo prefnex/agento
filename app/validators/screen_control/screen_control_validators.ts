@@ -25,9 +25,10 @@ const deviceSystem = vine.object({
   language: line().optional(),
 })
 
-/** Without `enabled`, the app only reports what its system allows now. */
+/** Without `enabled` or `workEnabled`, the app only reports what its system allows now. */
 export const updateScreenControlValidator = vine.create({
   enabled: vine.boolean().optional(),
+  workEnabled: vine.boolean().optional(),
   support: vine.enum(SCREEN_CONTROL_SUPPORT),
   system: deviceSystem.optional(),
 })

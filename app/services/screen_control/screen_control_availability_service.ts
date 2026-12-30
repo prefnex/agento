@@ -1,7 +1,11 @@
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import { DevicePresenceStore } from '#contracts/device_presence_store'
-import type { KnownComputer, ScreenControlAvailability } from '#contracts/screen_control'
+import type {
+  ComputerWorkAvailability,
+  KnownComputer,
+  ScreenControlAvailability,
+} from '#contracts/screen_control'
 import ActiveScreenControlService from '#services/screen_control/active_screen_control_service'
 import DeviceService from '#services/account/device_service'
 import ModelCatalogService from '#services/ai/model_catalog_service'
@@ -28,8 +32,13 @@ export default class ScreenControlAvailabilityService {
       this.active.list(userId),
     ])
     const computers = this.computers(devices, deviceId)
+    const [screen, work] = await Promise.all([
+      this.availability(devices, deviceId),
+      this.work(devices, deviceId),
+    ])
     return {
-      ...(await this.availability(devices, deviceId)),
+      ...screen,
+      ...(work ? { work } : {}),
       ...(sessions.length > 0 ? { sessions } : {}),
       ...(computers.length > 0 ? { computers } : {}),
     }
@@ -72,6 +81,27 @@ export default class ScreenControlAvailabilityService {
       : this.about('offline', enabled)
   }
 
+  /** Files and commands need the app, and nothing of the screen (WRK-06). */
+  private async work(
+    devices: UserDevice[],
+    deviceId?: string
+  ): Promise<ComputerWorkAvailability | null> {
+    const apps = devices.filter((device) => device.screenControlSupport !== null)
+    if (apps.length === 0) {
+      return null
+    }
+    const here = apps.filter((device) => device.id === deviceId)
+    const asked = here.length > 0 ? here : apps
+    const enabled = asked.filter((device) => device.workEnabledAt !== null)
+    if (enabled.length === 0) {
+      return { status: 'not_enabled', devices: named(asked) }
+    }
+    const online = await this.onlineAmong(enabled)
+    return online.length > 0
+      ? { status: 'ready', devices: named(online) }
+      : { status: 'offline', devices: named(enabled) }
+  }
+
   private computers(devices: UserDevice[], deviceId?: string): KnownComputer[] {
     return devices
       .flatMap(({ id, deviceLabel, systemInfo }) =>
@@ -95,9 +125,10 @@ export default class ScreenControlAvailabilityService {
     status: 'ready' | 'offline' | 'permission_required' | 'unsupported' | 'not_enabled',
     devices: UserDevice[]
   ): ScreenControlAvailability {
-    return {
-      status,
-      devices: devices.map((device) => ({ id: device.id, label: device.deviceLabel })),
-    }
+    return { status, devices: named(devices) }
   }
+}
+
+function named(devices: UserDevice[]) {
+  return devices.map(({ id, deviceLabel }) => ({ id, label: deviceLabel }))
 }

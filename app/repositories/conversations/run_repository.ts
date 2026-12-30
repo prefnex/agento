@@ -140,7 +140,9 @@ export default class RunRepository {
     return Task.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
-      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
+      .whereRaw(
+        `COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control', 'computer_work')`
+      )
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()
@@ -159,7 +161,9 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .where('status', 'running')
-      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
+      .whereRaw(
+        `COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control', 'computer_work')`
+      )
   }
 
   /**
@@ -178,7 +182,9 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .whereNot('id', excludeTaskId)
-      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
+      .whereRaw(
+        `COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control', 'computer_work')`
+      )
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()
@@ -199,7 +205,9 @@ export default class RunRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('conversationId', conversationId)
       .whereIn('status', [...TURN_CONSUMING_STATUSES])
-      .whereRaw(`COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control')`)
+      .whereRaw(
+        `COALESCE(plan->>'source', '') NOT IN ('planner', 'screen_control', 'computer_work')`
+      )
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .first()

@@ -86,6 +86,8 @@ export const NON_PREAPPROVABLE_ACTION_TYPES: Record<string, true> = {
   settings_change: true,
   // SCN-10: every screen control session is approved on its own.
   control_computer: true,
+  // WRK-02: and every work session.
+  work_on_computer: true,
   // SCN-20: and every sensitive step inside one.
   screen_control_step: true,
 }
@@ -1284,9 +1286,14 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         recurrence: typeof payload.recurrence === 'string' ? payload.recurrence : '',
       }
     }
-    if (normalizeActionType(approval.actionType) === 'control_computer') {
-      const goal = isPlainRecord(approval.payload) ? approval.payload.goal : null
-      display.whatParams = { goal: typeof goal === 'string' ? goal : '' }
+    if (
+      ['control_computer', 'work_on_computer'].includes(normalizeActionType(approval.actionType))
+    ) {
+      const { goal, folder } = isPlainRecord(approval.payload) ? approval.payload : {}
+      display.whatParams = {
+        goal: typeof goal === 'string' ? goal : '',
+        folder: typeof folder === 'string' && folder ? folder : 'Documents/Agento',
+      }
     }
     if (normalizeActionType(approval.actionType) === 'screen_control_step') {
       const step = isPlainRecord(approval.payload) ? approval.payload.step : null

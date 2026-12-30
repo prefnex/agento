@@ -60,9 +60,11 @@
       "approvalEditHint": "هنطلب موافقتك على النسخة الجديدة.",
       "actions": {
         "control_computer": "التحكم في جهازك",
+        "work_on_computer": "العمل على جهازك",
         "screen_control_step": "خطوة على جهازك"
       },
       "fields": {
+        "folder": "المجلد",
         "step": "الخطوة",
         "goal": "ما سيفعله",
         "device": "الجهاز",
@@ -92,7 +94,12 @@
       "screenControlOff": "غير مفعّل على {device}. فعّله لأتمكن من رؤية الشاشة واستخدام الماوس ولوحة المفاتيح، بإذنك في كل مرة.",
       "screenControlOn": "مفعّل",
       "screenControlTurnOn": "تفعيل",
-      "screenControlWhere": "افتح تطبيق Agento على ذلك الحاسوب لتفعيله: من هنا، أو من الإعدادات > الأمان."
+      "screenControlWhere": "افتح تطبيق Agento على ذلك الحاسوب لتفعيله: من هنا، أو من الإعدادات > الأمان.",
+      "computerWork": "الملفات والأوامر",
+      "computerWorkOff": "غير مفعّل على {device}. فعّله لأتمكن من العمل بالملفات والأوامر وبرامج الذكاء الاصطناعي عليه، بإذنك في كل مرة.",
+      "computerWorkOn": "مفعّل",
+      "computerWorkTurnOn": "تفعيل",
+      "computerWorkWhere": "افتح تطبيق Agento على ذلك الحاسوب لتفعيله: من هنا، أو من الإعدادات > الأمان."
     },
     "memoryConfirmAsk": "دي معلومة حساسة، فلسه محفظتهاش. أحفظها؟ «{content}»",
     "status": {

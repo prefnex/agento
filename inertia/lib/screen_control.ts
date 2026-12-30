@@ -20,6 +20,14 @@ export async function saveScreenControl(
   throw new Error('Screen control is changed from the desktop app')
 }
 
+/** Files and commands on this device (P027 WRK-01), with a switch of their own. */
+export async function saveComputerWork(
+  _enabled: boolean,
+  _support: ScreenControlSupport
+): Promise<void> {
+  throw new Error('It is changed from the desktop app')
+}
+
 /** Opens the system's own settings, where the user allows what is missing. */
 export async function openScreenControlPermissions(): Promise<void> {
   throw new Error('Screen control is changed from the desktop app')
