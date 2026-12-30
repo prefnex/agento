@@ -11,6 +11,11 @@ import { cn } from '~/lib/utils'
 /** Content-sniffed kinds the server accepts (ACC-33/K090); .doc is excluded. */
 const ACCEPTED_FILE_TYPES = '.pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp,.txt,.csv,.md'
 
+export interface OutgoingMessage {
+  text: string
+  fileName: string | null
+}
+
 /**
  * The web-chat composer (K089/K090, screens.md §3.4): a glass panel with
  * an auto-growing text box, a "+" file picker, and a send button, in the
@@ -20,13 +25,26 @@ const ACCEPTED_FILE_TYPES = '.pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp,.txt,.csv,.m
  * microphone waits for the voice decision (T302). Submission is a plain
  * Inertia POST behind the same validation and rate limits as every
  * other dashboard write (RT-01); the reply streams back over Transmit.
+ * The box is free for the next message at once; a message that could not
+ * be sent comes back to it.
  */
-export default function ChatComposer({ conversationId }: { conversationId: string }) {
+export default function ChatComposer({
+  conversationId,
+  onSending,
+  onSettled,
+}: {
+  conversationId: string
+  /** The message left the box, and shows in the chat until the server has it. */
+  onSending: (message: OutgoingMessage) => void
+  onSettled: (isSent: boolean) => void
+}) {
   const { t, locale } = useTranslation()
   const [text, setText] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const outgoing = useRef({ text: '', isSent: false })
+  const [hasFailed, setHasFailed] = useState(false)
 
   const grow = (el: HTMLTextAreaElement) => {
     el.style.height = 'auto'
@@ -46,19 +64,37 @@ export default function ChatComposer({ conversationId }: { conversationId: strin
       routeParams={{ id: conversationId }}
       method="post"
       options={{ preserveScroll: true }}
-      onSuccess={() => {
-        notifyComposer('sent')
+      onStart={() => {
+        outgoing.current = { text, isSent: false }
+        setHasFailed(false)
+        onSending({ text: text.trim(), fileName: selectedFile?.name ?? null })
         setText('')
-        clearFile()
         if (textareaRef.current) {
           textareaRef.current.style.height = 'auto'
         }
+      }}
+      onSuccess={() => {
+        outgoing.current.isSent = true
+        notifyComposer('sent')
+        clearFile()
+      }}
+      onFinish={() => {
+        const { text: sent, isSent } = outgoing.current
+        if (!isSent) {
+          setText((next) => (next ? `${sent}\n${next}` : sent))
+        }
+        setHasFailed(!isSent)
+        onSettled(isSent)
       }}
       className="w-full"
     >
       {({ processing, errors, progress }) => {
         const formErrors = errors as Record<string, string | undefined>
-        const shownError = formErrors.file ?? formErrors.caption ?? formErrors.text
+        const shownError =
+          formErrors.file ??
+          formErrors.caption ??
+          formErrors.text ??
+          (hasFailed ? t('conversations.chats.sendFailed') : undefined)
         const uploadPercent =
           selectedFile && progress?.percentage !== undefined
             ? Math.round(progress.percentage)
@@ -123,7 +159,6 @@ export default function ChatComposer({ conversationId }: { conversationId: strin
                   value={text}
                   placeholder={t('conversations.chats.composerPlaceholder')}
                   aria-label={t('conversations.chats.composerPlaceholder')}
-                  disabled={processing}
                   onChange={(event) => {
                     setText(event.target.value)
                     notifyComposer('typing')
@@ -132,7 +167,9 @@ export default function ChatComposer({ conversationId }: { conversationId: strin
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.shiftKey) {
                       event.preventDefault()
-                      event.currentTarget.form?.requestSubmit()
+                      if (!processing) {
+                        event.currentTarget.form?.requestSubmit()
+                      }
                     }
                   }}
                   className="min-h-0 max-h-40 flex-1 resize-none overflow-y-auto border-transparent bg-transparent px-1 py-1.5 focus-visible:ring-0"

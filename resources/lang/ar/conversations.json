@@ -18,6 +18,8 @@
     "noPreview": "لا توجد رسائل بعد",
     "readOnlyNotice": "هذه المحادثة للعرض فقط على الويب. الردود تتم من تطبيق القناة الخاص بك.",
     "composerPlaceholder": "راسل مساعدك…",
+    "sending": "جارٍ الإرسال…",
+    "sendFailed": "تعذّر إرسال الرسالة. حاول مرة أخرى.",
     "composerSend": "إرسال",
     "composerAttachFile": "إرفاق ملف",
     "composerRemoveFile": "إزالة الملف",

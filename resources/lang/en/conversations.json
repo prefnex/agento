@@ -18,6 +18,8 @@
     "noPreview": "No messages yet",
     "readOnlyNotice": "This chat is read-only on the web. Replies happen in your channel app.",
     "composerPlaceholder": "Message your assistant…",
+    "sending": "Sending…",
+    "sendFailed": "Your message wasn't sent. Try again.",
     "composerSend": "Send",
     "composerAttachFile": "Attach a file",
     "composerRemoveFile": "Remove file",

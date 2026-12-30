@@ -30,8 +30,10 @@ import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
 import LiveBubble from '~/components/chats/live_bubble'
-import ChatComposer from '~/components/chats/chat_composer'
+import ChatComposer, { type OutgoingMessage } from '~/components/chats/chat_composer'
+import TurnIndicator from '~/components/chats/turn_indicator'
 import { subscribeLiveEvents } from '~/hooks/use_live_updates'
+import { useTurnActivity } from '~/hooks/use_turn_activity'
 import { chatLabel } from '~/components/chats/chat_label'
 import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
@@ -330,6 +332,51 @@ export default function ChatsWorkspace({
       scrollToBottom('auto')
     }
   }, [showScrollBottom, scrollToBottom])
+
+  // A message on its way, shown at once. The live reload can bring the stored one first.
+  const [outgoing, setOutgoing] = useState<
+    (OutgoingMessage & { conversationId: string; afterId: string | null }) | null
+  >(null)
+  const newest = messages.at(-1)
+  const sending =
+    outgoing?.conversationId === openConversationId &&
+    !messages
+      .slice(messages.findIndex(({ id }) => id === outgoing.afterId) + 1)
+      .some(({ role }) => role === 'user')
+      ? outgoing
+      : null
+  const { activity, begin } = useTurnActivity(
+    openConversationId,
+    newest?.role === 'user' ? newest.createdAt : null
+  )
+  const showSending = (message: OutgoingMessage) => {
+    if (openConversationId) {
+      setOutgoing({
+        ...message,
+        conversationId: openConversationId,
+        afterId: newest?.id ?? null,
+      })
+      requestAnimationFrame(() => scrollToBottom('smooth'))
+    }
+  }
+  const settleSending = (isSent: boolean) => {
+    setOutgoing(null)
+    if (isSent) {
+      begin()
+    }
+  }
+  const isWriting = draftText !== null && arrivingId === null
+  const doing = isWriting
+    ? activity === 'searching' || activity === 'coding'
+      ? activity
+      : 'talking'
+    : newest?.role === 'user' && !sending
+      ? activity
+      : null
+  useEffect(() => {
+    if (doing) keepInView()
+  }, [doing, keepInView])
+
   const finishTyping = useCallback(() => {
     typedRef.current = ''
     setArrivingId(null)
@@ -809,7 +856,7 @@ export default function ChatsWorkspace({
               </div>
             ) : null}
 
-            {!conversation || messages.length === 0 ? (
+            {!conversation || (messages.length === 0 && !sending) ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
                 <LiquidGlassOrb
                   size={290}
@@ -944,7 +991,33 @@ export default function ChatsWorkspace({
                     </li>
                   )
                 })}
-                {draftText !== null && arrivingId === null ? (
+                {sending ? (
+                  <li className="flex flex-col items-end gap-1">
+                    <ChatBubble
+                      isUser
+                      text={sending.text}
+                      header={
+                        sending.fileName ? (
+                          <span className="flex items-center gap-1.5">
+                            <FileText aria-hidden="true" className="size-4 shrink-0" />
+                            <bdi className="min-w-0 truncate">{sending.fileName}</bdi>
+                          </span>
+                        ) : undefined
+                      }
+                    />
+                    <span
+                      role="status"
+                      className="text-muted-foreground inline-flex items-center gap-1 px-1 text-[11px]"
+                    >
+                      <Clock
+                        aria-hidden="true"
+                        className="size-3 animate-pulse motion-reduce:animate-none"
+                      />
+                      {t('conversations.chats.sending')}
+                    </span>
+                  </li>
+                ) : null}
+                {isWriting && draftText !== null ? (
                   <li className="flex flex-col items-start gap-1">
                     <LiveBubble
                       isUser={false}
@@ -952,6 +1025,11 @@ export default function ChatsWorkspace({
                       typed={typedRef}
                       onGrow={keepInView}
                     />
+                  </li>
+                ) : null}
+                {doing && statusState !== 'paused' ? (
+                  <li className="flex flex-col items-start">
+                    <TurnIndicator activity={doing} />
                   </li>
                 ) : null}
               </ol>
@@ -977,7 +1055,11 @@ export default function ChatsWorkspace({
         {canSend && conversation ? (
           <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
             <div className="pointer-events-auto w-full max-w-2xl">
-              <ChatComposer conversationId={conversation.id} />
+              <ChatComposer
+                conversationId={conversation.id}
+                onSending={showSending}
+                onSettled={settleSending}
+              />
             </div>
           </div>
         ) : (
