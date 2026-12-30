@@ -13,7 +13,7 @@ export const KNOW_HOW = `## Code
 
 ## Exploring
 - A file somewhere: search_files with inNames, from the likely folder first (Documents, Desktop, Downloads, projects), then from the home folder. Never from / first.
-- A program: which name; name --version; name --help. Its files: ~/.local/bin, /opt, /usr/share/applications.
+- A program: which name; name --version; name --help. Its files: ~/.local/bin, /opt, /usr/share/applications. What there is for a purpose (pictures, video): read Name and Categories in all the .desktop files there and in ~/.local/share/applications and flatpak's exports, not only names you remember.
 - Using a program without its window: most have a way (soffice --headless, blender -b, gimp -i, inkscape --export-filename, code --list-extensions, ffmpeg, a browser with --headless --screenshot). Read its --help. open_program only opens it for the user.
 - An AI program: the list you were given has the known ones. Others: search the names in the folders of PATH, then --help.
 - A project: README, AGENTS.md, CLAUDE.md, package.json, pyproject.toml, Cargo.toml, composer.json, Makefile, then the entry point, then the tests. git log --oneline -10 tells what happens lately.

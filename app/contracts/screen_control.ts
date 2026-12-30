@@ -198,7 +198,7 @@ export type WorkAction =
     }
   | { readonly type: 'remember'; readonly note: string; readonly insteadOf?: number }
   | { readonly type: 'look_at_image'; readonly path: string }
-  | { readonly type: 'open_program'; readonly name: string }
+  | { readonly type: 'open_program'; readonly name: string; readonly file?: string }
 
 /** The last picture of a whole screen, which the coordinates belong to (DC-42). */
 export interface ScreenView {

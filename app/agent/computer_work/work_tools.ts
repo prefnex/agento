@@ -83,7 +83,10 @@ const imageArgs = vine.create({
   paths: vine.array(path()).minLength(1).maxLength(MAX_PICTURES),
   question: vine.string().trim().minLength(1).maxLength(1000).optional(),
 })
-const programArgs = vine.create({ name: vine.string().trim().minLength(1).maxLength(80) })
+const programArgs = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(80),
+  file: vine.string().trim().minLength(1).maxLength(1000).optional(),
+})
 const needUserArgs = vine.create({ message: vine.string().trim().minLength(1).maxLength(1000) })
 const doneArgs = vine.create({
   success: vine.boolean(),
@@ -337,9 +340,12 @@ const WORK_TOOLS: readonly WorkTool[] = [
   ),
   tool(
     'open_program',
-    'Open an installed program for the user, by its name. You do not see it.',
-    { name: text('Its full name, such as "Visual Studio Code".') },
-    [],
+    'Open an installed program on the screen for the user, by its name, also with a file in it. The only way to open one: commands and MCP servers have no desktop. You do not see it.',
+    {
+      name: text('Its full name, such as "Visual Studio Code".'),
+      file: text('A file for it to open. Not on Windows.'),
+    },
+    ['file'],
     async (args) => device({ type: 'open_program', ...(await programArgs.validate(args)) })
   ),
   tool(
@@ -401,8 +407,9 @@ export function describeWork(action: WorkAction): string {
     case 'check_process':
     case 'stop_process':
       return action.process
-    case 'read_skill':
     case 'open_program':
+      return action.file ? `${action.name}: ${action.file}` : action.name
+    case 'read_skill':
       return action.name
     case 'look_around':
     case 'remember':

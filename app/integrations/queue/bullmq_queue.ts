@@ -400,6 +400,9 @@ export default class BullmqQueue {
    * concurrency. Queue names that already have a worker are skipped.
    */
   startWorkers(queueNames: readonly QueueName[]): void {
+    if (this.closing.signal.aborted) {
+      this.closing = new AbortController()
+    }
     for (const queueName of queueNames) {
       if (!(QUEUE_NAMES as readonly string[]).includes(queueName)) {
         throw new Error(`Unknown queue "${queueName}". Valid queues: ${QUEUE_NAMES.join(', ')}`)
@@ -429,7 +432,6 @@ export default class BullmqQueue {
    */
   async stopWorkers(): Promise<void> {
     this.closing.abort()
-    this.closing = new AbortController()
     const entries = [...this.workers.values()]
     this.workers.clear()
     await Promise.all(entries.map(({ worker }) => worker.close()))

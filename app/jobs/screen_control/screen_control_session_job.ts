@@ -7,6 +7,9 @@ import ScreenControlSessionService, {
   SCREEN_CONTROL_SESSION_JOB_NAME,
 } from '#services/screen_control/screen_control_session_service'
 
+/** A closing worker still listens for a moment, and would take the session back itself. */
+const HANDOVER_MS = 3000
+
 /**
  * Runs one session on a device: its screen (T306 DC-10) or work (T307 CW-01). Run again after a worker
  * died or handed it over, it looks first and never repeats a command (DC-22).
@@ -22,7 +25,7 @@ export const screenControlSessionJob = defineJob({
     const loop = await app.container.make(session?.kind === 'work' ? WorkLoop : ScreenControlLoop)
     const isHandedOver = await loop.run(sessionId, closing)
     if (isHandedOver) {
-      throw new DeferredJobError(Date.now())
+      throw new DeferredJobError(Date.now() + HANDOVER_MS)
     }
   },
 })

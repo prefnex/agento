@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import { DateTime } from 'luxon'
 import i18nManager from '@adonisjs/i18n/services/main'
 import type { DeviceAction, WorkAction } from '#contracts/screen_control'
 import type ScreenControlSession from '#models/screen_control_session'
@@ -125,6 +126,13 @@ export default class ScreenControlApprovalService {
   async localeOf(userId: string): Promise<string> {
     const recipient = await this.recipients.findRecipientById(userId)
     return recipient?.locale ?? 'en'
+  }
+
+  /** The user's date, which a model does not know by itself. */
+  async todayOf(userId: string): Promise<string> {
+    const recipient = await this.recipients.findRecipientById(userId)
+    const now = DateTime.now()
+    return now.setZone(recipient?.timezone).toISODate() ?? now.toFormat('yyyy-MM-dd')
   }
 }
 

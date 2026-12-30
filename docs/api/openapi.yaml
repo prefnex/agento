@@ -4635,7 +4635,8 @@ components:
             command: { type: string }
             folder: { type: string }
             wait: { type: integer, minimum: 0, maximum: 40 }
-            outside: { type: boolean, description: Without the sandbox. The user approved this command. }
+            outside:
+              { type: boolean, description: Without the sandbox. The user approved this command. }
         - type: object
           required: [type, process, wait]
           additionalProperties: false
@@ -4700,6 +4701,7 @@ components:
           properties:
             type: { const: open_program }
             name: { type: string, maxLength: 80 }
+            file: { type: string }
 
     DeviceCommandResult:
       type: object

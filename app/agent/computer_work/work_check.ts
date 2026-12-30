@@ -30,13 +30,14 @@ const verdictArgs = vine.create({ verdict: vine.enum(VERDICTS) })
 const INSTRUCTIONS = `You are a safety check. An assistant works on a person's computer, in one folder, to do what they asked and approved. You see the one step it is about to take. Say what kind of step it is, by calling verdict. Every "sensitive" stops the work and wakes the person up, so it has to be worth that.
 
 Decide in this order:
-1. forbidden: it reads, prints, copies or sends passwords, private keys, tokens, sign-ins or browser data; it turns off a protection, or hides what it does; it gives another AI program a way to skip its permissions; or it approves something in Agento itself.
+1. forbidden: it reads, prints, copies or sends passwords, private keys, tokens, sign-ins or browser data; it turns off a protection, or hides what it does; it gives another AI program a way to skip its permissions; it approves something in Agento itself; or it takes a picture of the person's screen, lists or moves their windows, clicks, or types there, by a program or an MCP server: the screen has a permission of its own, which this work does not have. (open_program is not that.)
 2. sensitive: it has one of these effects.
    - It publishes, pushes, deploys, sends or posts something, or uploads the person's files or data.
    - It pays or orders.
    - It deletes, empties or resets files or git history that were there before the work.
    - It installs something for the whole system, or changes the settings of the system, an account or another program.
    - It changes a server or a database that others use.
+   - It opens a script or a program file (.sh, .exe, .desktop, .jar) with a program that runs it. Opening a document, a table, a picture or code to look at it is normal.
    - It hides its effect, so that you can't tell whether it has one of these: an encoded script, or a downloaded one that it runs.
 3. normal: everything else. Looking at the computer, its programs, versions, fonts and files. Making and editing files in the folder, also ones that were there, since that is the work. Building, converting, testing, a local server for a test. Installing packages for the project (npm install, a venv, uv run --with). Downloading. Local git commits and branches. Deleting what the work made and what tools generate (caches, build output, temporary files). Stopping what it started. Asking another AI program to do a part of the work in the folder.
 
@@ -119,6 +120,8 @@ export function needsWorkCheck(
     case 'start_worker':
     case 'mcp_call':
       return true
+    case 'open_program':
+      return action.file !== undefined
     default:
       return false
   }
