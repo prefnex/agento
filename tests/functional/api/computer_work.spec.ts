@@ -4,7 +4,7 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import WorkLoop from '#agent/computer_work/work_loop'
-import { isPlainCommand, linesThatReachOut } from '#agent/computer_work/work_check'
+import { isPlainCommand, opensAsProgram, linesThatReachOut } from '#agent/computer_work/work_check'
 import { WorkOnComputerTool } from '#agent/tools/computer_work_tools'
 import { OfferComputerWorkTool } from '#agent/tools/screen_control_tools'
 import AiGateway, {
@@ -396,5 +396,17 @@ test.group('api/computer_work (K121)', (group) => {
     // A quote after a comment hides nothing.
     assert.isFalse(isPlainCommand("ls #'\nrm -rf src\n#'", true))
     assert.isFalse(isPlainCommand('cat ~/notes', false))
+
+    // A program opens outside the sandbox, so a file that would run there waits.
+    for (const [name, file] of [
+      ['Files', 'setup.sh'],
+      ['Python Launcher', 'notes.txt'],
+      ['Terminal', 'build'],
+      ['Firefox', 'tool.py'],
+    ]) {
+      assert.isTrue(opensAsProgram(name, file), `${name} ${file}`)
+    }
+    assert.isFalse(opensAsProgram('Visual Studio Code', 'tool.py'))
+    assert.isFalse(opensAsProgram('LibreOffice Calc', 'prices.csv'))
   })
 })

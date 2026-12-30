@@ -90,9 +90,22 @@ const ELSEWHERE = /(?:^|\s)["']?[~/]|\.\./
 /** Code that can send something to another computer. */
 const REACHES_OUT =
   /https?:\/\/|\bfetch\(|requests\.|urllib|httpx|aiohttp|axios|smtplib|nodemailer|socket|websocket|ftplib|paramiko|\b(?:curl|wget|scp|rsync|ssh|nc)\b/i
-/** Files that a program may run instead of show, outside the sandbox. */
+/** Files that open as a program, whatever opens them. The sandbox does not reach there. */
 const RUNNABLE =
-  /\.(?:sh|bash|zsh|command|desktop|appimage|run|exe|msi|bat|cmd|ps1|vbs|lnk|jar|app|pkg|dmg|deb|rpm|scpt|workflow)$/i
+  /\.(?:sh|bash|zsh|fish|command|tool|desktop|appimage|run|exe|com|scr|msi|bat|cmd|ps1|vbs|vbe|jse|wsf|hta|reg|lnk|jar|jnlp|app|pkg|dmg|deb|rpm|flatpakref|scpt|applescript|workflow|action)$/i
+/** Code, which an editor shows and other programs may run. */
+const CODE = /\.(?:py|pyw|pyz|js|mjs|cjs|ts|rb|pl|php|lua|tcl|r|jl|ipynb)$/i
+const EDITOR =
+  /\b(?:code|vscode|vscodium|codium|cursor|windsurf|zed|sublime|atom|vim|gvim|neovim|emacs|kate|kwrite|gedit|geany|mousepad|notepad|textedit|text editor|bbedit|nova|xcode|android studio|intellij|pycharm|webstorm|phpstorm|rider|goland|rubymine|clion)\b/i
+/** Programs that run the file they are given, also one whose name says nothing. */
+const RUNS_FILES =
+  /terminal|console|konsole|xterm|kitty|alacritty|wezterm|iterm|warp|ghostty|\bshell\b|python|\bidle\b|\bnode|\bruby|\bjava|wine|proton|launcher|script editor|automator|installer/i
+
+/** Whether opening it may start something, instead of show it (T307 CW-25). */
+export function opensAsProgram(name: string, file: string): boolean {
+  return RUNNABLE.test(file) || RUNS_FILES.test(name) || (CODE.test(file) && !EDITOR.test(name))
+}
+
 const MAX_LINES = 5
 const MAX_LINE_LENGTH = 200
 
@@ -142,7 +155,7 @@ export function needsWorkCheck(
     case 'mcp_call':
       return true
     case 'open_program':
-      return RUNNABLE.test(action.file ?? '')
+      return action.file !== undefined && opensAsProgram(action.name, action.file)
     default:
       return false
   }
