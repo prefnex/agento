@@ -41,6 +41,11 @@ export default function ApprovalCard({ card }: { card: ChatCard }) {
     DATE_KEYS.has(key) && !Number.isNaN(Date.parse(value)) && value.includes('T')
       ? formatDate(value, locale, TIME)
       : value
+  // An action whose shared text needs values has its own here: the details below hold them.
+  const actionName = (type: string) => {
+    const own = `conversations.chats.card.actions.${type}`
+    return t(own) === own ? named(`common.assistant.approvals.actions.${type}`, type) : t(own)
+  }
   const fieldName = (key: string) => named(`conversations.chats.card.fields.${key}`, key)
 
   return (
@@ -52,11 +57,7 @@ export default function ApprovalCard({ card }: { card: ChatCard }) {
       <div className="flex flex-wrap items-center gap-2">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
         <span className="font-medium">{t('conversations.chats.card.approval')}</span>
-        {card.actionType ? (
-          <span dir="auto">
-            {named(`common.assistant.approvals.actions.${card.actionType}`, card.actionType)}
-          </span>
-        ) : null}
+        {card.actionType ? <span dir="auto">{actionName(card.actionType)}</span> : null}
         {card.status ? (
           <Badge variant="neutral">
             {named(`conversations.chats.status.${card.status}`, card.status)}

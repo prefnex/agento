@@ -56,6 +56,10 @@
       "approvalEditSave": "حفظ التعديل",
       "approvalEditCancel": "إلغاء",
       "approvalEditHint": "هنطلب موافقتك على النسخة الجديدة.",
+      "actions": {
+        "control_computer": "التحكم في جهازك",
+        "screen_control_step": "خطوة على جهازك"
+      },
       "fields": {
         "step": "الخطوة",
         "goal": "ما سيفعله",

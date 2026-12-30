@@ -56,6 +56,10 @@
       "approvalEditSave": "Save changes",
       "approvalEditCancel": "Cancel",
       "approvalEditHint": "You'll be asked to approve the new version.",
+      "actions": {
+        "control_computer": "control your computer",
+        "screen_control_step": "a step on your computer"
+      },
       "fields": {
         "step": "Step",
         "goal": "What it will do",

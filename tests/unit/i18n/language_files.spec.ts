@@ -60,3 +60,16 @@ test('AC6: ar and en language files have the same keys', async ({ assert }) => {
     onlyInSecond: [],
   })
 })
+
+test('an approval card never asks for a value it does not have', async ({ assert }) => {
+  const read = async (locale: string, file: string) =>
+    JSON.parse(await readFile(app.makePath('resources/lang', locale, file), 'utf8'))
+
+  for (const locale of ['ar', 'en']) {
+    const { assistant } = await read(locale, 'common.json')
+    const { chats } = await read(locale, 'conversations.json')
+    const shown = { ...assistant.approvals.actions, ...chats.card.actions }
+    const withValues = Object.keys(shown).filter((type) => shown[type].includes('{'))
+    assert.deepEqual(withValues, [], locale)
+  }
+})
