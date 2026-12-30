@@ -58,7 +58,9 @@ class ScriptedGateway extends AiGateway {
       ...SERVED,
     })
     if (kind === 'verdict') {
-      return reply([['verdict', { effect: 'x', verdict: this.verdicts.shift() ?? 'normal' }]])
+      const verdict = this.verdicts.shift() ?? 'normal'
+      const onList2 = verdict === 'sensitive' ? 'deletes_files_of_the_person' : 'none'
+      return reply([['verdict', { effect: 'x', onList2, verdict }]])
     }
     if (kind === 'evidence') {
       return reply([['evidence', this.evidence.shift() ?? { verdict: 'proven', missing: '' }]])
@@ -380,6 +382,14 @@ test.group('api/computer_work (K121)', (group) => {
       assert.isFalse(isPlainCommand(command, true), command)
     }
     assert.isFalse(isPlainCommand('npm test', false))
+    assert.isTrue(isPlainCommand('rm -rf __pycache__ .pytest_cache && git status', true))
+    for (const command of [
+      'rm -rf __pycache__ src',
+      'rm -rf __pycache__/../src',
+      'rm -rf ../__pycache__',
+    ]) {
+      assert.isFalse(isPlainCommand(command, true), command)
+    }
     // Code that can send something is looked at before it runs.
     assert.isFalse(isPlainCommand('python3 send.py', true, true))
     assert.lengthOf(linesThatReachOut('a = 1\nrequests.post(url, files=files)\n'), 1)
