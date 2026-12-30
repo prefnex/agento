@@ -426,7 +426,38 @@
       "modelInUse": "This model has usage records, so it cannot be deleted. Turn it off instead.",
       "requestRejected": "The provider rejected the request.",
       "unavailable": "No AI model is currently available.",
-      "embeddingDims": "An embedding model must use exactly 1024 dimensions."
+      "embeddingDims": "An embedding model must use exactly 1024 dimensions.",
+      "functionModelRejected": "This model cannot serve this function, or its fallback is in another price tier."
+    },
+    "functions": {
+      "title": "Model for each function",
+      "description": "Choose the model that serves each function, and one that takes over if it fails. Automatic follows the price tier and the priority.",
+      "model": "Model",
+      "fallback": "Fallback",
+      "automatic": "Automatic",
+      "noFallback": "No fallback",
+      "unavailable": "{name} (not available)",
+      "noOptions": "No enabled model can do this yet.",
+      "notUsed": "The chosen model is not available now, so another one answers.",
+      "fallbackNotUsed": "The fallback is not used: it is not available, or it is in another price tier.",
+      "chat": {
+        "label": "Chat",
+        "hint": "Replies, summaries and tasks."
+      },
+      "vision": {
+        "label": "Images and screen",
+        "hint": "Reads images and controls the device screen."
+      },
+      "embedding": {
+        "label": "Search by meaning",
+        "hint": "Finds memories and files by what they mean."
+      },
+      "confirm": {
+        "title": "Change the search model?",
+        "body": "Stored memories and files are indexed again in the background, at the cost of the new model. Until that ends, search by meaning finds only part of them.",
+        "action": "Change",
+        "cancel": "Cancel"
+      }
     }
   },
   "channels": {

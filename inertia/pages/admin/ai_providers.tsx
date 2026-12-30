@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import AdminLayout from '~/layouts/admin'
 import { AiProviderBrandIcon } from '~/components/common/brand_icons'
+import FunctionModels from '~/components/admin/function_models'
 import EmptyState from '~/components/common/empty_state'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
@@ -234,7 +235,7 @@ function CapabilityPicker({
   )
 }
 
-export default function AiProviders({ providers }: Data.Admin.AiProviders) {
+export default function AiProviders({ providers, functions }: Data.Admin.AiProviders) {
   const { t } = useTranslation()
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     initialSelectedProviderId(providers)
@@ -428,6 +429,8 @@ export default function AiProviders({ providers }: Data.Admin.AiProviders) {
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-8">
+          <FunctionModels functions={functions} />
+
           {/* Provider cards grid */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {providers.map((provider) => {

@@ -3,6 +3,12 @@ export const SCREEN_CONTROL_SUPPORT = ['ready', 'permission_required', 'unsuppor
 
 export type ScreenControlSupport = (typeof SCREEN_CONTROL_SUPPORT)[number]
 
+/**
+ * The app's reason for a command it stopped or didn't start because the user
+ * touched the mouse or the keyboard (P026 SCN-13).
+ */
+export const USER_TOOK_OVER = 'user_took_over'
+
 export interface ScreenControlDevice {
   readonly id: string
   readonly label: string
@@ -12,12 +18,20 @@ export interface ScreenControlDevice {
  * Whether the assistant can control a screen for this user now (SCN-02,
  * T306 DC-01..03), with the devices the answer is about.
  */
-export type ScreenControlAvailability =
+export type ScreenControlAvailability = (
   | {
       readonly status: 'ready' | 'offline' | 'permission_required' | 'unsupported'
       readonly devices: readonly ScreenControlDevice[]
     }
   | { readonly status: 'no_app' | 'not_enabled' | 'no_vision_model' }
+) & {
+  /** What the assistant is doing on a screen of the user meanwhile. */
+  readonly sessions?: readonly {
+    readonly device: string
+    readonly goal: string
+    readonly status: 'running' | 'paused' | 'waiting_approval'
+  }[]
+}
 
 export const SCREEN_CONTROL_SESSION_STATUSES = [
   'running',

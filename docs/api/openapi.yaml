@@ -4562,7 +4562,12 @@ components:
           enum: [done, refused, failed]
           description: |
             `refused`: nothing was done. `failed`: it was tried, and a part may have happened.
-        reason: { type: string, pattern: '^[a-z_]{1,60}$' }
+        reason:
+          type: string
+          pattern: '^[a-z_]{1,60}$'
+          description: |
+            `user_took_over`: the user touched the mouse or the keyboard. The session is
+            paused until the device resumes it.
         screens: { type: integer, minimum: 1, description: How many screens the device has. }
         image:
           type: object

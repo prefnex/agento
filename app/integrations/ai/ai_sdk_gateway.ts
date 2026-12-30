@@ -15,12 +15,11 @@ import AiGateway, {
   type AiToolCall,
   type AiByokResolver,
 } from '#contracts/ai_gateway'
+import type AiRouting from '#contracts/ai_routing'
+import type { ResolvedAiCandidate } from '#contracts/ai_routing'
 import { resolveAiProviderHost, AI_SDK_EMBEDDING_SUPPORT } from '#contracts/ai_gateway'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
-import type AiModelRepository from '#repositories/ai/ai_model_repository'
-import { type ResolvedAiCandidate } from '#repositories/ai/ai_model_repository'
-import type AiProviderRepository from '#repositories/ai/ai_provider_repository'
 import type UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import type AiProvider from '#models/ai_provider'
 import type { AiCapability } from '#models/ai_model'
@@ -135,8 +134,7 @@ const ZERO_USAGE: AiTokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens
  */
 export default class AiSdkGateway extends AiGateway {
   constructor(
-    private providerRepository: AiProviderRepository,
-    private modelRepository: AiModelRepository,
+    private routing: AiRouting,
     private usageRepository: UsageRecordRepository,
     private callerFactory: AiSdkCallerFactory = createAiSdkCaller,
     private onExhausted: AiExhaustionAlertHandler | null = null,
@@ -387,17 +385,31 @@ export default class AiSdkGateway extends AiGateway {
    * Exhaustion of whichever tier becomes primary alerts the admins.
    */
   async #resolvePool(ctx: AttemptContext): Promise<UsableCandidate[]> {
-    const providers = await this.providerRepository.listAll()
-    const providersById = new Map<string, AiProvider>(providers.map((p) => [p.id, p]))
-    const candidates = await this.modelRepository.resolveCandidates(
-      ctx.capability as AiCapability,
-      providersById
-    )
-
-    const usable: UsableCandidate[] = []
+    const { chosen, automatic } = await this.routing.candidates(ctx.capability as AiCapability)
     // K041: BYOK resolution is cached per call/provider — a secret is
     // decrypted at most once per gateway call and never beyond it.
     const byokCache = new Map<string, Promise<string | null>>()
+    // AIM-11: the admin's choice answers alone while one of its models is usable.
+    let usable = await this.#usableOf(chosen, ctx, byokCache)
+    if (usable.length === 0) {
+      usable = await this.#usableOf(automatic, ctx, byokCache)
+    }
+
+    if (usable.length === 0) {
+      await this.#alertExhausted(ctx)
+      throw new AiUnavailableException()
+    }
+
+    const primaryTier = usable[0].model.priceTier
+    return usable.filter((candidate) => candidate.model.priceTier === primaryTier)
+  }
+
+  async #usableOf(
+    candidates: readonly ResolvedAiCandidate[],
+    ctx: AttemptContext,
+    byokCache: Map<string, Promise<string | null>>
+  ): Promise<UsableCandidate[]> {
+    const usable: UsableCandidate[] = []
     for (const candidate of candidates) {
       // R7b: embedding resolution skips providers with no embeddings in
       // the real caller (e.g. Anthropic) instead of failing at call time.
@@ -412,14 +424,7 @@ export default class AiSdkGateway extends AiGateway {
         usable.push({ ...candidate, apiKey: apiKey.key, viaByok: apiKey.viaByok })
       }
     }
-
-    if (usable.length === 0) {
-      await this.#alertExhausted(ctx)
-      throw new AiUnavailableException()
-    }
-
-    const primaryTier = usable[0].model.priceTier
-    return usable.filter((candidate) => candidate.model.priceTier === primaryTier)
+    return usable
   }
 
   async #apiKeyFor(

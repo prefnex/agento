@@ -1,7 +1,6 @@
 import { type DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
-import AiModel, { type AiCapability } from '#models/ai_model'
-import type AiProvider from '#models/ai_provider'
+import AiModel from '#models/ai_model'
 
 export interface CreateAiModelData {
   providerId: string
@@ -20,11 +19,6 @@ export interface CreateAiModelData {
 }
 
 export type UpdateAiModelData = Partial<CreateAiModelData>
-
-export interface ResolvedAiCandidate {
-  model: AiModel
-  provider: AiProvider
-}
 
 export default class AiModelRepository {
   listForProvider(providerId: string, trx?: TransactionClientContract): Promise<AiModel[]> {
@@ -100,38 +94,19 @@ export default class AiModelRepository {
   }
 
   /**
-   * Resolution candidates for a capability (AIM-07): enabled models that
-   * have not vanished from their provider, under an enabled provider,
-   * ordered by price tier ascending then priority descending. The caller
-   * (gateway) restricts fallback to the primary candidate's tier.
-   *
-   * Q2 (intended semantics): this returns ALL candidates in resolution
-   * order; the gateway usable-filters (key/support) before picking the
-   * primary tier, so an emptier cheapest tier promotes the next tier to
-   * primary by resolution — and exhaustion of that tier alerts admins.
+   * Enabled models that have not vanished from their provider, in
+   * resolution order (AIM-07): price tier ascending, then priority
+   * descending. The gateway keeps the fallback inside the first usable
+   * one's tier.
    */
-  async resolveCandidates(
-    capability: AiCapability,
-    providersById: Map<string, AiProvider>,
-    trx?: TransactionClientContract
-  ): Promise<ResolvedAiCandidate[]> {
-    const models = await AiModel.query({ client: trx })
+  listServable(): Promise<AiModel[]> {
+    return AiModel.query()
       .where('enabled', true)
       .whereNull('missing_since')
-      .whereRaw('? = ANY (capabilities)', [capability])
       .orderBy('price_tier', 'asc')
       .orderBy('priority', 'desc')
       .orderBy('model_key', 'asc')
       .exec()
-
-    const candidates: ResolvedAiCandidate[] = []
-    for (const model of models) {
-      const provider = providersById.get(model.providerId)
-      if (provider && provider.enabled) {
-        candidates.push({ model, provider })
-      }
-    }
-    return candidates
   }
 
   /** Lowest existing price tier for a provider (fetch-models default). */

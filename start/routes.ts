@@ -998,6 +998,14 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
+      .put('/admin/ai-providers/functions/:function', [
+        controllers.admin.AiProviders,
+        'chooseFunctionModel',
+      ])
+      .as('admin.aiProviders.chooseFunctionModel')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .post('/admin/ai-providers/:id/fetch-models', [controllers.admin.AiProviders, 'fetchModels'])
       .as('admin.aiProviders.fetchModels')
       .where('id', router.matchers.uuid())

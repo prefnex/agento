@@ -123,6 +123,11 @@
         "offline": "Screen control: it is turned on, but the device is not connected now: {devices}. You can't use it until the user opens the Agento desktop app there. If they ask, say so, and never claim that you did it.",
         "permission_required": "Screen control: it is turned on, but the system on this device has not allowed it yet: {devices}. If the user asks, tell them to allow it from Settings > Security in the Agento desktop app, and never claim that you did it.",
         "unsupported": "Screen control: the system on this device does not allow it: {devices}. If the user asks, say so, and never claim that you did it.",
+        "sessions": {
+          "running": "You are controlling {device} right now, in the background, and using its mouse and keyboard. The request: {goal}. If the user wants the control back or says stop, stop it.",
+          "paused": "You are in the middle of controlling {device}, and it is paused: the user took the mouse and the keyboard, or has something to do there. The request: {goal}. If they ask, say so: they can press Continue in the Agento app on that device to give you the mouse back, or you can stop and leave it to them.",
+          "waiting_approval": "You are in the middle of controlling {device}, and you wait for the user's approval of one step. The request: {goal}."
+        },
         "no_app": "Screen control: it is not available, because none of the user's devices has an Agento desktop app that offers it. If the user asks, say so, and never claim that you did it.",
         "not_enabled": "Screen control: you can control the user's computer through the Agento desktop app, but it is not turned on. If the user asks, tell them to turn it on from Settings > Security in the app on that computer, and never claim that you did it.",
         "no_vision_model": "Screen control: it is not available, because no AI model that can read images is active on this Agento instance. If the user asks, say so and that the instance admin can turn one on, and never claim that you did it."

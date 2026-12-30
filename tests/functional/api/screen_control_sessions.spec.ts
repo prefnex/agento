@@ -45,6 +45,7 @@ import DeviceService from '#services/account/device_service'
 import ApprovalService from '#services/approvals/approval_service'
 import AssistantRunService from '#services/conversations/assistant_run_service'
 import ConversationService from '#services/conversations/conversation_service'
+import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
 import ScreenControlSessionService from '#services/screen_control/screen_control_session_service'
 import { api, apiSignIn } from '#tests/helpers/api'
 
@@ -581,6 +582,44 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.notInclude(JSON.stringify(run.jobs), TYPED)
     const typed = await TaskStep.query().where('task_id', session.taskId).where('seq', 2).first()
     assert.deepEqual(typed!.input, { type: 'type', characters: TYPED.length })
+  })
+
+  test('K117: a touched mouse pauses the session, both models know, and it goes on when given back', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const session = await run.start(deviceId)
+    let touches = 0
+    const tookOver = { status: 'refused', reason: 'user_took_over' }
+    // First during the very first look, then during a move.
+    const device = playDevice(cleanup, client, token, run.commands, ({ action }) => {
+      if (touches === 0 || (touches === 1 && action.type === 'move')) {
+        touches++
+        return tookOver
+      }
+    })
+    run.gateway.session = [
+      { calls: [['move', { x: 6, y: 6 }]] },
+      { calls: [['done', { success: true, summary: 'Finished.' }]] },
+    ]
+    const running = run.loop.run(session.id)
+    const availability = await app.container.make(ScreenControlAvailabilityService)
+    for (const touch of [1, 2]) {
+      await waitFor(async () => touches === touch && (await stateOf(session)) === 'paused')
+      const { sessions } = await availability.forUser(run.user.id)
+      assert.deepInclude(sessions![0], { device: 'Laptop', status: 'paused' })
+      await api(client, 'post', `${ROUTE}/sessions/${session.id}/resume`, { token })
+    }
+    await running
+    await device.stop()
+
+    assert.equal(await stateOf(session), 'completed')
+    const told = JSON.stringify(run.gateway.seen.at(-1)!.input.messages)
+    assert.include(told, 'user_took_over')
+    assert.include(told, 'You were paused: the user used the mouse')
   })
 
   const SEND = { verdict: 'sensitive', target: 'Send, to Sara', sameTarget: true }

@@ -499,6 +499,18 @@ export interface ApiDefinition {
           store: typeof routes['api.v1.conversations.files.store']
         }
       }
+      screenControl: {
+        session: {
+          show: typeof routes['api.v1.screen_control.session.show']
+          pause: typeof routes['api.v1.screen_control.session.pause']
+          resume: typeof routes['api.v1.screen_control.session.resume']
+          stop: typeof routes['api.v1.screen_control.session.stop']
+        }
+        commands: {
+          take: typeof routes['api.v1.screen_control.commands.take']
+          answer: typeof routes['api.v1.screen_control.commands.answer']
+        }
+      }
       live: {
         stream: typeof routes['api.v1.live.stream']
         subscribe: typeof routes['api.v1.live.subscribe']

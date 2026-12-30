@@ -1,6 +1,9 @@
 import type { ApplicationService } from '@adonisjs/core/types'
 import AiGateway from '#contracts/ai_gateway'
+import AiRouting from '#contracts/ai_routing'
+import AiRoutingTable from '#integrations/ai/ai_routing_table'
 import AiSdkGateway from '#integrations/ai/ai_sdk_gateway'
+import AiFunctionModelRepository from '#repositories/ai/ai_function_model_repository'
 import AiModelRepository from '#repositories/ai/ai_model_repository'
 import AiProviderRepository from '#repositories/ai/ai_provider_repository'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
@@ -68,10 +71,20 @@ export default class AiServiceProvider {
   constructor(protected app: ApplicationService) {}
 
   register(): void {
-    this.app.container.singleton(AiGateway, () => {
-      return new AiSdkGateway(
+    // Tests write catalog rows straight to the database, so they keep no
+    // copy in memory; the table has its own test.
+    this.app.container.singleton(AiRouting, async (resolver) => {
+      const redis = await resolver.make('redis')
+      return new AiRoutingTable(
         new AiProviderRepository(),
         new AiModelRepository(),
+        new AiFunctionModelRepository(),
+        this.app.inTest ? null : redis.connection()
+      )
+    })
+    this.app.container.singleton(AiGateway, async (resolver) => {
+      return new AiSdkGateway(
+        await resolver.make(AiRouting),
         new UsageRecordRepository(),
         undefined,
         async (alert) => {

@@ -32,6 +32,8 @@ import ActivityService from '#services/activity/activity_service'
 
 import ActivityLogRepository from '#repositories/activity/activity_log_repository'
 
+import AiRoutingTable from '#integrations/ai/ai_routing_table'
+import AiFunctionModelRepository from '#repositories/ai/ai_function_model_repository'
 import AiModelRepository from '#repositories/ai/ai_model_repository'
 
 import AiProviderRepository from '#repositories/ai/ai_provider_repository'
@@ -108,7 +110,13 @@ function catalogService(gateway: StubGateway): ModelCatalogService {
 
     gateway,
 
-    new ActivityService(new ActivityLogRepository(), new SilentLiveUpdates())
+    new ActivityService(new ActivityLogRepository(), new SilentLiveUpdates()),
+
+    new AiRoutingTable(
+      new AiProviderRepository(),
+      new AiModelRepository(),
+      new AiFunctionModelRepository()
+    )
   )
 }
 
@@ -467,7 +475,7 @@ test.group('AI model catalog service (K037)', (group) => {
 
     const catalog = await service.listCatalog()
 
-    const resource = AdminAiProvidersTransformer.fromCatalog(catalog, true, [])
+    const resource = AdminAiProvidersTransformer.fromCatalog(catalog, [], true, [])
 
     const data = new AdminAiProvidersTransformer(resource).toObject()
 

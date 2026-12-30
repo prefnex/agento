@@ -1376,6 +1376,42 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"conversations"],[1,"id"],[0,"files"]],
     types: placeholder as Registry['api.v1.conversations.files.store']['types'],
   },
+  'api.v1.screen_control.session.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/screen-control/session',
+    tokens: [[0,"api"],[0,"v1"],[0,"screen-control"],[0,"session"]],
+    types: placeholder as Registry['api.v1.screen_control.session.show']['types'],
+  },
+  'api.v1.screen_control.session.pause': {
+    methods: ["POST"],
+    pattern: '/api/v1/screen-control/sessions/:id/pause',
+    tokens: [[0,"api"],[0,"v1"],[0,"screen-control"],[0,"sessions"],[1,"id"],[0,"pause"]],
+    types: placeholder as Registry['api.v1.screen_control.session.pause']['types'],
+  },
+  'api.v1.screen_control.session.resume': {
+    methods: ["POST"],
+    pattern: '/api/v1/screen-control/sessions/:id/resume',
+    tokens: [[0,"api"],[0,"v1"],[0,"screen-control"],[0,"sessions"],[1,"id"],[0,"resume"]],
+    types: placeholder as Registry['api.v1.screen_control.session.resume']['types'],
+  },
+  'api.v1.screen_control.session.stop': {
+    methods: ["POST"],
+    pattern: '/api/v1/screen-control/sessions/:id/stop',
+    tokens: [[0,"api"],[0,"v1"],[0,"screen-control"],[0,"sessions"],[1,"id"],[0,"stop"]],
+    types: placeholder as Registry['api.v1.screen_control.session.stop']['types'],
+  },
+  'api.v1.screen_control.commands.take': {
+    methods: ["POST"],
+    pattern: '/api/v1/screen-control/commands/:id/take',
+    tokens: [[0,"api"],[0,"v1"],[0,"screen-control"],[0,"commands"],[1,"id"],[0,"take"]],
+    types: placeholder as Registry['api.v1.screen_control.commands.take']['types'],
+  },
+  'api.v1.screen_control.commands.answer': {
+    methods: ["POST"],
+    pattern: '/api/v1/screen-control/commands/:id/result',
+    tokens: [[0,"api"],[0,"v1"],[0,"screen-control"],[0,"commands"],[1,"id"],[0,"result"]],
+    types: placeholder as Registry['api.v1.screen_control.commands.answer']['types'],
+  },
   'api.v1.live.stream': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/live',

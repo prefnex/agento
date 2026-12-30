@@ -4,6 +4,7 @@ import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import MemoryEmbeddingRepository from '#repositories/memory/memory_embedding_repository'
 import EmbeddingService from '#services/memory/embedding_service'
+import FileReembedService from '#services/vault/file_reembed_service'
 import { reembedJob } from '#jobs/memory/reembed_job'
 
 /** Job name of the per-user re-embed job (see `app/jobs/memory/reembed_job.ts`). */
@@ -33,7 +34,7 @@ const TERMINAL_BURNED_STATES: Record<string, true> = { completed: true, failed: 
  * embedding candidate once and enqueues a per-user re-embed job for
  * every user whose stored embedding models are not exactly that
  * candidate (missing, stale models alongside, or memories with no
- * embedding row at all). No candidate means no-op with a keyed
+ * embedding row at all), or whose files are (AIM-11). No candidate means no-op with a keyed
  * warning — the next sweep retries once an eligible model exists, and
  * a failed re-embed job is likewise recovered by the next day's sweep.
  *
@@ -49,7 +50,8 @@ const TERMINAL_BURNED_STATES: Record<string, true> = { completed: true, failed: 
 export default class EmbeddingDriftService {
   constructor(
     private embeddingService: EmbeddingService,
-    private memoryEmbeddingRepository: MemoryEmbeddingRepository
+    private memoryEmbeddingRepository: MemoryEmbeddingRepository,
+    private files: FileReembedService
   ) {}
 
   async sweep(): Promise<{ candidateModel: string | null; enqueuedUserIds: string[] }> {
@@ -64,11 +66,12 @@ export default class EmbeddingDriftService {
       return { candidateModel: null, enqueuedUserIds: [] }
     }
 
-    const driftedUserIds = await this.memoryEmbeddingRepository.findDriftedUserIds(
-      candidate.modelKey
-    )
+    const driftedUserIds = new Set([
+      ...(await this.memoryEmbeddingRepository.findDriftedUserIds(candidate.modelKey)),
+      ...(await this.files.driftedUserIds(candidate.modelKey)),
+    ])
     const enqueuedUserIds: string[] = []
-    if (driftedUserIds.length === 0) {
+    if (driftedUserIds.size === 0) {
       return { candidateModel: candidate.modelKey, enqueuedUserIds }
     }
 

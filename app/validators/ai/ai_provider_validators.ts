@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
 import { AI_CAPABILITIES } from '#models/ai_model'
+import { AI_FUNCTIONS } from '#models/ai_function_model'
 import { AI_PROVIDER_PRESETS } from '#contracts/ai_gateway'
 
 /** SDK provider ids with a shipped AI SDK package (AI-06, AI-07): adding another
@@ -49,6 +50,13 @@ export const updateAiProviderValidator = vine.create({
     .optional()
     .transform((value) => (value ? value : undefined)),
   enabled: vine.boolean().optional(),
+})
+
+/** AIM-11: null gives the function back to the automatic order. */
+export const chooseFunctionModelValidator = vine.create({
+  params: vine.object({ function: vine.enum(AI_FUNCTIONS) }),
+  modelId: vine.string().uuid().nullable(),
+  fallbackModelId: vine.string().uuid().nullable(),
 })
 
 /** AIM-09: the ID is sent to the provider as it is, so it holds no spaces. */

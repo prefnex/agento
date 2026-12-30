@@ -2972,6 +2972,84 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['storeFile']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'api.v1.screen_control.session.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/screen-control/session'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['show']>>>
+    }
+  }
+  'api.v1.screen_control.session.pause': {
+    methods: ["POST"]
+    pattern: '/api/v1/screen-control/sessions/:id/pause'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['pause']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['pause']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['pause']>>>
+    }
+  }
+  'api.v1.screen_control.session.resume': {
+    methods: ["POST"]
+    pattern: '/api/v1/screen-control/sessions/:id/resume'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['resume']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['resume']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['resume']>>>
+    }
+  }
+  'api.v1.screen_control.session.stop': {
+    methods: ["POST"]
+    pattern: '/api/v1/screen-control/sessions/:id/stop'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['stop']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['stop']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['stop']>>>
+    }
+  }
+  'api.v1.screen_control.commands.take': {
+    methods: ["POST"]
+    pattern: '/api/v1/screen-control/commands/:id/take'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['takeCommand']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['takeCommand']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['takeCommand']>>>
+    }
+  }
+  'api.v1.screen_control.commands.answer': {
+    methods: ["POST"]
+    pattern: '/api/v1/screen-control/commands/:id/result'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/screen_control/device_command_validators').deviceCommandResultValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/screen_control/device_command_validators').deviceCommandResultValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['answerCommand']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['answerCommand']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/screen_control/screen_control_controller').default['answerCommand']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'api.v1.live.stream': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/live'
