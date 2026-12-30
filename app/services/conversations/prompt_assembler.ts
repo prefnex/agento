@@ -130,6 +130,14 @@ export default class PromptAssembler {
           devices: i18n.formatList(devices, { type: 'conjunction' }),
         })
       )
+      for (const { status: state, device, goal } of input.screenControl.sessions ?? []) {
+        lines.push(
+          i18n.t(`common.assistant.system.screenControl.sessions.${state}`, {
+            device,
+            goal: JSON.stringify(goal),
+          })
+        )
+      }
     }
 
     // Recalled memories come last: they are the most per-turn-variable
