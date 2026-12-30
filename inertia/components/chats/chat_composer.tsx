@@ -1,6 +1,18 @@
-import { useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
-import { FileText, Plus, Send, X } from 'lucide-react'
+import {
+  ArrowUp,
+  Bell,
+  FileText,
+  FolderLock,
+  Image,
+  ListChecks,
+  Plug,
+  Plus,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import AssistantAvatar, { type AssistantStatusState } from '~/components/assistant/assistant_avatar'
 import { Button } from '~/components/ui/button'
 import { Textarea } from '~/components/ui/textarea'
 import { notifyComposer } from '~/hooks/use_assistant_expression'
@@ -16,11 +28,23 @@ export interface OutgoingMessage {
   fileName: string | null
 }
 
+/** About seven lines; past it the text scrolls inside the box. */
+const MAX_TEXT_HEIGHT_PX = 168
+
+/** What "+" can start a message about: each one is something the assistant has a tool for. */
+const STARTERS = [
+  { key: 'vault', icon: FolderLock },
+  { key: 'service', icon: Plug },
+  { key: 'task', icon: ListChecks },
+  { key: 'reminder', icon: Bell },
+] as const satisfies readonly { key: string; icon: LucideIcon }[]
+
 /**
- * The web-chat composer (K089/K090, screens.md §3.4): a glass panel with
- * an auto-growing text box, a "+" file picker, and a send button, in the
- * user's main and side conversations only (PRV-08). Enter sends,
- * Shift+Enter is a new line. With a file chosen it posts to the files
+ * The web-chat composer (K089/K090, screens.md §3.4): a glass box the
+ * assistant peeks over, with the text on top and the buttons below, in
+ * the user's main and side conversations only (PRV-08). It grows upward
+ * with the text. "+" opens its choices inside the box: a file, or the
+ * opening words of a request. Enter sends, Shift+Enter is a new line. With a file chosen it posts to the files
  * route (caption in the same box); without one, to the text route. The
  * microphone waits for the voice decision (T302). Submission is a plain
  * Inertia POST behind the same validation and rate limits as every
@@ -30,10 +54,15 @@ export interface OutgoingMessage {
  */
 export default function ChatComposer({
   conversationId,
+  avatarPreset,
+  status,
   onSending,
   onSettled,
 }: {
   conversationId: string
+  /** The face that peeks over the box. */
+  avatarPreset: string | null
+  status: AssistantStatusState
   /** The message left the box, and shows in the chat until the server has it. */
   onSending: (message: OutgoingMessage) => void
   onSettled: (isSent: boolean) => void
@@ -46,9 +75,41 @@ export default function ChatComposer({
   const outgoing = useRef({ text: '', isSent: false })
   const [hasFailed, setHasFailed] = useState(false)
 
-  const grow = (el: HTMLTextAreaElement) => {
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const menuId = useId()
+
+  // Also covers text that did not come from typing: a starter, or a message that came back.
+  useEffect(() => {
+    const el = textareaRef.current
+    if (el) {
+      el.style.height = 'auto'
+      el.style.height = `${Math.min(el.scrollHeight, MAX_TEXT_HEIGHT_PX)}px`
+    }
+  }, [text])
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      return
+    }
+    const closeOutside = (event: PointerEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) {
+        setIsMenuOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [isMenuOpen])
+
+  const startWith = (opening: string) => {
+    setIsMenuOpen(false)
+    setText((current) => `${opening} ${current}`)
+    notifyComposer('typing')
+    requestAnimationFrame(() => {
+      const el = textareaRef.current
+      el?.focus()
+      el?.setSelectionRange(el.value.length, el.value.length)
+    })
   }
 
   const clearFile = () => {
@@ -69,9 +130,7 @@ export default function ChatComposer({
         setHasFailed(false)
         onSending({ text: text.trim(), fileName: selectedFile?.name ?? null })
         setText('')
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto'
-        }
+        setIsMenuOpen(false)
       }}
       onSuccess={() => {
         outgoing.current.isSent = true
@@ -100,8 +159,62 @@ export default function ChatComposer({
             ? Math.round(progress.percentage)
             : null
         return (
-          <div className="flex flex-col gap-1.5">
-            <div className="glass-regular flex flex-col gap-1 rounded-2xl px-3 py-2.5">
+          <div className="flex flex-col">
+            {avatarPreset !== null ? (
+              <div
+                aria-hidden="true"
+                className="ms-6 h-10 w-16 [clip-path:inset(-100%_-50%_0_-50%)]"
+              >
+                <AssistantAvatar
+                  preset={avatarPreset}
+                  size={64}
+                  status={status === 'paused' ? 'paused' : 'idle'}
+                  className={cn(
+                    'transition-transform duration-200 motion-reduce:transition-none',
+                    text && '-translate-y-1.5'
+                  )}
+                />
+              </div>
+            ) : null}
+            <div
+              ref={boxRef}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && isMenuOpen) {
+                  event.stopPropagation()
+                  setIsMenuOpen(false)
+                  textareaRef.current?.focus()
+                }
+              }}
+              className="glass-regular pointer-events-auto flex flex-col gap-1 rounded-2xl p-2"
+            >
+              {isMenuOpen ? (
+                <div
+                  id={menuId}
+                  role="group"
+                  aria-label={t('conversations.chats.composerAdd')}
+                  className="border-border/60 mb-1 grid grid-cols-2 gap-0.5 border-b pb-2"
+                >
+                  <ComposerOption
+                    icon={Image}
+                    label={t('conversations.chats.composerOption.file')}
+                    hint={t('conversations.chats.composerOption.fileHint')}
+                    disabled={processing}
+                    onClick={() => {
+                      setIsMenuOpen(false)
+                      fileInputRef.current?.click()
+                    }}
+                  />
+                  {STARTERS.map(({ key, icon }) => (
+                    <ComposerOption
+                      key={key}
+                      icon={icon}
+                      label={t(`conversations.chats.composerOption.${key}`)}
+                      hint={t(`conversations.chats.composerOption.${key}Hint`)}
+                      onClick={() => startWith(t(`conversations.chats.composerOption.${key}Start`))}
+                    />
+                  ))}
+                </div>
+              ) : null}
               {selectedFile ? (
                 <div className="flex items-center gap-2 px-1 pb-1">
                   <span className="bg-background/70 border-border/60 text-foreground inline-flex max-w-full items-center gap-1.5 rounded-pill border px-2.5 py-1 text-xs">
@@ -128,66 +241,73 @@ export default function ChatComposer({
                   </span>
                 </div>
               ) : null}
-              <div className="flex items-end gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                name={selectedFile ? 'file' : undefined}
+                accept={ACCEPTED_FILE_TYPES}
+                className="hidden"
+                onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+              />
+              <Textarea
+                ref={(el) => {
+                  textareaRef.current = el
+                }}
+                name={selectedFile ? 'caption' : 'text'}
+                // `auto` on an empty box would put the Arabic placeholder on the left.
+                dir={text ? 'auto' : undefined}
+                rows={1}
+                value={text}
+                placeholder={t('conversations.chats.composerPlaceholder')}
+                aria-label={t('conversations.chats.composerPlaceholder')}
+                onChange={(event) => {
+                  setText(event.target.value)
+                  notifyComposer('typing')
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+                    if (!processing) {
+                      event.currentTarget.form?.requestSubmit()
+                    }
+                  }
+                }}
+                className="max-h-42 min-h-11 resize-none overflow-y-auto border-transparent bg-transparent px-2.5 py-2.5 focus-visible:bg-transparent focus-visible:ring-0"
+              />
+              <div className="flex items-center justify-between">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="icon"
-                  disabled={processing}
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label={t('conversations.chats.composerAttachFile')}
-                  title={t('conversations.chats.composerAttachFile')}
-                  className="shrink-0"
+                  onClick={() => setIsMenuOpen((open) => !open)}
+                  aria-expanded={isMenuOpen}
+                  aria-controls={isMenuOpen ? menuId : undefined}
+                  aria-label={t('conversations.chats.composerAdd')}
+                  title={t('conversations.chats.composerAdd')}
+                  className="rounded-full"
                 >
-                  <Plus className="size-5" aria-hidden="true" />
+                  <Plus
+                    className={cn(
+                      'size-5 transition-transform motion-reduce:transition-none',
+                      isMenuOpen && 'rotate-45'
+                    )}
+                    aria-hidden="true"
+                  />
                 </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  name={selectedFile ? 'file' : undefined}
-                  accept={ACCEPTED_FILE_TYPES}
-                  className="hidden"
-                  onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
-                />
-                <Textarea
-                  ref={(el) => {
-                    textareaRef.current = el
-                  }}
-                  name={selectedFile ? 'caption' : 'text'}
-                  dir="auto"
-                  rows={1}
-                  value={text}
-                  placeholder={t('conversations.chats.composerPlaceholder')}
-                  aria-label={t('conversations.chats.composerPlaceholder')}
-                  onChange={(event) => {
-                    setText(event.target.value)
-                    notifyComposer('typing')
-                    grow(event.currentTarget)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.shiftKey) {
-                      event.preventDefault()
-                      if (!processing) {
-                        event.currentTarget.form?.requestSubmit()
-                      }
-                    }
-                  }}
-                  className="min-h-0 max-h-40 flex-1 resize-none overflow-y-auto border-transparent bg-transparent px-1 py-1.5 focus-visible:ring-0"
-                />
                 <Button
                   type="submit"
                   size="icon"
                   disabled={processing || (text.trim().length === 0 && !selectedFile)}
                   aria-label={t('conversations.chats.composerSend')}
                   title={t('conversations.chats.composerSend')}
-                  className="shrink-0"
+                  className="rounded-full"
                 >
-                  <Send className="size-4.5" aria-hidden="true" />
+                  <ArrowUp className="size-5" aria-hidden="true" />
                 </Button>
               </div>
             </div>
             {shownError ? (
-              <p role="alert" className={cn('text-destructive px-1 text-xs')}>
+              <p role="alert" className="text-destructive pointer-events-auto px-1 pt-1.5 text-xs">
                 {shownError}
               </p>
             ) : null}
@@ -195,5 +315,36 @@ export default function ChatComposer({
         )
       }}
     </Form>
+  )
+}
+
+function ComposerOption({
+  icon: Icon,
+  label,
+  hint,
+  disabled,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  hint: string
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="hover:bg-muted focus-visible:ring-ring flex min-h-12 items-center gap-3 rounded-xl p-2 text-start outline-none focus-visible:ring-2 disabled:opacity-50"
+    >
+      <span className="bg-brand/10 text-brand grid size-9 shrink-0 place-items-center rounded-lg">
+        <Icon className="size-4.5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="text-foreground block text-sm font-medium">{label}</span>
+        <span className="text-muted-foreground block text-xs">{hint}</span>
+      </span>
+    </button>
   )
 }

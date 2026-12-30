@@ -343,6 +343,35 @@ export default function ChatsWorkspace({
     }
   }, [showScrollBottom, scrollToBottom])
 
+  const composerRef = useRef<HTMLDivElement | null>(null)
+  const [composerHeight, setComposerHeight] = useState(0)
+  useEffect(() => {
+    const composer = composerRef.current
+    if (!composer) {
+      return
+    }
+    const observer = new ResizeObserver(() => setComposerHeight(composer.offsetHeight))
+    observer.observe(composer)
+    return () => observer.disconnect()
+  }, [openConversationId, canSend])
+
+  // The feed's own box shrinks once the new padding is in place; scrolling
+  // any earlier would stop short of the bottom. The latest `keepInView` is
+  // read from a ref so that scrolling near the end never pulls the user down.
+  const keepInViewRef = useRef(keepInView)
+  useEffect(() => {
+    keepInViewRef.current = keepInView
+  }, [keepInView])
+  useEffect(() => {
+    const feed = feedRef.current
+    if (!feed) {
+      return
+    }
+    const observer = new ResizeObserver(() => keepInViewRef.current())
+    observer.observe(feed)
+    return () => observer.disconnect()
+  }, [])
+
   // A message on its way, shown at once. The live reload can bring the stored one first.
   const [outgoing, setOutgoing] = useState<
     (OutgoingMessage & { conversationId: string; afterId: string | null }) | null
@@ -850,6 +879,7 @@ export default function ChatsWorkspace({
           ref={feedRef}
           onScroll={handleFeedScroll}
           className="flex-1 overflow-y-auto px-4 pb-28 pt-20 sm:px-8"
+          style={composerHeight ? { paddingBottom: composerHeight + 40 } : undefined}
         >
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4">
             {nextCursor ? (
@@ -1054,6 +1084,7 @@ export default function ChatsWorkspace({
             onClick={() => scrollToBottom('smooth')}
             aria-label={isAr ? 'الانتقال إلى آخر رسالة' : 'Jump to latest message'}
             title={isAr ? 'الانتقال إلى آخر رسالة' : 'Jump to latest message'}
+            style={composerHeight ? { bottom: composerHeight + 32 } : undefined}
             className="glass-thick text-foreground shadow-elevation-2 hover:bg-muted/80 absolute bottom-28 end-6 z-10 inline-flex size-10 items-center justify-center rounded-pill transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
           >
             <ArrowDown className="size-4.5" aria-hidden="true" />
@@ -1064,9 +1095,11 @@ export default function ChatsWorkspace({
             channel pill (rich two-line proportions matching reference) */}
         {canSend && conversation ? (
           <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
-            <div className="pointer-events-auto w-full max-w-2xl">
+            <div ref={composerRef} className="w-full max-w-2xl">
               <ChatComposer
                 conversationId={conversation.id}
+                avatarPreset={assistantSummary?.avatarPreset ?? null}
+                status={statusState}
                 onSending={showSending}
                 onSettled={settleSending}
               />
