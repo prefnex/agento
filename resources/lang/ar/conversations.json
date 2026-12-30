@@ -64,6 +64,7 @@
         "screen_control_step": "خطوة على جهازك"
       },
       "fields": {
+        "folder": "المجلد",
         "step": "الخطوة",
         "goal": "ما سيفعله",
         "device": "الجهاز",

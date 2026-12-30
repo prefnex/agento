@@ -64,6 +64,7 @@
         "screen_control_step": "a step on your computer"
       },
       "fields": {
+        "folder": "Folder",
         "step": "Step",
         "goal": "What it will do",
         "device": "Device",

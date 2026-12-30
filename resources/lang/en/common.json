@@ -161,7 +161,7 @@
       "fileUnsupported": "I can't read that file type yet. Supported: images, PDF, Word (.docx), Excel (.xlsx) and plain text.",
       "unavailable": "I'm having trouble reaching the AI service right now. Please try again in a moment.",
       "limitReached": "I stopped this reply because it hit its limit (steps, tokens, or time). Please ask again in smaller pieces.",
-      "approvalPending": "I need your approval before I can run {tool}. A confirmation will follow."
+      "approvalPending": "I'll continue as soon as you approve."
     },
     "approvals": {
       "requestTitle": "Approval needed: {what}",

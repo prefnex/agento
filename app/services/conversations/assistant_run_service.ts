@@ -976,7 +976,7 @@ export default class AssistantRunService {
     }
 
     if (parkedToolName !== null) {
-      const text = this.turnText(locale, 'approvalPending', { tool: parkedToolName })
+      const text = this.turnText(locale, 'approvalPending')
       return this.finishWithPlainReply({
         userId,
         conversationId,
@@ -2755,7 +2755,7 @@ export default class AssistantRunService {
           handle,
           actor,
           identity,
-          text: this.turnText(locale, 'approvalPending', { tool: parkedName }),
+          text: this.turnText(locale, 'approvalPending'),
           toStatus: null,
           outcome: 'parked',
         })

@@ -93,7 +93,7 @@ export class WorkOnComputerTool implements AssistantTool {
           type: 'string',
           maxLength: MAX_GOAL_LENGTH,
           description:
-            "What to do, complete and exact, in the user's language: what the user asked for and every detail they gave, with nothing added. The user reads it before approving. Never a password or a key.",
+            "What to do, complete and exact, in the user's language: what the user asked for and every detail they gave, with nothing added. No plan, no rules of safety and no way of working: the session has its own. The user reads it before approving, so keep it as short as the request. Never a password or a key.",
         },
         device: {
           type: 'string',
