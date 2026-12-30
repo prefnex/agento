@@ -1459,7 +1459,7 @@ export default class AssistantRunService {
       amountMinor: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
       currency: text('currency'),
       reversible: args.reversible === true,
-      ...(goal ? { whatParams: { goal, folder: text('folder') ?? 'Agento' } } : {}),
+      ...(goal ? { whatParams: { goal, folder: text('folder') ?? 'Documents/Agento' } } : {}),
       ...(summary || start || attendees.length > 0 ? { summary, start, attendees } : {}),
     }
   }

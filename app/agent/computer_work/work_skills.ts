@@ -30,20 +30,22 @@ When: the user asked for them, the work splits into parts that do not touch the 
 3. Start the independent ones together, up to three. While they work, do your own part. Then check_process on each.
 4. When one ends, look yourself: read its files or git diff, and run the tests yourself. Wrong or incomplete: start_worker again with its conversation id and exactly what to fix. After two failed rounds, do it yourself or give it to another worker.
 5. A worker that says it is not signed in, has no quota left or was denied: say so in the summary, and go on with another one or alone. Never look for a way around its permissions.
-6. An AI program that is not on the list: run it with --help first, and use its mode without questions. Never use an option that skips permissions.
-7. The summary says who did what, and what you checked.`,
+6. "Model not found" or "not supported": start it again with a model it has. claude: haiku, sonnet, opus. codex: the slugs in ~/.codex/models_cache.json. agy: agy models.
+7. agy may not run commands by itself: ask it for the files only, and run and test them yourself.
+8. An AI program that is not on the list: run it with --help first, and use its mode without questions. Never use an option that skips permissions.
+9. The summary says who did what, and what you checked.`,
   },
   'agento-pdf': {
     about: 'Making, reading, editing, joining and splitting PDF files.',
     text: `# PDF
 Tools first: which uv python3 soffice pdftotext pdftoppm gs. A Python package without installing it for the system: uv run --with pypdf --with reportlab python script.py, or python3 -m venv .venv.
-- Read: read_file gives the text; pdftotext -layout keeps the columns; pdfinfo gives the pages. No text at all means scanned pages: pdftoppm -r 100 -png in.pdf page, then look_at_image.
+- Read: read_file gives the text; pdftotext -layout keeps the columns; pdfinfo gives the pages. No text at all means scanned pages: look_at_image with in.pdf#1 and so on.
 - New, simple: write HTML or a document and convert it: soffice --headless --convert-to pdf --outdir out file.html. Exact layout: reportlab. Arabic needs a font that has it (fc-list :lang=ar) and shaping: with reportlab use arabic-reshaper and python-bidi, or go through HTML, where it is right by itself.
 - Join, split, turn, remove pages, add a password: pypdf.
 - Change text inside: a PDF has no paragraphs. Best is to change the source and make it again. Else cover the old text and draw the new (reportlab page merged with pypdf), or uv run --with pymupdf, whose redactions really remove it.
 - Fill a form: pypdf, update_page_form_field_values, then check the fields.
 - Keep the original, and write a new file unless the user wants it replaced.
-Always end with pdftoppm to pictures and look_at_image on each kind of page: cut text, wrong letters, overlaps.`,
+Always end with look_at_image on all pages at once (file.pdf#1, file.pdf#2). Fix every fault, and look again.`,
   },
   'agento-slides': {
     about: 'Making and editing presentations (PPTX), and Word and Excel files.',
@@ -52,13 +54,14 @@ uv run --with python-pptx python script.py for PPTX, --with python-docx for DOCX
 - New slides: 16:9 (13.333 x 7.5 inches). One idea a slide, a title that says it, few words, one font pair, two or three colours, margins of at least 0.5 inch. Use a chart or a picture where it says more than text. Arabic: right-to-left paragraphs (a:pPr rtl="1", algn="r") and a font that has it.
 - Edit: open the file and list each slide, shape and text first. Change the runs, not the whole text frame, so the style stays. Keep the original as a copy unless the user wants it replaced.
 - Excel: write formulas, not computed numbers, and keep the formats.
-- See it: soffice --headless --convert-to pdf --outdir out file.pptx, pdftoppm -r 60 -png out/file.pdf out/slide, then look_at_image on every slide and ask about cut text, overlaps and empty space. Fix, and look again.`,
+- See it: soffice --headless --convert-to pdf --outdir out file.pptx, then look_at_image on all slides at once (out/file.pdf#1, #2 and so on). Fix every fault, and look again. One text belongs in one text box: do not make a line of it a box of its own.`,
   },
   'agento-explore': {
     about: 'Finding things: files, programs, AI programs and how a project works.',
     text: `# Exploring
 - A file somewhere: search_files with inNames, from the likely folder first (Documents, Desktop, Downloads, projects), then from the home folder. Never from / first.
 - A program: which name; name --version; name --help. Its files: ~/.local/bin, /opt, /usr/share/applications.
+- Using a program without its window: most have a way (soffice --headless, blender -b, gimp -i, inkscape --export-filename, code --list-extensions, ffmpeg, a browser with --headless --screenshot). Read its --help. open_program only opens it for the user.
 - An AI program: the list you were given has the known ones. Others: search the names in the folders of PATH, then --help.
 - A project: README, AGENTS.md, CLAUDE.md, package.json, pyproject.toml, Cargo.toml, composer.json, Makefile, then the entry point, then the tests. git log --oneline -10 tells what happens lately.
 - Say what you found with its full path, and say when you did not find it.`,

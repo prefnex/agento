@@ -248,6 +248,7 @@
         "mcp_tools": "connect to an MCP server that came with the project: {what}",
         "mcp_call": "use this MCP tool: {what}"
       },
+      "folderNotAllowed": "That folder can't be opened for work: choose the folder of a project, not your whole home folder, a hidden folder or one of the system's.",
       "needUser": "I paused the work on {device} and need this from you: {summary}\nPress Continue in the Agento app when it is done.",
       "ended": {
         "completed": "{summary}",

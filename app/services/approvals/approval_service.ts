@@ -1292,7 +1292,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       const { goal, folder } = isPlainRecord(approval.payload) ? approval.payload : {}
       display.whatParams = {
         goal: typeof goal === 'string' ? goal : '',
-        folder: typeof folder === 'string' && folder ? folder : 'Agento',
+        folder: typeof folder === 'string' && folder ? folder : 'Documents/Agento',
       }
     }
     if (normalizeActionType(approval.actionType) === 'screen_control_step') {

@@ -5,7 +5,7 @@ import type { WorkAction } from '#contracts/screen_control'
 /** What the loop does with a call. */
 export type WorkStep =
   | { readonly kind: 'device'; readonly action: WorkAction; readonly note?: string }
-  | { readonly kind: 'image'; readonly path: string; readonly question: string }
+  | { readonly kind: 'image'; readonly paths: string[]; readonly question?: string }
   | { readonly kind: 'need_user'; readonly message: string }
   | { readonly kind: 'done'; readonly success: boolean; readonly summary: string }
 
@@ -77,9 +77,11 @@ const rememberArgs = vine.create({
   note: vine.string().trim().minLength(1).maxLength(500),
   insteadOf: vine.number().min(1).max(100).optional(),
 })
+/** Looked at together, which a whole short document fits in. */
+const MAX_PICTURES = 8
 const imageArgs = vine.create({
-  path: path(),
-  question: vine.string().trim().minLength(1).maxLength(1000),
+  paths: vine.array(path()).minLength(1).maxLength(MAX_PICTURES),
+  question: vine.string().trim().minLength(1).maxLength(1000).optional(),
 })
 const programArgs = vine.create({ name: vine.string().trim().minLength(1).maxLength(80) })
 const needUserArgs = vine.create({ message: vine.string().trim().minLength(1).maxLength(1000) })
@@ -319,9 +321,18 @@ const WORK_TOOLS: readonly WorkTool[] = [
   ),
   tool(
     'look_at_image',
-    'Ask about a picture file: a page you rendered, a slide, a screenshot of a page. Use it to see what a document or a page really looks like.',
-    { path: PATH, question: text('What you want to know about it.') },
-    [],
+    'Have picture files looked at by a careful pair of eyes: pages you rendered, slides, screenshots. It lists the faults it sees in each one, and answers your question if you have one. Give all the pages at once.',
+    {
+      paths: {
+        type: 'array',
+        items: PATH,
+        minItems: 1,
+        maxItems: MAX_PICTURES,
+        description: 'The picture files, or pages of a PDF as file.pdf#2.',
+      },
+      question: text('What else you want to know about them.'),
+    },
+    ['question'],
     async (args) => ({ kind: 'image', ...(await imageArgs.validate(args)) })
   ),
   tool(

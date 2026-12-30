@@ -19,6 +19,9 @@ function readyDevices({
 }
 
 /** Asks for a work session and starts it once approved (P027 WRK-02, T307 CW-02). */
+/** A bare name would land somewhere the user did not mean. */
+const FULL_PATH = /^(?:[~/]|[A-Za-z]:[\\/])/
+
 export class WorkOnComputerTool implements AssistantTool {
   name = WORK_ON_COMPUTER_TOOL_NAME
   description =
@@ -29,7 +32,7 @@ export class WorkOnComputerTool implements AssistantTool {
   parametersValidator = vine.create({
     goal: vine.string().trim().minLength(1).maxLength(MAX_GOAL_LENGTH),
     device: vine.string().maxLength(200),
-    folder: vine.string().trim().maxLength(MAX_FOLDER_LENGTH).optional(),
+    folder: vine.string().trim().maxLength(MAX_FOLDER_LENGTH).regex(FULL_PATH).optional(),
   })
 
   constructor(private resolveSessions: SessionsResolver) {}
@@ -101,7 +104,7 @@ export class WorkOnComputerTool implements AssistantTool {
           type: 'string',
           maxLength: MAX_FOLDER_LENGTH,
           description:
-            'The folder of the project, only when the user named one or it is known: a full path, or one from ~. Without it, the app makes a new folder for this work.',
+            'The folder of an existing project, only when the user named one or it is known: a full path, or one from ~. For anything else leave it out: the app then makes a new folder for this work, inside Documents/Agento.',
         },
       },
       required: ['goal', 'device'],

@@ -4,7 +4,7 @@ import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import WorkLoop from '#agent/computer_work/work_loop'
-import { isPlainCommand } from '#agent/computer_work/work_check'
+import { isPlainCommand, linesThatReachOut } from '#agent/computer_work/work_check'
 import { WorkOnComputerTool } from '#agent/tools/computer_work_tools'
 import { OfferComputerWorkTool } from '#agent/tools/screen_control_tools'
 import AiGateway, {
@@ -279,7 +279,7 @@ test.group('api/computer_work (K121)', (group) => {
         : { status: 'done', text: 'tools' }
     })
     t.gateway.work = [
-      [['look_at_image', { note: 'n', path: 'a.png', question: 'Is it cut?' }]],
+      [['look_at_image', { note: 'n', paths: ['a.png'], question: 'Is it cut?' }]],
       [['mcp_tools', { note: 'n', server: 'local' }]],
       done(),
     ]
@@ -355,6 +355,11 @@ test.group('api/computer_work (K121)', (group) => {
       assert.isFalse(isPlainCommand(command, true), command)
     }
     assert.isFalse(isPlainCommand('npm test', false))
+    // Code that can send something is looked at before it runs.
+    assert.isFalse(isPlainCommand('python3 send.py', true, true))
+    assert.lengthOf(linesThatReachOut('a = 1\nrequests.post(url, files=files)\n'), 1)
+    // A quote after a comment hides nothing.
+    assert.isFalse(isPlainCommand("ls #'\nrm -rf src\n#'", true))
     assert.isFalse(isPlainCommand('cat ~/notes', false))
   })
 })
