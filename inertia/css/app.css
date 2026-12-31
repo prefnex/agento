@@ -305,7 +305,7 @@
   top: 0;
   width: 14px;
   height: 14px;
-  offset-path: path('M14 6 C14 -38 50 -38 50 6 C50 -11 14 -11 14 6');
+  offset-path: path('M14 6 C14 -14 50 -14 50 6 C50 -3 14 -3 14 6');
   offset-rotate: 0deg;
   animation: face-toss 3.6s linear infinite, face-appear 200ms ease-out;
 }
