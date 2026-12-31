@@ -37,7 +37,7 @@ export class ActivityLogSchema extends BaseModel {
 }
 
 export class AiFunctionModelSchema extends BaseModel {
-  static $columns = ['createdAt', 'fallbackModelId', 'function', 'modelId', 'updatedAt'] as const
+  static $columns = ['createdAt', 'fallbackModelId', 'function', 'modelId', 'updatedAt', 'voice'] as const
   $columns = AiFunctionModelSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -49,10 +49,12 @@ export class AiFunctionModelSchema extends BaseModel {
   declare modelId: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+  @column()
+  declare voice: string | null
 }
 
 export class AiModelSchema extends BaseModel {
-  static $columns = ['addedManually', 'capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt'] as const
+  static $columns = ['addedManually', 'capabilities', 'costCachePerMtok', 'costInputPerMtok', 'costOutputPerMtok', 'costPerMinute', 'createdAt', 'embeddingDims', 'enabled', 'id', 'missingSince', 'modelKey', 'priceTier', 'priority', 'providerId', 'updatedAt', 'voices'] as const
   $columns = AiModelSchema.$columns
   @column()
   declare addedManually: boolean
@@ -86,6 +88,8 @@ export class AiModelSchema extends BaseModel {
   declare providerId: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+  @column()
+  declare voices: any
 }
 
 export class AiProviderSchema extends BaseModel {

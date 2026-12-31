@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
 import {
   AlertTriangle,
+  AudioLines,
   Brain,
   Database,
   ExternalLink,
@@ -57,6 +58,7 @@ const CAPABILITIES = [
   'transcribe',
   'speech',
   'image',
+  'realtime',
 ] as const
 type Capability = (typeof CAPABILITIES)[number]
 
@@ -69,6 +71,7 @@ const CAPABILITY_ICONS: Record<Capability, typeof MessageSquare> = {
   transcribe: Mic,
   speech: Volume2,
   image: ImageIcon,
+  realtime: AudioLines,
 }
 
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'missing'

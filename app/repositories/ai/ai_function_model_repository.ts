@@ -4,6 +4,7 @@ import AiFunctionModel, { type AiFunction } from '#models/ai_function_model'
 export interface FunctionModelChoice {
   modelId: string
   fallbackModelId: string | null
+  voice?: string | null
 }
 
 export default class AiFunctionModelRepository {

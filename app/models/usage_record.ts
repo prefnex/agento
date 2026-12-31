@@ -8,6 +8,7 @@ export const USAGE_KINDS = [
   'vision',
   'web_search',
   'monitor_check',
+  'realtime',
 ] as const
 export type UsageKind = (typeof USAGE_KINDS)[number]
 

@@ -57,6 +57,8 @@ export const chooseFunctionModelValidator = vine.create({
   params: vine.object({ function: vine.enum(AI_FUNCTIONS) }),
   modelId: vine.string().uuid().nullable(),
   fallbackModelId: vine.string().uuid().nullable(),
+  // Sent to the provider as it is.
+  voice: vine.string().trim().minLength(1).maxLength(100).nullable().optional(),
 })
 
 /** AIM-09: the ID is sent to the provider as it is, so it holds no spaces. */

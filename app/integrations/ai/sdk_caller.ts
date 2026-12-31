@@ -1,9 +1,12 @@
 import {
+  APICallError,
   embedMany,
+  generateSpeech,
   generateText,
   jsonSchema,
   streamText,
   tool,
+  transcribe,
   type LanguageModel,
   type EmbeddingModel,
   type ModelMessage,
@@ -16,6 +19,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   AI_PROVIDER_API_HOSTS,
   AI_SDK_EMBEDDING_SUPPORT,
+  aiProviderServes,
   PRESET_ENDPOINTS,
   type AiGatewayMessage,
   type AiListedModel,
@@ -26,6 +30,11 @@ import {
   type AiToolDefinition,
 } from '#contracts/ai_gateway'
 import type { AiCapability } from '#models/ai_model'
+import {
+  openRealtimeSession,
+  type RealtimeCallerRequest,
+  type RealtimeCallerSession,
+} from '#integrations/ai/realtime_caller'
 import { createGuardedFetch } from '#integrations/http/guarded_fetch'
 
 /**
@@ -57,6 +66,15 @@ export interface AiSdkCaller {
     texts: string[]
     dimensions?: number
   }): Promise<{ embeddings: number[][]; tokens: number }>
+  transcribe?(request: { modelKey: string; audio: Buffer; language?: string }): Promise<string>
+  speak?(request: {
+    modelKey: string
+    text: string
+    voice?: string
+  }): Promise<{ audio: Buffer; mimeType: string }>
+  openRealtime?(
+    request: Omit<RealtimeCallerRequest, 'model' | 'writesUserText'> & { modelKey: string }
+  ): Promise<RealtimeCallerSession>
   listModelIds(): Promise<string[]>
   listModels?(): Promise<AiListedModel[]>
 }
@@ -72,6 +90,7 @@ export const SUPPORTED_SDK_PROVIDERS = [
 
 /** Hard per-call timeouts (R4): a hung provider must never hang a run. */
 export const AI_GENERATION_TIMEOUT_MS = 120_000
+export const AI_AUDIO_TIMEOUT_MS = 60_000
 export const AI_MODEL_LISTING_TIMEOUT_MS = 30_000
 const AI_MODEL_LISTING_MAX_PAGES = 50
 
@@ -284,6 +303,28 @@ function createSdkProvider(
   throw new UnsupportedAiSdkProviderError(provider.sdkProvider)
 }
 
+/**
+ * The provider for sound. `@ai-sdk/openai-compatible` has none, so a
+ * compatible address is reached with the OpenAI one (T308 LVC-10).
+ */
+function createAudioProvider(
+  provider: AiProviderDescriptor,
+  apiKey: string,
+  fetchFn: typeof fetch
+): ReturnType<typeof createOpenAI> | ReturnType<typeof createGoogle> {
+  if (provider.sdkProvider === 'openai') {
+    return createOpenAI({ apiKey })
+  }
+  if (provider.sdkProvider === 'google') {
+    return createGoogle({ apiKey })
+  }
+  if (provider.sdkProvider === 'openai_compatible') {
+    const { chatBaseUrl } = resolveCompatibleEndpoints(provider)
+    return createOpenAI({ apiKey, baseURL: chatBaseUrl, fetch: fetchFn })
+  }
+  throw new UnsupportedAiSdkProviderError(provider.sdkProvider)
+}
+
 class ProviderHttpError extends Error {
   readonly statusCode: number
 
@@ -309,6 +350,10 @@ const NOT_A_CHAT_MODEL = /audio|tts|transcribe|realtime|image|embed|search/i
 function readsImagesByName(id: string): boolean {
   return READS_IMAGES.test(id) && !NOT_A_CHAT_MODEL.test(id)
 }
+
+/** A model on a live connection only: it can't answer over the normal endpoints. */
+const LIVE_MODEL = /[-_](realtime|live)([-_.:]|$)/
+const LIVE_TEXT_MODEL = /transcribe|scribe|whisper|translate/
 
 /**
  * Infers catalog capabilities (`chat`, `vision`, `embedding`, `transcribe`,
@@ -341,6 +386,21 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
     ? row.capabilities.filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
     : []
 
+  const isLive =
+    category === 'realtime' || (endpoints.length === 0 && !category && LIVE_MODEL.test(id))
+  if (isLive) {
+    // One that only writes what it hears can't hold a conversation.
+    const speaks = outMods.length > 0 ? outMods.includes('audio') : !LIVE_TEXT_MODEL.test(id)
+    if (!speaks) {
+      return []
+    }
+    return [
+      'realtime',
+      ...(row.tools === true || metaCaps.includes('tool_calling') ? (['tools'] as const) : []),
+      ...(row.reasoning === true || metaCaps.includes('reasoning') ? (['reasoning'] as const) : []),
+    ]
+  }
+
   const isImageGen =
     category === 'image' ||
     hasEndpoint('/images/generations') ||
@@ -364,13 +424,14 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
   }
   if (
     hasEndpoint('/audio/speech') ||
-    (category === 'audio' && outMods.includes('audio')) ||
+    (category === 'audio' && endpoints.length === 0 && outMods.includes('audio')) ||
     /\btts\b|speech-/.test(id)
   ) {
     caps.add('speech')
   }
 
-  const isNonChatCategory = category === 'image' || category === 'video' || category === '3d'
+  // A voice model can be listed under `/chat/completions` too, where it only reads aloud.
+  const isNonChatCategory = ['image', 'video', '3d', 'audio'].includes(category)
   const isChatModel =
     !isNonChatCategory &&
     !isImageGen &&
@@ -486,11 +547,17 @@ async function listModelsViaRest(
           : []
         const canGenerate = methods.includes('generateContent')
         const canEmbed = methods.includes('embedContent')
-        if (!canGenerate && !canEmbed) {
+        const canTalk = methods.includes('bidiGenerateContent')
+        if (!canGenerate && !canEmbed && !canTalk) {
           continue
         }
         const capabilities: AiCapability[] = []
-        if (canGenerate) {
+        if (canTalk) {
+          capabilities.push('realtime')
+        }
+        if (canGenerate && /-tts\b/.test(row.name)) {
+          capabilities.push('speech')
+        } else if (canGenerate) {
           capabilities.push('chat', 'vision')
         }
         if (canEmbed) {
@@ -519,11 +586,20 @@ async function listModelsViaRest(
       throw new ProviderHttpError(response.status)
     }
     const body = (await response.json()) as { data?: Array<Record<string, unknown>> }
-    return (body.data ?? []).flatMap((row) =>
-      typeof row.id === 'string'
-        ? [{ id: row.id, capabilities: inferCapabilitiesFromMetadata(row) }]
+    return (body.data ?? []).flatMap((row) => {
+      const voices = Array.isArray(row.voices)
+        ? row.voices.filter((voice): voice is string => typeof voice === 'string')
         : []
-    )
+      return typeof row.id === 'string'
+        ? [
+            {
+              id: row.id,
+              capabilities: inferCapabilitiesFromMetadata(row),
+              ...(voices.length > 0 ? { voices } : {}),
+            },
+          ]
+        : []
+    })
   }
 
   throw new UnsupportedAiSdkProviderError(provider.sdkProvider)
@@ -619,6 +695,56 @@ export function createAiSdkCaller(
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
       return { embeddings: result.embeddings, tokens: result.usage.tokens ?? 0 }
+    },
+
+    async transcribe({ modelKey, audio, language }) {
+      const model = createAudioProvider(providerInput, apiKey, effectiveFetch).transcription(
+        modelKey
+      )
+      const write = async (hint?: string) => {
+        const { text } = await transcribe({
+          model,
+          audio,
+          ...(hint ? { providerOptions: { openai: { language: hint } } } : {}),
+          abortSignal: AbortSignal.timeout(AI_AUDIO_TIMEOUT_MS),
+        })
+        return text
+      }
+      if (!language || providerInput.sdkProvider === 'google') {
+        return write()
+      }
+      try {
+        return await write(language)
+      } catch (error) {
+        // Some models find the language themselves and refuse to be told it.
+        if (APICallError.isInstance(error) && error.statusCode === 400) {
+          return write()
+        }
+        throw error
+      }
+    },
+
+    async speak({ modelKey, text, voice }) {
+      const { audio } = await generateSpeech({
+        model: createAudioProvider(providerInput, apiKey, effectiveFetch).speech(modelKey),
+        text,
+        ...(voice ? { voice } : {}),
+        abortSignal: AbortSignal.timeout(AI_AUDIO_TIMEOUT_MS),
+      })
+      return { audio: Buffer.from(audio.uint8Array), mimeType: audio.mediaType }
+    },
+
+    async openRealtime({ modelKey, ...request }) {
+      if (!aiProviderServes('realtime', providerInput)) {
+        throw new UnsupportedAiSdkProviderError(providerInput.sdkProvider)
+      }
+      const audio = createAudioProvider(providerInput, apiKey, effectiveFetch)
+      return openRealtimeSession({
+        ...request,
+        model: audio.experimental_realtime(modelKey),
+        // Pollinations closes the connection when it is asked for this text.
+        writesUserText: providerInput.preset !== 'pollinations',
+      })
     },
 
     listModelIds() {

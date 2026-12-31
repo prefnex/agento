@@ -1,12 +1,18 @@
 import logger from '@adonisjs/core/services/logger'
 import AiGateway, {
+  aiProviderServes,
   decryptAiProviderKey,
+  resolveAiProviderHost,
   type AiCallOutcome,
   type AiEmbedInput,
   type AiByokOverride,
   type AiEmbedResult,
   type AiExhaustionAlert,
   type AiGenerateTextInput,
+  type AiSpeakInput,
+  type AiSpeakResult,
+  type AiTranscribeInput,
+  type AiTranscribeResult,
   type AiGenerateTextResult,
   type AiListProviderModelsInput,
   type AiStreamTextInput,
@@ -14,10 +20,12 @@ import AiGateway, {
   type AiTokenUsage,
   type AiToolCall,
   type AiByokResolver,
+  type RealtimeVoiceInput,
+  type RealtimeVoiceOutcome,
+  type RealtimeVoiceSession,
 } from '#contracts/ai_gateway'
 import type AiRouting from '#contracts/ai_routing'
 import type { ResolvedAiCandidate } from '#contracts/ai_routing'
-import { resolveAiProviderHost, AI_SDK_EMBEDDING_SUPPORT } from '#contracts/ai_gateway'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type UsageRecordRepository from '#repositories/ai/usage_record_repository'
@@ -46,6 +54,8 @@ interface AttemptContext {
 interface UsableCandidate extends ResolvedAiCandidate {
   apiKey: string
   viaByok: boolean
+  /** The admin's voice, when this model can speak with it. */
+  voice?: string
 }
 
 function providerStatusCode(error: unknown): number | undefined {
@@ -255,6 +265,131 @@ export default class AiSdkGateway extends AiGateway {
     throw new AiUnavailableException()
   }
 
+  async transcribe(input: AiTranscribeInput): Promise<AiTranscribeResult> {
+    const { value, outcome } = await this.#firstToServe(
+      input,
+      'transcribe',
+      { usage: ZERO_USAGE, seconds: input.seconds },
+      ({ model }, caller) =>
+        caller.transcribe?.({
+          modelKey: model.modelKey,
+          audio: input.audio,
+          language: input.language,
+        })
+    )
+    return { text: value.trim(), ...outcome }
+  }
+
+  async speak(input: AiSpeakInput): Promise<AiSpeakResult> {
+    // Reading aloud is priced by the characters read, and the answer says
+    // nothing about its length, so the characters stand for input tokens.
+    const { value, outcome } = await this.#firstToServe(
+      input,
+      'speech',
+      { usage: { ...ZERO_USAGE, inputTokens: input.text.length }, seconds: null },
+      ({ model, voice }, caller) =>
+        caller.speak?.({ modelKey: model.modelKey, text: input.text, voice })
+    )
+    return { ...value, ...outcome }
+  }
+
+  async openRealtimeVoice(input: RealtimeVoiceInput): Promise<RealtimeVoiceSession> {
+    const ctx: AttemptContext = {
+      userId: input.userId,
+      taskId: null,
+      kind: 'realtime',
+      capability: 'realtime',
+    }
+    const pool = await this.#resolvePool(ctx)
+
+    let attemptIndex = 0
+    for (const candidate of pool) {
+      try {
+        const session = await this.#callerFor(candidate)?.openRealtime?.({
+          modelKey: candidate.model.modelKey,
+          instructions: input.instructions,
+          tools: input.tools,
+          voice: candidate.voice,
+          onEvent: input.onEvent,
+        })
+        if (!session) {
+          continue
+        }
+        const openedAt = performance.now()
+        const servedBy = attemptIndex
+        const outcome = session.ended.then(
+          async ({ usage, dropped }): Promise<RealtimeVoiceOutcome> => {
+            const seconds = (performance.now() - openedAt) / 1000
+            return {
+              ...(await this.#recordSuccess(candidate, ctx, usage, servedBy, seconds)),
+              seconds,
+              dropped,
+            }
+          }
+        )
+        return {
+          writesUserText: session.writesUserText,
+          sendAudio: (audio) => session.sendAudio(audio),
+          answerTool: (callId, name, output) => session.answerTool(callId, name, output),
+          stopAnswer: () => session.stopAnswer(),
+          close: () => session.close(),
+          outcome,
+        }
+      } catch {
+        // A refused WebSocket carries no status to tell a bad request from a
+        // provider that is down, so the fallback is always tried (AI-04).
+        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        attemptIndex += 1
+      }
+    }
+
+    await this.#alertExhausted(ctx)
+    throw new AiUnavailableException()
+  }
+
+  /** Runs one call on the first model that answers, and records every attempt. */
+  async #firstToServe<T>(
+    input: { userId: string; taskId?: string | null },
+    kind: 'transcribe' | 'speech',
+    used: { usage: AiTokenUsage; seconds: number | null },
+    call: (candidate: UsableCandidate, caller: AiSdkCaller) => Promise<T> | undefined
+  ): Promise<{ value: T; outcome: AiCallOutcome }> {
+    const ctx: AttemptContext = {
+      userId: input.userId,
+      taskId: input.taskId ?? null,
+      kind,
+      capability: kind,
+    }
+    const pool = await this.#resolvePool(ctx)
+
+    let attemptIndex = 0
+    for (const candidate of pool) {
+      const caller = this.#callerFor(candidate)
+      const pending = caller ? call(candidate, caller) : undefined
+      if (!pending) {
+        continue
+      }
+      let value: T
+      try {
+        value = await pending
+      } catch (error) {
+        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        attemptIndex += 1
+        if (!isRetryableAiError(error)) {
+          throw new AiRequestRejectedException(providerStatusCode(error))
+        }
+        continue
+      }
+      return {
+        value,
+        outcome: await this.#recordSuccess(candidate, ctx, used.usage, attemptIndex, used.seconds),
+      }
+    }
+
+    await this.#alertExhausted(ctx)
+    throw new AiUnavailableException()
+  }
+
   async listProviderModelIds(input: AiListProviderModelsInput): Promise<string[]> {
     const caller = this.callerFactory(
       {
@@ -385,7 +520,9 @@ export default class AiSdkGateway extends AiGateway {
    * Exhaustion of whichever tier becomes primary alerts the admins.
    */
   async #resolvePool(ctx: AttemptContext): Promise<UsableCandidate[]> {
-    const { chosen, automatic } = await this.routing.candidates(ctx.capability as AiCapability)
+    const { chosen, automatic, voice } = await this.routing.candidates(
+      ctx.capability as AiCapability
+    )
     // K041: BYOK resolution is cached per call/provider — a secret is
     // decrypted at most once per gateway call and never beyond it.
     const byokCache = new Map<string, Promise<string | null>>()
@@ -401,7 +538,15 @@ export default class AiSdkGateway extends AiGateway {
     }
 
     const primaryTier = usable[0].model.priceTier
-    return usable.filter((candidate) => candidate.model.priceTier === primaryTier)
+    return usable.flatMap((candidate) => {
+      if (candidate.model.priceTier !== primaryTier) {
+        return []
+      }
+      // A fallback may not know the main model's voice, and speaks with its own.
+      const { voices } = candidate.model
+      const speaks = voice && (voices.length === 0 || voices.includes(voice))
+      return [speaks ? { ...candidate, voice } : candidate]
+    })
   }
 
   async #usableOf(
@@ -411,12 +556,9 @@ export default class AiSdkGateway extends AiGateway {
   ): Promise<UsableCandidate[]> {
     const usable: UsableCandidate[] = []
     for (const candidate of candidates) {
-      // R7b: embedding resolution skips providers with no embeddings in
-      // the real caller (e.g. Anthropic) instead of failing at call time.
-      if (
-        ctx.capability === 'embedding' &&
-        AI_SDK_EMBEDDING_SUPPORT[candidate.provider.sdkProvider] !== true
-      ) {
+      // R7b: a provider the real caller can't reach for this capability is
+      // skipped (e.g. Anthropic embeddings) instead of failing at call time.
+      if (!aiProviderServes(ctx.capability, candidate.provider)) {
         continue
       }
       const apiKey = await this.#apiKeyFor(candidate.provider, ctx, byokCache)
@@ -520,10 +662,11 @@ export default class AiSdkGateway extends AiGateway {
     candidate: UsableCandidate,
     ctx: AttemptContext,
     usage: AiTokenUsage,
-    attemptIndex: number
+    attemptIndex: number,
+    audioSeconds: number | null = null
   ): Promise<AiCallOutcome> {
-    const providerCostUsd = computeProviderCostUsd(candidate.model, usage)
-    await this.#recordAttempt(candidate, ctx, usage, attemptIndex, providerCostUsd)
+    const providerCostUsd = computeProviderCostUsd(candidate.model, usage, audioSeconds ?? 0)
+    await this.#recordAttempt(candidate, ctx, usage, attemptIndex, providerCostUsd, audioSeconds)
     return {
       ...usage,
       modelId: candidate.model.id,
@@ -539,7 +682,8 @@ export default class AiSdkGateway extends AiGateway {
     ctx: AttemptContext,
     usage: AiTokenUsage,
     attemptIndex: number,
-    providerCostUsd = 0
+    providerCostUsd = 0,
+    audioSeconds: number | null = null
   ): Promise<void> {
     try {
       await this.usageRepository.append({
@@ -550,7 +694,7 @@ export default class AiSdkGateway extends AiGateway {
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
         cachedTokens: usage.cachedTokens,
-        audioSeconds: null,
+        audioSeconds: audioSeconds === null ? null : audioSeconds.toFixed(3),
         providerCostUsd: providerCostUsd.toFixed(6),
         viaByok: candidate.viaByok,
         fallbackUsed: attemptIndex > 0,

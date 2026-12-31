@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import AiRouting from '#contracts/ai_routing'
-import { AI_SDK_EMBEDDING_SUPPORT } from '#contracts/ai_gateway'
+import { aiProviderServes } from '#contracts/ai_gateway'
 import AiFunctionModelRejectedException from '#exceptions/ai/ai_function_model_rejected_exception'
-import { AI_FUNCTIONS, type AiFunction } from '#models/ai_function_model'
+import { AI_FUNCTIONS, SPEAKING_FUNCTIONS, type AiFunction } from '#models/ai_function_model'
 import type AiModel from '#models/ai_model'
 import type AiProvider from '#models/ai_provider'
 import AiFunctionModelRepository from '#repositories/ai/ai_function_model_repository'
@@ -27,6 +27,9 @@ export interface FunctionModels {
   name: AiFunction
   modelId: string | null
   fallbackModelId: string | null
+  /** Whether the admin also chooses a voice for it. */
+  speaks: boolean
+  voice: string | null
   options: FunctionModelOption[]
 }
 
@@ -34,6 +37,8 @@ export interface ChooseFunctionModelInput {
   /** Null gives the function back to the automatic order (AIM-07). */
   modelId: string | null
   fallbackModelId: string | null
+  /** Null speaks with the model's own voice. */
+  voice?: string | null
 }
 
 function canServe(name: AiFunction, model: AiModel, provider: AiProvider): boolean {
@@ -43,8 +48,8 @@ function canServe(name: AiFunction, model: AiModel, provider: AiProvider): boole
     model.enabled &&
     model.missingSince === null &&
     model.capabilities.includes(name) &&
-    (name !== 'embedding' ||
-      (AI_SDK_EMBEDDING_SUPPORT[provider.sdkProvider] === true && model.embeddingDims === 1024))
+    aiProviderServes(name, provider) &&
+    (name !== 'embedding' || model.embeddingDims === 1024)
   )
 }
 
@@ -73,6 +78,8 @@ export default class FunctionModelService {
         name,
         modelId: choice?.modelId ?? null,
         fallbackModelId: choice?.fallbackModelId ?? null,
+        speaks: SPEAKING_FUNCTIONS.includes(name),
+        voice: choice?.voice ?? null,
         options: all.flatMap(({ model, provider }) => {
           const usable = canServe(name, model, provider)
           return usable || kept.includes(model.id) ? [{ model, provider, usable }] : []
@@ -89,11 +96,14 @@ export default class FunctionModelService {
     const { modelId, fallbackModelId } = input
     const main = modelId ? usable(modelId) : null
     const fallback = fallbackModelId ? usable(fallbackModelId) : null
+    const voice = (main && SPEAKING_FUNCTIONS.includes(name) && input.voice) || null
     if (
       main === undefined ||
       fallback === undefined ||
       // AIM-07: the fallback stays inside the main model's price tier.
-      (fallback && (!main || fallback.id === main.id || fallback.priceTier !== main.priceTier))
+      (fallback && (!main || fallback.id === main.id || fallback.priceTier !== main.priceTier)) ||
+      // A model that lists its voices speaks with no other one.
+      (main && voice && main.voices.length > 0 && !main.voices.includes(voice))
     ) {
       throw new AiFunctionModelRejectedException()
     }
@@ -103,7 +113,7 @@ export default class FunctionModelService {
       if (main) {
         await this.choices.save(
           name,
-          { modelId: main.id, fallbackModelId: fallback?.id ?? null },
+          { modelId: main.id, fallbackModelId: fallback?.id ?? null, voice },
           trx
         )
       } else {
@@ -126,6 +136,7 @@ export default class FunctionModelService {
             function: name,
             ...(modelId ? { modelId } : {}),
             ...(fallbackModelId ? { fallbackModelId } : {}),
+            ...(voice ? { voice } : {}),
           },
         },
         trx

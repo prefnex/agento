@@ -31,6 +31,7 @@ export interface AiModelCatalogRow {
   enabled: boolean
   missingSince: DateTime | null
   addedManually: boolean
+  voices: unknown
 }
 
 export interface AdminAiModelResource {
@@ -71,6 +72,8 @@ export interface FunctionModelsRow {
   name: string
   modelId: string | null
   fallbackModelId: string | null
+  speaks: boolean
+  voice: string | null
   options: Array<{ model: AiModelCatalogRow; provider: AiProviderCatalogRow; usable: boolean }>
 }
 
@@ -80,6 +83,8 @@ export interface AdminFunctionModelOption {
   providerName: string
   priceTier: string
   usable: boolean
+  /** The voices it speaks with. Empty when its provider lists none. */
+  voices: string[]
 }
 
 /** Which model serves one function (AIM-11). */
@@ -87,6 +92,8 @@ export interface AdminFunctionModels {
   name: string
   modelId: string | null
   fallbackModelId: string | null
+  speaks: boolean
+  voice: string | null
   options: AdminFunctionModelOption[]
 }
 
@@ -168,7 +175,7 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
       })),
       functions: this.resource.functions.map((entry) => ({
         ...entry,
-        options: entry.options.map((option) => ({ ...option })),
+        options: entry.options.map((option) => ({ ...option, voices: [...option.voices] })),
       })),
       mailConfigured: this.resource.mailConfigured,
       extensionPages: this.resource.extensionPages.map((page) => ({ ...page })),
@@ -191,6 +198,7 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
           providerName: provider.name,
           priceTier: model.priceTier,
           usable,
+          voices: Array.isArray(model.voices) ? (model.voices as string[]) : [],
         })),
       })),
       mailConfigured,

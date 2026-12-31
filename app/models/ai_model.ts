@@ -9,6 +9,7 @@ export const AI_CAPABILITIES = [
   'tools',
   'reasoning',
   'image',
+  'realtime',
 ] as const
 export type AiCapability = (typeof AI_CAPABILITIES)[number]
 

@@ -11,7 +11,7 @@ export const AI_ROUTING_CHANNEL = 'ai:routing:changed'
 interface RoutingTable {
   /** Every servable model, in resolution order (AIM-07). */
   servable: ResolvedAiCandidate[]
-  choices: Map<string, { modelId: string; fallbackModelId: string | null }>
+  choices: Map<string, { modelId: string; fallbackModelId: string | null; voice: string | null }>
 }
 
 /**
@@ -46,7 +46,7 @@ export default class AiRoutingTable extends AiRouting {
     const chosen = [choice?.modelId, choice?.fallbackModelId].flatMap(
       (id) => automatic.find(({ model }) => model.id === id) ?? []
     )
-    return { chosen, automatic }
+    return { chosen, automatic, voice: choice?.voice ?? null }
   }
 
   async changed(): Promise<void> {

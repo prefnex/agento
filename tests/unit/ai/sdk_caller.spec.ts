@@ -167,6 +167,39 @@ test.group('Model capability inference', () => {
     )
   })
 
+  test('a live voice model is never a chat model, and one that only writes is nothing (K125)', ({
+    assert,
+  }) => {
+    const live = { category: 'realtime', supported_endpoints: ['/realtime', '/v1/realtime'] }
+    assert.deepEqual(
+      inferCapabilitiesFromMetadata({
+        ...live,
+        id: 'openai/gpt-realtime-2.1',
+        output_modalities: ['text', 'audio'],
+        capabilities: ['tool_calling'],
+      }),
+      ['realtime', 'tools']
+    )
+    assert.deepEqual(
+      inferCapabilitiesFromMetadata({
+        ...live,
+        id: 'openai/gpt-live-transcribe',
+        output_modalities: ['text'],
+      }),
+      []
+    )
+    assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'gpt-realtime-mini' }), ['realtime'])
+    assert.deepEqual(
+      inferCapabilitiesFromMetadata({
+        id: 'openai/tts-1',
+        category: 'audio',
+        output_modalities: ['audio'],
+        supported_endpoints: ['/v1/audio/speech', '/v1/chat/completions'],
+      }),
+      ['speech']
+    )
+  })
+
   test('video and 3d categories are never chat', ({ assert }) => {
     assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'veo', category: 'video' }), [])
     assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'mesh', category: '3d' }), [])
