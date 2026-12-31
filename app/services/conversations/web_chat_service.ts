@@ -159,6 +159,18 @@ export default class WebChatService {
     return message.id
   }
 
+  /** The newest messages with words in them, oldest first. */
+  async recentWords(
+    actor: Actor,
+    conversationId: string,
+    limit: number
+  ): Promise<{ role: string; inputType: string; text: string }[]> {
+    const messages = await this.conversations.getHistory(actor.userId, conversationId, { limit })
+    return messages.flatMap(({ role, inputType, content, card }) =>
+      content?.trim() && !card ? [{ role, inputType, text: content.trim() }] : []
+    )
+  }
+
   /** Starts the ordinary turn for a message that is already stored. */
   async requestReply(actor: Actor, conversationId: string, messageId: string): Promise<void> {
     await db.transaction((trx) => this.queueTurn(actor, conversationId, messageId, trx))

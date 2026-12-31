@@ -81,7 +81,9 @@ export class ControlComputerTool implements AssistantTool {
     const several = readyDevices(turn.screenControl).length > 1
     return (
       `When the user asks for something to be done or seen on their computer, call ` +
-      `${this.name} with everything it needs in "goal", because the session does not see this chat. ` +
+      `${this.name} with everything it needs in "goal", because the session does not see this chat: ` +
+      `the program by its full name, the exact text to write, whether to use the window that is ` +
+      `already open, and any delay (up to 10 minutes, the session waits by itself). ` +
       (several
         ? `More than one device is available: unless the user said which one, ask them first and do not call it. `
         : '') +

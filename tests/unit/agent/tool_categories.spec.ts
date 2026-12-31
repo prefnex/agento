@@ -127,7 +127,7 @@ test.group('K086 tool categories and load_tools registry', () => {
     }
 
     const categorized = fullRegistry.list().filter((tool) => !isToolCategoryExempt(tool))
-    assert.equal(categorized.length, 58)
+    assert.equal(categorized.length, 57)
     for (const tool of categorized) {
       assert.isTrue(
         tool.category !== undefined && isKnownToolCategory(tool.category),

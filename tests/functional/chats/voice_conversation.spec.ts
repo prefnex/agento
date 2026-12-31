@@ -330,10 +330,14 @@ test.group('Voice conversation (K126, T308)', (group) => {
     const voice = await setup(['realtime'])
     cleanup(voice.stop)
     const actor = { userId: voice.user.id, via: 'app' as const }
+    const webChat = await app.container.make(WebChatService)
+    await webChat.storeSpoken(actor, voice.main.id, 'assistant', 'نتكلم عن رحلة أسوان')
     const { ticket } = await voice.service.createTicket(actor, voice.main.id, null)
     const { sounds, got } = await call(ticket)
     await waitUntil(() => got('ready').length === 1)
-    const { onEvent, tools } = voice.gateway.realtime!
+    const { onEvent, tools, instructions } = voice.gateway.realtime!
+    // It knows what was being talked about before the call.
+    assert.include(instructions, 'نتكلم عن رحلة أسوان')
     // The only tool: nothing sensitive is in the voice model's hands (ACC-34).
     assert.deepEqual(
       tools?.map(({ name }) => name),
@@ -370,6 +374,7 @@ test.group('Voice conversation (K126, T308)', (group) => {
     assert.equal(sounds[0].toString(), 'pcm!')
     await voice.service.endAll()
     assert.deepEqual(await voice.said(), [
+      ['assistant', 'text', 'نتكلم عن رحلة أسوان'],
       ['user', 'voice', 'إزيك'],
       ['assistant', 'text', 'أهلا بيك'],
       ['user', 'voice', 'عندي إيه بكرة؟'],

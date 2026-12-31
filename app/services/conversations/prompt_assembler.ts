@@ -74,6 +74,8 @@ export default class PromptAssembler {
     const name = input.assistantName.trim()
     lines.push(i18n.t('common.assistant.system.identity', { name: name || 'Agento' }))
 
+    lines.push(i18n.t('common.assistant.system.aware'))
+
     const personaLabel = input.personaLabel?.trim()
     if (personaLabel) {
       lines.push(i18n.t('common.assistant.system.persona', { label: personaLabel }))
