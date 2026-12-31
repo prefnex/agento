@@ -306,6 +306,10 @@ test.group('Voice conversation (K126, T308)', (group) => {
       await waitUntil(() => got('answer-done').length === 1)
 
       assert.deepEqual(got('clip'), [{ type: 'clip', mimeType: 'audio/mpeg' }])
+      assert.deepEqual(
+        got('working').map(({ on }) => on),
+        [true, false]
+      )
       assert.equal(sounds[0].toString(), 'mp3:عندك ميعاد الساعة خمسة.')
       assert.include(voice.gateway.prompts[0], 'المستخدم يكلمك بصوته الآن')
       socket.send(JSON.stringify({ type: 'end' }))

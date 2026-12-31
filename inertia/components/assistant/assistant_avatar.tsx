@@ -51,12 +51,15 @@ export default function AssistantAvatar({
   preset,
   size = 'md',
   status = 'idle',
+  talking = false,
   label,
   className,
 }: {
   preset: string | AvatarPreset
   size?: AssistantAvatarSize | number
   status?: AssistantStatusState
+  /** His mouth opens as far as `--voice-level` (0 to 1) of an element around him. */
+  talking?: boolean
   label?: string
   className?: string
 }) {
@@ -117,13 +120,24 @@ export default function AssistantAvatar({
                 <ellipse cx="62.5" cy="54" rx="4.2" ry="6.6" />
               </g>
             )}
-            <path
-              d="M45 65.5q5 4.6 10 0"
-              fill="none"
-              stroke={characterInk.flat}
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
+            {talking ? (
+              <ellipse
+                className="agav-mouth"
+                cx="50"
+                cy="67.5"
+                rx="5"
+                ry="5.5"
+                fill={characterInk.flat}
+              />
+            ) : (
+              <path
+                d="M45 65.5q5 4.6 10 0"
+                fill="none"
+                stroke={characterInk.flat}
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+            )}
           </svg>
           {[eyewear?.src, hat].map(
             (src) =>

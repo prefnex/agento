@@ -15,6 +15,7 @@ type PageProps = InertiaProps<{
   chats?: Data.Chats.ChatSummary[]
   conversation: Data.Chats.ChatConversation
   canSend?: boolean
+  voiceAvailable?: boolean
   history: ChatHistoryPage
   olderHistory: ChatHistoryPage | null
   upcomingReminders?: ChatSidebarReminder[]
@@ -27,6 +28,7 @@ export default function ChatsShow({
   chats = [],
   conversation,
   canSend = false,
+  voiceAvailable = false,
   history,
   upcomingReminders = [],
   recentActivity = [],
@@ -42,6 +44,7 @@ export default function ChatsShow({
         chats={chats}
         conversation={conversation}
         canSend={canSend}
+        voiceAvailable={voiceAvailable}
         history={history}
         upcomingReminders={upcomingReminders}
         recentActivity={recentActivity}

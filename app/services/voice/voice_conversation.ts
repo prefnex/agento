@@ -5,7 +5,12 @@ import {
   type RealtimeVoiceEvent,
   type RealtimeVoiceSession,
 } from '#contracts/ai_gateway'
-import type { VoiceEndReason, VoiceLink, VoiceLinkHandler } from '#contracts/voice_link'
+import type {
+  VoiceEndReason,
+  VoiceLink,
+  VoiceLinkEvent,
+  VoiceLinkHandler,
+} from '#contracts/voice_link'
 import { pcmSeconds } from '#services/voice/pcm'
 
 /** A provider may still change the text of a sentence for this long. */
@@ -153,13 +158,13 @@ export default class VoiceConversation implements VoiceLinkHandler {
       case 'user-speaking':
         this.userSpeaking = true
         this.quietSince = Date.now()
-        if (!this.finished) this.link.sendEvent({ type: 'user-speaking' })
+        this.shows({ type: 'user-speaking' })
         break
       case 'user-silent':
         this.userSpeaking = false
         this.quietSince = Date.now()
         this.hears()
-        if (!this.finished) this.link.sendEvent({ type: 'user-silent' })
+        this.shows({ type: 'user-silent' })
         break
       case 'user-text':
         this.sentenceFor(event.id).write(event.id, event.text)
@@ -181,9 +186,13 @@ export default class VoiceConversation implements VoiceLinkHandler {
         this.answering = false
         this.repeats = this.repeatsNext
         this.repeatsNext = false
-        if (!this.finished) this.link.sendEvent({ type: 'answer-done' })
+        this.shows({ type: 'answer-done' })
         break
     }
+  }
+
+  private shows(event: VoiceLinkEvent): void {
+    if (!this.finished) this.link.sendEvent(event)
   }
 
   /** Sound arrives faster than it is played, so the quiet starts after it. */
@@ -231,6 +240,7 @@ export default class VoiceConversation implements VoiceLinkHandler {
   private askAssistant(call: AiToolCall): void {
     const sentence = this.sentences.at(-1)
     this.asking += 1
+    if (this.asking === 1) this.shows({ type: 'working', on: true })
     this.next(async () => {
       try {
         // The user's own words when there are any, and not the model's version.
@@ -248,6 +258,7 @@ export default class VoiceConversation implements VoiceLinkHandler {
         this.session?.answerTool(call.id, call.name, { reply })
       } finally {
         this.asking -= 1
+        if (this.asking === 0) this.shows({ type: 'working', on: false })
         this.quietSince = Date.now()
       }
     })

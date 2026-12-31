@@ -346,6 +346,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['storeMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'chats.voice.store': {
+    methods: ["POST"]
+    pattern: '/chats/:id/voice'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/voice/voice_conversations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/voice/voice_conversations_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/voice/voice_conversations_controller').default['store']>>>
+    }
+  }
   'chats.files.store': {
     methods: ["POST"]
     pattern: '/chats/:id/files'
@@ -2970,6 +2983,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.conversations.voice.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/conversations/:id/voice'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/voice/voice_conversations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/voice/voice_conversations_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/voice/voice_conversations_controller').default['store']>>>
     }
   }
   'api.v1.conversations.files.store': {

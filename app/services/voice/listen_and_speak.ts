@@ -60,6 +60,9 @@ export function listenAndSpeak(
     onEvent({ type: 'user-text', id, text })
     if (text && !closed) {
       onEvent({ type: 'tool-call', call: { id, name: tool, args: { request: text } } })
+    } else {
+      // A noise, or a failure: nothing will be answered.
+      onEvent({ type: 'answer-done' })
     }
   }
 

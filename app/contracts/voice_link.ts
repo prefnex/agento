@@ -22,6 +22,8 @@ export type VoiceLinkEvent =
   | { type: 'user-speaking' }
   | { type: 'user-silent' }
   | { type: 'answer-done' }
+  /** The assistant started or finished working on a request; its answer comes after. */
+  | { type: 'working'; on: boolean }
   /** The next binary message is a whole file of this type, and not PCM. */
   | { type: 'clip'; mimeType: string }
 

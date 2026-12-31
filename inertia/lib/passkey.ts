@@ -6,28 +6,9 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
 import { urlFor } from '~/client'
+import { postJson } from '~/lib/post_json'
 
 export type PasskeyErrorKey = 'cancelled' | 'unsupported' | 'invalid'
-
-async function postJson<T>(url: string, body?: unknown): Promise<T> {
-  const token = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/)?.[1]
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-
-  if (!response.ok) {
-    throw new Error(`Passkey ceremony request failed (${response.status})`)
-  }
-
-  return (await response.json()) as T
-}
 
 /**
  * Full passwordless sign-in ceremony (ACC-09): options → assertion → verify.

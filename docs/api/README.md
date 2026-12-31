@@ -90,7 +90,8 @@ PCM at the `sampleRate` of `ready`, both ways.
    - A binary message: the assistant's voice. Play it after what came before.
    - `clip`: the next binary message is a whole file of `mimeType`, not PCM.
    - `user-speaking`: stop playing at once, and drop what is waiting.
-   - `user-silent`, `answer-done`: for what the screen shows.
+   - `user-silent`, `answer-done`, and `working` with `on`: for what the screen
+     shows. The assistant works on a request while `on` is true, and answers after.
    - `ended`: it is over. `reason` is `user`, `idle` (two minutes of quiet),
      `allowance`, `failed`, `restart`, `signed_out` or `refused` (bad ticket).
 5. Send `{ "type": "end" }` to finish.
