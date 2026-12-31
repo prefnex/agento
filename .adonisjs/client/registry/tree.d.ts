@@ -383,6 +383,14 @@ export interface ApiDefinition {
       reopen: typeof routes['account.closed.reopen']
     }
   }
+  assistant: {
+    files: {
+      show: typeof routes['assistant.files.show']
+      updateMemory: typeof routes['assistant.files.updateMemory']
+      update: typeof routes['assistant.files.update']
+      restore: typeof routes['assistant.files.restore']
+    }
+  }
   approvals: {
     show: typeof routes['approvals.show']
     decide: typeof routes['approvals.decide']
@@ -457,6 +465,12 @@ export interface ApiDefinition {
         assistant: {
           show: typeof routes['api.v1.settings.assistant.show']
           update: typeof routes['api.v1.settings.assistant.update']
+          documents: {
+            index: typeof routes['api.v1.settings.assistant.documents.index']
+            update: typeof routes['api.v1.settings.assistant.documents.update']
+            versions: typeof routes['api.v1.settings.assistant.documents.versions']
+            restore: typeof routes['api.v1.settings.assistant.documents.restore']
+          }
         }
         appearance: {
           show: typeof routes['api.v1.settings.appearance.show']
@@ -577,6 +591,7 @@ export interface ApiDefinition {
       }
       memories: {
         index: typeof routes['api.v1.memories.index']
+        changes: typeof routes['api.v1.memories.changes']
         auto: typeof routes['api.v1.memories.auto']
         update: typeof routes['api.v1.memories.update']
         destroy: typeof routes['api.v1.memories.destroy']

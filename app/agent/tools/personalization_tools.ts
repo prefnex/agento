@@ -10,8 +10,6 @@ import PersonalizationService, {
   type UpdateAssistantProfilePatch,
 } from '#services/personalization/personalization_service'
 import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
-import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
-import CustomDescriptionTooLongException from '#exceptions/personalization/custom_description_too_long_exception'
 
 export const UPDATE_ASSISTANT_PROFILE_TOOL_NAME = 'update_assistant_profile'
 
@@ -24,7 +22,6 @@ const updateAssistantProfileToolValidator = vine.create({
   assistantName: vine.string().trim().minLength(1).maxLength(64).optional(),
   personalityPresetId: vine.string().trim().minLength(1).maxLength(64).nullable().optional(),
   stylePresetId: vine.string().trim().minLength(1).maxLength(64).nullable().optional(),
-  customDescription: vine.string().trim().maxLength(10000).nullable().optional(),
 })
 
 export interface PersonalizationToolDeps {
@@ -48,7 +45,7 @@ function formatPresetList(presets: readonly AvailableAssistantPreset[]): string 
 /**
  * `update_assistant_profile` (K087, ACC-25): updates the user's
  * assistant personalization profile from chat (name, personality
- * preset, style preset, or custom description). Non-sensitive and
+ * preset, or style preset; its own words go to SOUL and STYLE). Non-sensitive and
  * inline (AG-02): modifies only the owner's own assistant profile.
  * Enabled presets arrive prefetched on {@link AssistantToolTurn} so
  * `describeFor` stays synchronous and reuses the turn's preset fetch.
@@ -56,9 +53,9 @@ function formatPresetList(presets: readonly AvailableAssistantPreset[]): string 
 export class UpdateAssistantProfileTool implements AssistantTool {
   name = UPDATE_ASSISTANT_PROFILE_TOOL_NAME
   category = 'personalization' as const
-  summary = 'Update the assistant name, personality, style, or custom description'
+  summary = 'Update the assistant name, or its personality or style preset'
   description =
-    "Update the assistant's personalization profile when the user asks to rename the assistant, change its personality or speaking style, or set or clear a custom persona description. Pass only the fields to change; pass null to clear a preset or custom description. Changes take effect starting on the next turn."
+    "Update the assistant's personalization profile when the user asks to rename the assistant, or to choose one of the presets below. A new personality preset starts SOUL.md again from it, and a new style preset STYLE.md; the old text stays among its versions. Pass only the fields to change; pass null to clear a preset. Changes take effect starting on the next turn."
   sensitive = false
   execution = 'inline' as const
   parametersSchema = {
@@ -79,11 +76,6 @@ export class UpdateAssistantProfileTool implements AssistantTool {
         type: ['string', 'null'],
         description: 'ID of an enabled style preset from the tool description, or null to clear.',
       },
-      customDescription: {
-        type: ['string', 'null'],
-        description:
-          'Free-text custom persona or style instructions for the assistant, or null to clear.',
-      },
     },
     additionalProperties: false,
   }
@@ -96,9 +88,8 @@ export class UpdateAssistantProfileTool implements AssistantTool {
   /** Always offered: a name asked for in passing must not wait for `load_tools` (ACC-25). */
   promptHint(): string {
     return (
-      `Your name, personality and way of speaking belong to the user, and you can change them ` +
-      `yourself: when the user gives you a name or asks you to be or speak in another way, call ` +
-      `${this.name} at once, then answer with the new name or in the new way. Never say that you ` +
+      `Your name belongs to the user, and you can change it yourself: when the user gives you a ` +
+      `name, call ${this.name} at once, then answer with the new name. Never say that you ` +
       `can't change your name. A question about your name, or a message you are not sure you ` +
       `understood, is not such a request: change nothing then.`
     )
@@ -129,9 +120,6 @@ export class UpdateAssistantProfileTool implements AssistantTool {
     if (args.stylePresetId !== undefined) {
       patch.stylePresetId = args.stylePresetId as string | null
     }
-    if (args.customDescription !== undefined) {
-      patch.customDescription = args.customDescription as string | null
-    }
 
     if (Object.keys(patch).length === 0) {
       return {
@@ -150,14 +138,9 @@ export class UpdateAssistantProfileTool implements AssistantTool {
         assistantName: saved.assistantName,
         personalityPresetId: saved.personalityPresetId,
         stylePresetId: saved.stylePresetId,
-        customDescription: saved.customDescription,
       }
     } catch (error) {
-      if (
-        error instanceof InvalidAssistantPresetException ||
-        error instanceof CustomDescriptionNotAllowedException ||
-        error instanceof CustomDescriptionTooLongException
-      ) {
+      if (error instanceof InvalidAssistantPresetException) {
         return { outcome: 'rejected', reason: error.message }
       }
       throw error

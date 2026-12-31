@@ -215,6 +215,11 @@ export default class ConversationService {
     })
   }
 
+  /** The tools the assistant called so far in one turn, by its task. */
+  toolsUsedInTurn(userId: string, taskId: string): Promise<string[]> {
+    return this.runRepository.listToolNamesForTask(userId, taskId)
+  }
+
   /**
    * The user's main conversation, created on first use. Race-safe against
    * the partial unique (concurrent first messages): the insert runs in a

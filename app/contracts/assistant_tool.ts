@@ -26,7 +26,7 @@ export const TOOL_CATEGORY_CATALOG = [
   { id: 'memory', purpose: 'Forget stored memories, topics, conversations, or files' },
   {
     id: 'personalization',
-    purpose: 'Update the assistant name, personality, speaking style, or custom description',
+    purpose: 'Update the assistant name, personality, or speaking style',
   },
   { id: 'vault', purpose: 'Find, read, save, and send files in the encrypted vault' },
   { id: 'tasks', purpose: 'Create and manage multi-step tasks and goals' },

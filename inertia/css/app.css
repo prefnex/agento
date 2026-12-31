@@ -274,6 +274,10 @@
 [data-motion="reduced"] .assistant-avatar .agav-float,
 [data-motion="reduced"] .assistant-avatar .agav-ring { animation: none !important; }
 
+/* ===== The files in the assistant's head (screens.md §3.8) ===== */
+.mind-shape { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35)); }
+.mind-shape-lit { filter: drop-shadow(0 0 9px rgb(255 255 255 / 0.85)); }
+
 /* ===== Voice conversation (screens.md §3.4) =====
    `--voice-level` is how loud the voice heard now is, from 0 to 1. */
 .assistant-avatar .agav-mouth {

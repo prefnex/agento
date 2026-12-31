@@ -132,7 +132,6 @@ test.group('K087 update_assistant_profile tool execution', (group) => {
     assert.equal(result.assistantName, 'سلمى')
     assert.deepEqual(Object.keys(result).sort(), [
       'assistantName',
-      'customDescription',
       'outcome',
       'personalityPresetId',
       'stylePresetId',
@@ -154,7 +153,7 @@ test.group('K087 update_assistant_profile tool execution', (group) => {
     assert.deepEqual(logs[0].params, { assistantName: 'سلمى', via: 'channel' })
   })
 
-  test('switching style preset ("اتكلم أقصر" case) updates stylePresetId and null clears presets/description', async ({
+  test('switching style preset ("اتكلم أقصر" case) updates stylePresetId and null clears it', async ({
     assert,
   }) => {
     const user = await createUser('k087-style@test.local')
@@ -171,29 +170,23 @@ test.group('K087 update_assistant_profile tool execution', (group) => {
 
     const switched = (await tool.execute(makeCtx(user.id), {
       stylePresetId: targetStyle.id,
-      customDescription: 'Keep answers brief and crisp.',
     })) as Record<string, unknown>
 
     assert.equal(switched.outcome, 'updated')
     assert.equal(switched.stylePresetId, targetStyle.id)
-    assert.equal(switched.customDescription, 'Keep answers brief and crisp.')
 
     const saved = await service.getOrProvisionProfile(user.id)
     assert.equal(saved.stylePresetId, targetStyle.id)
-    assert.equal(saved.customDescription, 'Keep answers brief and crisp.')
 
-    // Passing null clears preset id and custom description.
+    // Passing null clears the preset id.
     const cleared = (await tool.execute(makeCtx(user.id), {
       stylePresetId: null,
-      customDescription: null,
     })) as Record<string, unknown>
     assert.equal(cleared.outcome, 'updated')
     assert.isNull(cleared.stylePresetId)
-    assert.equal(cleared.customDescription, '')
 
     const afterClear = await service.getOrProvisionProfile(user.id)
     assert.isNull(afterClear.stylePresetId)
-    assert.equal(afterClear.customDescription, '')
   })
 
   test('unknown, disabled, or wrong-kind preset id returns rejected outcome with reason and saves nothing', async ({
@@ -244,59 +237,6 @@ test.group('K087 update_assistant_profile tool execution', (group) => {
     const after = await service.getOrProvisionProfile(user.id)
     assert.equal(after.personalityPresetId, before.personalityPresetId)
     assert.equal(after.stylePresetId, before.stylePresetId)
-    const logs = await ActivityLog.query()
-      .where('user_id', user.id)
-      .where('action', 'assistant.profile_updated')
-    assert.lengthOf(logs, 0)
-  })
-
-  test('custom description rejected when admin disabled it or exceeds limit returns rejected outcome and saves nothing', async ({
-    assert,
-  }) => {
-    const admin = await createUser('k087-desc-admin@test.local', { role: 'instance_admin' })
-    const user = await createUser('k087-desc-user@test.local')
-    const service = await app.container.make(PersonalizationService)
-    const tool = new UpdateAssistantProfileTool(resolvePersonalizationToolDepsFromContainer)
-    const adminActor = { userId: admin.id, via: 'admin' as const }
-
-    // Admin disables custom descriptions.
-    await service.updateDefaults(adminActor, {
-      defaultName: 'Assistant',
-      defaultPersonalityPresetId: null,
-      defaultStylePresetId: null,
-      defaultAvatarPreset: '',
-      allowCustomDescription: false,
-      maxCustomDescriptionLength: 500,
-    })
-
-    const disabledRes = (await tool.execute(makeCtx(user.id), {
-      customDescription: 'Talk like a coach.',
-    })) as Record<string, unknown>
-    assert.equal(disabledRes.outcome, 'rejected')
-    assert.include(String(disabledRes.reason).toLowerCase(), 'disabled')
-
-    const afterDisabled = await service.getOrProvisionProfile(user.id)
-    assert.equal(afterDisabled.customDescription, '')
-
-    // Admin enables custom descriptions with a 5-char cap.
-    await service.updateDefaults(adminActor, {
-      defaultName: 'Assistant',
-      defaultPersonalityPresetId: null,
-      defaultStylePresetId: null,
-      defaultAvatarPreset: '',
-      allowCustomDescription: true,
-      maxCustomDescriptionLength: 5,
-    })
-
-    const tooLongRes = (await tool.execute(makeCtx(user.id), {
-      customDescription: '123456',
-    })) as Record<string, unknown>
-    assert.equal(tooLongRes.outcome, 'rejected')
-    assert.include(String(tooLongRes.reason), '5')
-
-    const afterTooLong = await service.getOrProvisionProfile(user.id)
-    assert.equal(afterTooLong.customDescription, '')
-
     const logs = await ActivityLog.query()
       .where('user_id', user.id)
       .where('action', 'assistant.profile_updated')

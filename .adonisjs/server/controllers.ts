@@ -69,6 +69,7 @@ export const controllers = {
       },
       settings: {
         AccountSettings: () => import('#controllers/api/v1/settings/account_settings_controller'),
+        AssistantDocuments: () => import('#controllers/api/v1/settings/assistant_documents_controller'),
         ChannelSettings: () => import('#controllers/api/v1/settings/channel_settings_controller'),
         Preferences: () => import('#controllers/api/v1/settings/preferences_controller'),
         PrivacySettings: () => import('#controllers/api/v1/settings/privacy_settings_controller'),
@@ -123,6 +124,9 @@ export const controllers = {
     Memory: () => import('#controllers/memory/memory_controller'),
   },
   NewAccount: () => import('#controllers/new_account_controller'),
+  personalization: {
+    AssistantFiles: () => import('#controllers/personalization/assistant_files_controller'),
+  },
   privacy: {
     Erasure: () => import('#controllers/privacy/erasure_controller'),
   },

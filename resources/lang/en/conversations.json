@@ -173,5 +173,18 @@
       "alreadyOpen": "You already have a voice conversation open. Close it first.",
       "allowance": "Your voice allowance has ended for now. You can go on in writing."
     }
+  },
+  "mind": {
+    "settings": "Name and look",
+    "byUser": "You edited it {date}",
+    "byAssistant": "{name} edited it {date}",
+    "byDefault": "From the ready-made choices",
+    "fact": "About you",
+    "person": "People",
+    "commitment": "Events",
+    "preference": "Preferences",
+    "waiting": "Waiting to confirm",
+    "confirm": "Correct",
+    "dismiss": "Forget this"
   }
 }

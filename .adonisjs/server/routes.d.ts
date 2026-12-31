@@ -177,6 +177,10 @@ export type ScannedRoutes = {
     'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'assistant.files.show': { paramsTuple: [ParamValue]; params: {'file': ParamValue} }
+    'assistant.files.updateMemory': { paramsTuple?: []; params?: {} }
+    'assistant.files.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
+    'assistant.files.restore': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.appearance.update': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
@@ -275,6 +279,7 @@ export type ScannedRoutes = {
     'api.v1.feed.refresh': { paramsTuple?: []; params?: {} }
     'api.v1.feed.items.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.memories.index': { paramsTuple?: []; params?: {} }
+    'api.v1.memories.changes': { paramsTuple?: []; params?: {} }
     'api.v1.memories.auto': { paramsTuple?: []; params?: {} }
     'api.v1.memories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -343,6 +348,10 @@ export type ScannedRoutes = {
     'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
+    'api.v1.settings.assistant.documents.versions': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
+    'api.v1.settings.assistant.documents.restore': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'api.v1.settings.appearance.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.appearance.update': { paramsTuple?: []; params?: {} }
     'api.v1.settings.approvals.index': { paramsTuple?: []; params?: {} }
@@ -406,6 +415,7 @@ export type ScannedRoutes = {
     'admin.channels.show': { paramsTuple?: []; params?: {} }
     'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'assistant.files.show': { paramsTuple: [ParamValue]; params: {'file': ParamValue} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
     'settings.secrets.show': { paramsTuple?: []; params?: {} }
@@ -446,6 +456,8 @@ export type ScannedRoutes = {
     'api.v1.settings.security.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.versions': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
     'api.v1.settings.appearance.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.approvals.index': { paramsTuple?: []; params?: {} }
     'api.v1.settings.secrets.index': { paramsTuple?: []; params?: {} }
@@ -498,6 +510,7 @@ export type ScannedRoutes = {
     'admin.channels.show': { paramsTuple?: []; params?: {} }
     'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'assistant.files.show': { paramsTuple: [ParamValue]; params: {'file': ParamValue} }
     'settings.appearance.show': { paramsTuple?: []; params?: {} }
     'settings.approvals.show': { paramsTuple?: []; params?: {} }
     'settings.secrets.show': { paramsTuple?: []; params?: {} }
@@ -538,6 +551,8 @@ export type ScannedRoutes = {
     'api.v1.settings.security.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.export': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.index': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.versions': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
     'api.v1.settings.appearance.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.approvals.index': { paramsTuple?: []; params?: {} }
     'api.v1.settings.secrets.index': { paramsTuple?: []; params?: {} }
@@ -635,6 +650,7 @@ export type ScannedRoutes = {
     'admin.channels.rotateSecret': { paramsTuple?: []; params?: {} }
     'admin.channels.reregister': { paramsTuple?: []; params?: {} }
     'admin.channels.disconnect': { paramsTuple?: []; params?: {} }
+    'assistant.files.restore': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'settings.approvals.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
     'settings.privacy.export.request': { paramsTuple?: []; params?: {} }
@@ -690,6 +706,7 @@ export type ScannedRoutes = {
     'api.v1.feed.status': { paramsTuple?: []; params?: {} }
     'api.v1.feed.refresh': { paramsTuple?: []; params?: {} }
     'api.v1.feed.items.discuss': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.memories.changes': { paramsTuple?: []; params?: {} }
     'api.v1.memory_imports.store': { paramsTuple?: []; params?: {} }
     'api.v1.memory_imports.select': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.erasures.store': { paramsTuple?: []; params?: {} }
@@ -723,6 +740,7 @@ export type ScannedRoutes = {
     'api.v1.settings.security.passkeys.browser_url': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.devices.revoke_others': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.restore': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'api.v1.settings.approvals.store': { paramsTuple?: []; params?: {} }
     'api.v1.settings.secrets.store': { paramsTuple?: []; params?: {} }
     'api.v1.settings.privacy.export.store': { paramsTuple?: []; params?: {} }
@@ -815,9 +833,12 @@ export type ScannedRoutes = {
     'api.v1.settings.channels.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
+    'assistant.files.updateMemory': { paramsTuple?: []; params?: {} }
+    'assistant.files.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
     'admin.aiProviders.chooseFunctionModel': { paramsTuple: [ParamValue]; params: {'function': ParamValue} }
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.documents.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

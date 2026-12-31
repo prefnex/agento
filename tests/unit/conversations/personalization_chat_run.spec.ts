@@ -12,6 +12,7 @@ import ActivityLog from '#models/activity_log'
 import type Message from '#models/message'
 import AssistantRunService from '#services/conversations/assistant_run_service'
 import ConversationService from '#services/conversations/conversation_service'
+import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import MemoryExtractionService from '#services/memory/memory_extraction_service'
 import OutboundDeliveryService, {
@@ -364,7 +365,13 @@ test.group('K087 Personalization in AssistantRunService', (group) => {
     assert.lengthOf(logs, 1)
     assert.deepEqual(logs[0].params, { assistantName: 'كريم', via: 'channel' })
 
-    // Turn 2: assembled system prompt uses the new name 'كريم'.
+    // Turn 2: assembled system prompt uses the new name 'كريم' and the new SOUL (ACC-45).
+    const documents = await app.container.make(AssistantDocumentService)
+    await documents.save({ userId: user.id, via: 'dashboard' }, 'soul', {
+      content: 'بتحب البحر وبتتكلم عنه.',
+    })
+    // The save reads them too.
+    presetFetches = 1
     gateway.inputs.length = 0
     gateway.legs.push({ chunks: ['أهلاً بيك!'] })
     const msg2 = await appendUser(user.id, conversationId, 'ازيك؟')
@@ -379,6 +386,7 @@ test.group('K087 Personalization in AssistantRunService', (group) => {
     assert.equal(presetFetches, 2, 'turn 2 must fetch enabled presets exactly once')
     assert.lengthOf(gateway.inputs, 1)
     assert.include(systemPromptOf(gateway.inputs[0]), 'كريم')
+    assert.include(systemPromptOf(gateway.inputs[0]), 'بتحب البحر وبتتكلم عنه.')
   })
 
   test('preset label fallback in tool description follows locale -> en -> any non-empty', async ({

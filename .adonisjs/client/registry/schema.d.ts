@@ -2257,6 +2257,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'assistant.files.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/assistant/files/:file'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { file: ParamValue }
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantFileParamsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['show']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'assistant.files.updateMemory': {
+    methods: ["PUT"]
+    pattern: '/assistant/files/memory'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').saveMemoryDocumentValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').saveMemoryDocumentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['updateMemory']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['updateMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['updateMemory']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'assistant.files.update': {
+    methods: ["PUT"]
+    pattern: '/assistant/files/:kind'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>|InferInput<(typeof import('#validators/personalization/assistant_validators').saveAssistantDocumentValidator)>>
+      paramsTuple: [ParamValue]
+      params: { kind: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>|InferInput<(typeof import('#validators/personalization/assistant_validators').saveAssistantDocumentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'assistant.files.restore': {
+    methods: ["POST"]
+    pattern: '/assistant/files/:kind/versions/:id/restore'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { kind: ParamValue; id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['restore']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['restore']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/personalization/assistant_files_controller').default['restore']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'settings.appearance.show': {
     methods: ["GET","HEAD"]
     pattern: '/settings/appearance'
@@ -3531,6 +3583,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'api.v1.memories.changes': {
+    methods: ["POST"]
+    pattern: '/api/v1/memories/changes'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/memory/memory_validators').saveMemoryDocumentValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/memory/memory_validators').saveMemoryDocumentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['saveDocument']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['saveDocument']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/memory/memories_controller').default['saveDocument']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'api.v1.memories.auto': {
     methods: ["PATCH"]
     pattern: '/api/v1/memories/auto'
@@ -4413,6 +4478,58 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.assistant.documents.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/assistant/documents'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['index']>>>
+    }
+  }
+  'api.v1.settings.assistant.documents.update': {
+    methods: ["PUT"]
+    pattern: '/api/v1/settings/assistant/documents/:kind'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>|InferInput<(typeof import('#validators/personalization/assistant_validators').saveAssistantDocumentValidator)>>
+      paramsTuple: [ParamValue]
+      params: { kind: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>|InferInput<(typeof import('#validators/personalization/assistant_validators').saveAssistantDocumentValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.assistant.documents.versions': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/settings/assistant/documents/:kind/versions'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { kind: ParamValue }
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['versions']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['versions']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['versions']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.assistant.documents.restore': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/assistant/documents/:kind/versions/:id/restore'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { kind: ParamValue; id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').assistantDocumentParamsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['restore']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['restore']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/assistant_documents_controller').default['restore']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api.v1.settings.appearance.show': {

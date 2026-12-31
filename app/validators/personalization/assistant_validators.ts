@@ -67,3 +67,23 @@ export const updateAssistantProfileValidator = vine.create({
   stylePresetId: presetIdField(),
   customDescription: vine.string().trim().maxLength(10000).nullable().optional(),
 })
+
+/** Both documents travel with every reply, so they stay short enough to be cheap. */
+export const MAX_ASSISTANT_DOCUMENT_LENGTH = 8000
+
+export const saveAssistantDocumentValidator = vine.create({
+  content: vine.string().trim().minLength(1).maxLength(MAX_ASSISTANT_DOCUMENT_LENGTH),
+})
+
+export const assistantDocumentParamsValidator = vine.create({
+  params: vine.object({
+    kind: vine.enum(['soul', 'style'] as const),
+  }),
+})
+
+/** The files of the editor: MEMORY is the user's memories, not a document of its own (MEM-10). */
+export const assistantFileParamsValidator = vine.create({
+  params: vine.object({
+    file: vine.enum(['soul', 'style', 'memory'] as const),
+  }),
+})

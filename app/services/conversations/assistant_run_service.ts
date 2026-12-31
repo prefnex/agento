@@ -47,6 +47,8 @@ import OutboundDeliveryService, {
   EmptyStreamError,
   type OutboundIdentity,
 } from '#services/channels/outbound_delivery_service'
+import AssistantDocumentService from '#services/personalization/assistant_document_service'
+import { assistantDocumentTexts } from '#services/personalization/assistant_document_texts'
 import PersonalizationService from '#services/personalization/personalization_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
@@ -360,7 +362,8 @@ export default class AssistantRunService {
     private spaces: SpaceService,
     private pinnedTools: PinnedToolsService,
     private liveUpdates: LiveUpdates,
-    private screenControl: ScreenControlAvailabilityService
+    private screenControl: ScreenControlAvailabilityService,
+    private documents: AssistantDocumentService
   ) {}
 
   private nowFn: () => number = () => Date.now()
@@ -1192,9 +1195,10 @@ export default class AssistantRunService {
     screenControl: ScreenControlAvailability
   }> {
     // Together: one of them asks a provider, and the first word waits for all.
-    const [profile, presets, memories, spaceContext, screenControl] = await Promise.all([
+    const [profile, presets, ownTexts, memories, spaceContext, screenControl] = await Promise.all([
       this.personalization.getOrProvisionProfile(userId),
       this.personalization.listEnabledPresets(),
+      this.documents.storedTexts(userId),
       recall ? this.recallMemories(userId, recall) : [],
       this.spaceContextLines(userId, conversationId),
       this.screenControl.forUser(userId, deviceId),
@@ -1210,17 +1214,9 @@ export default class AssistantRunService {
           ]
         : []
     )
-    const persona = presets.find((preset) => preset.id === profile.personalityPresetId)
-    const style = presets.find((preset) => preset.id === profile.stylePresetId)
-    const personaText = presetText(persona, locale)
-    const styleText = presetText(style, locale)
     const systemText = this.promptAssembler.assemble({
       assistantName: profile.assistantName,
-      personaLabel: personaText.label,
-      personaInstructions: personaText.instructions,
-      styleLabel: styleText.label,
-      styleInstructions: styleText.instructions,
-      customDescription: profile.customDescription,
+      documents: assistantDocumentTexts(ownTexts, profile, presets, locale),
       spaceContext,
       toolHints: this.toolRegistry.promptHints({
         ...turn,

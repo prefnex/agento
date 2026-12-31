@@ -4,9 +4,11 @@ import { appActor } from '#controllers/api/v1/app_actor'
 import ThemeService from '#services/appearance/theme_service'
 import MemoryImportService from '#services/memory/memory_import_service'
 import MemoryService from '#services/memory/memory_service'
+import MemoryDocumentService from '#services/privacy/memory_document_service'
 import MemoryTransformer from '#transformers/memory/memory_transformer'
 import {
   memoryIndexQueryValidator,
+  saveMemoryDocumentValidator,
   updateAutoMemoryValidator,
   updateMemoryValidator,
 } from '#validators/memory/memory_validators'
@@ -16,7 +18,8 @@ export default class MemoriesController {
   constructor(
     private memories: MemoryService,
     private imports: MemoryImportService,
-    private theme: ThemeService
+    private theme: ThemeService,
+    private memoryDocument: MemoryDocumentService
   ) {}
 
   async index(ctx: HttpContext) {
@@ -48,6 +51,16 @@ export default class MemoriesController {
     const { content } = await ctx.request.validateUsing(updateMemoryValidator)
     const memory = await this.memories.updateContent(actor, ctx.params.id, content)
     return ctx.serialize(MemoryTransformer.transform(memory))
+  }
+
+  /** Several lines of MEMORY at once (MEM-10). */
+  async saveDocument(ctx: HttpContext) {
+    const actor = await appActor(ctx)
+    await this.memoryDocument.save(
+      actor,
+      await ctx.request.validateUsing(saveMemoryDocumentValidator)
+    )
+    return ctx.response.noContent()
   }
 
   /** This memory alone. Forgetting it with what came from it is an erasure (FGT-05). */

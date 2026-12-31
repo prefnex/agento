@@ -33,6 +33,7 @@ import UserRecipientService from '#services/account/user_recipient_service'
 import ConversationService from '#services/conversations/conversation_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
 import WebChatService from '#services/conversations/web_chat_service'
+import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import { PCM_BYTES_PER_SECOND } from '#services/voice/pcm'
 import RealtimeVoiceService from '#services/voice/realtime_voice_service'
@@ -193,7 +194,8 @@ test.group('Voice conversation (K126, T308)', (group) => {
       await app.container.make(DeviceService),
       await app.container.make(UserRecipientService),
       await app.container.make(PersonalizationService),
-      await app.container.make(PromptAssembler)
+      await app.container.make(PromptAssembler),
+      await app.container.make(AssistantDocumentService)
     )
     service.setTimesForTesting({ pollMs: 20, ...times })
     app.container.swap(VoiceConversationService, () => service)
@@ -332,12 +334,15 @@ test.group('Voice conversation (K126, T308)', (group) => {
     const actor = { userId: voice.user.id, via: 'app' as const }
     const webChat = await app.container.make(WebChatService)
     await webChat.storeSpoken(actor, voice.main.id, 'assistant', 'نتكلم عن رحلة أسوان')
+    const documents = await app.container.make(AssistantDocumentService)
+    await documents.save(actor, 'soul', { content: 'بيحب النيل.' })
     const { ticket } = await voice.service.createTicket(actor, voice.main.id, null)
     const { sounds, got } = await call(ticket)
     await waitUntil(() => got('ready').length === 1)
     const { onEvent, tools, instructions } = voice.gateway.realtime!
     // It knows what was being talked about before the call.
     assert.include(instructions, 'نتكلم عن رحلة أسوان')
+    assert.include(instructions, 'بيحب النيل.')
     // The only tool: nothing sensitive is in the voice model's hands (ACC-34).
     assert.deepEqual(
       tools?.map(({ name }) => name),

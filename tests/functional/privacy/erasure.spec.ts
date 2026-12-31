@@ -29,6 +29,7 @@ import Reminder from '#models/reminder'
 import Monitor from '#models/monitor'
 import Feed from '#models/feed'
 import FeedItem from '#models/feed_item'
+import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import GoalService from '#services/tasks/goal_service'
 import { ideaDedupeHash } from '#services/tasks/assistant_ideas_service'
 import AssistantProfile from '#models/assistant_profile'
@@ -549,6 +550,8 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       customDescription: 'Tester profile',
       avatarFileId: null,
     })
+    const documents = await app.container.make(AssistantDocumentService)
+    await documents.save({ userId: user.id, via: 'dashboard' }, 'soul', { content: 'Erase me.' })
     const task = await Task.create({
       userId: user.id,
       conversationId: conversation.id,
@@ -650,6 +653,8 @@ test.group('Erasure service + dashboard (K046)', (group) => {
       'memory_imports wiped (R7)'
     )
     assert.isNull(await AssistantProfile.find(user.id), 'assistant profile wiped (R7)')
+    assert.deepEqual(await documents.storedTexts(user.id), {}, 'SOUL and STYLE wiped (K130)')
+    assert.lengthOf(await documents.listVersions(user.id, 'soul'), 0)
 
     // Survivors by design: user row, auth, activity proof, deletion proof.
     assert.isNotNull(await User.find(user.id), 'user row intact (not account closure)')

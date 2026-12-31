@@ -863,6 +863,27 @@ router
       .as('settings.assistant.update')
       .use(middleware.requireTerms())
     router
+      .get('/assistant/files/:file', [controllers.personalization.AssistantFiles, 'show'])
+      .as('assistant.files.show')
+      .where('file', /^(soul|style|memory)$/)
+      .use(middleware.requireTerms())
+    router
+      .put('/assistant/files/memory', [controllers.personalization.AssistantFiles, 'updateMemory'])
+      .as('assistant.files.updateMemory')
+      .use(middleware.requireTerms())
+    router
+      .put('/assistant/files/:kind', [controllers.personalization.AssistantFiles, 'update'])
+      .as('assistant.files.update')
+      .use(middleware.requireTerms())
+    router
+      .post('/assistant/files/:kind/versions/:id/restore', [
+        controllers.personalization.AssistantFiles,
+        'restore',
+      ])
+      .as('assistant.files.restore')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/settings/appearance', [controllers.settings.AppearanceSettings, 'show'])
       .as('settings.appearance.show')
       .use(middleware.requireTerms())
