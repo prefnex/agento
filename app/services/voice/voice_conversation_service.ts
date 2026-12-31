@@ -12,6 +12,7 @@ import type PromptAssembler from '#services/conversations/prompt_assembler'
 import type WebChatService from '#services/conversations/web_chat_service'
 import type AssistantDocumentService from '#services/personalization/assistant_document_service'
 import { assistantDocumentTexts } from '#services/personalization/assistant_document_texts'
+import { isWelcomeRunning } from '#services/personalization/welcome'
 import type PersonalizationService from '#services/personalization/personalization_service'
 import type RealtimeVoiceService from '#services/voice/realtime_voice_service'
 import { spokenLanguage, type EarlierMessage } from '#services/voice/spoken_language'
@@ -148,7 +149,11 @@ export default class VoiceConversationService {
   ): Promise<void> {
     try {
       const earlier = await this.webChat.recentWords(actor, conversationId, EARLIER_MESSAGES)
-      const { locale, instructions } = await this.instructions(actor.userId, earlier)
+      const { locale, instructions } = await this.instructions(
+        actor.userId,
+        conversationId,
+        earlier
+      )
       conversation.begin(
         await this.voice.open(actor, {
           instructions,
@@ -197,6 +202,7 @@ export default class VoiceConversationService {
 
   private async instructions(
     userId: string,
+    conversationId: string,
     earlier: readonly EarlierMessage[]
   ): Promise<{ locale: string; instructions: string }> {
     const [recipient, profile, presets, ownTexts] = await Promise.all([
@@ -215,6 +221,9 @@ export default class VoiceConversationService {
     })
     const i18n = i18nManager.locale(locale)
     const lines = [system, i18n.t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL })]
+    if (isWelcomeRunning(profile.welcome, conversationId)) {
+      lines.push(i18n.t('common.assistant.voice.welcome', { tool: ASSISTANT_TOOL }))
+    }
     if (earlier.length > 0) {
       lines.push(i18n.t('common.assistant.voice.earlier'))
       for (const { role, text: said } of earlier) {

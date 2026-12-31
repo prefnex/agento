@@ -185,6 +185,33 @@
     "preference": "Preferences",
     "waiting": "Waiting to confirm",
     "confirm": "Correct",
-    "dismiss": "Forget this"
+    "dismiss": "Forget this",
+    "meet": "Get to know each other again"
+  },
+  "welcome": {
+    "title": "Hello, I'm {name}",
+    "text": "My head is still empty. A few short questions, and I will know how to be with you.",
+    "textClosed": "Ask me what I can do, or let us start working.",
+    "again": "A few short questions, and I write SOUL and STYLE anew. What I have stays until you save the new ones.",
+    "writing": {
+      "title": "Meet in writing",
+      "hint": "Short questions here"
+    },
+    "voice": {
+      "title": "Meet by voice",
+      "hint": "We talk for two minutes"
+    },
+    "about": "Who are you, and what can you do?",
+    "work": "Start working right away",
+    "back": "Back to the conversation",
+    "draft": {
+      "save": "Save",
+      "edit": "Edit it myself",
+      "cancel": "Cancel editing",
+      "hint": "Or write to me what to change",
+      "saved": "Saved",
+      "savedHint": "Find them in {name}'s panel any time",
+      "replaced": "A newer version took the place of this draft."
+    }
   }
 }

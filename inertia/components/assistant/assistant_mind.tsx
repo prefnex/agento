@@ -43,7 +43,16 @@ function FileTile({
 }
 
 /** Takes the place of the assistant's portrait while the panel shows what is in his head. */
-export function MindHead({ name, avatarPreset }: { name: string; avatarPreset: string }) {
+export function MindHead({
+  name,
+  avatarPreset,
+  onMeet,
+}: {
+  name: string
+  avatarPreset: string
+  /** Opens the welcome again (ACC-47). */
+  onMeet?: () => void
+}) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center pb-2">
@@ -57,6 +66,11 @@ export function MindHead({ name, avatarPreset }: { name: string; avatarPreset: s
       >
         {t('conversations.mind.settings')}
       </Link>
+      {onMeet ? (
+        <Button type="button" variant="secondary" size="sm" onClick={onMeet}>
+          {t('conversations.mind.meet')}
+        </Button>
+      ) : null}
     </div>
   )
 }

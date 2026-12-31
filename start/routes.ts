@@ -863,6 +863,16 @@ router
       .as('settings.assistant.update')
       .use(middleware.requireTerms())
     router
+      .post('/assistant/welcome', [controllers.personalization.Welcome, 'store'])
+      .as('assistant.welcome.store')
+      .use(middleware.requireTerms())
+      .use(assistantMessageLimiter)
+    router
+      .post('/assistant/welcome/drafts/:id', [controllers.personalization.Welcome, 'saveDraft'])
+      .as('assistant.welcome.saveDraft')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .get('/assistant/files/:file', [controllers.personalization.AssistantFiles, 'show'])
       .as('assistant.files.show')
       .where('file', /^(soul|style|memory)$/)

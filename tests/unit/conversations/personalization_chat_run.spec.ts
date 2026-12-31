@@ -14,6 +14,7 @@ import AssistantRunService from '#services/conversations/assistant_run_service'
 import ConversationService from '#services/conversations/conversation_service'
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import PersonalizationService from '#services/personalization/personalization_service'
+import WelcomeService from '#services/personalization/welcome_service'
 import MemoryExtractionService from '#services/memory/memory_extraction_service'
 import OutboundDeliveryService, {
   type OutboundIdentity,
@@ -387,6 +388,21 @@ test.group('K087 Personalization in AssistantRunService', (group) => {
     assert.lengthOf(gateway.inputs, 1)
     assert.include(systemPromptOf(gateway.inputs[0]), 'كريم')
     assert.include(systemPromptOf(gateway.inputs[0]), 'بتحب البحر وبتتكلم عنه.')
+    assert.notInclude(systemPromptOf(gateway.inputs[0]), 'محادثة التعارف')
+
+    // Turn 3: they get to know each other in this conversation (ACC-47).
+    const welcome = await app.container.make(WelcomeService)
+    await welcome.start({ userId: user.id, via: 'dashboard' }, conversationId)
+    gateway.inputs.length = 0
+    gateway.legs.push({ chunks: ['أناديك بإيه؟'] })
+    const msg3 = await appendUser(user.id, conversationId, 'هيا نتعرّف')
+    await runService.runTurn({
+      userId: user.id,
+      conversationId,
+      triggerMessageId: msg3.id,
+      identity,
+    })
+    assert.include(systemPromptOf(gateway.inputs[0]), 'محادثة التعارف')
   })
 
   test('preset label fallback in tool description follows locale -> en -> any non-empty', async ({

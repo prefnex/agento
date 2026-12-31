@@ -49,6 +49,7 @@ import OutboundDeliveryService, {
 } from '#services/channels/outbound_delivery_service'
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import { assistantDocumentTexts } from '#services/personalization/assistant_document_texts'
+import { isWelcomeRunning } from '#services/personalization/welcome'
 import PersonalizationService from '#services/personalization/personalization_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
@@ -581,7 +582,7 @@ export default class AssistantRunService {
       })
     }
 
-    const { systemText, availableAssistantPresets, screenControl } = await this.assembleSystemText(
+    const { systemText, ...offered } = await this.assembleSystemText(
       userId,
       locale,
       recipient,
@@ -631,8 +632,7 @@ export default class AssistantRunService {
     const turn: AssistantToolTurn = {
       channel: identity?.channel ?? null,
       asksAlways: askAlways,
-      availableAssistantPresets,
-      screenControl,
+      ...offered,
     }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
     const loadedCategories = await this.seedLoadedCategories(userId, conversationId, task.id)
@@ -901,7 +901,7 @@ export default class AssistantRunService {
             actor,
             identity,
             locale,
-            screenControl,
+            screenControl: offered.screenControl,
           })
           if (result.unknownOutcome) {
             unknownToolName = call.name
@@ -1193,6 +1193,7 @@ export default class AssistantRunService {
     systemText: string
     availableAssistantPresets: AvailableAssistantPreset[]
     screenControl: ScreenControlAvailability
+    isWelcome: boolean
   }> {
     // Together: one of them asks a provider, and the first word waits for all.
     const [profile, presets, ownTexts, memories, spaceContext, screenControl] = await Promise.all([
@@ -1214,6 +1215,7 @@ export default class AssistantRunService {
           ]
         : []
     )
+    const isWelcome = isWelcomeRunning(profile.welcome, conversationId)
     const systemText = this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       documents: assistantDocumentTexts(ownTexts, profile, presets, locale),
@@ -1222,14 +1224,16 @@ export default class AssistantRunService {
         ...turn,
         availableAssistantPresets,
         screenControl,
+        isWelcome,
       }),
       screenControl,
+      isWelcome,
       memories,
       spoken,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
-    return { systemText, availableAssistantPresets, screenControl }
+    return { systemText, availableAssistantPresets, screenControl, isWelcome }
   }
 
   /**
@@ -2405,7 +2409,7 @@ export default class AssistantRunService {
     const limits = await this.runLimits.getSettings()
     const deadlineMs = this.nowFn() + limits.turnTimeoutMs
     const askAlways = (await this.theme.getDefaultAskLevel(userId)) === 'always'
-    const { systemText, availableAssistantPresets, screenControl } = await this.assembleSystemText(
+    const { systemText, ...offered } = await this.assembleSystemText(
       userId,
       locale,
       args.recipient,
@@ -2448,8 +2452,7 @@ export default class AssistantRunService {
     const turn: AssistantToolTurn = {
       channel: identity?.channel ?? null,
       asksAlways: askAlways,
-      availableAssistantPresets,
-      screenControl,
+      ...offered,
     }
     const pinnedTools = await this.pinnedTools.getPinnedTools(userId)
     const loadedCategories = await this.seedLoadedCategories(userId, conversationId, taskId, {
@@ -2712,7 +2715,7 @@ export default class AssistantRunService {
             actor,
             identity,
             locale,
-            screenControl,
+            screenControl: offered.screenControl,
           })
           if (result.unknownOutcome) {
             unknownName = call.name

@@ -384,6 +384,10 @@ export interface ApiDefinition {
     }
   }
   assistant: {
+    welcome: {
+      store: typeof routes['assistant.welcome.store']
+      saveDraft: typeof routes['assistant.welcome.saveDraft']
+    }
     files: {
       show: typeof routes['assistant.files.show']
       updateMemory: typeof routes['assistant.files.updateMemory']
@@ -465,6 +469,10 @@ export interface ApiDefinition {
         assistant: {
           show: typeof routes['api.v1.settings.assistant.show']
           update: typeof routes['api.v1.settings.assistant.update']
+          welcome: {
+            store: typeof routes['api.v1.settings.assistant.welcome.store']
+            saveDraft: typeof routes['api.v1.settings.assistant.welcome.saveDraft']
+          }
           documents: {
             index: typeof routes['api.v1.settings.assistant.documents.index']
             update: typeof routes['api.v1.settings.assistant.documents.update']

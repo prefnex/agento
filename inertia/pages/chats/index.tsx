@@ -5,7 +5,11 @@ import ChatsWorkspace, {
   type ChatSidebarActivity,
   type ChatSidebarReminder,
 } from '~/components/chats/chats_workspace'
-import type { ChatSidebarDocument, ChatSidebarMemory } from '~/components/chats/sidebar_types'
+import type {
+  ChatSidebarDocument,
+  ChatSidebarMemory,
+  ChatWelcome,
+} from '~/components/chats/sidebar_types'
 import { useTranslation } from '~/hooks/use_translation'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
@@ -22,6 +26,7 @@ type PageProps = InertiaProps<{
   pendingApprovalsCount?: number
   memorySummary?: ChatSidebarMemory
   assistantDocuments?: ChatSidebarDocument[]
+  welcome?: ChatWelcome
 }>
 
 export default function ChatsIndex({
@@ -35,6 +40,7 @@ export default function ChatsIndex({
   pendingApprovalsCount = 0,
   memorySummary,
   assistantDocuments,
+  welcome,
 }: PageProps) {
   const { t } = useTranslation()
 
@@ -52,6 +58,7 @@ export default function ChatsIndex({
         pendingApprovalsCount={pendingApprovalsCount}
         memorySummary={memorySummary}
         assistantDocuments={assistantDocuments}
+        welcome={welcome}
       />
     </>
   )

@@ -6,6 +6,7 @@ import AssistantDocumentService, {
   type AssistantDocumentAuthor,
 } from '#services/personalization/assistant_document_service'
 import type { AssistantDocumentKind } from '#services/personalization/assistant_document_kinds'
+import WelcomeService, { type WelcomeView } from '#services/personalization/welcome_service'
 import ReminderService from '#services/schedule/reminder_service'
 
 const REMINDERS_SHOWN = 4
@@ -48,6 +49,7 @@ export type ChatSidebar = {
   pendingApprovalsCount: number
   memorySummary: ChatSidebarMemory
   assistantDocuments: ChatSidebarDocument[]
+  welcome: WelcomeView
 }
 
 const MOST_EXCERPT_CHARACTERS = 120
@@ -79,19 +81,28 @@ export default class ChatSidebarService {
     private activity: ActivityService,
     private approvals: ApprovalService,
     private memory: MemoryService,
-    private documents: AssistantDocumentService
+    private documents: AssistantDocumentService,
+    private welcome: WelcomeService
   ) {}
 
   async forUser(userId: string): Promise<ChatSidebar> {
-    const [reminders, activity, waitingApprovals, savedMemories, pendingMemories, documents] =
-      await Promise.allSettled([
-        this.reminders.listRemindersForUser(userId),
-        this.activity.listForUser(userId),
-        this.approvals.countPendingApprovalsForUser(userId),
-        this.memory.listSaved(userId),
-        this.memory.listPending(userId),
-        this.documents.list(userId).then((list) => list.documents),
-      ])
+    const [
+      reminders,
+      activity,
+      waitingApprovals,
+      savedMemories,
+      pendingMemories,
+      documents,
+      welcome,
+    ] = await Promise.allSettled([
+      this.reminders.listRemindersForUser(userId),
+      this.activity.listForUser(userId),
+      this.approvals.countPendingApprovalsForUser(userId),
+      this.memory.listSaved(userId),
+      this.memory.listPending(userId),
+      this.documents.list(userId).then((list) => list.documents),
+      this.welcome.view(userId),
+    ])
 
     const saved = valueOf(savedMemories)
     const counts = { fact: 0, person: 0, commitment: 0, preference: 0 }
@@ -141,6 +152,8 @@ export default class ChatSidebarService {
         author,
         updatedAt: updatedAt?.toISO() ?? null,
       })),
+      welcome:
+        welcome.status === 'fulfilled' ? welcome.value : { isWaiting: false, canMeet: false },
     }
   }
 }

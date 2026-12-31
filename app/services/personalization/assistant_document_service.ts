@@ -35,6 +35,13 @@ export interface AssistantDocumentView {
   updatedAt: DateTime | null
 }
 
+/** A new text for one document. */
+export interface DocumentChange {
+  kind: AssistantDocumentKind
+  content: string
+  author: 'user' | 'assistant'
+}
+
 export interface AssistantDocumentVersionView {
   id: string
   content: string
@@ -106,26 +113,32 @@ export default class AssistantDocumentService {
     author: 'user' | 'assistant' = 'user'
   ): Promise<void> {
     const { content } = await saveAssistantDocumentValidator.validate(input)
-    await this.change(actor, kind, 'assistant.document_updated', author, async () => content)
+    await this.change(actor, 'assistant.document_updated', async () => [{ kind, content, author }])
+  }
+
+  /** Several documents or none. `textsOf` runs in the same transaction, once the user's assistant is held. */
+  async saveTogether(
+    actor: Actor,
+    textsOf: (trx: TransactionClientContract) => Promise<DocumentChange[]>
+  ): Promise<void> {
+    await this.change(actor, 'assistant.document_updated', textsOf)
   }
 
   /** Brings an older text back. The one it replaces is kept too. */
   async restore(actor: Actor, kind: AssistantDocumentKind, versionId: string): Promise<void> {
-    await this.change(actor, kind, 'assistant.document_restored', 'user', async (trx) => {
+    await this.change(actor, 'assistant.document_restored', async (trx) => {
       const version = await this.documents.findVersionForUser(actor.userId, kind, versionId, trx)
       if (!version) {
         throw new AssistantDocumentVersionNotFoundException()
       }
-      return version.content
+      return [{ kind, content: version.content, author: 'user' }]
     })
   }
 
   private async change(
     actor: Actor,
-    kind: AssistantDocumentKind,
     action: 'assistant.document_updated' | 'assistant.document_restored',
-    author: 'user' | 'assistant',
-    textOf: (trx: TransactionClientContract) => Promise<string>
+    textsOf: (trx: TransactionClientContract) => Promise<DocumentChange[]>
   ): Promise<void> {
     const { userId } = actor
     const { allowCustomDescription } = await this.personalization.getDefaults()
@@ -137,28 +150,30 @@ export default class AssistantDocumentService {
     await db.transaction(async (trx) => {
       // One change of the user's assistant at a time: each keeps the text it replaces.
       await this.profiles.lockForUser(userId, trx)
+      const changes = await textsOf(trx)
       const rows = await this.documents.listForUser(userId, trx)
-      const current = rows.find((document) => document.kind === kind)
-      const content = await textOf(trx)
-      if (content === (current?.content ?? starting[kind])) return
+      for (const { kind, content, author } of changes) {
+        const current = rows.find((document) => document.kind === kind)
+        const replaced = {
+          kind,
+          content: current?.content ?? starting[kind],
+          author: current?.author ?? 'default',
+        }
+        if (content === replaced.content) continue
 
-      const replaced = {
-        kind,
-        content: current?.content ?? starting[kind],
-        author: current?.author ?? 'default',
+        await this.documents.addVersion(userId, replaced, KEPT_DOCUMENT_VERSIONS, trx)
+        await this.documents.upsertForUser(userId, { kind, content, author }, trx)
+        await this.activity.append(
+          actor,
+          {
+            action,
+            params: { document: kind, author, via: actor.via },
+            decisionSource: author === 'assistant' ? 'automatic' : 'user',
+            result: 'success',
+          },
+          trx
+        )
       }
-      await this.documents.addVersion(userId, replaced, KEPT_DOCUMENT_VERSIONS, trx)
-      await this.documents.upsertForUser(userId, { kind, content, author }, trx)
-      await this.activity.append(
-        actor,
-        {
-          action,
-          params: { document: kind, author, via: actor.via },
-          decisionSource: author === 'assistant' ? 'automatic' : 'user',
-          result: 'success',
-        },
-        trx
-      )
       this.cache.forgetAfter(trx, userId)
       trx.after('commit', () => this.liveUpdates.assistantChanged(userId))
     })

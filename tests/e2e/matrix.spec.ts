@@ -64,6 +64,7 @@ const BODIES: Record<string, object> = {
   'POST /connections/{id}/permissions': { permission: 'read' },
   'DELETE /connections/{id}/permissions': { permission: 'read' },
   'PATCH /settings/secrets/{id}': { value: 'x' },
+  'POST /settings/assistant/welcome/drafts/{id}': { soul: 'x', style: 'x' },
   'POST /screen-control/commands/{id}/result': { status: 'done' },
 }
 

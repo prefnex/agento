@@ -1,6 +1,8 @@
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import db from '@adonisjs/lucid/services/db'
+import type { DateTime } from 'luxon'
 import AssistantProfile from '#models/assistant_profile'
+import type { Welcome } from '#services/personalization/welcome'
 
 export interface UpsertAssistantProfileData {
   assistantName: string
@@ -19,11 +21,21 @@ export default class AssistantProfileRepository {
   }
 
   /** Holds the user's personalization until the transaction ends. */
-  async lockForUser(userId: string, trx: TransactionClientContract): Promise<void> {
-    await AssistantProfile.query({ client: trx })
+  lockForUser(userId: string, trx: TransactionClientContract): Promise<AssistantProfile | null> {
+    return AssistantProfile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .forUpdate()
       .first()
+  }
+
+  async updateWelcome(
+    userId: string,
+    data: { welcome: Welcome | null; welcomedAt?: DateTime },
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await AssistantProfile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .update(data)
   }
 
   /** Delete the owner's profile in the caller's tx (K046 everything scope). */

@@ -162,6 +162,8 @@ export interface AssistantToolTurn {
   availableAssistantPresets?: readonly AvailableAssistantPreset[]
   /** Whether a screen can be controlled on this turn (T306 DC-01). */
   screenControl?: ScreenControlAvailability
+  /** They are getting to know each other in this conversation (P004 ACC-47). */
+  isWelcome?: boolean
 }
 
 export interface AssistantTool {
