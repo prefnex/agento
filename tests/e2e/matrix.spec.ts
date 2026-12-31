@@ -74,6 +74,7 @@ function split(route: string, id: string = randomUUID()) {
     path: path
       .replace('{id}', id)
       .replace('{connector}', 'gmail')
+      .replace('{kind}', 'soul')
       .replace('{token}', 'x'.repeat(43)),
   }
 }
