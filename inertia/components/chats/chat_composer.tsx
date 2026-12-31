@@ -13,7 +13,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import AssistantAvatar, { type AssistantStatusState } from '~/components/assistant/assistant_avatar'
+import type { AssistantStatusState } from '~/components/assistant/assistant_avatar'
+import ComposerFace from '~/components/chats/composer_face'
 import VoiceConversation from '~/components/chats/voice_conversation'
 import { Button } from '~/components/ui/button'
 import { Textarea } from '~/components/ui/textarea'
@@ -66,6 +67,7 @@ export default function ChatComposer({
   conversationId,
   avatarPreset,
   status,
+  isWorking,
   voiceAvailable,
   lastMessage,
   onSending,
@@ -76,6 +78,8 @@ export default function ChatComposer({
   /** The face that peeks over the box. Null while he is in the welcome above it. */
   avatarPreset: string | null
   status: AssistantStatusState
+  /** He is on a message of this chat, up to the end of his reply. */
+  isWorking: boolean
   voiceAvailable: boolean
   /** The newest message of the chat: during a voice conversation, what was said last. */
   lastMessage: { id: string; content: string | null } | null
@@ -91,6 +95,7 @@ export default function ChatComposer({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const outgoing = useRef({ text: '', isSent: false })
   const [hasFailed, setHasFailed] = useState(false)
+  const [sends, setSends] = useState(0)
 
   const voice = useVoiceConversation(conversationId)
   const isTalking = voice.phase !== null
@@ -166,6 +171,7 @@ export default function ChatComposer({
         voice.clearEnding()
         onSending({ text: text.trim(), fileName: selectedFile?.name ?? null })
         setText('')
+        setSends((count) => count + 1)
         setIsMenuOpen(false)
       }}
       onSuccess={() => {
@@ -200,20 +206,15 @@ export default function ChatComposer({
         return (
           <div className="flex flex-col">
             {avatarPreset !== null && !isTalking ? (
-              <div
-                aria-hidden="true"
-                className="ms-6 h-10 w-16 [clip-path:inset(-100%_-50%_0_-50%)]"
-              >
-                <AssistantAvatar
-                  preset={avatarPreset}
-                  size={64}
-                  status={status === 'paused' ? 'paused' : 'idle'}
-                  className={cn(
-                    'transition-transform duration-200 motion-reduce:transition-none',
-                    text && '-translate-y-1.5'
-                  )}
-                />
-              </div>
+              <ComposerFace
+                key={conversationId}
+                avatarPreset={avatarPreset}
+                paused={status === 'paused'}
+                working={isWorking}
+                text={text}
+                sends={sends}
+                textarea={textareaRef}
+              />
             ) : null}
             <div
               ref={boxRef}
