@@ -58,6 +58,7 @@ uniform float zoom;
 uniform vec4 moved;
 uniform bool still;
 uniform bool pane;
+uniform float drop;
 uniform bool hasHat;
 uniform bool hasEyes;
 uniform bool wraps;
@@ -164,6 +165,9 @@ void main() {
   float collar = smoothstep(1.03, 1.06, far) * (1.0 - smoothstep(1.2, 1.24, far))
     * smoothstep(430.0, 450.0, onHead.y) * (1.0 - smoothstep(580.0, 610.0, onHead.y));
   vec4 result = inClip.y < 0.0 ? vec4(0.0) : layer(inClip, 0.0, collar);
+  // His body was filmed with what he holds on it. While that is lowered, its
+  // place is left open, for the live face behind this picture to show there.
+  if (drop > 0.0 && inClip.y >= 0.0) result *= 1.0 - layer(inClip, 1.0, 0.0).a;
   vec4 clothes = clothHat && inClip.y >= 0.0 ? result * max(clothAt(inClip, 0.0), collar) : vec4(0.0);
   // What wraps the head hides his antennae, which can droop to its sides,
   // but not the arms he raises there to celebrate.
@@ -207,7 +211,7 @@ void main() {
     // A raised hood comes up out of the collar, so the clothes cover its end.
     result = over(clothes * smoothstep(470.0, 525.0, onHead.y), over(c, result));
   }
-  vec2 front = pane || still ? at : past(p);
+  vec2 front = pane || still ? at : past(p - vec2(0.0, drop));
   if (front.y >= 0.0) result = over(layer(front, 1.0, 0.0), result);
   gl_FragColor = result;
 }`
@@ -218,6 +222,8 @@ export interface CharacterStage {
    * still empty, or the green picture some video drivers on Linux hand over.
    */
   draw(video: HTMLVideoElement, pose: readonly number[]): boolean
+  /** How far up what he holds is: 0 is below the picture, 1 in place. */
+  raise(part: number): void
   dispose(): void
 }
 
@@ -323,6 +329,7 @@ export async function createCharacterStage(
     gl.uniform1f(uniform('armWidth'), look.eyewear.armWidth)
   }
   const at = {
+    drop: uniform('drop'),
     moved: uniform('moved'),
     head: uniform('headAt'),
     headScale: uniform('headScale'),
@@ -331,6 +338,12 @@ export async function createCharacterStage(
     turn: uniform('turn'),
     inFront: uniform('inFront'),
     arms: uniform('arms'),
+  }
+
+  let hasDrawn = false
+  const render = () => {
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
   return {
@@ -380,9 +393,14 @@ export async function createCharacterStage(
         gl.uniform4fv(at.arms, ends)
       }
 
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      render()
+      hasDrawn = true
       return true
+    },
+    raise(part) {
+      gl.uniform1f(at.drop, (1 - part) * SCENE)
+      // The last frame again: the video brings a new one only 24 times a second.
+      if (hasDrawn) render()
     },
     dispose() {
       gl.getExtension('WEBGL_lose_context')?.loseContext()
