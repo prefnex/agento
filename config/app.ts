@@ -32,6 +32,14 @@ export const http = defineConfig({
    */
   useAsyncLocalStorage: false,
 
+  /**
+   * How long an idle connection stays open. It must outlast the reverse
+   * proxy's own limit (Caddy keeps one for 2 minutes), so the proxy is the
+   * side that closes it. With Node's 5 seconds the server may close a
+   * connection just as a request arrives on it, and that request is lost.
+   */
+  keepAliveTimeout: 130_000,
+
   router: {
     matcher: 'tree',
   },
