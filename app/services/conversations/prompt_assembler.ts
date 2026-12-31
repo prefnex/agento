@@ -39,6 +39,8 @@ export interface PromptAssemblyInput {
   toolHints?: readonly string[]
   /** Whether the assistant can control a screen now (T306 DC-01, SCN-02). */
   screenControl?: ScreenControlAvailability
+  /** The reply is read aloud in a voice conversation (T308 LVC-13). */
+  spoken?: boolean
   locale: string
   /** IANA timezone name from the user row; invalid values read as UTC. */
   timezone: string
@@ -120,6 +122,9 @@ export default class PromptAssembler {
       })
     )
     lines.push(i18n.t('common.assistant.system.locale', { locale: input.locale }))
+    if (input.spoken) {
+      lines.push(i18n.t('common.assistant.system.spoken'))
+    }
 
     // After the date, because a device goes online and offline between turns.
     if (input.screenControl) {

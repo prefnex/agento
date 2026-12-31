@@ -69,6 +69,8 @@ Requirements: **Node 24**, **PostgreSQL 18 + pgvector**, **Redis** (`appendonly 
 6. Install the unit files from `deploy/systemd/` (`agento-web.service`, `agento-worker.service`, and optionally `agento-executor.service`), then enable and start them. Put Caddy (`deploy/Caddyfile`) or Nginx in front for HTTPS.
 
 > **Reverse proxy note (live chat updates):** the site and the app stream assistant replies over Server-Sent Events (`text/event-stream`, T108). Your proxy must **not** compress that content type (disable gzip/brotli for `text/event-stream`, e.g. Nginx `gzip off` on the location or a `Cache-Control: no-transform` pass-through) and should allow long-lived connections to `/__transmit/*` and `/api/v1/live` — otherwise replies still arrive, just whole rather than streaming.
+>
+> **Voice conversations** use a WebSocket on `/voice/live`: the proxy must pass its upgrade (Caddy and Traefik do; Nginx needs `proxy_http_version 1.1` with the `Upgrade` and `Connection` headers) and keep the `Origin` header as it is.
 
 ---
 

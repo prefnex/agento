@@ -1,4 +1,5 @@
 import type { AiSdkCaller, AiSdkCallerFactory } from '#integrations/ai/sdk_caller'
+import type { RealtimeCallerSession } from '#integrations/ai/realtime_caller'
 import type {
   AiGatewayMessage,
   AiProviderDescriptor,
@@ -29,6 +30,9 @@ export interface FakeModelBehavior {
   embeddings?: number[][]
   /** Tool calls the fake model requests (K039 contract extension). */
   toolCalls?: AiToolCall[]
+  audioError?: unknown
+  /** What a realtime session used, reported when it ends. */
+  realtime?: { usage: AiTokenUsage; dropped: boolean }
 }
 
 export interface FakeCallerCall {
@@ -36,8 +40,16 @@ export interface FakeCallerCall {
   baseUrl?: string | null
   preset?: string | null
   apiKey: string
-  method: 'generateText' | 'streamText' | 'embed' | 'listModelIds'
+  method:
+    | 'generateText'
+    | 'streamText'
+    | 'embed'
+    | 'listModelIds'
+    | 'transcribe'
+    | 'speak'
+    | 'openRealtime'
   modelKey?: string
+  voice?: string
 }
 
 export class FakeAiSdkCaller implements AiSdkCaller {
@@ -49,7 +61,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
     private listedModelIds: string[] = []
   ) {}
 
-  private pushCall(method: FakeCallerCall['method'], modelKey?: string) {
+  private pushCall(method: FakeCallerCall['method'], modelKey?: string, voice?: string) {
     this.record.push({
       sdkProvider: this.provider.sdkProvider,
       baseUrl: this.provider.baseUrl ?? null,
@@ -57,6 +69,7 @@ export class FakeAiSdkCaller implements AiSdkCaller {
       apiKey: this.apiKey,
       method,
       ...(modelKey !== undefined ? { modelKey } : {}),
+      ...(voice !== undefined ? { voice } : {}),
     })
   }
 
@@ -134,6 +147,43 @@ export class FakeAiSdkCaller implements AiSdkCaller {
       embeddings:
         behavior.embeddings ?? request.texts.map((_, index) => [index + 1, index + 2, index + 3]),
       tokens: behavior.embeddingTokens ?? 42,
+    }
+  }
+
+  async transcribe(request: { modelKey: string }) {
+    this.pushCall('transcribe', request.modelKey)
+    const behavior = this.behaviorFor(request.modelKey)
+    if (behavior.audioError) throw behavior.audioError
+    return behavior.text ?? 'heard'
+  }
+
+  async speak(request: { modelKey: string; text: string; voice?: string }) {
+    this.pushCall('speak', request.modelKey, request.voice)
+    const behavior = this.behaviorFor(request.modelKey)
+    if (behavior.audioError) throw behavior.audioError
+    return { audio: Buffer.from(request.text), mimeType: 'audio/mpeg' }
+  }
+
+  async openRealtime(request: {
+    modelKey: string
+    voice?: string
+  }): Promise<RealtimeCallerSession> {
+    this.pushCall('openRealtime', request.modelKey, request.voice)
+    const behavior = this.behaviorFor(request.modelKey)
+    if (behavior.audioError) throw behavior.audioError
+    const end = behavior.realtime ?? {
+      usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
+      dropped: false,
+    }
+    const { promise: ended, resolve } = Promise.withResolvers<typeof end>()
+    if (end.dropped) resolve(end)
+    return {
+      writesUserText: true,
+      sendAudio: () => {},
+      answerTool: () => {},
+      stopAnswer: () => {},
+      close: async () => resolve(end),
+      ended,
     }
   }
 

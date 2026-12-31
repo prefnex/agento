@@ -146,9 +146,15 @@ export function createGuardedFetch(options: GuardedFetchOptions = {}): typeof fe
     )
     const signal =
       init?.signal ?? (input instanceof Request ? input.signal : undefined) ?? undefined
-    let body = await toBufferBody(
+    let source: FetchBody =
       init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined)
-    )
+    if (source instanceof FormData) {
+      // Only the encoded form knows its boundary, which the header must name.
+      const encoded = new Response(source)
+      headers['content-type'] = encoded.headers.get('content-type') ?? ''
+      source = await encoded.arrayBuffer()
+    }
+    let body = await toBufferBody(source)
 
     for (let hop = 0; hop <= maxRedirects; hop += 1) {
       const { url, pinnedAddress } = await assertSafeProviderUrl(currentUrl, options)

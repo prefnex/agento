@@ -1,5 +1,6 @@
 import encryption from '@adonisjs/core/services/encryption'
 import type { AiCapability } from '#models/ai_model'
+import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 
 /**
  * The single seam every model call goes through (AI-01, ARC-22): model
@@ -185,6 +186,34 @@ export const AI_SDK_EMBEDDING_SUPPORT: Record<string, boolean> = {
 }
 
 /**
+ * Whether we can reach a provider's models for one capability. The voice ones
+ * go through `@ai-sdk/openai` and `@ai-sdk/google`; a realtime connection only
+ * to the addresses we know (T308 LVC-10), never to one an admin typed.
+ */
+export function aiProviderServes(capability: string, provider: AiProviderDescriptor): boolean {
+  switch (capability) {
+    case 'embedding':
+      return AI_SDK_EMBEDDING_SUPPORT[provider.sdkProvider] === true
+    case 'transcribe':
+    case 'speech':
+      return provider.sdkProvider !== 'anthropic'
+    case 'realtime':
+      return (
+        provider.sdkProvider === 'openai' ||
+        provider.sdkProvider === 'google' ||
+        provider.preset === 'pollinations'
+      )
+    default:
+      return true
+  }
+}
+
+/** Pollinations closes a realtime connection that asks for the user's words as text. */
+export function realtimeWritesUserText(provider: { preset?: string | null }): boolean {
+  return provider.preset !== 'pollinations'
+}
+
+/**
  * Resolves a stored BYOK secret for one candidate provider (K041):
  * injected into the gateway so the integrations layer never imports
  * the secrets service. Returns the plaintext key in memory for this
@@ -247,6 +276,79 @@ export interface AiEmbedResult extends AiCallOutcome {
   embeddingDims: number
 }
 
+export interface AiTranscribeInput {
+  userId: string
+  /** A whole audio file, such as WAV. In memory for this call only. */
+  audio: Buffer
+  /** The length of the sound, which is what the model charges for. */
+  seconds: number
+  /** ISO 639-1. Without it, short sentences are often heard as another language. */
+  language?: string
+  taskId?: string | null
+}
+
+export interface AiTranscribeResult extends AiCallOutcome {
+  text: string
+}
+
+export interface AiSpeakInput {
+  userId: string
+  text: string
+  taskId?: string | null
+}
+
+export interface AiSpeakResult extends AiCallOutcome {
+  audio: Buffer
+  mimeType: string
+}
+
+/** What happens in a live voice session, in the order it happens. */
+export type RealtimeVoiceEvent =
+  /** The assistant's voice: 16-bit mono PCM at `REALTIME_VOICE_SAMPLE_RATE`. */
+  | { type: 'audio'; audio: Buffer }
+  /** A whole piece of the assistant's voice in a file, to play after the ones before it. */
+  | { type: 'clip'; audio: Buffer; mimeType: string }
+  /** The user started speaking, so what is still playing must stop (LVC-05). */
+  | { type: 'user-speaking' }
+  | { type: 'user-silent' }
+  /** What the user said. A later text with the same id replaces it. */
+  | { type: 'user-text'; id: string; text: string }
+  | { type: 'assistant-text'; text: string }
+  | { type: 'tool-call'; call: AiToolCall }
+  | { type: 'answer-done' }
+
+/** The sample rate of the sound in both directions. */
+export const REALTIME_VOICE_SAMPLE_RATE = 24_000
+
+export interface RealtimeVoiceOutcome extends AiCallOutcome {
+  /** How long the session was open (P005 ACC-43). */
+  seconds: number
+  /** True when the provider or the network ended it, and not our own `close`. */
+  dropped: boolean
+}
+
+export interface RealtimeVoiceInput {
+  userId: string
+  instructions: string
+  tools?: readonly AiToolDefinition[]
+  onEvent: (event: RealtimeVoiceEvent) => void
+}
+
+/**
+ * One open conversation with a model that hears and speaks by itself
+ * (T308 LVC-01). Nothing of the SDK or the provider crosses this contract.
+ */
+export interface RealtimeVoiceSession {
+  /** False when the provider never sends `user-text`, so the caller writes it itself. */
+  readonly writesUserText: boolean
+  sendAudio(audio: Buffer): void
+  answerTool(callId: string, name: string, output: unknown): void
+  stopAnswer(): void
+  close(): Promise<void>
+  /** Resolves once, when the session is over and its usage is recorded. Never rejects. */
+  readonly outcome: Promise<RealtimeVoiceOutcome>
+}
+
 export interface AiListProviderModelsInput {
   sdkProvider: string
   /** Decrypted provider key, in memory for this call only. */
@@ -259,6 +361,8 @@ export interface AiListProviderModelsInput {
 export interface AiListedModel {
   id: string
   capabilities?: AiCapability[]
+  /** The voices it can speak with, when the provider lists them. */
+  voices?: string[]
 }
 
 /** Information handed to the admin-alert hook on fallback exhaustion. */
@@ -271,6 +375,18 @@ export default abstract class AiGateway {
   abstract generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult>
   abstract streamText(input: AiStreamTextInput): Promise<AiStreamTextResult>
   abstract embed(input: AiEmbedInput): Promise<AiEmbedResult>
+  /** Writes what a recording says, with the `transcribe` model (AIM-11). */
+  async transcribe(_input: AiTranscribeInput): Promise<AiTranscribeResult> {
+    throw new AiUnavailableException()
+  }
+  /** Says a text, with the `speech` model and the voice the admin chose (AIM-11). */
+  async speak(_input: AiSpeakInput): Promise<AiSpeakResult> {
+    throw new AiUnavailableException()
+  }
+  /** Opens a live voice session with the `realtime` model (T308 LVC-01). */
+  async openRealtimeVoice(_input: RealtimeVoiceInput): Promise<RealtimeVoiceSession> {
+    throw new AiUnavailableException()
+  }
   /** Lists a provider's live model ids for the admin fetch-models sync (AIM-02). */
   abstract listProviderModelIds(input: AiListProviderModelsInput): Promise<string[]>
   /** Optional rich model listing with inferred capabilities (e.g. vision/embedding/audio). */

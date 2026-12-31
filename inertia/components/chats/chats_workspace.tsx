@@ -196,6 +196,7 @@ export default function ChatsWorkspace({
   conversation,
   history,
   canSend = false,
+  voiceAvailable = false,
   upcomingReminders = [],
   recentActivity = [],
   pendingApprovalsCount = 0,
@@ -206,6 +207,8 @@ export default function ChatsWorkspace({
   history: ChatHistoryPage | null
   /** PRV-08 (K089): the composer shows only in main/side conversations. */
   canSend?: boolean
+  /** A voice conversation can be opened here (P005 ACC-42). */
+  voiceAvailable?: boolean
   upcomingReminders?: ChatSidebarReminder[]
   recentActivity?: ChatSidebarActivity[]
   pendingApprovalsCount?: number
@@ -1100,6 +1103,8 @@ export default function ChatsWorkspace({
                 conversationId={conversation.id}
                 avatarPreset={assistantSummary?.avatarPreset ?? null}
                 status={statusState}
+                voiceAvailable={voiceAvailable}
+                lastMessage={newest ?? null}
                 onSending={showSending}
                 onSettled={settleSending}
               />

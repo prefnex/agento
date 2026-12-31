@@ -7,6 +7,7 @@ import AiGateway, {
   decryptAiProviderKey,
   encryptAiProviderKey,
   type AiProviderPreset,
+  type AiListedModel,
 } from '#contracts/ai_gateway'
 import AiRouting from '#contracts/ai_routing'
 import {
@@ -294,7 +295,7 @@ export default class ModelCatalogService {
       throw new AiModelFetchFailedException()
     }
 
-    let liveModels: Array<{ id: string; capabilities?: string[] }>
+    let liveModels: AiListedModel[]
     try {
       liveModels = await this.gateway.listProviderModels({
         sdkProvider: provider.sdkProvider,
@@ -307,10 +308,10 @@ export default class ModelCatalogService {
       // generic fetch failure instead.
       throw new AiModelFetchFailedException()
     }
-    const liveById = new Map<string, string[] | undefined>()
+    const liveById = new Map<string, AiListedModel>()
     for (const model of liveModels) {
       if (!liveById.has(model.id)) {
-        liveById.set(model.id, model.capabilities)
+        liveById.set(model.id, model)
       }
     }
     const liveIds = [...liveById.keys()]
@@ -329,7 +330,7 @@ export default class ModelCatalogService {
       let restoredCount = 0
 
       for (const modelKey of liveIds) {
-        const inferred = liveById.get(modelKey)
+        const { capabilities: inferred, voices = [] } = liveById.get(modelKey) ?? {}
         // `undefined` means the listing had no metadata (ID-only fallback); an empty
         // inferred set is a video or 3D model that is never a chat model.
         const capabilities = inferred ?? ['chat']
@@ -349,13 +350,19 @@ export default class ModelCatalogService {
               embeddingDims: 1024,
               enabled: false,
               missingSince: null,
+              voices,
             },
             trx
           )
           addedCount += 1
-        } else if (inferred) {
+          continue
+        }
+        if (voices.join() !== current.voices.join()) {
+          await this.modelRepository.update(current.id, { voices }, trx)
+        }
+        if (inferred) {
           const existingCaps = Array.isArray(current.capabilities)
-            ? (current.capabilities as string[])
+            ? (current.capabilities as AiCapability[])
             : []
           if (!current.enabled) {
             const changed =

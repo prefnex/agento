@@ -385,7 +385,8 @@
         "speech": "Speech",
         "tools": "Tools",
         "reasoning": "Reasoning",
-        "image": "Image"
+        "image": "Image",
+        "realtime": "Live voice"
       },
       "priceTier": {
         "label": "Price tier",
@@ -452,11 +453,31 @@
         "label": "Search by meaning",
         "hint": "Finds memories and files by what they mean."
       },
+      "realtime": {
+        "label": "Live voice conversation",
+        "hint": "Hears the user and answers in its own voice at the same time. Without it, speech to text and text to speech are used together, and the answer is slower. Pollinations live models also need a speech to text model."
+      },
+      "transcribe": {
+        "label": "Speech to text",
+        "hint": "Receives what the user says and writes it down."
+      },
+      "speech": {
+        "label": "Text to speech",
+        "hint": "Turns the text of a reply into sound."
+      },
       "confirm": {
         "title": "Change the search model?",
         "body": "Stored memories and files are indexed again in the background, at the cost of the new model. Until that ends, search by meaning finds only part of them.",
         "action": "Change",
         "cancel": "Cancel"
+      },
+      "voices": {
+        "title": "Voice",
+        "description": "Each voice job has its own model: one talks with the user directly, one writes down what it hears, and one reads text aloud.",
+        "voice": "Voice",
+        "ownVoice": "The model's default voice",
+        "typeVoice": "Voice name",
+        "voiceHint": "This model's provider doesn't list its voices, so type the name as its page writes it."
       }
     }
   },

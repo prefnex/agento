@@ -444,4 +444,62 @@ test.group('Admin AI providers (K037)', (group) => {
     await choose(null, null)
     assert.isNull(await AiFunctionModel.find('embedding'))
   })
+  test('admin chooses a voice model and one of the voices it has (K125)', async ({
+    assert,
+    client,
+  }) => {
+    const admin = await createAdmin('ai-voice@test.local')
+    const session = await authSessionFor(admin)
+    const provider = await AiProvider.create({
+      name: 'Voice Co',
+      sdkProvider: 'openai_compatible',
+      preset: 'pollinations',
+      apiKeyEncrypted: encryptAiProviderKey(SECRET),
+      enabled: true,
+    })
+    const createModel = (modelKey: string, capabilities: string[], voices: string[]) =>
+      AiModel.create({
+        providerId: provider.id,
+        modelKey,
+        capabilities,
+        priceTier: '1',
+        priority: 0,
+        costInputPerMtok: '0',
+        costOutputPerMtok: '0',
+        embeddingDims: 1024,
+        enabled: true,
+        voices,
+      })
+    const live = await createModel('live', ['realtime'], ['cedar', 'marin'])
+    const unlisted = await createModel('unlisted', ['speech'], [])
+    const choose = (name: string, modelId: string, voice: string | null) =>
+      client
+        .put(`/admin/ai-providers/functions/${name}`)
+        .withSession(session)
+        .json({ modelId, fallbackModelId: null, voice })
+        .withCsrfToken()
+        .redirects(0)
+
+    await choose('realtime', live.id, 'onyx')
+    assert.isNull(await AiFunctionModel.find('realtime'))
+    await choose('realtime', live.id, 'cedar')
+    const savedLive = await AiFunctionModel.findOrFail('realtime')
+    assert.equal(savedLive.voice, 'cedar')
+    await choose('speech', unlisted.id, 'any-name')
+    const savedSpeech = await AiFunctionModel.findOrFail('speech')
+    assert.equal(savedSpeech.voice, 'any-name')
+
+    const page = await client.get('/admin/ai-providers').withSession(session).withInertia()
+    const { functions } = page.inertiaProps as {
+      functions: Array<{
+        name: string
+        voice: string | null
+        options: Array<{ id: string; voices: string[] }>
+      }>
+    }
+    const entry = (name: string) => functions.find((item) => item.name === name)
+    assert.equal(entry('realtime')?.voice, 'cedar')
+    assert.deepEqual(entry('realtime')?.options[0].voices, ['cedar', 'marin'])
+    assert.lengthOf(entry('chat')?.options ?? [null], 0)
+  })
 })

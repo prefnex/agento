@@ -30,6 +30,7 @@ export type ScannedRoutes = {
     'chats.index': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'chats.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.index': { paramsTuple?: []; params?: {} }
     'tasks.ideas.index': { paramsTuple?: []; params?: {} }
@@ -232,6 +233,7 @@ export type ScannedRoutes = {
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.conversations.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.screen_control.session.show': { paramsTuple?: []; params?: {} }
     'api.v1.screen_control.session.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -556,6 +558,7 @@ export type ScannedRoutes = {
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'chats.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tasks.ideas.refresh': { paramsTuple?: []; params?: {} }
     'tasks.ideas.start': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -656,6 +659,7 @@ export type ScannedRoutes = {
     'api.v1.settings.security.two_factor.setup': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.two_factor.confirm': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.v1.conversations.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.screen_control.session.pause': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.screen_control.session.resume': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

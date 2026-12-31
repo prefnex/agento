@@ -68,6 +68,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'INVALID_WEB_CHAT_FILE',
     'INVALID_MESSAGE',
     'INVALID_CONVERSATION_REQUEST',
+    'VOICE_REFUSED',
     'SPACE_NOT_FOUND',
     'SPACE_CAP_EXCEEDED',
     'INVALID_SPACE_REQUEST',

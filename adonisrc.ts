@@ -86,6 +86,7 @@ export default defineConfig({
     () => import('#providers/connections_provider'),
     () => import('@adonisjs/transmit/transmit_provider'),
     () => import('#providers/live_updates_provider'),
+    () => import('#providers/voice_provider'),
   ],
 
   /*

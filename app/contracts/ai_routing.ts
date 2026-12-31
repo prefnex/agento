@@ -16,6 +16,8 @@ export interface ResolvedAiCandidate {
 export interface AiCandidates {
   chosen: ResolvedAiCandidate[]
   automatic: ResolvedAiCandidate[]
+  /** The voice the admin chose, for a function that speaks. */
+  voice: string | null
 }
 
 /**

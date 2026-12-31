@@ -53,6 +53,9 @@ export interface ApiDefinition {
     messages: {
       store: typeof routes['chats.messages.store']
     }
+    voice: {
+      store: typeof routes['chats.voice.store']
+    }
     files: {
       store: typeof routes['chats.files.store']
     }
@@ -495,6 +498,9 @@ export interface ApiDefinition {
         messages: {
           index: typeof routes['api.v1.conversations.messages.index']
           store: typeof routes['api.v1.conversations.messages.store']
+        }
+        voice: {
+          store: typeof routes['api.v1.conversations.voice.store']
         }
         files: {
           store: typeof routes['api.v1.conversations.files.store']

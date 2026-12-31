@@ -14,6 +14,7 @@ type PageProps = InertiaProps<{
   chats: Data.Chats.ChatSummary[]
   conversation?: Data.Chats.ChatConversation | null
   canSend?: boolean
+  voiceAvailable?: boolean
   history?: ChatHistoryPage | null
   olderHistory?: ChatHistoryPage | null
   upcomingReminders?: ChatSidebarReminder[]
@@ -26,6 +27,7 @@ export default function ChatsIndex({
   chats,
   conversation = null,
   canSend = false,
+  voiceAvailable = false,
   history = null,
   upcomingReminders = [],
   recentActivity = [],
@@ -41,6 +43,7 @@ export default function ChatsIndex({
         chats={chats}
         conversation={conversation}
         canSend={canSend}
+        voiceAvailable={voiceAvailable}
         history={history}
         upcomingReminders={upcomingReminders}
         recentActivity={recentActivity}

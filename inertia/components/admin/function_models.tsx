@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import { Database, Eye, MessageSquare } from 'lucide-react'
+import { AudioLines, Database, Eye, MessageSquare, Mic, Volume2 } from 'lucide-react'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import {
   AlertDialog,
@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '~/components/ui/alert_dialog'
 import { Button } from '~/components/ui/button'
+import { Input } from '~/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -24,7 +25,7 @@ import type { Data } from '@generated/data'
 
 type FunctionEntry = Data.Admin.AiProviders['functions'][number]
 type Option = FunctionEntry['options'][number]
-type Choice = { modelId: string | null; fallbackModelId: string | null }
+type Choice = { modelId: string | null; fallbackModelId: string | null; voice: string | null }
 
 /** A select has no null value, so "automatic" and "no fallback" travel as this one. */
 const NONE = 'none'
@@ -33,7 +34,13 @@ const ICONS: Record<string, typeof MessageSquare> = {
   chat: MessageSquare,
   vision: Eye,
   embedding: Database,
+  realtime: AudioLines,
+  transcribe: Mic,
+  speech: Volume2,
 }
+
+/** These sit in their own list, away from what answers in text. */
+const VOICE_FUNCTIONS = ['realtime', 'transcribe', 'speech']
 
 function ModelSelect({
   label,
@@ -84,6 +91,69 @@ function ModelSelect({
   )
 }
 
+/** The voices the model's provider lists, or a name typed by hand when it lists none. */
+function VoiceField({
+  label,
+  model,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string
+  model: Option | undefined
+  value: string | null
+  disabled: boolean
+  onChange: (voice: string | null) => void
+}) {
+  const { t } = useTranslation()
+  if (model && model.voices.length === 0) {
+    return (
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        <Input
+          key={`${model.id}:${value}`}
+          aria-label={label}
+          defaultValue={value ?? ''}
+          placeholder={t('admin.aiProviders.functions.voices.typeVoice')}
+          maxLength={100}
+          disabled={disabled}
+          onBlur={(event) => {
+            const next = event.target.value.trim() || null
+            if (next !== value) onChange(next)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          }}
+        />
+        <span className="text-muted-foreground text-xs">
+          {t('admin.aiProviders.functions.voices.voiceHint')}
+        </span>
+      </div>
+    )
+  }
+  const ownVoice = t('admin.aiProviders.functions.voices.ownVoice')
+  const voices = model?.voices ?? []
+  return (
+    <Select
+      value={value ?? NONE}
+      onValueChange={(next) => onChange(!next || next === NONE ? null : next)}
+      items={[{ value: NONE, label: ownVoice }, ...voices.map((id) => ({ value: id, label: id }))]}
+      disabled={disabled || !model}
+    >
+      <SelectTrigger aria-label={label} className="sm:col-span-2">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>{ownVoice}</SelectItem>
+        {voices.map((id) => (
+          <SelectItem key={id} value={id}>
+            {id}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 function FunctionRow({
   entry,
   busy,
@@ -117,7 +187,12 @@ function FunctionRow({
   const chooseMain = (id: string | null) => {
     const next = entry.options.find((option) => option.id === id)
     const keeps = next && fallback?.usable && canFollow(fallback, next)
-    onChoose({ modelId: id, fallbackModelId: keeps ? fallback.id : null })
+    const keepsVoice = next && entry.voice && next.voices.includes(entry.voice)
+    onChoose({
+      modelId: id,
+      fallbackModelId: keeps ? fallback.id : null,
+      voice: keepsVoice ? entry.voice : null,
+    })
   }
 
   return (
@@ -147,8 +222,21 @@ function FunctionRow({
           value={entry.fallbackModelId}
           options={fallbackOptions}
           disabled={busy || !main?.usable || fallbackOptions.length === 0}
-          onChange={(id) => onChoose({ modelId: entry.modelId, fallbackModelId: id })}
+          onChange={(id) =>
+            onChoose({ modelId: entry.modelId, fallbackModelId: id, voice: entry.voice })
+          }
         />
+        {entry.speaks ? (
+          <VoiceField
+            label={`${label}: ${t('admin.aiProviders.functions.voices.voice')}`}
+            model={main}
+            value={entry.voice}
+            disabled={busy || !main?.usable}
+            onChange={(voice) =>
+              onChoose({ modelId: entry.modelId, fallbackModelId: entry.fallbackModelId, voice })
+            }
+          />
+        ) : null}
       </div>
     </GroupedListRow>
   )
@@ -180,20 +268,30 @@ export default function FunctionModels({ functions }: { functions: FunctionEntry
     save(entry.name, choice)
   }
 
+  const rowsOf = (entries: FunctionEntry[]) =>
+    entries.map((entry) => (
+      <FunctionRow
+        key={entry.name}
+        entry={entry}
+        busy={busy === entry.name}
+        onChoose={(choice) => choose(entry, choice)}
+      />
+    ))
+
   return (
     <>
       <GroupedList
         title={t('admin.aiProviders.functions.title')}
         description={t('admin.aiProviders.functions.description')}
       >
-        {functions.map((entry) => (
-          <FunctionRow
-            key={entry.name}
-            entry={entry}
-            busy={busy === entry.name}
-            onChoose={(choice) => choose(entry, choice)}
-          />
-        ))}
+        {rowsOf(functions.filter((entry) => !VOICE_FUNCTIONS.includes(entry.name)))}
+      </GroupedList>
+
+      <GroupedList
+        title={t('admin.aiProviders.functions.voices.title')}
+        description={t('admin.aiProviders.functions.voices.description')}
+      >
+        {rowsOf(functions.filter((entry) => VOICE_FUNCTIONS.includes(entry.name)))}
       </GroupedList>
 
       <AlertDialog

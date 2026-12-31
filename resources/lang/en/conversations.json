@@ -142,5 +142,36 @@
     "replyUnknown": "Reply",
     "reactionByAssistant": "{name} reacted",
     "reactionByYou": "Your reaction"
+  },
+  "voice": {
+    "label": "Voice conversation",
+    "start": "Start a voice conversation",
+    "end": "End the conversation",
+    "mute": "Mute the microphone",
+    "unmute": "Unmute the microphone",
+    "state": {
+      "connecting": "Connecting…",
+      "listening": "Go ahead, I'm listening",
+      "thinking": "One moment…",
+      "speaking": "Speaking now. You can interrupt me",
+      "muted": "The microphone is muted"
+    },
+    "ended": {
+      "idle": "The voice conversation ended because nobody spoke for two minutes.",
+      "allowance": "Your voice allowance has ended for now. You can go on in writing.",
+      "failed": "The voice conversation stopped because of an error. Try again.",
+      "restart": "The voice conversation stopped because the server is restarting. Try again shortly.",
+      "signed_out": "The voice conversation ended because this device was signed out.",
+      "refused": "The voice conversation could not start. Try again.",
+      "mic_blocked": "The microphone is blocked for this site. Allow it in the browser's site settings, then try again.",
+      "mic_missing": "The microphone could not be used. Check that it is connected and that no other app is using it.",
+      "insecure": "Browsers allow the microphone on a secure connection (HTTPS) only. Open the site with an https address.",
+      "lost": "The connection to the voice conversation was lost. Try again."
+    },
+    "errors": {
+      "notSetUp": "Voice conversations are not set up here.",
+      "alreadyOpen": "You already have a voice conversation open. Close it first.",
+      "allowance": "Your voice allowance has ended for now. You can go on in writing."
+    }
   }
 }

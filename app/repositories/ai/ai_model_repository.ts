@@ -16,6 +16,8 @@ export interface CreateAiModelData {
   enabled: boolean
   missingSince: DateTime | null
   addedManually?: boolean
+  /** The voices the provider lists for the model. Empty when it lists none. */
+  voices?: string[]
 }
 
 export type UpdateAiModelData = Partial<CreateAiModelData>
@@ -60,6 +62,7 @@ export default class AiModelRepository {
         enabled: data.enabled,
         missingSince: data.missingSince,
         addedManually: data.addedManually ?? false,
+        voices: data.voices ?? [],
       },
       { client: trx }
     )

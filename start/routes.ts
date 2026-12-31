@@ -122,6 +122,12 @@ router
       .use(middleware.requireTerms())
       .use(assistantMessageLimiter)
     router
+      .post('/chats/:id/voice', [controllers.voice.VoiceConversations, 'store'])
+      .as('chats.voice.store')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(assistantMessageLimiter)
+    router
       .post('/chats/:id/files', [controllers.chats.Chats, 'storeFile'])
       .as('chats.files.store')
       .where('id', router.matchers.uuid())
