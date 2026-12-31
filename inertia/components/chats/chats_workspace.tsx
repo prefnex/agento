@@ -1134,6 +1134,7 @@ export default function ChatsWorkspace({
                 conversationId={conversation.id}
                 avatarPreset={isWelcoming ? null : (assistantSummary?.avatarPreset ?? null)}
                 status={statusState}
+                isWorking={doing !== null}
                 voiceAvailable={voiceAvailable}
                 lastMessage={newest ?? null}
                 onSending={showSending}

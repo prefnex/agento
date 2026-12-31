@@ -266,7 +266,12 @@ export default function LiveFace({
   }, [animated, look])
 
   return (
-    <svg ref={svgRef} viewBox="0 0 400 400" className="size-full" aria-hidden="true">
+    <svg
+      ref={svgRef}
+      viewBox="0 0 400 400"
+      className="size-full overflow-visible"
+      aria-hidden="true"
+    >
       <defs>
         <radialGradient id={`${id}eye`} cx="0.42" cy="0.3" r="0.8">
           <stop offset="0" stopColor={characterInk.eyeLight} />
@@ -366,6 +371,11 @@ export default function LiveFace({
           </g>
         </g>
         {hoodUrl && <image href={hoodUrl} width="400" height="400" />}
+        {/* More of his clothes under the picture, for when the camera steps back. */}
+        <g transform="translate(0 1597) scale(1 -3)">
+          {backUrl && <image href={backUrl} width="400" height="400" />}
+          {hoodUrl && <image href={hoodUrl} width="400" height="400" />}
+        </g>
       </g>
     </svg>
   )

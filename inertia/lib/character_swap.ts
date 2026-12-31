@@ -82,3 +82,56 @@ export function moveHead(own: Head, to: Head, size: number): string {
     `rotate(${-own.turn}rad) translate(${px(SCENE - own.x)}, ${px(SCENE - own.y)})`
   )
 }
+
+export const smooth = (part: number) => {
+  const p = Math.min(1, Math.max(0, part))
+  return p * p * (3 - 2 * p)
+}
+
+/** The last frames of a clip that repeats lead back to its first: two seconds. */
+const CLOSING_FRAMES = 48
+
+/**
+ * Where the head should be in one frame of a clip that repeats. A clip that
+ * does not end quite where it starts (`thinking`) would jump at every
+ * repeat: near the end the head is led, little by little, to its start.
+ */
+export function closeLoop(head: Head, first: Head, last: Head, frame: number, frames: number) {
+  const part = smooth(1 - (frames - 1 - frame) / Math.min(CLOSING_FRAMES, frames - 1))
+  if (part === 0) {
+    return head
+  }
+  const lead = (key: keyof Head) => head[key] + (first[key] - last[key]) * part
+  return {
+    x: lead('x'),
+    y: lead('y'),
+    turn: lead('turn'),
+    width: lead('width'),
+    height: lead('height'),
+  }
+}
+
+/** The longest a swap takes. */
+export const SWAP_MS = 500
+const CAMERA_MS = 320
+const LOWER_MS = 120
+const RAISE_MS = 140
+
+/**
+ * How far a swap has come after `ms`, each part from 0 to 1. What he holds
+ * goes down first, then the camera moves, and only then does what he holds
+ * next come up: a hand that is already up while he shrinks reads as him
+ * getting smaller in place.
+ */
+export function swapSteps(ms: number, lowers: boolean) {
+  const cameraFrom = lowers ? LOWER_MS : 0
+  const raiseFrom = lowers ? SWAP_MS - RAISE_MS : CAMERA_MS
+  const part = (from: number, to: number) =>
+    Math.min(1, Math.max(0, (ms - from) / Math.max(1, to - from)))
+  return {
+    lowered: lowers ? part(0, LOWER_MS) : 1,
+    camera: part(cameraFrom, raiseFrom),
+    raised: part(raiseFrom, SWAP_MS),
+    isOver: ms >= SWAP_MS,
+  }
+}

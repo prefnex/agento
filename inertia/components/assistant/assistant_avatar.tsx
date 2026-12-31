@@ -53,6 +53,7 @@ export default function AssistantAvatar({
   status = 'idle',
   talking = false,
   hasHat = true,
+  eyes = 'open',
   gaze,
   label,
   className,
@@ -63,6 +64,8 @@ export default function AssistantAvatar({
   /** His mouth opens as far as `--voice-level` (0 to 1) of an element around him. */
   talking?: boolean
   hasHat?: boolean
+  /** Shut when he sleeps, two arcs when he is glad. */
+  eyes?: 'open' | 'closed' | 'happy'
   /** How far his eyes turn, on the 100 wide face. */
   gaze?: { x: number; y: number }
   label?: string
@@ -112,9 +115,13 @@ export default function AssistantAvatar({
                 <path d={domeClip} />
               </clipPath>
             )}
-            {status === 'paused' ? (
+            {status === 'paused' || eyes !== 'open' ? (
               <path
-                d="M32 54q5.5 5 11 0M57 54q5.5 5 11 0"
+                d={
+                  status !== 'paused' && eyes === 'happy'
+                    ? 'M32 56q5.5 -6 11 0M57 56q5.5 -6 11 0'
+                    : 'M32 54q5.5 5 11 0M57 54q5.5 5 11 0'
+                }
                 fill="none"
                 stroke={characterInk.flat}
                 strokeWidth="3.4"

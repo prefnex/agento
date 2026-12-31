@@ -22,7 +22,17 @@ import yawning from '~/assets/assistant/yawning.mp4'
 import LiveFace from '~/components/assistant/live_face'
 import type { AssistantClip, CharacterExpression } from '~/lib/assistant_expression'
 import { characterLook } from '~/lib/character_look'
-import { HEAD_AT_REST, headBetween, headOfPose, moveHead, type Head } from '~/lib/character_swap'
+import {
+  closeLoop,
+  HEAD_AT_REST,
+  headBetween,
+  headOfPose,
+  moveHead,
+  smooth,
+  SWAP_MS,
+  swapSteps,
+  type Head,
+} from '~/lib/character_swap'
 import { createCharacterStage, POSE_SIZE, type CharacterStage } from '~/lib/character_stage'
 import { prefersReducedMotion } from '~/lib/theme_preview'
 import { cn } from '~/lib/utils'
@@ -40,6 +50,8 @@ interface Clip {
   /** See `createCharacterStage`. */
   front?: 'glass' | 'still'
   mirror?: false
+  /** His own arm is up too, so he cannot raise it: he fades in once the camera is there. */
+  fades?: true
 }
 
 const clips: Record<AssistantClip, Clip> = {
@@ -56,7 +68,7 @@ const clips: Record<AssistantClip, Clip> = {
   coffee: { src: coffee, poses: 'coffee', still: 4 },
   greeting: { src: greeting, poses: 'greeting', still: 60 },
   happy: { src: happy, poses: 'happy', still: 60 },
-  listening: { src: listening, poses: 'listening', still: 30 },
+  listening: { src: listening, poses: 'listening', still: 30, fades: true },
   loving: { src: loving, poses: 'loving', still: 40 },
   peeking: { src: peeking, poses: 'peeking', still: 70, front: 'glass' },
   problem: { src: problem, poses: 'problem', still: 60 },
@@ -73,8 +85,6 @@ const FPS = 24
 /** `poses.json` holds whole numbers: tenths of a unit, and thousandths. */
 const POSE_SCALE = [10, 10, 1000, 1000, 1000, 10, 10, 10, 10, 10, 10, 1000] as const
 
-/** See `useSwap`. */
-const SWAP_MS = 320
 /** How long a clip may go without a frame worth drawing before the live face takes over. */
 const PATIENCE_MS = 400
 /** The live face; clip layers count up from 1. */
@@ -128,12 +138,29 @@ function subscribeToMotion(onChange: () => void): () => void {
 /** One picture of him on the page, and where his head is in it right now. */
 interface Picture {
   node: HTMLElement
+  /** Where the picture has it. */
   head: Head
+  /** Where it belongs: elsewhere only while a clip goes back to its start. */
+  at: Head
+  /** A swap is placing it. */
+  isMoving: boolean
+  /** How far up what he holds is, for a clip that can lower it. */
+  held: number | null
+  /** See `Clip`. */
+  fades: boolean
+  raise?: (part: number) => void
 }
 
-const smooth = (part: number) => {
-  const p = Math.min(1, Math.max(0, part))
-  return p * p * (3 - 2 * p)
+function place(picture: Picture, at: Head) {
+  picture.node.style.transform =
+    at === picture.head ? '' : moveHead(picture.head, at, picture.node.offsetWidth)
+}
+
+function hold(picture: Picture, part: number) {
+  if (picture.held !== null && picture.held !== part) {
+    picture.held = part
+    picture.raise?.(part)
+  }
 }
 
 /**
@@ -141,44 +168,74 @@ const smooth = (part: number) => {
  * was to where the new picture has it, both pictures following. The new one
  * comes in while the old one is still whole, and only then does the old one
  * go, since fading both at once would let the background through halfway.
+ * What he holds waits for the camera (see `swapSteps`), and until it is in
+ * place the live face stays behind him, to fill the hole it leaves.
  * The steps are ours, because WebKitGTK shows the old picture again for one
  * frame when a CSS transition ends.
  */
-function useSwap(pictures: RefObject<Map<number, Picture>>, shownId: number, ms: number) {
+function useSwap(pictures: RefObject<Map<number, Picture>>, shownId: number, isInstant: boolean) {
   const lastShown = useRef(shownId)
   /** Where the head is during a swap, for another swap to go on from. */
   const midway = useRef<Head | null>(null)
-  const duration = useRef(ms)
+  const instant = useRef(isInstant)
   useEffect(() => {
-    duration.current = ms
-  }, [ms])
+    instant.current = isInstant
+  }, [isInstant])
   useEffect(() => {
-    const from = midway.current ?? pictures.current.get(lastShown.current)?.head
+    const from = midway.current ?? pictures.current.get(lastShown.current)?.at
     if (lastShown.current === shownId) {
       return
     }
     lastShown.current = shownId
     const start = performance.now()
-    const lasts = duration.current
-    const opacityAtStart = new Map(
-      [...pictures.current].map(([id, { node }]) => [id, Number(node.style.opacity)])
+    const isCut = instant.current
+    const atStart = new Map(
+      [...pictures.current].map(([id, { node, held }]) => [
+        id,
+        { opacity: Number(node.style.opacity), held: held ?? 0 },
+      ])
     )
+    const lowers = [...atStart].some(
+      ([id, { opacity, held }]) => id !== shownId && opacity > 0 && held > 0
+    )
+    const next = pictures.current.get(shownId)
+    const isRaising = (next?.held ?? 1) < 1
+    const isFilled = lowers || next?.fades
+    /** How much of the live face shows behind two clips, or behind one and what it holds. */
+    const behind = (before: number, camera: number, raised: number) =>
+      (isFilled ? 1 : before) * (1 - smooth(isRaising ? raised * 3 - 2 : camera * 2 - 1))
     let frame = 0
     const step = () => {
-      const part = lasts ? Math.min(1, (performance.now() - start) / lasts) : 1
+      const { lowered, camera, raised, isOver } = swapSteps(
+        isCut ? SWAP_MS : performance.now() - start,
+        lowers
+      )
       const shown = pictures.current.get(shownId)
-      const at = shown && from && part < 1 ? headBetween(from, shown.head, smooth(part)) : null
+      const at = shown && from && camera < 1 ? headBetween(from, shown.at, smooth(camera)) : null
       midway.current = at
-      for (const [id, { node, head }] of pictures.current) {
-        const before = opacityAtStart.get(id) ?? 0
-        node.style.opacity = String(
+      for (const [id, picture] of pictures.current) {
+        const before = atStart.get(id) ?? { opacity: 0, held: 0 }
+        picture.isMoving = at !== null
+        hold(
+          picture,
           id === shownId
-            ? before + (1 - before) * smooth(part * 2)
-            : before * (1 - smooth(part * 2 - 1))
+            ? before.held + (1 - before.held) * smooth(raised)
+            : before.held * (1 - smooth(lowered))
         )
-        node.style.transform = at ? moveHead(head, at, node.offsetWidth) : ''
+        picture.node.style.opacity = String(
+          picture.fades
+            ? Math.min(1, (picture.held ?? 1) * 1.4)
+            : id === shownId
+              ? id === LIVE && lowers
+                ? 1
+                : before.opacity + (1 - before.opacity) * smooth(camera * 2)
+              : id === LIVE
+                ? behind(before.opacity, camera, raised)
+                : before.opacity * (1 - smooth(camera * 2 - 1))
+        )
+        place(picture, at ?? (id === LIVE && shown && !isOver ? shown.at : picture.at))
       }
-      if (part < 1) {
+      if (!isOver) {
         frame = requestAnimationFrame(step)
       }
     }
@@ -214,7 +271,14 @@ export default function AssistantCharacter({
   const pictures = useRef(new Map<number, Picture>())
   useEffect(() => {
     if (liveRef.current) {
-      pictures.current.set(LIVE, { node: liveRef.current, head: HEAD_AT_REST })
+      pictures.current.set(LIVE, {
+        node: liveRef.current,
+        head: HEAD_AT_REST,
+        at: HEAD_AT_REST,
+        isMoving: false,
+        held: null,
+        fades: false,
+      })
     }
   }, [])
   const lastId = useRef(LIVE)
@@ -289,7 +353,7 @@ export default function AssistantCharacter({
     }
   }
   const isCut = layers.some((layer) => layer.id === shownId && layer.cut)
-  useSwap(pictures, shownId, isCut || !animated ? 0 : SWAP_MS)
+  useSwap(pictures, shownId, isCut || !animated)
 
   return (
     <button
@@ -313,7 +377,7 @@ export default function AssistantCharacter({
           talking={expression === 'talking'}
           onHead={(head) => {
             const live = pictures.current.get(LIVE)
-            if (live) live.head = head
+            if (live) live.head = live.at = head
           }}
         />
       </span>
@@ -337,9 +401,13 @@ export default function AssistantCharacter({
   )
 }
 
+function framesOf(layer: Layer): number {
+  return layer.poses[layer.clip.poses].length / POSE_SIZE
+}
+
 function poseAt(layer: Layer, frame: number): number[] {
   const all = layer.poses[layer.clip.poses]
-  const last = all.length / POSE_SIZE - 1
+  const last = framesOf(layer) - 1
   const start = Math.min(last, Math.max(0, frame)) * POSE_SIZE
   return POSE_SCALE.map((scale, index) => all[start + index] / scale)
 }
@@ -382,7 +450,21 @@ function ClipLayer({
     let stage: CharacterStage | null = null
     const look = characterLook(preset)
     const zoom = look.headwear?.zoom ?? 1
-    const picture: Picture = { node: canvas, head: HEAD_AT_REST }
+    const frames = framesOf(layer)
+    const first = headOfPose(poseAt(layer, 0), zoom)
+    const last = headOfPose(poseAt(layer, frames - 1), zoom)
+    const picture: Picture = {
+      node: canvas,
+      head: HEAD_AT_REST,
+      at: HEAD_AT_REST,
+      isMoving: false,
+      // The way into work lifts the laptop itself, and the work goes on from there.
+      held: layer.clip.front ? null : shown || layer.cut || !layer.loop ? 1 : 0,
+      fades: layer.clip.fades ?? false,
+      raise: (part) => {
+        if (!layer.clip.fades) stage?.raise(part)
+      },
+    }
     const all = pictures.current
     all.set(layer.id, picture)
     let stopped = false
@@ -401,7 +483,8 @@ function ClipLayer({
 
     const paint = (seconds: number) => {
       if (stopped || !stage) return
-      const pose = poseAt(layer, Math.floor(seconds * FPS + 0.01))
+      const frame = Math.min(frames - 1, Math.floor(seconds * FPS + 0.01))
+      const pose = poseAt(layer, frame)
       if (!stage.draw(video, pose)) {
         // The first frame is often still empty while another clip plays, so
         // look again; after that, the next frame comes by itself.
@@ -417,6 +500,9 @@ function ClipLayer({
       }
       lostSince = 0
       picture.head = headOfPose(pose, zoom)
+      picture.at =
+        layer.loop && animated ? closeLoop(picture.head, first, last, frame, frames) : picture.head
+      if (!picture.isMoving) place(picture, picture.at)
       if (!ready) {
         ready = true
         events.current.onReady?.()
@@ -449,6 +535,7 @@ function ClipLayer({
         stage.dispose()
         return
       }
+      if (picture.held !== null) picture.raise?.(picture.held)
       if (!animated) {
         video.addEventListener('seeked', () => paint(video.currentTime), { once: true })
         video.currentTime = (layer.clip.still + 0.5) / FPS

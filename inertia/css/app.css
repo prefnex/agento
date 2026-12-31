@@ -274,6 +274,92 @@
 [data-motion="reduced"] .assistant-avatar .agav-float,
 [data-motion="reduced"] .assistant-avatar .agav-ring { animation: none !important; }
 
+/* ===== The face over the message box (ACC-48, screens.md §3.4) =====
+   Every pose is a `transform` of the body, so `use_composer_move` can blend
+   one into the next. The times are the ones in `composer_move.ts`. */
+.composer-face { container-type: inline-size; --far: calc(100cqw - 4rem); }
+[dir="rtl"] .composer-face { --far: calc(4rem - 100cqw); }
+.composer-face-side { position: relative; }
+.composer-face-body { transform-origin: 50% 72%; }
+.composer-face[data-move="type"] .composer-face-body {
+  transform: translateY(-12%) scale(0.95, 1.1) rotate(calc(var(--across, 0) * 6deg));
+  transition: transform 220ms var(--ease-out);
+}
+.composer-face[data-move="dive"] .composer-face-side { animation: face-cross 2.6s steps(1) both; }
+.composer-face[data-move="dive"] .composer-face-body { animation: face-dive 2.6s both; }
+.composer-face[data-move="juggle"] .composer-face-body { animation: face-sway 2.4s ease-in-out infinite; }
+.composer-face[data-move="hop"] .composer-face-body { animation: face-hop 1.2s both; }
+.composer-face[data-move="poke"] .composer-face-body { animation: face-wobble 1.4s both; }
+.composer-face[data-move="poke"] .agav-eyes ellipse:first-child {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: face-wink 1.4s both;
+}
+.composer-face[data-move="rest"] .composer-face-body {
+  transform-origin: 50% 67%;
+  animation: face-melt 5s ease-in-out infinite;
+}
+.composer-face-shape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  offset-path: path('M14 6 C14 -14 50 -14 50 6 C50 -3 14 -3 14 6');
+  offset-rotate: 0deg;
+  animation: face-toss 3.6s linear infinite, face-appear 200ms ease-out;
+}
+.composer-face-shape:nth-of-type(2) { animation-delay: -1.2s, 0s; }
+.composer-face-shape:nth-of-type(3) { animation-delay: -2.4s, 0s; }
+.composer-face-bubble {
+  position: absolute;
+  left: 56px;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--brand);
+  opacity: 0;
+  transform-origin: 0 100%;
+  animation: face-bubble 5s ease-in-out 600ms infinite;
+}
+@keyframes face-cross { 0%, 100% { transform: none; } 31%, 77% { transform: translateX(var(--far)); } 78% { transform: none; } }
+@keyframes face-dive {
+  0% { transform: none; animation-timing-function: ease-out; }
+  9% { transform: translateY(-13%) scale(0.94, 1.1); animation-timing-function: ease-in; }
+  27%, 33% { transform: translateY(95%) scale(1.1, 0.8); animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1); }
+  48%, 62% { transform: none; animation-timing-function: ease-in; }
+  75%, 80% { transform: translateY(95%); animation-timing-function: cubic-bezier(0.2, 1.4, 0.4, 1); }
+  100% { transform: none; }
+}
+@keyframes face-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes face-hop {
+  0% { transform: none; animation-timing-function: ease-in; }
+  14% { transform: scale(1.12, 0.84); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  42% { transform: translateY(-42%) scale(0.93, 1.1); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  66% { transform: scale(1.15, 0.8); animation-timing-function: ease-out; }
+  82% { transform: scale(0.97, 1.05); }
+  100% { transform: none; }
+}
+@keyframes face-wobble {
+  0% { transform: none; }
+  10% { transform: scale(1.2, 0.78); }
+  24% { transform: scale(0.86, 1.16); }
+  38% { transform: scale(1.11, 0.9); }
+  52% { transform: scale(0.95, 1.05); }
+  66%, 100% { transform: none; }
+}
+@keyframes face-wink { 0%, 48% { transform: none; } 56%, 86% { transform: scaleY(0.12); } 96%, 100% { transform: none; } }
+@keyframes face-melt { 0%, 100% { transform: translateY(-17%) scale(1.3, 0.64); } 50% { transform: translateY(-17%) scale(1.36, 0.59); } }
+@keyframes face-toss { to { offset-distance: 100%; } }
+@keyframes face-appear { from { opacity: 0; } }
+@keyframes face-bubble { 0% { transform: scale(0); opacity: 0.9; } 70% { transform: scale(1); opacity: 0.9; } 74%, 100% { transform: scale(1.35); opacity: 0; } }
+/* `use_composer_move` gives no move then; this covers a change in the middle of one. */
+@media (prefers-reduced-motion: reduce) {
+  .composer-face * { animation: none !important; transition: none !important; }
+}
+[data-motion="reduced"] .composer-face * { animation: none !important; transition: none !important; }
+
 /* ===== The files in the assistant's head (screens.md §3.8) ===== */
 .mind-shape { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35)); }
 .mind-shape-lit { filter: drop-shadow(0 0 9px rgb(255 255 255 / 0.85)); }
