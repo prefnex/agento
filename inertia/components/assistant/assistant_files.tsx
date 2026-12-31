@@ -64,16 +64,14 @@ export function OpenHead({
         hasHat={false}
         gaze={open ? { x, y: 3 } : undefined}
       />
-      <div className="absolute inset-x-[18%] top-[21%] flex justify-between text-white">
+      <div className="absolute inset-x-[18%] top-1/5 flex justify-between text-white">
         {ASSISTANT_FILES.map((file) => (
           <span
             key={file}
             className={cn(
               'ease-spring transition-[translate,scale,opacity] duration-300 motion-reduce:transition-none',
               file === 'style' && '-translate-y-1/4',
-              open === file
-                ? 'scale-140 drop-shadow-[0_0_9px_rgb(255_255_255/0.85)]'
-                : 'drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]',
+              open === file ? 'mind-shape-lit scale-140' : 'mind-shape',
               open && open !== file && 'opacity-70'
             )}
           >

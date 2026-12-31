@@ -80,11 +80,13 @@ export function MarkdownEditor({
 }
 
 /** The letter H means nothing in Arabic. */
+const ARABIC_HEADING = 'ع'
+
 function HeadingIcon(props: LucideProps) {
   const { locale } = useTranslation()
   return locale === 'ar' ? (
     <span aria-hidden="true" className="text-lg leading-none">
-      ع
+      {ARABIC_HEADING}
     </span>
   ) : (
     <Heading {...props} />
@@ -122,11 +124,14 @@ export function EditorTools() {
 
 function Inline({ text }: { text: string }) {
   return parseInline(text).map((part, index) => {
-    let node: ReactNode = part.text
-    if (part.isItalic) node = <em>{node}</em>
-    if (part.isBold) node = <strong>{node}</strong>
+    const Weight = part.isBold ? 'strong' : 'span'
+    const Slant = part.isItalic ? 'em' : 'span'
     // The parts of one line never change places.
-    return <span key={index}>{node}</span>
+    return (
+      <Weight key={index}>
+        <Slant>{part.text}</Slant>
+      </Weight>
+    )
   })
 }
 
