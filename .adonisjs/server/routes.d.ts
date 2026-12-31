@@ -177,6 +177,8 @@ export type ScannedRoutes = {
     'settings.system.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.show': { paramsTuple?: []; params?: {} }
     'settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'assistant.welcome.store': { paramsTuple?: []; params?: {} }
+    'assistant.welcome.saveDraft': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'assistant.files.show': { paramsTuple: [ParamValue]; params: {'file': ParamValue} }
     'assistant.files.updateMemory': { paramsTuple?: []; params?: {} }
     'assistant.files.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
@@ -348,6 +350,8 @@ export type ScannedRoutes = {
     'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.show': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.update': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.welcome.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.welcome.saveDraft': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.settings.assistant.documents.index': { paramsTuple?: []; params?: {} }
     'api.v1.settings.assistant.documents.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
     'api.v1.settings.assistant.documents.versions': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
@@ -650,6 +654,8 @@ export type ScannedRoutes = {
     'admin.channels.rotateSecret': { paramsTuple?: []; params?: {} }
     'admin.channels.reregister': { paramsTuple?: []; params?: {} }
     'admin.channels.disconnect': { paramsTuple?: []; params?: {} }
+    'assistant.welcome.store': { paramsTuple?: []; params?: {} }
+    'assistant.welcome.saveDraft': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'assistant.files.restore': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'settings.approvals.store': { paramsTuple?: []; params?: {} }
     'settings.secrets.store': { paramsTuple?: []; params?: {} }
@@ -740,6 +746,8 @@ export type ScannedRoutes = {
     'api.v1.settings.security.passkeys.browser_url': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.devices.revoke_others': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.vault_key.rotate': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.welcome.store': { paramsTuple?: []; params?: {} }
+    'api.v1.settings.assistant.welcome.saveDraft': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.settings.assistant.documents.restore': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'api.v1.settings.approvals.store': { paramsTuple?: []; params?: {} }
     'api.v1.settings.secrets.store': { paramsTuple?: []; params?: {} }

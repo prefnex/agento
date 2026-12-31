@@ -2956,6 +2956,54 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /settings/assistant/welcome:
+    post:
+      operationId: answerWelcome
+      summary: How the user wants to begin with the assistant
+      description: |
+        `writing` and `about` send a message in the main conversation for the user, and the
+        assistant answers it. `voice` sends nothing: open a voice conversation there after it.
+        `work` closes the welcome. Can be called again later to begin anew.
+        Errors: `E_VALIDATION_ERROR`, and those of sending a message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice: { enum: [writing, voice, about, work] }
+      responses:
+        '204': { description: Done }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/assistant/welcome/drafts/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      operationId: saveWelcomeDraft
+      summary: Save the first SOUL and STYLE
+      description: |
+        `id` is that of a `welcome_draft` card. The texts are the card's, with what the user
+        changed in them. Errors: `WELCOME_DRAFT_NOT_FOUND`, `ASSISTANT_DOCUMENT_NOT_ALLOWED`
+        and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [soul, style]
+              properties:
+                soul: { type: string, minLength: 1, maxLength: 8000 }
+                style: { type: string, minLength: 1, maxLength: 8000 }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
   /settings/assistant/documents:
     get:
       operationId: listAssistantDocuments
@@ -3638,7 +3686,7 @@ components:
       description: |
         A live view of the item the message is about. `type` is one of `approval`,
         `task`, `goal`, `memory_confirm`, `forget_confirm`, `reminder`, `suggestion`,
-        `screen_control_offer`, `computer_work_offer` and `feed_item`; show an unknown one as a plain card. `status` is `null`
+        `screen_control_offer`, `computer_work_offer`, `welcome_draft` and `feed_item`; show an unknown one as a plain card. `status` is `null`
         when the item is gone.
       required:
         - type
@@ -3662,7 +3710,9 @@ components:
         currency: { type: [string, 'null'] }
         title: { type: [string, 'null'] }
         items:
-          description: '`forget_confirm`: what will be erased.'
+          description: |
+            `forget_confirm`: what will be erased. `welcome_draft`: the texts of `soul` and `style`,
+            to save while `status` is `pending`.
           type: array
           items:
             type: object
@@ -3707,6 +3757,7 @@ components:
           pendingApprovalsCount,
           memorySummary,
           assistantDocuments,
+          welcome,
         ]
       additionalProperties: false
       properties:
@@ -3770,6 +3821,17 @@ components:
               excerpt: { type: string }
               author: { enum: [user, assistant, default] }
               updatedAt: { type: [string, 'null'], format: date-time }
+        welcome:
+          type: object
+          required: [isWaiting, canMeet]
+          additionalProperties: false
+          properties:
+            isWaiting:
+              type: boolean
+              description: The user has not chosen how to begin. Show the welcome in an empty main conversation.
+            canMeet:
+              type: boolean
+              description: False when the admin closed the documents. Offer only `about` and `work`.
 
     LiveMessage:
       type: object

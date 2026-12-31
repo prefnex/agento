@@ -77,6 +77,7 @@ export const controllers = {
         SecuritySettings: () => import('#controllers/api/v1/settings/security_settings_controller'),
         Settings: () => import('#controllers/api/v1/settings/settings_controller'),
         StandingApprovals: () => import('#controllers/api/v1/settings/standing_approvals_controller'),
+        Welcome: () => import('#controllers/api/v1/settings/welcome_controller'),
       },
       spaces: {
         Spaces: () => import('#controllers/api/v1/spaces/spaces_controller'),
@@ -126,6 +127,7 @@ export const controllers = {
   NewAccount: () => import('#controllers/new_account_controller'),
   personalization: {
     AssistantFiles: () => import('#controllers/personalization/assistant_files_controller'),
+    Welcome: () => import('#controllers/personalization/welcome_controller'),
   },
   privacy: {
     Erasure: () => import('#controllers/privacy/erasure_controller'),

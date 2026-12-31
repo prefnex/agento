@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import {
   ArrowUp,
@@ -29,6 +29,12 @@ const ACCEPTED_FILE_TYPES = '.pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp,.txt,.csv,.m
 export interface OutgoingMessage {
   text: string
   fileName: string | null
+}
+
+/** What the welcome starts in the box (ACC-47). */
+export interface ComposerControls {
+  talk: () => void
+  focus: () => void
 }
 
 /** About seven lines; past it the text scrolls inside the box. */
@@ -64,9 +70,10 @@ export default function ChatComposer({
   lastMessage,
   onSending,
   onSettled,
+  controls,
 }: {
   conversationId: string
-  /** The face that peeks over the box. */
+  /** The face that peeks over the box. Null while he is in the welcome above it. */
   avatarPreset: string | null
   status: AssistantStatusState
   voiceAvailable: boolean
@@ -75,6 +82,7 @@ export default function ChatComposer({
   /** The message left the box, and shows in the chat until the server has it. */
   onSending: (message: OutgoingMessage) => void
   onSettled: (isSent: boolean) => void
+  controls?: Ref<ComposerControls>
 }) {
   const { t, locale } = useTranslation()
   const [text, setText] = useState('')
@@ -97,6 +105,14 @@ export default function ChatComposer({
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement | null>(null)
   const menuId = useId()
+
+  const talk = () => {
+    setIsMenuOpen(false)
+    setHasFailed(false)
+    setTalkedAfterId(lastMessage?.id ?? null)
+    voice.start()
+  }
+  useImperativeHandle(controls, () => ({ talk, focus: () => textareaRef.current?.focus() }))
 
   // Also covers text that did not come from typing: a starter, or a message that came back.
   useEffect(() => {
@@ -336,12 +352,7 @@ export default function ChatComposer({
                         size="icon"
                         aria-label={t('conversations.voice.start')}
                         title={t('conversations.voice.start')}
-                        onClick={() => {
-                          setIsMenuOpen(false)
-                          setHasFailed(false)
-                          setTalkedAfterId(lastMessage?.id ?? null)
-                          voice.start()
-                        }}
+                        onClick={talk}
                         className="rounded-full"
                       >
                         <AudioLines className="size-5" aria-hidden="true" />

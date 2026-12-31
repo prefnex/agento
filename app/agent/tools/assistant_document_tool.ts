@@ -4,6 +4,7 @@ import {
   LOAD_TOOLS_TOOL_NAME,
   type AssistantTool,
   type AssistantToolContext,
+  type AssistantToolTurn,
 } from '#contracts/assistant_tool'
 import { UPDATE_ASSISTANT_PROFILE_TOOL_NAME } from '#agent/tools/personalization_tools'
 import AssistantDocumentNotAllowedException from '#exceptions/personalization/assistant_document_not_allowed_exception'
@@ -75,7 +76,12 @@ export class UpdateAssistantDocumentTool implements AssistantTool {
     private resolveDeps: () => Promise<AssistantDocumentToolDeps> = resolveAssistantDocumentToolDepsFromContainer
   ) {}
 
-  /** Always offered: it is how the assistant grows into its character. */
+  /** Not in the welcome, where the user sees the first documents before they are saved (ACC-47). */
+  isAvailable(turn: AssistantToolTurn): boolean {
+    return !turn.isWelcome
+  }
+
+  /** Always offered otherwise: it is how the assistant grows into its character. */
   promptHint(): string {
     return (
       `SOUL.md and STYLE.md are yours to improve with ${this.name}. When the user asks you to ` +

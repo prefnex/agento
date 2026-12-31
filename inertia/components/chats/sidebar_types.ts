@@ -5,6 +5,11 @@ export type ChatSidebarDocument = {
   updatedAt: string | null
 }
 
+export type ChatWelcome = {
+  isWaiting: boolean
+  canMeet: boolean
+}
+
 export type ChatSidebarMemory = {
   counts: {
     fact: number

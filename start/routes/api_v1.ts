@@ -530,6 +530,14 @@ router
               .patch('/settings/assistant', [settings.Preferences, 'updateAssistant'])
               .as('settings.assistant.update')
             router
+              .post('/settings/assistant/welcome', [settings.Welcome, 'store'])
+              .as('settings.assistant.welcome.store')
+              .use(assistantMessageLimiter)
+            router
+              .post('/settings/assistant/welcome/drafts/:id', [settings.Welcome, 'saveDraft'])
+              .as('settings.assistant.welcome.saveDraft')
+              .where('id', router.matchers.uuid())
+            router
               .get('/settings/assistant/documents', [settings.AssistantDocuments, 'index'])
               .as('settings.assistant.documents.index')
             router

@@ -11,6 +11,7 @@ import AiAlertService from '#services/ai/ai_alert_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import AssistantToolRegistry from '#agent/tools/registry'
 import { UpdateAssistantDocumentTool } from '#agent/tools/assistant_document_tool'
+import { ProposeAssistantDocumentsTool } from '#agent/tools/welcome_tool'
 import { LoadToolsTool, resolveLoadToolsDepsFromContainer } from '#agent/tools/load_tools'
 import {
   ReactToMessageTool,
@@ -120,6 +121,7 @@ export default class AiServiceProvider {
       // inline; deps resolve lazily from the container at call time.
       registry.register(new UpdateAssistantProfileTool(resolvePersonalizationToolDepsFromContainer))
       registry.register(new UpdateAssistantDocumentTool())
+      registry.register(new ProposeAssistantDocumentsTool())
       // K051 vault file tools: describe-to-find search + bounded read
       // (non-sensitive reads of the user's own files) and the
       // approval-gated save of a temp chat attachment into the vault.

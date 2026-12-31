@@ -30,11 +30,8 @@ const markdownComponents: Components = {
     )
   },
   li({ children }) {
-    return (
-      <li dir="auto" className="leading-relaxed">
-        {children}
-      </li>
-    )
+    // Without a direction of its own: the list finds its side from this text, and its marks follow.
+    return <li className="leading-relaxed">{children}</li>
   },
   h1({ children }) {
     return (

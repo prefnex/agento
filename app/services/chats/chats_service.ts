@@ -21,6 +21,8 @@ import ApprovalNotFoundException from '#exceptions/approvals/approval_not_found_
 import MemoryService from '#services/memory/memory_service'
 import ErasureService from '#services/privacy/erasure_service'
 import MemoryNotFoundException from '#exceptions/memory/memory_not_found_exception'
+import { ASSISTANT_DOCUMENT_KINDS } from '#services/personalization/assistant_document_kinds'
+import WelcomeService from '#services/personalization/welcome_service'
 import ReminderService, {
   effectiveFireAt,
   recurrenceLabel,
@@ -163,7 +165,8 @@ export default class ChatsService {
     private reminders: ReminderService,
     private recipients: UserRecipientService,
     private spaces: SpaceService,
-    private devices: DeviceService
+    private devices: DeviceService,
+    private welcome: WelcomeService
   ) {}
 
   /**
@@ -507,6 +510,16 @@ export default class ChatsService {
             title: device.deviceLabel,
           }
         : unresolvedCard(stub)
+    }
+    if (stub.type === 'welcome_draft' && stub.id) {
+      const draft = await this.welcome.draft(userId, stub.id)
+      return draft
+        ? {
+            ...unresolvedCard(stub),
+            status: draft.isSaved ? 'saved' : 'pending',
+            items: ASSISTANT_DOCUMENT_KINDS.map((kind) => ({ kind, label: draft[kind] })),
+          }
+        : { ...unresolvedCard(stub), status: 'replaced' }
     }
     if (stub.type === 'suggestion') {
       // K056/SCH-06: the suggestion card resolves from its own

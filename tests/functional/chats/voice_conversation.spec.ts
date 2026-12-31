@@ -34,6 +34,7 @@ import ConversationService from '#services/conversations/conversation_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
 import WebChatService from '#services/conversations/web_chat_service'
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
+import WelcomeService from '#services/personalization/welcome_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import { PCM_BYTES_PER_SECOND } from '#services/voice/pcm'
 import RealtimeVoiceService from '#services/voice/realtime_voice_service'
@@ -336,6 +337,8 @@ test.group('Voice conversation (K126, T308)', (group) => {
     await webChat.storeSpoken(actor, voice.main.id, 'assistant', 'نتكلم عن رحلة أسوان')
     const documents = await app.container.make(AssistantDocumentService)
     await documents.save(actor, 'soul', { content: 'بيحب النيل.' })
+    const welcome = await app.container.make(WelcomeService)
+    await welcome.start(actor, voice.main.id)
     const { ticket } = await voice.service.createTicket(actor, voice.main.id, null)
     const { sounds, got } = await call(ticket)
     await waitUntil(() => got('ready').length === 1)
@@ -343,6 +346,8 @@ test.group('Voice conversation (K126, T308)', (group) => {
     // It knows what was being talked about before the call.
     assert.include(instructions, 'نتكلم عن رحلة أسوان')
     assert.include(instructions, 'بيحب النيل.')
+    // They chose to get to know each other by voice (ACC-47).
+    assert.include(instructions, 'محادثة تعارف')
     // The only tool: nothing sensitive is in the voice model's hands (ACC-34).
     assert.deepEqual(
       tools?.map(({ name }) => name),

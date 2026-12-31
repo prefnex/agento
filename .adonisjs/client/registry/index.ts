@@ -1046,6 +1046,18 @@ const routes = {
     tokens: [[0,"settings"],[0,"assistant"]],
     types: placeholder as Registry['settings.assistant.update']['types'],
   },
+  'assistant.welcome.store': {
+    methods: ["POST"],
+    pattern: '/assistant/welcome',
+    tokens: [[0,"assistant"],[0,"welcome"]],
+    types: placeholder as Registry['assistant.welcome.store']['types'],
+  },
+  'assistant.welcome.saveDraft': {
+    methods: ["POST"],
+    pattern: '/assistant/welcome/drafts/:id',
+    tokens: [[0,"assistant"],[0,"welcome"],[0,"drafts"],[1,"id"]],
+    types: placeholder as Registry['assistant.welcome.saveDraft']['types'],
+  },
   'assistant.files.show': {
     methods: ["GET","HEAD"],
     pattern: '/assistant/files/:file',
@@ -2071,6 +2083,18 @@ const routes = {
     pattern: '/api/v1/settings/assistant',
     tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"]],
     types: placeholder as Registry['api.v1.settings.assistant.update']['types'],
+  },
+  'api.v1.settings.assistant.welcome.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/settings/assistant/welcome',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"],[0,"welcome"]],
+    types: placeholder as Registry['api.v1.settings.assistant.welcome.store']['types'],
+  },
+  'api.v1.settings.assistant.welcome.saveDraft': {
+    methods: ["POST"],
+    pattern: '/api/v1/settings/assistant/welcome/drafts/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"],[0,"welcome"],[0,"drafts"],[1,"id"]],
+    types: placeholder as Registry['api.v1.settings.assistant.welcome.saveDraft']['types'],
   },
   'api.v1.settings.assistant.documents.index': {
     methods: ["GET","HEAD"],

@@ -20,14 +20,24 @@ const SHAPES: Record<AssistantFile, string> = {
     'M8.3 7.9l6.5-1.3M7.2 9.7l3.3 6M16.5 8.5l-3.7 7M8.5 8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM20 6a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 20 6zM14.2 18a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z',
 }
 
-export function FileShape({ file, className }: { file: AssistantFile; className?: string }) {
+export function FileShape({
+  file,
+  isEmpty = false,
+  className,
+}: {
+  file: AssistantFile
+  /** Nothing is written in it yet: only its outline shows. */
+  isEmpty?: boolean
+  className?: string
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      fill={file === 'style' ? 'none' : 'currentColor'}
+      fill={isEmpty || file === 'style' ? 'none' : 'currentColor'}
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={isEmpty ? 1.6 : 2}
+      strokeDasharray={isEmpty ? '2.6 3.2' : undefined}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={cn('shrink-0', className)}
@@ -45,11 +55,14 @@ export function OpenHead({
   avatarPreset,
   size,
   open,
+  written,
   renderFile = (_, shape) => shape,
 }: {
   avatarPreset: string
   size: number
   open?: AssistantFile
+  /** In the welcome: these glow, and the others are still empty (ACC-47). */
+  written?: readonly AssistantFile[]
   /** Wraps a shape, to make it a link. */
   renderFile?: (file: AssistantFile, shape: ReactNode) => ReactNode
 }) {
@@ -72,6 +85,7 @@ export function OpenHead({
               'ease-spring transition-[translate,scale,opacity] duration-300 motion-reduce:transition-none',
               file === 'style' && '-translate-y-1/4',
               open === file ? 'mind-shape-lit scale-140' : 'mind-shape',
+              written?.includes(file) && 'mind-shape-lit scale-110',
               open && open !== file && 'opacity-70'
             )}
           >
@@ -81,12 +95,38 @@ export function OpenHead({
                 className="flex items-center justify-center"
                 style={{ width: size * 0.18, height: size * 0.18 }}
               >
-                <FileShape file={file} className="size-3/5" />
+                <FileShape
+                  file={file}
+                  isEmpty={written !== undefined && !written.includes(file)}
+                  className="size-3/5"
+                />
               </span>
             )}
           </span>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** His head rising from behind the sheet under it, down to his mouth. */
+export function HeadOverSheet({
+  avatarPreset,
+  size,
+  written,
+  className,
+}: {
+  avatarPreset: string
+  size: number
+  written: readonly AssistantFile[]
+  className?: string
+}) {
+  return (
+    <div
+      className={cn('mx-auto overflow-hidden', className)}
+      style={{ width: size, height: size * 0.73 }}
+    >
+      <OpenHead avatarPreset={avatarPreset} size={size} written={written} />
     </div>
   )
 }

@@ -2257,6 +2257,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/assistant_settings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'assistant.welcome.store': {
+    methods: ["POST"]
+    pattern: '/assistant/welcome'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').welcomeChoiceValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').welcomeChoiceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/personalization/welcome_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/personalization/welcome_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/personalization/welcome_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'assistant.welcome.saveDraft': {
+    methods: ["POST"]
+    pattern: '/assistant/welcome/drafts/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').saveWelcomeDraftValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').saveWelcomeDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/personalization/welcome_controller').default['saveDraft']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/personalization/welcome_controller').default['saveDraft']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/personalization/welcome_controller').default['saveDraft']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'assistant.files.show': {
     methods: ["GET","HEAD"]
     pattern: '/assistant/files/:file'
@@ -4478,6 +4504,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/preferences_controller').default['updateAssistant']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.assistant.welcome.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/assistant/welcome'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').welcomeChoiceValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').welcomeChoiceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/welcome_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/welcome_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/welcome_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.settings.assistant.welcome.saveDraft': {
+    methods: ["POST"]
+    pattern: '/api/v1/settings/assistant/welcome/drafts/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/personalization/assistant_validators').saveWelcomeDraftValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/personalization/assistant_validators').saveWelcomeDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/welcome_controller').default['saveDraft']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/welcome_controller').default['saveDraft']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/welcome_controller').default['saveDraft']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api.v1.settings.assistant.documents.index': {

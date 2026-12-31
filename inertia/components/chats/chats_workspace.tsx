@@ -28,11 +28,20 @@ import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import AssistantMind, { MindHead } from '~/components/assistant/assistant_mind'
 import AssistantHero from '~/components/assistant/assistant_hero'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
-import type { ChatSidebarDocument, ChatSidebarMemory } from '~/components/chats/sidebar_types'
+import type {
+  ChatSidebarDocument,
+  ChatSidebarMemory,
+  ChatWelcome,
+} from '~/components/chats/sidebar_types'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
 import LiveBubble from '~/components/chats/live_bubble'
-import ChatComposer, { type OutgoingMessage } from '~/components/chats/chat_composer'
+import ChatComposer, {
+  type ComposerControls,
+  type OutgoingMessage,
+} from '~/components/chats/chat_composer'
+import Welcome from '~/components/chats/welcome'
+import WelcomeDraft from '~/components/chats/welcome_draft'
 import TurnIndicator from '~/components/chats/turn_indicator'
 import { subscribeLiveEvents } from '~/hooks/use_live_updates'
 import { useTurnActivity } from '~/hooks/use_turn_activity'
@@ -188,6 +197,7 @@ export default function ChatsWorkspace({
   pendingApprovalsCount = 0,
   memorySummary,
   assistantDocuments = [],
+  welcome,
 }: {
   chats: ChatSummary[]
   conversation: ChatConversation | null
@@ -201,6 +211,8 @@ export default function ChatsWorkspace({
   pendingApprovalsCount?: number
   memorySummary?: ChatSidebarMemory
   assistantDocuments?: ChatSidebarDocument[]
+  /** How the first conversation begins (P004 ACC-47). */
+  welcome?: ChatWelcome
 }) {
   const { t, locale } = useTranslation()
   const isAr = locale === 'ar'
@@ -209,6 +221,8 @@ export default function ChatsWorkspace({
   const assistantSummary = page.props.assistantSummary
 
   const [panelOpen, setPanelOpen] = useState(false)
+  const [isMeetingAgain, setIsMeetingAgain] = useState(false)
+  const composerControls = useRef<ComposerControls>(null)
   const [sideOpen, setSideOpen] = useState(true)
   const [sideTab, setSideTab] = useState<0 | 1 | 2>(0)
   const [search, setSearch] = useState('')
@@ -435,6 +449,10 @@ export default function ChatsWorkspace({
     })
   }, [chats, search, t])
 
+  const isWelcoming =
+    conversation?.kind === 'main' &&
+    !sending &&
+    (isMeetingAgain || (messages.length === 0 && welcome?.isWaiting === true))
   const mainChat = filteredChats.find((c) => c.kind === 'main') ?? null
   const channelChats = filteredChats.filter((c) => c.kind === 'channel')
   const sideChats = filteredChats.filter((c) => c.kind === 'side')
@@ -873,7 +891,7 @@ export default function ChatsWorkspace({
           style={composerHeight ? { paddingBottom: composerHeight + 40 } : undefined}
         >
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4">
-            {nextCursor ? (
+            {nextCursor && !isWelcoming ? (
               <div className="flex justify-center pb-2">
                 <Button
                   type="button"
@@ -887,7 +905,20 @@ export default function ChatsWorkspace({
               </div>
             ) : null}
 
-            {!conversation || (messages.length === 0 && !sending) ? (
+            {isWelcoming ? (
+              <Welcome
+                name={assistantName}
+                avatarPreset={assistantSummary?.avatarPreset ?? ''}
+                canMeet={welcome?.canMeet ?? false}
+                voiceAvailable={voiceAvailable}
+                onBack={isMeetingAgain ? () => setIsMeetingAgain(false) : undefined}
+                onChosen={(choice) => {
+                  setIsMeetingAgain(false)
+                  if (choice === 'voice') composerControls.current?.talk()
+                  if (choice === 'work') composerControls.current?.focus()
+                }}
+              />
+            ) : !conversation || (messages.length === 0 && !sending) ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
                 <LiquidGlassOrb
                   size={290}
@@ -936,6 +967,18 @@ export default function ChatsWorkspace({
                           </p>
                         ) : null}
                         {message.card ? <MessageCard card={message.card} /> : null}
+                      </li>
+                    )
+                  }
+
+                  if (message.card?.type === 'welcome_draft') {
+                    return (
+                      <li key={message.id}>
+                        <WelcomeDraft
+                          card={message.card}
+                          name={assistantName}
+                          avatarPreset={assistantSummary?.avatarPreset ?? ''}
+                        />
                       </li>
                     )
                   }
@@ -1089,12 +1132,13 @@ export default function ChatsWorkspace({
             <div ref={composerRef} className="w-full max-w-2xl">
               <ChatComposer
                 conversationId={conversation.id}
-                avatarPreset={assistantSummary?.avatarPreset ?? null}
+                avatarPreset={isWelcoming ? null : (assistantSummary?.avatarPreset ?? null)}
                 status={statusState}
                 voiceAvailable={voiceAvailable}
                 lastMessage={newest ?? null}
                 onSending={showSending}
                 onSettled={settleSending}
+                controls={composerControls}
               />
             </div>
           </div>
@@ -1157,7 +1201,15 @@ export default function ChatsWorkspace({
 
           {/* Identity hero */}
           {assistantSummary && sideTab === 2 ? (
-            <MindHead name={assistantName} avatarPreset={assistantSummary.avatarPreset} />
+            <MindHead
+              name={assistantName}
+              avatarPreset={assistantSummary.avatarPreset}
+              onMeet={
+                conversation?.kind === 'main' && welcome?.canMeet && !isWelcoming
+                  ? () => setIsMeetingAgain(true)
+                  : undefined
+              }
+            />
           ) : assistantSummary ? (
             <AssistantHero
               name={assistantName}

@@ -37,6 +37,8 @@ export interface PromptAssemblyInput {
   screenControl?: ScreenControlAvailability
   /** The reply is read aloud in a voice conversation (T308 LVC-13). */
   spoken?: boolean
+  /** They are getting to know each other in this conversation (ACC-47). */
+  isWelcome?: boolean
   locale: string
   /** IANA timezone name from the user row; invalid values read as UTC. */
   timezone: string
@@ -107,6 +109,10 @@ export default class PromptAssembler {
     lines.push(i18n.t('common.assistant.system.locale', { locale: input.locale }))
     if (input.spoken) {
       lines.push(i18n.t('common.assistant.system.spoken'))
+    }
+
+    if (input.isWelcome) {
+      lines.push(i18n.t('common.assistant.system.welcome'))
     }
 
     // After the date, because a device goes online and offline between turns.

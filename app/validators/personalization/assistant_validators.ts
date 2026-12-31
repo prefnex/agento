@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { WELCOME_CHOICES } from '#services/personalization/welcome'
 import { avatarPresetField } from '#validators/personalization/avatar_validator'
 
 const emptyPresetIdRule = vine.createRule((value) => value, { name: 'emptyPresetId' })
@@ -73,6 +74,16 @@ export const MAX_ASSISTANT_DOCUMENT_LENGTH = 8000
 
 export const saveAssistantDocumentValidator = vine.create({
   content: vine.string().trim().minLength(1).maxLength(MAX_ASSISTANT_DOCUMENT_LENGTH),
+})
+
+/** The first documents, as the user saves them from the welcome (ACC-47). */
+export const saveWelcomeDraftValidator = vine.create({
+  soul: vine.string().trim().minLength(1).maxLength(MAX_ASSISTANT_DOCUMENT_LENGTH),
+  style: vine.string().trim().minLength(1).maxLength(MAX_ASSISTANT_DOCUMENT_LENGTH),
+})
+
+export const welcomeChoiceValidator = vine.create({
+  choice: vine.enum(WELCOME_CHOICES),
 })
 
 export const assistantDocumentParamsValidator = vine.create({
