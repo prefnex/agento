@@ -4,6 +4,7 @@ import AccountPolicy from '#policies/account_policy'
 import ChatsService, { historyCursor } from '#services/chats/chats_service'
 import ChatSidebarService from '#services/chats/chat_sidebar_service'
 import { acceptsWebMessages } from '#services/conversations/web_chat_service'
+import VoiceConversationService from '#services/voice/voice_conversation_service'
 import ChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import ChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import ChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
@@ -13,7 +14,8 @@ import { chatHistoryQueryValidator } from '#validators/chats/chat_validators'
 export default class ConversationsController {
   constructor(
     private chats: ChatsService,
-    private chatSidebar: ChatSidebarService
+    private chatSidebar: ChatSidebarService,
+    private voice: VoiceConversationService
   ) {}
 
   async index({ auth, bouncer, serialize }: HttpContext) {
@@ -39,6 +41,7 @@ export default class ConversationsController {
     return serialize({
       conversation: ChatConversationTransformer.transform(page.conversation),
       canSend: acceptsWebMessages(page.conversation.kind),
+      voiceAvailable: await this.voice.isAvailable(),
       messages: ChatMessageTransformer.transform(page.messages),
       nextCursor: page.nextCursor,
     })

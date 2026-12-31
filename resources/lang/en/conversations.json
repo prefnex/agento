@@ -142,5 +142,12 @@
     "replyUnknown": "Reply",
     "reactionByAssistant": "{name} reacted",
     "reactionByYou": "Your reaction"
+  },
+  "voice": {
+    "errors": {
+      "notSetUp": "Voice conversations are not set up here.",
+      "alreadyOpen": "You already have a voice conversation open. Close it first.",
+      "allowance": "Your voice allowance has ended for now. You can go on in writing."
+    }
   }
 }

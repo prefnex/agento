@@ -47,9 +47,7 @@ import OutboundDeliveryService, {
   EmptyStreamError,
   type OutboundIdentity,
 } from '#services/channels/outbound_delivery_service'
-import PersonalizationService, {
-  type AssistantPresetRecord,
-} from '#services/personalization/personalization_service'
+import PersonalizationService from '#services/personalization/personalization_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
 import type { ScreenControlAvailability } from '#contracts/screen_control'
@@ -68,6 +66,7 @@ import FileUnderstandingService from '#services/vault/file_understanding_service
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import type { Actor } from '#services/actor'
+import { presetText } from '#services/personalization/preset_text'
 import {
   SECRET_KEY_PATTERN,
   scrubCredentialText as redactCredentialText,
@@ -586,7 +585,8 @@ export default class AssistantRunService {
       conversationId,
       { kind: conversation.kind, queryText: through.content ?? '' },
       { channel: identity?.channel ?? null, asksAlways: askAlways },
-      input.deviceId
+      input.deviceId,
+      !identity && through.inputType === 'voice'
     )
 
     let messages = await this.buildMessages(userId, conversationId, conversation.kind, systemText)
@@ -1184,7 +1184,8 @@ export default class AssistantRunService {
     conversationId: string,
     recall?: { kind: string; queryText: string | null },
     turn: Pick<AssistantToolTurn, 'channel' | 'asksAlways'> = { channel: null },
-    deviceId?: string
+    deviceId?: string,
+    spoken = false
   ): Promise<{
     systemText: string
     availableAssistantPresets: AvailableAssistantPreset[]
@@ -1204,15 +1205,15 @@ export default class AssistantRunService {
             {
               id: preset.id,
               kind: preset.kind,
-              label: this.presetText(preset, locale).label ?? preset.id,
+              label: presetText(preset, locale).label ?? preset.id,
             },
           ]
         : []
     )
     const persona = presets.find((preset) => preset.id === profile.personalityPresetId)
     const style = presets.find((preset) => preset.id === profile.stylePresetId)
-    const personaText = this.presetText(persona, locale)
-    const styleText = this.presetText(style, locale)
+    const personaText = presetText(persona, locale)
+    const styleText = presetText(style, locale)
     const systemText = this.promptAssembler.assemble({
       assistantName: profile.assistantName,
       personaLabel: personaText.label,
@@ -1228,6 +1229,7 @@ export default class AssistantRunService {
       }),
       screenControl,
       memories,
+      spoken,
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
@@ -3542,41 +3544,6 @@ export default class AssistantRunService {
     }
     const after = await this.messages.findAfterCursor(userId, conversationId, cursor, PENDING_LIMIT)
     return after.filter((message) => message.role === 'user')
-  }
-
-  private presetText(
-    preset: AssistantPresetRecord | undefined,
-    locale: string
-  ): { label: string | null; instructions: string | null } {
-    if (!preset) {
-      return { label: null, instructions: null }
-    }
-    let label: string | null = null
-    if (typeof preset.label === 'string') {
-      label = preset.label.trim() !== '' ? preset.label.trim() : null
-    } else if (isPlainRecord(preset.label)) {
-      const record = preset.label as Record<string, unknown>
-      const localized =
-        typeof record[locale] === 'string' && record[locale].trim() !== ''
-          ? record[locale].trim()
-          : null
-      const english =
-        typeof record.en === 'string' && record.en.trim() !== '' ? record.en.trim() : null
-      label = localized ?? english
-      if (label === null) {
-        for (const value of Object.values(record)) {
-          if (typeof value === 'string' && value.trim() !== '') {
-            label = value.trim()
-            break
-          }
-        }
-      }
-    }
-    const instructions =
-      typeof preset.instructions === 'string' && preset.instructions.trim() !== ''
-        ? preset.instructions
-        : null
-    return { label, instructions }
   }
 
   private turnText(locale: string, key: string, params?: Record<string, string>): string {

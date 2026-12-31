@@ -208,6 +208,11 @@ export function aiProviderServes(capability: string, provider: AiProviderDescrip
   }
 }
 
+/** Pollinations closes a realtime connection that asks for the user's words as text. */
+export function realtimeWritesUserText(provider: { preset?: string | null }): boolean {
+  return provider.preset !== 'pollinations'
+}
+
 /**
  * Resolves a stored BYOK secret for one candidate provider (K041):
  * injected into the gateway so the integrations layer never imports
@@ -301,6 +306,8 @@ export interface AiSpeakResult extends AiCallOutcome {
 export type RealtimeVoiceEvent =
   /** The assistant's voice: 16-bit mono PCM at `REALTIME_VOICE_SAMPLE_RATE`. */
   | { type: 'audio'; audio: Buffer }
+  /** A whole piece of the assistant's voice in a file, to play after the ones before it. */
+  | { type: 'clip'; audio: Buffer; mimeType: string }
   /** The user started speaking, so what is still playing must stop (LVC-05). */
   | { type: 'user-speaking' }
   | { type: 'user-silent' }

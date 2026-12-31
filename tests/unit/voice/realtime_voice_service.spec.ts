@@ -90,7 +90,7 @@ async function setup(
   return { user, provider, createModel, calls, gateway, recorder, service }
 }
 
-const input = { instructions: 'x', onEvent: () => {}, onRefused: () => {} }
+const input = { instructions: 'x', assistantTool: 'ask', onEvent: () => {}, onRefused: () => {} }
 
 test.group('Voice models (K125)', (group) => {
   group.each.setup(() => testUtils.db().wrapInGlobalTransaction())
@@ -104,6 +104,8 @@ test.group('Voice models (K125)', (group) => {
       ['spare', { realtime: { usage, dropped: true } }],
     ])
     assert.isFalse(await service.isAvailable())
+    // Pollinations doesn't write what the user says, so a model must (ACC-40).
+    await createModel('writes', 'transcribe')
     const main = await createModel('main', 'realtime', ['cedar'])
     const spare = await createModel('spare', 'realtime', ['marin'])
     await AiFunctionModel.create({
@@ -141,12 +143,14 @@ test.group('Voice models (K125)', (group) => {
   }) => {
     const refused = await setup([], [NO])
     await refused.createModel('main', 'realtime')
+    await refused.createModel('writes', 'transcribe')
     const actor = { userId: refused.user.id, via: 'dashboard' as const }
     await assert.rejects(() => refused.service.open(actor, input), VoiceRefusedException)
     assert.lengthOf(refused.calls, 0)
 
     const ending = await setup([], [{ allowed: true }, { allowed: true }, NO])
     await ending.createModel('other', 'realtime')
+    await ending.createModel('writes', 'transcribe')
     const reasons: string[] = []
     const session = await ending.service.open(
       { userId: ending.user.id, via: 'dashboard' },

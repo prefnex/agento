@@ -40,6 +40,9 @@ export function uploadedMimeType(file: { type?: string; subtype?: string }): str
 /** `message_dedupe_keys.channel` of messages the app names itself (T109 API-33). */
 const APP_DEDUPE_CHANNEL = 'app'
 
+/** A turn writes only a few messages, so its answer is among these. */
+const REPLY_LOOKUP_LIMIT = 50
+
 /** Rolls back the message that lost the race for its `clientMessageId`. */
 class DuplicateMessageSignal extends Error {}
 
@@ -133,6 +136,71 @@ export default class WebChatService {
     return conversation
   }
 
+  /** The checks of a message, for a voice conversation that writes later (T308). */
+  async assertCanWrite(actor: Actor, conversationId: string): Promise<void> {
+    await this.emailVerification.assertVerifiedForUser(actor.userId)
+    await this.loadWebConversation(actor, conversationId)
+  }
+
+  /** Keeps what was said in a voice conversation, and starts no turn (P005 ACC-40). */
+  async storeSpoken(
+    actor: Actor,
+    conversationId: string,
+    role: 'user' | 'assistant',
+    text: string
+  ): Promise<string> {
+    const message = await this.conversations.appendMessage(actor, {
+      conversationId,
+      role,
+      channel: null,
+      inputType: role === 'user' ? 'voice' : 'text',
+      content: text,
+    })
+    return message.id
+  }
+
+  /** Starts the ordinary turn for a message that is already stored. */
+  async requestReply(actor: Actor, conversationId: string, messageId: string): Promise<void> {
+    await db.transaction((trx) => this.queueTurn(actor, conversationId, messageId, trx))
+  }
+
+  /** What the assistant wrote after a message, or null while it has not. */
+  async findReply(actor: Actor, conversationId: string, messageId: string): Promise<string | null> {
+    const asked = await this.conversations.findMessageForUser(actor.userId, messageId)
+    if (!asked) return null
+    const after = await this.messages.findAfterCursor(
+      actor.userId,
+      conversationId,
+      { createdAt: asked.createdAt, id: asked.id },
+      REPLY_LOOKUP_LIMIT
+    )
+    // A card is something to press; the words that go with it come after it.
+    const reply = after.find(
+      ({ role, card, content }) => role === 'assistant' && !card && content?.trim()
+    )
+    return reply?.content ?? null
+  }
+
+  private async queueTurn(
+    actor: Actor,
+    conversationId: string,
+    messageId: string,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await this.outbox.add(
+      actor.userId,
+      assistantTurnJob.name,
+      {
+        userId: actor.userId,
+        conversationId,
+        triggerMessageId: messageId,
+        deviceId: actor.deviceId,
+      },
+      trx,
+      { delay: WEB_BURST_DEBOUNCE_MS }
+    )
+  }
+
   async sendText(
     actor: Actor,
     conversationId: string,
@@ -154,18 +222,7 @@ export default class WebChatService {
         },
         trx
       )
-      await this.outbox.add(
-        actor.userId,
-        assistantTurnJob.name,
-        {
-          userId: actor.userId,
-          conversationId: conversation.id,
-          triggerMessageId: message.id,
-          deviceId: actor.deviceId,
-        },
-        trx,
-        { delay: WEB_BURST_DEBOUNCE_MS }
-      )
+      await this.queueTurn(actor, conversation.id, message.id, trx)
       return message
     })
   }
@@ -270,18 +327,7 @@ export default class WebChatService {
         trx,
         { attempts: 2, jobId: `chat-extract-${message.id}` }
       )
-      await this.outbox.add(
-        actor.userId,
-        assistantTurnJob.name,
-        {
-          userId: actor.userId,
-          conversationId: conversation.id,
-          triggerMessageId: message.id,
-          deviceId: actor.deviceId,
-        },
-        trx,
-        { delay: WEB_BURST_DEBOUNCE_MS }
-      )
+      await this.queueTurn(actor, conversation.id, message.id, trx)
       return message
     })
   }

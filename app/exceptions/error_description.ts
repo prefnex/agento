@@ -50,6 +50,11 @@ const FILE_REASON_KEYS: Record<string, string> = {
   type_mismatch: 'conversations.errors.fileTypeMismatch',
 }
 
+const VOICE_REASON_KEYS: Record<string, string> = {
+  not_set_up: 'conversations.voice.errors.notSetUp',
+  already_open: 'conversations.voice.errors.alreadyOpen',
+}
+
 /**
  * Every domain exception with a message of its own, by its fixed code
  * (ARC-50). `not_found` ones hide whether the row exists (IAM-12), and
@@ -143,6 +148,12 @@ const KNOWN_ERRORS: Record<string, KnownError> = {
       FILE_REASON_KEYS[String(error.reason)] ?? 'conversations.errors.fileUnsupported',
     site: 'back',
     field: 'file',
+  },
+
+  VOICE_REFUSED: {
+    key: (error) =>
+      VOICE_REASON_KEYS[String(error.reason)] ?? 'conversations.voice.errors.allowance',
+    site: 'back',
   },
 
   SPACE_NOT_FOUND: { key: 'spaces.errors.notFound', site: 'not_found' },

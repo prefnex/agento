@@ -20,6 +20,7 @@ import {
   AI_PROVIDER_API_HOSTS,
   AI_SDK_EMBEDDING_SUPPORT,
   aiProviderServes,
+  realtimeWritesUserText,
   PRESET_ENDPOINTS,
   type AiGatewayMessage,
   type AiListedModel,
@@ -742,8 +743,7 @@ export function createAiSdkCaller(
       return openRealtimeSession({
         ...request,
         model: audio.experimental_realtime(modelKey),
-        // Pollinations closes the connection when it is asked for this text.
-        writesUserText: providerInput.preset !== 'pollinations',
+        writesUserText: realtimeWritesUserText(providerInput),
       })
     },
 

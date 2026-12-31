@@ -45,6 +45,7 @@ const {
   system,
   tasks,
   vault,
+  voice,
 } = controllers.api.v1
 
 router
@@ -124,6 +125,11 @@ router
             router
               .post('/conversations/:id/messages', [chats.Messages, 'store'])
               .as('conversations.messages.store')
+              .where('id', router.matchers.uuid())
+              .use(assistantMessageLimiter)
+            router
+              .post('/conversations/:id/voice', [voice.VoiceConversations, 'store'])
+              .as('conversations.voice.store')
               .where('id', router.matchers.uuid())
               .use(assistantMessageLimiter)
             router

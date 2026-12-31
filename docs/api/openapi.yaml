@@ -401,13 +401,16 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [conversation, canSend, messages, nextCursor]
+                    required: [conversation, canSend, voiceAvailable, messages, nextCursor]
                     additionalProperties: false
                     properties:
                       conversation: { $ref: '#/components/schemas/Conversation' }
                       canSend:
                         type: boolean
                         description: False for a channel conversation, which is read-only here.
+                      voiceAvailable:
+                        type: boolean
+                        description: False when this instance has no voice conversations.
                       messages:
                         type: array
                         maxItems: 50
@@ -446,6 +449,38 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /conversations/{id}/voice:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: createVoiceTicket
+      summary: A ticket that opens one live voice conversation
+      description: |
+        Connect to the WebSocket `/voice/live` of the same instance right away and
+        send `{ "type": "start", "ticket" }` first. The README says the rest.
+
+        Errors: `CONVERSATION_NOT_FOUND` (404, also when `canSend` is false),
+        `VOICE_REFUSED` (403) with a `reason`: `not_set_up`, `already_open`, or why
+        the voice allowance ended, and `E_TOO_MANY_REQUESTS`.
+      responses:
+        '200':
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [ticket, expiresInSeconds]
+                    additionalProperties: false
+                    properties:
+                      ticket: { type: string, description: Works once. Never put it in an address. }
+                      expiresInSeconds: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
   /conversations/{id}/files:
     parameters:
       - $ref: '#/components/parameters/Id'

@@ -455,7 +455,7 @@
       },
       "realtime": {
         "label": "Live voice conversation",
-        "hint": "Hears the user and answers aloud at the same time."
+        "hint": "Hears the user and answers in its own voice at the same time. Without it, speech to text and text to speech are used together, and the answer is slower. Pollinations live models also need a speech to text model."
       },
       "transcribe": {
         "label": "Speech to text",

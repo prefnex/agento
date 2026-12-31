@@ -13,6 +13,7 @@ import WebChatService, {
   acceptsWebMessages,
   uploadedMimeType,
 } from '#services/conversations/web_chat_service'
+import VoiceConversationService from '#services/voice/voice_conversation_service'
 import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
 
 /**
@@ -25,15 +26,17 @@ export default class ChatsController {
   constructor(
     private chats: ChatsService,
     private chatSidebar: ChatSidebarService,
-    private webChat: WebChatService
+    private webChat: WebChatService,
+    private voice: VoiceConversationService
   ) {}
 
   async index({ auth, bouncer, i18n, inertia }: HttpContext) {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     const user = auth.getUserOrFail()
-    const [chatList, sidebar] = await Promise.all([
+    const [chatList, sidebar, voiceAvailable] = await Promise.all([
       this.chats.openChats(user.id),
       this.chatSidebar.forUser(user.id),
+      this.voice.isAvailable(),
     ])
 
     // Default to the main chat (or the first available chat) so `/chats`
@@ -55,6 +58,8 @@ export default class ChatsController {
       conversation,
       // PRV-08 (K089): the composer shows only in main/side conversations.
       canSend: conversation !== null && acceptsWebMessages(conversation.kind),
+      // P005 ACC-42: no voice button when voice is not set up.
+      voiceAvailable,
       history,
       olderHistory: null,
       ...sidebar,
@@ -70,10 +75,11 @@ export default class ChatsController {
     })
     const beforeCursor = historyCursor(query)
     const hasCursor = beforeCursor !== null
-    const [chatList, page, sidebar] = await Promise.all([
+    const [chatList, page, sidebar, voiceAvailable] = await Promise.all([
       this.chats.listChats(user.id),
       this.chats.getHistoryPage(user.id, params.id, beforeCursor),
       this.chatSidebar.forUser(user.id),
+      this.voice.isAvailable(),
     ])
     const history = {
       messages: page.messages.map((message) => new ChatMessageTransformer(message).toObject()),
@@ -84,6 +90,7 @@ export default class ChatsController {
       conversation: new ChatConversationTransformer(page.conversation).toObject(),
       // PRV-08 (K089): the composer shows only in main/side conversations.
       canSend: acceptsWebMessages(page.conversation.kind),
+      voiceAvailable,
       history,
       olderHistory: hasCursor ? history : null,
       ...sidebar,

@@ -93,6 +93,9 @@ export const controllers = {
         VaultFiles: () => import('#controllers/api/v1/vault/vault_files_controller'),
         VaultFolders: () => import('#controllers/api/v1/vault/vault_folders_controller'),
       },
+      voice: {
+        VoiceConversations: () => import('#controllers/api/v1/voice/voice_conversations_controller'),
+      },
     },
   },
   approvals: {
@@ -151,5 +154,8 @@ export const controllers = {
     SupportOpen: () => import('#controllers/vault/support_open_controller'),
     Vault: () => import('#controllers/vault/vault_controller'),
     VaultResponses: () => import('#controllers/vault/vault_responses'),
+  },
+  voice: {
+    VoiceConversations: () => import('#controllers/voice/voice_conversations_controller'),
   },
 }

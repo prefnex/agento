@@ -74,6 +74,30 @@ come at least two seconds after sending.
 - If the server's worker dies in the middle of a reply, the reply comes by
   itself, about a minute and a half later.
 
+## Voice conversation
+
+Offer it only when `voiceAvailable` is true. Sound is 16-bit little-endian mono
+PCM at the `sampleRate` of `ready`, both ways.
+
+1. `POST /conversations/{id}/voice` gives a `ticket` that works once, within
+   `expiresInSeconds`.
+2. Connect a WebSocket to `wss://<instance>/voice/live` and send
+   `{ "type": "start", "ticket": "..." }`. Never put the ticket in the address.
+3. After `ready`, send the microphone as binary messages of about 100 ms each,
+   with echo cancellation on. Keep sending during silence: it tells the server
+   that the user stopped. A message is 64 KB at most.
+4. What comes back:
+   - A binary message: the assistant's voice. Play it after what came before.
+   - `clip`: the next binary message is a whole file of `mimeType`, not PCM.
+   - `user-speaking`: stop playing at once, and drop what is waiting.
+   - `user-silent`, `answer-done`: for what the screen shows.
+   - `ended`: it is over. `reason` is `user`, `idle` (two minutes of quiet),
+     `allowance`, `failed`, `restart`, `signed_out` or `refused` (bad ticket).
+5. Send `{ "type": "end" }` to finish.
+
+What both sides said is in the conversation as messages, and arrives by
+`conversation.changed`. An approval is given with its button only.
+
 ## Errors
 
 ```json
