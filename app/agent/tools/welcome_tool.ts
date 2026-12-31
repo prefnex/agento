@@ -44,14 +44,14 @@ export class ProposeAssistantDocumentsTool implements AssistantTool {
         minLength: 1,
         maxLength: MAX_PROPOSED_LENGTH,
         description:
-          'SOUL.md: who you are to this user, and the principles you keep. One sentence, then a short Markdown list.',
+          "SOUL.md: who you are to this user, and the principles you keep. In the user's own language, addressed to you in the second person. One sentence, then a short Markdown list.",
       },
       style: {
         type: 'string',
         minLength: 1,
         maxLength: MAX_PROPOSED_LENGTH,
         description:
-          'STYLE.md: dialect, tone, length of replies, and when to joke. One sentence, then a short Markdown list.',
+          "STYLE.md: dialect, tone, length of replies, and when to joke, and nothing SOUL.md already says. In the user's own language, addressed to you. One sentence, then a short Markdown list.",
       },
     },
     required: ['soul', 'style'],
