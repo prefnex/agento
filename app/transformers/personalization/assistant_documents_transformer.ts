@@ -1,10 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
-import type {
-  AssistantDocumentVersionView,
-  AssistantDocumentView,
-} from '#services/personalization/assistant_document_service'
+import type { AssistantDocumentView } from '#services/personalization/assistant_document_service'
 
-export class AssistantDocumentsTransformer extends BaseTransformer<{
+export default class AssistantDocumentsTransformer extends BaseTransformer<{
   documents: AssistantDocumentView[]
   canEdit: boolean
   maxLength: number
@@ -20,21 +17,6 @@ export class AssistantDocumentsTransformer extends BaseTransformer<{
       })),
       canEdit,
       maxLength,
-    }
-  }
-}
-
-export class AssistantDocumentVersionsTransformer extends BaseTransformer<{
-  versions: AssistantDocumentVersionView[]
-}> {
-  toObject() {
-    return {
-      versions: this.resource.versions.map(({ id, content, author, createdAt }) => ({
-        id,
-        content,
-        author,
-        createdAt: createdAt.toISO()!,
-      })),
     }
   }
 }

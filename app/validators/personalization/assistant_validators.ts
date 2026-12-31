@@ -80,3 +80,10 @@ export const assistantDocumentParamsValidator = vine.create({
     kind: vine.enum(['soul', 'style'] as const),
   }),
 })
+
+/** The files of the editor: MEMORY is the user's memories, not a document of its own (MEM-10). */
+export const assistantFileParamsValidator = vine.create({
+  params: vine.object({
+    file: vine.enum(['soul', 'style', 'memory'] as const),
+  }),
+})

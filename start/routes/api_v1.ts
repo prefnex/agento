@@ -268,6 +268,9 @@ router
               .where('id', router.matchers.uuid())
 
             router.get('/memories', [memory.Memories, 'index']).as('memories.index')
+            router
+              .post('/memories/changes', [memory.Memories, 'saveDocument'])
+              .as('memories.changes')
             router.patch('/memories/auto', [memory.Memories, 'updateAuto']).as('memories.auto')
             router
               .patch('/memories/:id', [memory.Memories, 'update'])

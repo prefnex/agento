@@ -25,8 +25,10 @@ import {
   X,
 } from 'lucide-react'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
+import AssistantMind, { MindHead } from '~/components/assistant/assistant_mind'
 import AssistantHero from '~/components/assistant/assistant_hero'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
+import type { ChatSidebarDocument, ChatSidebarMemory } from '~/components/chats/sidebar_types'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
 import LiveBubble from '~/components/chats/live_bubble'
@@ -64,22 +66,6 @@ export type ChatSidebarActivity = {
   id: string
   action: string
   occurredAt: string | null
-}
-
-export type ChatSidebarMemory = {
-  counts: {
-    fact: number
-    person: number
-    commitment: number
-    preference: number
-  }
-  latest: {
-    id: string
-    content: string
-    type: string
-    pending: boolean
-    createdAt: string
-  } | null
 }
 
 const SIDE_TABS = [
@@ -201,6 +187,7 @@ export default function ChatsWorkspace({
   recentActivity = [],
   pendingApprovalsCount = 0,
   memorySummary,
+  assistantDocuments = [],
 }: {
   chats: ChatSummary[]
   conversation: ChatConversation | null
@@ -213,6 +200,7 @@ export default function ChatsWorkspace({
   recentActivity?: ChatSidebarActivity[]
   pendingApprovalsCount?: number
   memorySummary?: ChatSidebarMemory
+  assistantDocuments?: ChatSidebarDocument[]
 }) {
   const { t, locale } = useTranslation()
   const isAr = locale === 'ar'
@@ -1168,7 +1156,9 @@ export default function ChatsWorkspace({
           </div>
 
           {/* Identity hero */}
-          {assistantSummary ? (
+          {assistantSummary && sideTab === 2 ? (
+            <MindHead name={assistantName} avatarPreset={assistantSummary.avatarPreset} />
+          ) : assistantSummary ? (
             <AssistantHero
               name={assistantName}
               avatarPreset={assistantSummary.avatarPreset}
@@ -1395,210 +1385,11 @@ export default function ChatsWorkspace({
             ) : null}
 
             {sideTab === 2 ? (
-              <div className="flex flex-col gap-6">
-                {/* How the assistant works with you */}
-                <section className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-foreground text-[15px] font-semibold">
-                      {isAr
-                        ? `كيف يعمل ${assistantName} معك`
-                        : `How ${assistantName} works with you`}
-                    </h3>
-                    <Link
-                      route="settings.assistant.show"
-                      className="text-brand shrink-0 text-[13px] font-medium underline underline-offset-4 hover:opacity-80"
-                    >
-                      {isAr ? 'تعديل' : 'Edit'}
-                    </Link>
-                  </div>
-
-                  <div className="flex flex-col gap-3.5">
-                    {(
-                      [
-                        {
-                          start: isAr ? 'ودود' : 'Warm',
-                          end: isAr ? 'رسمي' : 'Formal',
-                          level: 4,
-                        },
-                        {
-                          start: isAr ? 'مفصّل' : 'Detailed',
-                          end: isAr ? 'مختصر' : 'Brief',
-                          level: 2,
-                        },
-                        {
-                          start: isAr ? 'يتصرف مباشرة' : 'Acts directly',
-                          end: isAr ? 'يسأل قبل التصرف' : 'Asks first',
-                          level: 2,
-                        },
-                      ] as const
-                    ).map((trait) => (
-                      <div key={trait.start} className="flex flex-col gap-2">
-                        <div className="text-muted-foreground flex items-center justify-between text-xs">
-                          <span>{trait.start}</span>
-                          <span>{trait.end}</span>
-                        </div>
-                        <div className="grid grid-cols-5 gap-1.5" aria-hidden="true">
-                          {[0, 1, 2, 3, 4].map((idx) => (
-                            <span
-                              key={idx}
-                              className={cn(
-                                'h-[5px] rounded-full',
-                                idx < trait.level ? 'bg-brand' : 'bg-muted'
-                              )}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* What it remembers about you */}
-                <section className="flex flex-col gap-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-foreground text-[15px] font-semibold">
-                      {isAr ? 'ما يتذكّره عنك' : 'What it remembers'}
-                    </h3>
-                    <Link
-                      route="memory.index"
-                      className="text-brand shrink-0 text-[13px] font-medium underline underline-offset-4 hover:opacity-80"
-                    >
-                      {isAr ? 'الذاكرة' : 'Memory'}
-                    </Link>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        {
-                          count: memorySummary?.counts.fact ?? 0,
-                          label: isAr ? 'عنك' : 'About you',
-                        },
-                        {
-                          count: memorySummary?.counts.person ?? 0,
-                          label: isAr ? 'الأشخاص' : 'People',
-                        },
-                        {
-                          count: memorySummary?.counts.commitment ?? 0,
-                          label: isAr ? 'الأحداث' : 'Events',
-                        },
-                        {
-                          count: memorySummary?.counts.preference ?? 0,
-                          label: isAr ? 'الأسلوب' : 'Style',
-                        },
-                      ] as const
-                    ).map((chip) => (
-                      <Link
-                        key={chip.label}
-                        route="memory.index"
-                        className="border-border/90 hover:bg-muted/50 inline-flex items-center gap-1.5 rounded-pill border border-dashed px-3 py-1.5 text-xs transition-colors"
-                      >
-                        <span className="text-brand font-semibold tabular-nums">{chip.count}</span>
-                        <span className="text-foreground">{chip.label}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Latest learned memory card */}
-                {memorySummary?.latest ? (
-                  <section className="bg-muted/65 flex flex-col gap-3 rounded-2xl p-4">
-                    <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
-                      <span className="bg-brand size-2 rounded-full" aria-hidden="true" />
-                      <span>
-                        {memorySummary.latest.pending
-                          ? isAr
-                            ? 'بانتظار تأكيدك'
-                            : 'Waiting to confirm'
-                          : isAr
-                            ? 'تعلّمه حديثاً'
-                            : 'Recently learned'}
-                      </span>
-                    </div>
-                    <p
-                      dir="auto"
-                      className="text-foreground text-[13.5px] leading-relaxed font-medium"
-                    >
-                      “{memorySummary.latest.content}”
-                    </p>
-                    <div className="flex items-center gap-2 pt-0.5">
-                      {memorySummary.latest.pending ? (
-                        <>
-                          <Form
-                            route="memory.confirmPending"
-                            routeParams={{ id: memorySummary.latest.id }}
-                            method="patch"
-                            options={{ preserveScroll: true }}
-                          >
-                            {({ processing }) => (
-                              <button
-                                type="submit"
-                                disabled={processing}
-                                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                              >
-                                {isAr ? 'صحيح' : 'Confirm'}
-                              </button>
-                            )}
-                          </Form>
-                          <Form
-                            route="memory.dismissPending"
-                            routeParams={{ id: memorySummary.latest.id }}
-                            method="delete"
-                            options={{ preserveScroll: true }}
-                          >
-                            {({ processing }) => (
-                              <button
-                                type="submit"
-                                disabled={processing}
-                                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                              >
-                                {isAr ? 'انسَ هذا' : 'Forget this'}
-                              </button>
-                            )}
-                          </Form>
-                        </>
-                      ) : (
-                        <>
-                          <Link
-                            route="memory.index"
-                            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                          >
-                            {isAr ? 'صحيح' : 'Looks right'}
-                          </Link>
-                          <Form
-                            route="memory.destroy"
-                            routeParams={{ id: memorySummary.latest.id }}
-                            method="delete"
-                            options={{ preserveScroll: true }}
-                          >
-                            {({ processing }) => (
-                              <button
-                                type="submit"
-                                disabled={processing}
-                                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                              >
-                                {isAr ? 'انسَ هذا' : 'Forget this'}
-                              </button>
-                            )}
-                          </Form>
-                        </>
-                      )}
-                    </div>
-                  </section>
-                ) : (
-                  <section className="bg-muted/50 flex flex-col gap-2.5 rounded-2xl p-4">
-                    <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
-                      <span className="bg-brand/60 size-2 rounded-full" aria-hidden="true" />
-                      <span>{isAr ? 'الذاكرة' : 'Memory'}</span>
-                    </div>
-                    <p className="text-muted-foreground text-xs leading-relaxed">
-                      {isAr
-                        ? 'عندما تتحدث مع المساعد سيحفظ ما يهمك هنا ويمكنك تعديله أو نسيانه في أي وقت.'
-                        : 'As you chat, your assistant saves helpful facts here — edit or forget them anytime.'}
-                    </p>
-                  </section>
-                )}
-              </div>
+              <AssistantMind
+                name={assistantName}
+                documents={assistantDocuments}
+                memory={memorySummary}
+              />
             ) : null}
           </div>
         </aside>

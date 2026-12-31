@@ -1212,6 +1212,49 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /memories/changes:
+    post:
+      operationId: saveMemoryDocument
+      summary: Save the lines edited in MEMORY
+      description: |
+        Send only what the user touched: a memory that is in none of the lists stays
+        as it is. A removed memory is forgotten together with what was learned with it.
+        Errors: `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [added, changed, removed]
+              properties:
+                added:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [type, content]
+                    properties:
+                      type: { enum: [preference, fact, commitment, person] }
+                      content: { type: string, minLength: 1, maxLength: 4000 }
+                changed:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [id, content]
+                    properties:
+                      id: { type: string, format: uuid }
+                      content: { type: string, minLength: 1, maxLength: 4000 }
+                removed:
+                  type: array
+                  maxItems: 200
+                  items: { type: string, format: uuid }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
   /memories/auto:
     patch:
       operationId: setAutoMemory
@@ -3657,7 +3700,14 @@ components:
 
     ChatSidebar:
       type: object
-      required: [upcomingReminders, recentActivity, pendingApprovalsCount, memorySummary]
+      required:
+        [
+          upcomingReminders,
+          recentActivity,
+          pendingApprovalsCount,
+          memorySummary,
+          assistantDocuments,
+        ]
       additionalProperties: false
       properties:
         upcomingReminders:
@@ -3708,6 +3758,18 @@ components:
                   type: boolean
                   description: True while it waits for the user's decision.
                 createdAt: { type: string, format: date-time }
+        assistantDocuments:
+          type: array
+          description: The first line of SOUL and of STYLE. Empty when they could not be read.
+          items:
+            type: object
+            required: [kind, excerpt, author, updatedAt]
+            additionalProperties: false
+            properties:
+              kind: { enum: [soul, style] }
+              excerpt: { type: string }
+              author: { enum: [user, assistant, default] }
+              updatedAt: { type: [string, 'null'], format: date-time }
 
     LiveMessage:
       type: object

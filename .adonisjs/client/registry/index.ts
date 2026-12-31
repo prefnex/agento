@@ -1046,6 +1046,30 @@ const routes = {
     tokens: [[0,"settings"],[0,"assistant"]],
     types: placeholder as Registry['settings.assistant.update']['types'],
   },
+  'assistant.files.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/assistant/files/:file',
+    tokens: [[0,"assistant"],[0,"files"],[1,"file"]],
+    types: placeholder as Registry['assistant.files.show']['types'],
+  },
+  'assistant.files.updateMemory': {
+    methods: ["PUT"],
+    pattern: '/assistant/files/memory',
+    tokens: [[0,"assistant"],[0,"files"],[0,"memory"]],
+    types: placeholder as Registry['assistant.files.updateMemory']['types'],
+  },
+  'assistant.files.update': {
+    methods: ["PUT"],
+    pattern: '/assistant/files/:kind',
+    tokens: [[0,"assistant"],[0,"files"],[1,"kind"]],
+    types: placeholder as Registry['assistant.files.update']['types'],
+  },
+  'assistant.files.restore': {
+    methods: ["POST"],
+    pattern: '/assistant/files/:kind/versions/:id/restore',
+    tokens: [[0,"assistant"],[0,"files"],[1,"kind"],[0,"versions"],[1,"id"],[0,"restore"]],
+    types: placeholder as Registry['assistant.files.restore']['types'],
+  },
   'settings.appearance.show': {
     methods: ["GET","HEAD"],
     pattern: '/settings/appearance',
@@ -1634,6 +1658,12 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"memories"]],
     types: placeholder as Registry['api.v1.memories.index']['types'],
   },
+  'api.v1.memories.changes': {
+    methods: ["POST"],
+    pattern: '/api/v1/memories/changes',
+    tokens: [[0,"api"],[0,"v1"],[0,"memories"],[0,"changes"]],
+    types: placeholder as Registry['api.v1.memories.changes']['types'],
+  },
   'api.v1.memories.auto': {
     methods: ["PATCH"],
     pattern: '/api/v1/memories/auto',
@@ -2041,6 +2071,30 @@ const routes = {
     pattern: '/api/v1/settings/assistant',
     tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"]],
     types: placeholder as Registry['api.v1.settings.assistant.update']['types'],
+  },
+  'api.v1.settings.assistant.documents.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/settings/assistant/documents',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"],[0,"documents"]],
+    types: placeholder as Registry['api.v1.settings.assistant.documents.index']['types'],
+  },
+  'api.v1.settings.assistant.documents.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/settings/assistant/documents/:kind',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"],[0,"documents"],[1,"kind"]],
+    types: placeholder as Registry['api.v1.settings.assistant.documents.update']['types'],
+  },
+  'api.v1.settings.assistant.documents.versions': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/settings/assistant/documents/:kind/versions',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"],[0,"documents"],[1,"kind"],[0,"versions"]],
+    types: placeholder as Registry['api.v1.settings.assistant.documents.versions']['types'],
+  },
+  'api.v1.settings.assistant.documents.restore': {
+    methods: ["POST"],
+    pattern: '/api/v1/settings/assistant/documents/:kind/versions/:id/restore',
+    tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"assistant"],[0,"documents"],[1,"kind"],[0,"versions"],[1,"id"],[0,"restore"]],
+    types: placeholder as Registry['api.v1.settings.assistant.documents.restore']['types'],
   },
   'api.v1.settings.appearance.show': {
     methods: ["GET","HEAD"],

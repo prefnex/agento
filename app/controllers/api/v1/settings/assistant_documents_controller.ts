@@ -2,10 +2,8 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { appActor } from '#controllers/api/v1/app_actor'
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
-import {
-  AssistantDocumentsTransformer,
-  AssistantDocumentVersionsTransformer,
-} from '#transformers/personalization/assistant_documents_transformer'
+import AssistantDocumentsTransformer from '#transformers/personalization/assistant_documents_transformer'
+import AssistantDocumentVersionsTransformer from '#transformers/personalization/assistant_document_versions_transformer'
 import {
   assistantDocumentParamsValidator,
   saveAssistantDocumentValidator,

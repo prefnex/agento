@@ -2,6 +2,10 @@ import { inject } from '@adonisjs/core'
 import ActivityService from '#services/activity/activity_service'
 import ApprovalService from '#services/approvals/approval_service'
 import MemoryService from '#services/memory/memory_service'
+import AssistantDocumentService, {
+  type AssistantDocumentAuthor,
+} from '#services/personalization/assistant_document_service'
+import type { AssistantDocumentKind } from '#services/personalization/assistant_document_kinds'
 import ReminderService from '#services/schedule/reminder_service'
 
 const REMINDERS_SHOWN = 4
@@ -31,11 +35,31 @@ export type ChatSidebarMemory = {
   } | null
 }
 
+export type ChatSidebarDocument = {
+  kind: AssistantDocumentKind
+  excerpt: string
+  author: AssistantDocumentAuthor
+  updatedAt: string | null
+}
+
 export type ChatSidebar = {
   upcomingReminders: ChatSidebarReminder[]
   recentActivity: ChatSidebarActivity[]
   pendingApprovalsCount: number
   memorySummary: ChatSidebarMemory
+  assistantDocuments: ChatSidebarDocument[]
+}
+
+const MOST_EXCERPT_CHARACTERS = 120
+
+/** The first line of a document that says something, without its Markdown marks. */
+function excerptOf(content: string): string {
+  const lines = content.split('\n').map((line) => line.trim())
+  const line = lines.find((text) => text && !text.startsWith('#')) ?? lines.find(Boolean) ?? ''
+  const text = line.replace(/^(#+|[-*])\s+/, '').replace(/\*/g, '')
+  return text.length > MOST_EXCERPT_CHARACTERS
+    ? `${text.slice(0, MOST_EXCERPT_CHARACTERS).trimEnd()}…`
+    : text
 }
 
 function valueOf<T>(result: PromiseSettledResult<T[]>): T[] {
@@ -44,7 +68,8 @@ function valueOf<T>(result: PromiseSettledResult<T[]>): T[] {
 
 /**
  * The panel beside the chat: the nearest reminders, the latest activity,
- * how many approvals wait and a memory summary. A part that fails to
+ * how many approvals wait, a memory summary
+ * and what the assistant's documents say. A part that fails to
  * load is empty, so it never takes the chat down with it.
  */
 @inject()
@@ -53,17 +78,19 @@ export default class ChatSidebarService {
     private reminders: ReminderService,
     private activity: ActivityService,
     private approvals: ApprovalService,
-    private memory: MemoryService
+    private memory: MemoryService,
+    private documents: AssistantDocumentService
   ) {}
 
   async forUser(userId: string): Promise<ChatSidebar> {
-    const [reminders, activity, waitingApprovals, savedMemories, pendingMemories] =
+    const [reminders, activity, waitingApprovals, savedMemories, pendingMemories, documents] =
       await Promise.allSettled([
         this.reminders.listRemindersForUser(userId),
         this.activity.listForUser(userId),
         this.approvals.countPendingApprovalsForUser(userId),
         this.memory.listSaved(userId),
         this.memory.listPending(userId),
+        this.documents.list(userId).then((list) => list.documents),
       ])
 
     const saved = valueOf(savedMemories)
@@ -108,6 +135,12 @@ export default class ChatSidebarService {
             }
           : null,
       },
+      assistantDocuments: valueOf(documents).map(({ kind, content, author, updatedAt }) => ({
+        kind,
+        excerpt: excerptOf(content),
+        author,
+        updatedAt: updatedAt?.toISO() ?? null,
+      })),
     }
   }
 }

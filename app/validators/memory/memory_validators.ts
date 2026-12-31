@@ -12,6 +12,20 @@ export const updateMemoryValidator = vine.create({
   content: vine.string().trim().minLength(1).maxLength(4000),
 })
 
+/** A line of MEMORY is a memory, so it follows the same limits (MEM-10). */
+const memoryContent = () => vine.string().trim().minLength(1).maxLength(4000)
+const MOST_CHANGES = 200
+
+export const saveMemoryDocumentValidator = vine.create({
+  added: vine
+    .array(vine.object({ type: vine.enum(MEMORY_TYPES), content: memoryContent() }))
+    .maxLength(MOST_CHANGES),
+  changed: vine
+    .array(vine.object({ id: vine.string().uuid(), content: memoryContent() }))
+    .maxLength(MOST_CHANGES),
+  removed: vine.array(vine.string().uuid()).maxLength(MOST_CHANGES),
+})
+
 /**
  * The MEM-09 paste (K045): built per request from the instance
  * `memory_import_max_chars` cap so an oversize paste is rejected with

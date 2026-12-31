@@ -129,7 +129,7 @@ export default class PersonalizationService {
     }
 
     const defaults = await this.getDefaults(trx)
-    return this.profiles.upsertForUser(
+    return this.profiles.provisionForUser(
       userId,
       {
         assistantName: defaults.defaultName,

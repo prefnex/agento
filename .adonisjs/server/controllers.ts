@@ -124,6 +124,9 @@ export const controllers = {
     Memory: () => import('#controllers/memory/memory_controller'),
   },
   NewAccount: () => import('#controllers/new_account_controller'),
+  personalization: {
+    AssistantFiles: () => import('#controllers/personalization/assistant_files_controller'),
+  },
   privacy: {
     Erasure: () => import('#controllers/privacy/erasure_controller'),
   },

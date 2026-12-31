@@ -1,0 +1,77 @@
+{
+  "files": {
+    "title": "Inside {name}'s head",
+    "back": "Chat",
+    "tabs": "{name}'s files",
+    "soul": {
+      "hint": "Values and principles",
+      "note": "What {name} believes and won't give up. Write it the way you'd describe a friend you trust."
+    },
+    "style": {
+      "hint": "Manner and voice",
+      "note": "How {name} talks: the tone, how long replies are, and when to joke."
+    },
+    "memory": {
+      "hint": "What it knows about you",
+      "note": "What {name} remembers about you. Edit a line, add one, or have it forgotten."
+    },
+    "locked": "The server's admin turned off editing for this file.",
+    "text": "{file} text",
+    "count": "{count} of {max} characters",
+    "save": "Save",
+    "saved": "Saved",
+    "failed": "Not saved. Try again.",
+    "tools": {
+      "label": "Formatting",
+      "heading": "Heading",
+      "bold": "Bold",
+      "italic": "Italic",
+      "list": "List"
+    },
+    "learned": "Written by {name}, {date}.",
+    "undo": "Undo",
+    "safety": "Safety, approval and privacy rules are fixed. No file changes them.",
+    "versions": {
+      "title": "How it changed",
+      "current": "Current version",
+      "start": "The start",
+      "startHint": "From the ready-made choices",
+      "edited": "Edited",
+      "you": "You",
+      "note": "An older version. Highlighted text comes back, crossed-out text goes.",
+      "restore": "Go back to this version",
+      "close": "Close version",
+      "keepDraft": "Save or undo your edit before opening an older version."
+    },
+    "lines": {
+      "fact": "About you",
+      "person": "People",
+      "commitment": "Events",
+      "preference": "Preferences",
+      "add": "New line",
+      "placeholder": "Write what it should remember",
+      "text": "Memory",
+      "forget": "Forget",
+      "undo": "Undo",
+      "going": "Will be forgotten",
+      "changed": "Edited",
+      "now": "What it knows now",
+      "safe": "If {name} learns something while you write, it stays saved.",
+      "total": "{count, plural, =0 {No memories yet} one {# memory} other {# memories}}",
+      "willForget": "{count, plural, one {Will forget # memory} other {Will forget # memories}}"
+    },
+    "forget": {
+      "title": "{count, plural, one {{name} will forget # memory} other {{name} will forget # memories}}",
+      "description": "It won't be used in your chats anymore, and it can't be brought back.",
+      "derived": "learned from the same message",
+      "confirm": "{count, plural, one {Forget it} other {Forget # memories}}",
+      "cancel": "Keep editing"
+    },
+    "leave": {
+      "title": "Your edit isn't saved",
+      "description": "If you leave now, you lose what you wrote.",
+      "stay": "Stay here",
+      "confirm": "Leave without saving"
+    }
+  }
+}
