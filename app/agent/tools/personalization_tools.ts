@@ -93,6 +93,17 @@ export class UpdateAssistantProfileTool implements AssistantTool {
     private resolveDeps: PersonalizationToolDepsResolver = resolvePersonalizationToolDepsFromContainer
   ) {}
 
+  /** Always offered: a name asked for in passing must not wait for `load_tools` (ACC-25). */
+  promptHint(): string {
+    return (
+      `Your name, personality and way of speaking belong to the user, and you can change them ` +
+      `yourself: when the user gives you a name or asks you to be or speak in another way, call ` +
+      `${this.name} at once, then answer with the new name or in the new way. Never say that you ` +
+      `can't change your name. A question about your name, or a message you are not sure you ` +
+      `understood, is not such a request: change nothing then.`
+    )
+  }
+
   describeFor(turn: AssistantToolTurn): string {
     const presets = turn.availableAssistantPresets
     if (!presets) {

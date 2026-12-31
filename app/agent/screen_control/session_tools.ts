@@ -7,6 +7,7 @@ import type { DeviceAction, ScreenView } from '#contracts/screen_control'
 export type SessionStep =
   | { readonly kind: 'device'; readonly action: DeviceAction; readonly note?: string }
   | { readonly kind: 'need_user'; readonly message: string }
+  | { readonly kind: 'pause'; readonly seconds: number }
   | { readonly kind: 'done'; readonly success: boolean; readonly summary: string }
 
 interface SessionTool {
@@ -69,7 +70,10 @@ function keyName(name: unknown): unknown {
 }
 
 const MAX_TYPED_CHARACTERS = 2000
-const MAX_WAIT_SECONDS = 10
+/** The device waits this long at most; a longer wait is the loop's. */
+export const DEVICE_WAIT_SECONDS = 10
+/** "Write it after 3 minutes": still inside one session. */
+const MAX_WAIT_SECONDS = 600
 
 const x = { type: 'integer', description: 'Pixels from the left of the last whole screenshot.' }
 const y = { type: 'integer', description: 'Pixels from the top of the last whole screenshot.' }
@@ -268,16 +272,18 @@ const SESSION_TOOLS: readonly SessionTool[] = [
   ),
   tool(
     'wait',
-    'Wait for something on the screen to finish loading.',
+    `Wait: 1 to 3 seconds for something to load, or the whole time in one call when the user asked for a delay (180 for "after 3 minutes"). Then the screen is shown again.`,
     object({ seconds: { type: 'integer', minimum: 1, maximum: MAX_WAIT_SECONDS } }),
     async (args) => {
       const { seconds } = await waitArgs.validate(args)
-      return device({ type: 'wait', seconds })
+      return seconds > DEVICE_WAIT_SECONDS
+        ? { kind: 'pause', seconds }
+        : device({ type: 'wait', seconds })
     }
   ),
   tool(
     'open_app',
-    'Open an installed program by its name, or its window when it is already open. Use this first whenever a program is needed: it is faster and surer than looking for an icon. It may still be loading in the screenshot: then wait.',
+    'Bring a program to the front by its name: its open window when there is one, otherwise it is started. Use this first whenever a program is needed: it is faster and surer than looking for an icon. It may still be loading in the screenshot: then wait.',
     object({
       name: { type: 'string', description: 'Its full name, such as "Visual Studio Code".' },
     }),

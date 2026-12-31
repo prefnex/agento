@@ -13,6 +13,7 @@ import type WebChatService from '#services/conversations/web_chat_service'
 import type PersonalizationService from '#services/personalization/personalization_service'
 import { presetText } from '#services/personalization/preset_text'
 import type RealtimeVoiceService from '#services/voice/realtime_voice_service'
+import { spokenLanguage, type EarlierMessage } from '#services/voice/spoken_language'
 import VoiceConversation from '#services/voice/voice_conversation'
 
 const TICKET_KIND = 'voice_ticket'
@@ -20,6 +21,9 @@ const TICKET_KIND = 'voice_ticket'
 export const VOICE_TICKET_SECONDS = 30
 const DEVICE_CHECK_MS = 30_000
 const ASSISTANT_TOOL = 'ask_assistant'
+/** Enough to know what is being talked about, and little to read before the first word. */
+const EARLIER_MESSAGES = 16
+const EARLIER_CHARACTERS = 400
 
 interface Ticket {
   actor: Actor
@@ -125,7 +129,7 @@ export default class VoiceConversationService {
       }, DEVICE_CHECK_MS)
     }
 
-    void this.start(actor, conversation)
+    void this.start(actor, conversationId, conversation)
     return conversation
   }
 
@@ -135,13 +139,18 @@ export default class VoiceConversationService {
     await Promise.allSettled([...this.closing])
   }
 
-  private async start(actor: Actor, conversation: VoiceConversation): Promise<void> {
+  private async start(
+    actor: Actor,
+    conversationId: string,
+    conversation: VoiceConversation
+  ): Promise<void> {
     try {
-      const { locale, instructions } = await this.instructions(actor.userId)
+      const earlier = await this.webChat.recentWords(actor, conversationId, EARLIER_MESSAGES)
+      const { locale, instructions } = await this.instructions(actor.userId, earlier)
       conversation.begin(
         await this.voice.open(actor, {
           instructions,
-          language: locale,
+          language: spokenLanguage(locale, earlier),
           tools: [this.assistantTool(locale)],
           assistantTool: ASSISTANT_TOOL,
           onEvent: (event) => conversation.receive(event),
@@ -184,7 +193,10 @@ export default class VoiceConversationService {
     return i18nManager.locale(recipient?.locale ?? 'en').t('common.assistant.voice.late')
   }
 
-  private async instructions(userId: string): Promise<{ locale: string; instructions: string }> {
+  private async instructions(
+    userId: string,
+    earlier: readonly EarlierMessage[]
+  ): Promise<{ locale: string; instructions: string }> {
     const [recipient, profile, presets] = await Promise.all([
       this.recipients.findRecipientById(userId),
       this.personalization.getOrProvisionProfile(userId),
@@ -209,10 +221,16 @@ export default class VoiceConversationService {
       locale,
       timezone: recipient?.timezone ?? 'UTC',
     })
-    const live = i18nManager
-      .locale(locale)
-      .t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL })
-    return { locale, instructions: `${system}\n${live}` }
+    const i18n = i18nManager.locale(locale)
+    const lines = [system, i18n.t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL })]
+    if (earlier.length > 0) {
+      lines.push(i18n.t('common.assistant.voice.earlier'))
+      for (const { role, text: said } of earlier) {
+        const who = i18n.t(`common.assistant.voice.${role === 'user' ? 'user' : 'you'}`)
+        lines.push(`${who}: ${JSON.stringify(said.slice(0, EARLIER_CHARACTERS))}`)
+      }
+    }
+    return { locale, instructions: lines.join('\n') }
   }
 
   private assistantTool(locale: string): AiToolDefinition {

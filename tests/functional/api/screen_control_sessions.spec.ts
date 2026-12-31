@@ -674,6 +674,35 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.equal(await stateOf(session), 'completed')
   })
 
+  test('a delay of minutes is one wait, and the screen is seen again before the next step', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    run.loop.setTimingForTesting({ resultTimeoutMs: 1500, pausedCheckMs: 5, secondMs: 1 })
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const session = await run.start(deviceId)
+    const player = playDevice(cleanup, client, token, run.commands)
+    run.gateway.session = [
+      { calls: [['wait', { seconds: 180 }]] },
+      { calls: [['type', { text: 'مرحبا' }]] },
+      { calls: [['done', { success: true, summary: 'Written.' }]] },
+    ]
+    const start = Date.now()
+    await run.loop.run(session.id)
+    await player.stop()
+
+    assert.isAtLeast(Date.now() - start, 180)
+    // The device never waits: its answer would come too late.
+    assert.deepEqual(player.taken.map(({ action }) => action.type).slice(0, 3), [
+      'screenshot',
+      'screenshot',
+      'type',
+    ])
+    assert.equal(await stateOf(session), 'completed')
+  })
+
   test('P026 SCN-17: "done" is not believed until the screen shows it', async ({
     assert,
     client,

@@ -34,7 +34,12 @@ const INSTRUCTIONS = `You control the user's computer through screenshots, the m
 
 - Do only what the request needs. Take one action at a time, then look at the new screenshot before the next one.
 - Coordinates are pixels of the last whole screenshot.
-- To open a program, call open_app with its name. Only when the reason is "app_not_found", open the system's menu with the meta key and search there.
+- Before the first action, decide the shortest way: which program, which window, which one or two steps. Then follow it, and do not wander into other programs.
+- To open a program or go back to it, call open_app with its name ("Visual Studio Code"). When the reason is "app_not_found", try its other usual name once, then open the system's menu with the meta key, type the name and press enter.
+- Work in the window that is already open. Never open a second window, a new file or another program unless the request says so or nothing is open to work in.
+- A terminal is not a way to open a program, and not a place to write a text meant for another program.
+- "After N minutes" or "in N seconds": prepare first (the program in front, the cursor in its place), then call wait once with the whole time, then do it.
+- To write in a program: open_app, click where the text goes, look that the cursor is there, type, and look that the text is there.
 - Prefer the keyboard when it is surer: a shortcut, or typing in a field that has the focus.
 - To click, aim at the middle of the thing. When it is small or you are not sure what it is, zoom first.
 - A program or a page needs time to open. When it is still loading, wait. Do not click again.
@@ -91,6 +96,7 @@ type ActionOutcome = DeviceCommandResult | { readonly status: 'skipped' | 'unkno
 export default class ScreenControlLoop {
   private resultTimeoutMs = RESULT_TIMEOUT_MS
   private pausedCheckMs = PAUSED_CHECK_MS
+  private secondMs = 1000
 
   constructor(
     private sessions: ScreenControlSessionService,
@@ -105,9 +111,14 @@ export default class ScreenControlLoop {
   ) {}
 
   /** Test seam: shorter waits. */
-  setTimingForTesting(timing: { resultTimeoutMs: number; pausedCheckMs: number }): void {
+  setTimingForTesting(timing: {
+    resultTimeoutMs: number
+    pausedCheckMs: number
+    secondMs?: number
+  }): void {
     this.resultTimeoutMs = timing.resultTimeoutMs
     this.pausedCheckMs = timing.pausedCheckMs
+    this.secondMs = timing.secondMs ?? 1000
   }
 
   /**
@@ -240,6 +251,10 @@ export default class ScreenControlLoop {
       } else if (step.kind === 'need_user') {
         await this.sessions.waitForUser(run.session, step.message)
         output = { status: 'the user continued' }
+      } else if (step.kind === 'pause') {
+        await unlessClosing(this.waitFor(sessionId, step.seconds), closing)
+        output = { status: 'done', note: 'The time passed.' }
+        mustLook = true
       } else if (step.kind === 'invalid') {
         output = { status: 'not_done', error: step.error }
       } else {
@@ -290,6 +305,20 @@ export default class ScreenControlLoop {
       run.falseSuccesses++
     }
     return missing
+  }
+
+  /** A delay the user asked for. It ends early when the session does or is paused. */
+  private async waitFor(sessionId: string, seconds: number): Promise<void> {
+    const until = Date.now() + seconds * this.secondMs
+    while (Date.now() < until) {
+      const session = await this.sessions.current(sessionId)
+      if (session?.status !== 'running') {
+        return
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(this.pausedCheckMs, Math.max(0, until - Date.now())))
+      )
+    }
   }
 
   /** Waits while the session is paused. Null once it is over. */
