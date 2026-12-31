@@ -465,6 +465,16 @@ export default class RunRepository {
       .first()
   }
 
+  /** The names of the tools a task called so far. */
+  async listToolNamesForTask(userId: string, taskId: string): Promise<string[]> {
+    const steps = await TaskStep.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .whereNotNull('toolName')
+      .select('toolName')
+    return steps.map(({ toolName }) => toolName!)
+  }
+
   /** One step row of the owner by id (K040 resume reads), or null. */
   findStepByIdForUser(
     userId: string,

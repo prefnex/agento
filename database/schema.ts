@@ -177,6 +177,40 @@ export class ApprovalSchema extends BaseModel {
   declare userId: string
 }
 
+export class AssistantDocumentVersionSchema extends BaseModel {
+  static $columns = ['author', 'content', 'createdAt', 'id', 'kind', 'userId'] as const
+  $columns = AssistantDocumentVersionSchema.$columns
+  @column()
+  declare author: string
+  @column()
+  declare content: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare userId: string
+}
+
+export class AssistantDocumentSchema extends BaseModel {
+  static $columns = ['author', 'content', 'id', 'kind', 'updatedAt', 'userId'] as const
+  $columns = AssistantDocumentSchema.$columns
+  @column()
+  declare author: string
+  @column()
+  declare content: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+}
+
 export class AssistantIdeaSchema extends BaseModel {
   static $columns = ['body', 'category', 'createdAt', 'dedupeHash', 'expiresAt', 'id', 'proposedAction', 'snoozedUntil', 'startedGoalId', 'startedTaskId', 'status', 'title', 'updatedAt', 'userId'] as const
   $columns = AssistantIdeaSchema.$columns

@@ -20,6 +20,7 @@ import ChannelLinkService from '#services/channels/channel_link_service'
 import ConversationService from '#services/conversations/conversation_service'
 import MemoryImportService from '#services/memory/memory_import_service'
 import MemoryService from '#services/memory/memory_service'
+import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import OutboxService from '#services/queue/outbox_service'
 import UserSecretService from '#services/secrets/user_secret_service'
@@ -86,7 +87,8 @@ export default class DataExportService {
     private devices: DeviceService,
     private vault: VaultService,
     private deletionRequests: DeletionRequestRepository,
-    private retentionOptionsSettings: RetentionOptionsSettingsService
+    private retentionOptionsSettings: RetentionOptionsSettingsService,
+    private assistantDocuments: AssistantDocumentService
   ) {}
 
   /**
@@ -367,6 +369,11 @@ export default class DataExportService {
 
       const profile = await this.recipients.findRecipientById(userId)
       const assistantProfile = await this.personalization.getOrProvisionProfile(userId)
+      const [{ documents }, soulVersions, styleVersions] = await Promise.all([
+        this.assistantDocuments.list(userId),
+        this.assistantDocuments.listVersions(userId, 'soul'),
+        this.assistantDocuments.listVersions(userId, 'style'),
+      ])
       counts.profile = profile ? 1 : 0
       await write(
         `"profile": ${JSON.stringify({
@@ -378,6 +385,8 @@ export default class DataExportService {
             customDescription: assistantProfile.customDescription,
             avatarPreset: assistantProfile.avatarPreset,
             avatarFileId: assistantProfile.avatarFileId,
+            documents,
+            documentVersions: { soul: soulVersions, style: styleVersions },
           },
         })}`
       )

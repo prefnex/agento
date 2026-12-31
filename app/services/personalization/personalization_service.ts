@@ -5,6 +5,7 @@ import { LiveUpdates } from '#contracts/live_updates'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import AssistantPresetRepository from '#repositories/personalization/assistant_preset_repository'
 import AssistantProfileRepository from '#repositories/personalization/assistant_profile_repository'
+import AssistantDocumentRepository from '#repositories/personalization/assistant_document_repository'
 import type AssistantPreset from '#models/assistant_preset'
 import type { AssistantPresetKind } from '#models/assistant_preset'
 import type AssistantProfile from '#models/assistant_profile'
@@ -13,6 +14,7 @@ import AssistantDefaultsSettingsService, {
   type AssistantDefaults,
 } from '#services/settings/assistant_defaults_settings_service'
 import type { Actor } from '#services/actor'
+import AssistantDocumentCache from '#services/personalization/assistant_document_cache'
 import AssistantPresetNotFoundException from '#exceptions/personalization/assistant_preset_not_found_exception'
 import InvalidAssistantPresetException from '#exceptions/personalization/invalid_assistant_preset_exception'
 import CustomDescriptionNotAllowedException from '#exceptions/personalization/custom_description_not_allowed_exception'
@@ -25,6 +27,9 @@ import {
 } from '#validators/personalization/assistant_validators'
 
 export type { AssistantDefaults }
+
+/** Older texts kept of each document (ACC-46). */
+export const KEPT_DOCUMENT_VERSIONS = 20
 
 /** The provisioned profile row `getOrProvisionProfile` returns; named so cross-module consumers that must not import the AssistantProfile model (ARC-31) can type precomputed profiles. */
 export type AssistantProfileRecord = AssistantProfile
@@ -60,7 +65,9 @@ export default class PersonalizationService {
     private profiles: AssistantProfileRepository,
     private activityService: ActivityService,
     private assistantDefaults: AssistantDefaultsSettingsService,
-    private liveUpdates: LiveUpdates
+    private liveUpdates: LiveUpdates,
+    private documents: AssistantDocumentRepository,
+    private documentCache: AssistantDocumentCache
   ) {}
 
   /**
@@ -107,6 +114,8 @@ export default class PersonalizationService {
     userId: string,
     trx: TransactionClientContract
   ): Promise<boolean> {
+    await this.documents.deleteAllForUser(userId, trx)
+    this.documentCache.forgetAfter(trx, userId)
     return this.profiles.deleteForUser(userId, trx)
   }
 
@@ -138,6 +147,7 @@ export default class PersonalizationService {
     const validated = await updateAssistantProfileValidator.validate(patch)
 
     const saved = await db.transaction(async (trx) => {
+      await this.profiles.lockForUser(actor.userId, trx)
       const profile = await this.getOrProvisionProfile(actor.userId, trx)
       const next = {
         assistantName: profile.assistantName,
@@ -178,6 +188,16 @@ export default class PersonalizationService {
         next.customDescription = description
       }
 
+      // Before the save, which changes `profile` too.
+      if (next.personalityPresetId !== profile.personalityPresetId) {
+        await this.startDocumentAgain(actor.userId, 'soul', trx)
+      }
+      if (
+        next.stylePresetId !== profile.stylePresetId ||
+        next.customDescription !== profile.customDescription
+      ) {
+        await this.startDocumentAgain(actor.userId, 'style', trx)
+      }
       const updated = await this.profiles.upsertForUser(actor.userId, next, trx)
 
       await this.activityService.append(
@@ -209,6 +229,24 @@ export default class PersonalizationService {
         )
     }
     return saved
+  }
+
+  /**
+   * A newly chosen preset takes effect at once (ACC-25): the user's own text
+   * gives way to the one made from it, and stays among the older versions.
+   */
+  private async startDocumentAgain(
+    userId: string,
+    kind: 'soul' | 'style',
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const rows = await this.documents.listForUser(userId, trx)
+    const own = rows.find((document) => document.kind === kind)
+    if (!own) return
+    const { content, author } = own
+    await this.documents.addVersion(userId, { kind, content, author }, KEPT_DOCUMENT_VERSIONS, trx)
+    await this.documents.deleteForUser(userId, kind, trx)
+    this.documentCache.forgetAfter(trx, userId)
   }
 
   private async requireUsablePreset(

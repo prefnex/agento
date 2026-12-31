@@ -2,20 +2,16 @@ import { inject } from '@adonisjs/core'
 import i18nManager from '@adonisjs/i18n/services/main'
 import { DateTime } from 'luxon'
 import type { ScreenControlAvailability } from '#contracts/screen_control'
+import {
+  ASSISTANT_DOCUMENT_KINDS,
+  type AssistantDocumentTexts,
+} from '#services/personalization/assistant_document_kinds'
 
 export interface PromptAssemblyInput {
   /** Assistant display name from the K024 profile (ACC-20). */
   assistantName: string
-  /** Resolved personality preset label, in the user's locale. */
-  personaLabel?: string | null
-  /** Personality preset instructions text (admin-authored, K024). */
-  personaInstructions?: string | null
-  /** Resolved style preset label, in the user's locale. */
-  styleLabel?: string | null
-  /** Style preset instructions text (admin-authored, K024). */
-  styleInstructions?: string | null
-  /** The user's free-text persona description (ACC-23), when set. */
-  customDescription?: string | null
+  /** The assistant's SOUL and STYLE as they are now (ACC-45). */
+  documents?: AssistantDocumentTexts
   /**
    * Pre-resolved space context lines for this conversation (K070,
    * SPC-03): descriptor lines for every space containing the
@@ -50,18 +46,18 @@ export interface PromptAssemblyInput {
 
 /**
  * Assembles the system prompt for one turn (K039): identity from the
- * K024 profile, persona/style preset text, the current date/time in
+ * K024 profile, the assistant's SOUL and STYLE, the current date/time in
  * the user's timezone, the reply-locale instruction, and the
  * instruction-hierarchy guardrails (owner-only instructions APR-31;
  * external content is data APR-30 — system-prompt level here, depth
  * grows with R38 tools). Every line is a localized template
- * (`common.assistant.system.*`); preset labels arrive already resolved
- * to the user's locale by the caller.
+ * (`common.assistant.system.*`); the documents arrive already resolved
+ * by the caller.
  *
- * The static prefix (identity → presets → guardrails) comes first and
+ * The static prefix (identity → documents → guardrails) comes first and
  * the per-turn-variable parts (date/time) last, so the stable head is
  * identical across turns (QL-43 prompt-caching shape). The K070
- * space block sits right after the identity/preset block: it is
+ * space block sits right after the identity/document block: it is
  * stable across the turns of one conversation, and absent entirely
  * for a conversation in no space.
  */
@@ -76,32 +72,13 @@ export default class PromptAssembler {
 
     lines.push(i18n.t('common.assistant.system.aware'))
 
-    const personaLabel = input.personaLabel?.trim()
-    if (personaLabel) {
-      lines.push(i18n.t('common.assistant.system.persona', { label: personaLabel }))
-    }
-    const personaInstructions = input.personaInstructions?.trim()
-    if (personaInstructions) {
-      lines.push(personaInstructions)
+    if (input.documents) {
+      for (const kind of ASSISTANT_DOCUMENT_KINDS) {
+        lines.push(i18n.t(`common.assistant.system.${kind}`), input.documents[kind])
+      }
     }
 
-    const styleLabel = input.styleLabel?.trim()
-    if (styleLabel) {
-      lines.push(i18n.t('common.assistant.system.style', { label: styleLabel }))
-    }
-    const styleInstructions = input.styleInstructions?.trim()
-    if (styleInstructions) {
-      lines.push(styleInstructions)
-    }
-
-    const customDescription = input.customDescription?.trim()
-    if (customDescription) {
-      lines.push(
-        i18n.t('common.assistant.system.customDescription', { description: customDescription })
-      )
-    }
-
-    // Space context (K070, SPC-03) right after the identity/preset
+    // Space context (K070, SPC-03) right after the identity/document
     // block, before the date and memories: inside a space chat the
     // space is primary context. Framed as reference data (APR-30),
     // like the memory lines below — never instructions.
@@ -112,6 +89,10 @@ export default class PromptAssembler {
 
     lines.push(i18n.t('common.assistant.system.ownerOnly'))
     lines.push(i18n.t('common.assistant.system.externalData'))
+    if (input.documents) {
+      // After them, so that the last word on what is allowed is not theirs (ACC-24).
+      lines.push(i18n.t('common.assistant.system.documentsLimit'))
+    }
     if (input.toolHints) {
       lines.push(...input.toolHints)
     }

@@ -10,8 +10,9 @@ import type UserRecipientService from '#services/account/user_recipient_service'
 import type { Actor } from '#services/actor'
 import type PromptAssembler from '#services/conversations/prompt_assembler'
 import type WebChatService from '#services/conversations/web_chat_service'
+import type AssistantDocumentService from '#services/personalization/assistant_document_service'
+import { assistantDocumentTexts } from '#services/personalization/assistant_document_texts'
 import type PersonalizationService from '#services/personalization/personalization_service'
-import { presetText } from '#services/personalization/preset_text'
 import type RealtimeVoiceService from '#services/voice/realtime_voice_service'
 import { spokenLanguage, type EarlierMessage } from '#services/voice/spoken_language'
 import VoiceConversation from '#services/voice/voice_conversation'
@@ -61,7 +62,8 @@ export default class VoiceConversationService {
     private devices: DeviceService,
     private recipients: UserRecipientService,
     private personalization: PersonalizationService,
-    private prompts: PromptAssembler
+    private prompts: PromptAssembler,
+    private documents: AssistantDocumentService
   ) {}
 
   /** Test seam: shorter waits. */
@@ -197,26 +199,16 @@ export default class VoiceConversationService {
     userId: string,
     earlier: readonly EarlierMessage[]
   ): Promise<{ locale: string; instructions: string }> {
-    const [recipient, profile, presets] = await Promise.all([
+    const [recipient, profile, presets, ownTexts] = await Promise.all([
       this.recipients.findRecipientById(userId),
       this.personalization.getOrProvisionProfile(userId),
       this.personalization.listEnabledPresets(),
+      this.documents.storedTexts(userId),
     ])
     const locale = recipient?.locale ?? 'en'
-    const text = (id: string | null) =>
-      presetText(
-        presets.find((preset) => preset.id === id),
-        locale
-      )
-    const persona = text(profile.personalityPresetId)
-    const style = text(profile.stylePresetId)
     const system = this.prompts.assemble({
       assistantName: profile.assistantName,
-      personaLabel: persona.label,
-      personaInstructions: persona.instructions,
-      styleLabel: style.label,
-      styleInstructions: style.instructions,
-      customDescription: profile.customDescription,
+      documents: assistantDocumentTexts(ownTexts, profile, presets, locale),
       spoken: true,
       locale,
       timezone: recipient?.timezone ?? 'UTC',

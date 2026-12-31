@@ -2892,6 +2892,10 @@ paths:
       description: |
         Errors: `INVALID_ASSISTANT_PRESET`, `CUSTOM_DESCRIPTION_NOT_ALLOWED`,
         `CUSTOM_DESCRIPTION_TOO_LONG` and `E_VALIDATION_ERROR`.
+
+        A new `personalityPresetId` starts the SOUL document again from that
+        preset. A new `stylePresetId` or `customDescription` does the same to
+        STYLE. The text before it stays among the versions.
       requestBody:
         required: true
         content:
@@ -2906,6 +2910,85 @@ paths:
                 customDescription: { type: [string, 'null'] }
       responses:
         '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/assistant/documents:
+    get:
+      operationId: listAssistantDocuments
+      summary: The assistant's SOUL and STYLE
+      description: |
+        Markdown the assistant follows in every reply. `author` is `default`
+        while the text is still made from the chosen presets.
+      responses:
+        '200':
+          description: Both documents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/AssistantDocuments' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/assistant/documents/{kind}:
+    parameters:
+      - { $ref: '#/components/parameters/AssistantDocumentKind' }
+    put:
+      operationId: saveAssistantDocument
+      summary: Replace the text of a document
+      description: |
+        In effect from the next message. The text before it becomes a version.
+        Errors: `ASSISTANT_DOCUMENT_NOT_ALLOWED` and `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, description: At most `maxLength` characters }
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/assistant/documents/{kind}/versions:
+    parameters:
+      - { $ref: '#/components/parameters/AssistantDocumentKind' }
+    get:
+      operationId: listAssistantDocumentVersions
+      summary: The older texts of a document, newest first
+      responses:
+        '200':
+          description: At most 20 versions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data: { $ref: '#/components/schemas/AssistantDocumentVersions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /settings/assistant/documents/{kind}/versions/{id}/restore:
+    parameters:
+      - { $ref: '#/components/parameters/AssistantDocumentKind' }
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      operationId: restoreAssistantDocumentVersion
+      summary: Bring an older text back
+      description: |
+        The text it replaces becomes a version. Errors:
+        `ASSISTANT_DOCUMENT_VERSION_NOT_FOUND` and `ASSISTANT_DOCUMENT_NOT_ALLOWED`.
+      responses:
+        '204': { description: Restored }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -3256,6 +3339,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    AssistantDocumentKind:
+      name: kind
+      in: path
+      required: true
+      schema: { type: string, enum: [soul, style] }
 
   securitySchemes:
     bearer:
@@ -4911,6 +4999,42 @@ components:
               label: { type: string }
         allowCustomDescription: { type: boolean }
         maxCustomDescriptionLength: { type: integer }
+
+    AssistantDocuments:
+      type: object
+      required: [documents, canEdit, maxLength]
+      additionalProperties: false
+      properties:
+        documents:
+          type: array
+          items:
+            type: object
+            required: [kind, content, author, updatedAt]
+            additionalProperties: false
+            properties:
+              kind: { type: string, enum: [soul, style] }
+              content: { type: string }
+              author: { type: string, enum: [user, assistant, default] }
+              updatedAt: { type: [string, 'null'], format: date-time }
+        canEdit: { type: boolean }
+        maxLength: { type: integer }
+
+    AssistantDocumentVersions:
+      type: object
+      required: [versions]
+      additionalProperties: false
+      properties:
+        versions:
+          type: array
+          items:
+            type: object
+            required: [id, content, author, createdAt]
+            additionalProperties: false
+            properties:
+              id: { type: string, format: uuid }
+              content: { type: string }
+              author: { type: string, enum: [user, assistant, default] }
+              createdAt: { type: string, format: date-time }
 
     AppearanceSettings:
       type: object

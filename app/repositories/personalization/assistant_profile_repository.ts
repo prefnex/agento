@@ -17,6 +17,14 @@ export default class AssistantProfileRepository {
       .first()
   }
 
+  /** Holds the user's personalization until the transaction ends. */
+  async lockForUser(userId: string, trx: TransactionClientContract): Promise<void> {
+    await AssistantProfile.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .forUpdate()
+      .first()
+  }
+
   /** Delete the owner's profile in the caller's tx (K046 everything scope). */
   async deleteForUser(userId: string, trx: TransactionClientContract): Promise<boolean> {
     const [deleted] = await AssistantProfile.query({ client: trx })

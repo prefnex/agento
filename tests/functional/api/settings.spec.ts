@@ -19,7 +19,7 @@ import ChannelLinkService from '#services/channels/channel_link_service'
 import DataExportService from '#services/privacy/data_export_service'
 import UserSecretService from '#services/secrets/user_secret_service'
 import SecuritySettingsService from '#services/settings/security_settings_service'
-import { api, apiSignIn, configureMail } from '#tests/helpers/api'
+import { api, apiSignIn, configureMail, type Method } from '#tests/helpers/api'
 import { FakeAuthenticator, registerViaService } from '#tests/helpers/passkey'
 
 const SETTINGS = '/api/v1/settings'
@@ -447,5 +447,42 @@ test.group('API settings (K102)', (group) => {
     })
     const [error] = noCurrency.body().errors
     assert.include(error, { code: 'STANDING_APPROVAL_INVALID', reason: 'currency_required' })
+  })
+
+  test("the assistant's documents are read, saved and restored by their owner only (ACC-45, ACC-46)", async ({
+    assert,
+    client,
+  }) => {
+    const { token } = await signedIn('api-documents@test.local')
+    const other = await signedIn('api-documents-other@test.local')
+    const path = `${SETTINGS}/assistant/documents`
+    const call = (method: Method, rest = '', json?: object, as = token) =>
+      api(client, method, `${path}${rest}`, { token: as, json })
+
+    const first = await dataOf(call('get'))
+    assert.deepEqual(
+      first.documents.map(({ kind, author }: Record<string, string>) => [kind, author]),
+      [
+        ['soul', 'default'],
+        ['style', 'default'],
+      ]
+    )
+    const answers = async (status: number, ...args: Parameters<typeof call>) => {
+      const response = await call(...args)
+      assert.equal(response.status(), status, args.slice(0, 2).join(' '))
+    }
+    await answers(204, 'put', '/soul', { content: 'I am calm.' })
+    await answers(422, 'put', '/soul', { content: 'a'.repeat(first.maxLength + 1) })
+    await answers(422, 'put', '/memory', { content: 'x' })
+    const saved = await dataOf(call('get'))
+    assert.include(saved.documents[0], { content: 'I am calm.', author: 'user' })
+
+    const { versions } = await dataOf(call('get', '/soul/versions'))
+    assert.lengthOf(versions, 1)
+    const restore = `/soul/versions/${versions[0].id}/restore`
+    await answers(404, 'post', restore, undefined, other.token)
+    await answers(204, 'post', restore)
+    const restored = await dataOf(call('get'))
+    assert.equal(restored.documents[0].content, first.documents[0].content)
   })
 })

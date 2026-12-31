@@ -6,6 +6,7 @@ import DeviceService from '#services/account/device_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import PromptAssembler from '#services/conversations/prompt_assembler'
 import WebChatService from '#services/conversations/web_chat_service'
+import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import RealtimeVoiceService from '#services/voice/realtime_voice_service'
 import VoiceConversationService from '#services/voice/voice_conversation_service'
@@ -26,7 +27,8 @@ export default class VoiceProvider {
           await resolver.make(DeviceService),
           await resolver.make(UserRecipientService),
           await resolver.make(PersonalizationService),
-          await resolver.make(PromptAssembler)
+          await resolver.make(PromptAssembler),
+          await resolver.make(AssistantDocumentService)
         )
     )
   }

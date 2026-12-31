@@ -26,6 +26,7 @@ import type FeedFeedItemTransformer from '#transformers/feed/feed_item_transform
 import type FeedFeedTransformer from '#transformers/feed/feed_transformer'
 import type MemoryMemoryImportTransformer from '#transformers/memory/memory_import_transformer'
 import type MemoryMemoryTransformer from '#transformers/memory/memory_transformer'
+import type PersonalizationAssistantDocumentsTransformer from '#transformers/personalization/assistant_documents_transformer'
 import type PersonalizationAssistantProfileTransformer from '#transformers/personalization/assistant_profile_transformer'
 import type PersonalizationAssistantSummaryTransformer from '#transformers/personalization/assistant_summary_transformer'
 import type PrivacyErasurePreviewTransformer from '#transformers/privacy/erasure_preview_transformer'
@@ -150,6 +151,10 @@ export namespace Data {
     }
   }
   export namespace Personalization {
+    export type AssistantDocuments = InferData<PersonalizationAssistantDocumentsTransformer>
+    export namespace AssistantDocuments {
+      export type Variants = InferVariants<PersonalizationAssistantDocumentsTransformer>
+    }
     export type AssistantProfile = InferData<PersonalizationAssistantProfileTransformer>
     export namespace AssistantProfile {
       export type Variants = InferVariants<PersonalizationAssistantProfileTransformer>

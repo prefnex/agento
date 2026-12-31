@@ -527,6 +527,25 @@ router
               .patch('/settings/assistant', [settings.Preferences, 'updateAssistant'])
               .as('settings.assistant.update')
             router
+              .get('/settings/assistant/documents', [settings.AssistantDocuments, 'index'])
+              .as('settings.assistant.documents.index')
+            router
+              .put('/settings/assistant/documents/:kind', [settings.AssistantDocuments, 'update'])
+              .as('settings.assistant.documents.update')
+            router
+              .get('/settings/assistant/documents/:kind/versions', [
+                settings.AssistantDocuments,
+                'versions',
+              ])
+              .as('settings.assistant.documents.versions')
+            router
+              .post('/settings/assistant/documents/:kind/versions/:id/restore', [
+                settings.AssistantDocuments,
+                'restore',
+              ])
+              .as('settings.assistant.documents.restore')
+              .where('id', router.matchers.uuid())
+            router
               .get('/settings/appearance', [settings.Preferences, 'showAppearance'])
               .as('settings.appearance.show')
             router
