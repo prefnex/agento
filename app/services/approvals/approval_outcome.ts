@@ -1,4 +1,4 @@
-import type { TaskStepStatus } from '#models/task_step'
+import type { TaskStepStatus } from '#services/conversations/conversation_service'
 
 /** What came of an action after its approval. */
 export type ApprovalOutcome = 'working' | 'done' | 'failed' | 'unknown' | 'not_done'
