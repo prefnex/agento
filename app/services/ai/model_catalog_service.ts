@@ -20,6 +20,7 @@ import AiProviderRepository, {
   type CreateAiProviderData,
   type UpdateAiProviderData,
 } from '#repositories/ai/ai_provider_repository'
+import AiFunctionModelRepository from '#repositories/ai/ai_function_model_repository'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
 import type { AiCapability } from '#models/ai_model'
@@ -91,6 +92,7 @@ export default class ModelCatalogService {
   constructor(
     private providerRepository: AiProviderRepository,
     private modelRepository: AiModelRepository,
+    private functionModelRepository: AiFunctionModelRepository,
     private gateway: AiGateway,
     private activityService: ActivityService,
     private routing: AiRouting
@@ -281,6 +283,34 @@ export default class ModelCatalogService {
         trx
       )
       return provider
+    })
+  }
+
+  /** AIM-14: the provider, its key and its models go; what was used stays for the usage records. */
+  async deleteProvider(actor: Actor, providerId: string): Promise<void> {
+    await db.transaction(async (trx) => {
+      trx.after('commit', () => this.routing.changed())
+      const provider = await this.providerRepository.findById(providerId, trx)
+      if (!provider) {
+        throw new AiProviderNotFoundException()
+      }
+      await this.functionModelRepository.clearProvider(providerId, trx)
+      if ((await this.modelRepository.deleteUnusedOf(providerId, trx)) > 0) {
+        await this.providerRepository.hide(provider, trx)
+      } else {
+        await this.providerRepository.delete(provider, trx)
+      }
+      await this.activityService.append(
+        actor,
+        {
+          action: 'ai_provider.deleted',
+          service: 'ai',
+          decisionSource: 'user',
+          result: 'success',
+          params: { providerId, sdkProvider: provider.sdkProvider },
+        },
+        trx
+      )
     })
   }
 

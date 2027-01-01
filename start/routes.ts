@@ -1039,6 +1039,12 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
+      .delete('/admin/ai-providers/:id', [controllers.admin.AiProviders, 'destroy'])
+      .as('admin.aiProviders.destroy')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .put('/admin/ai-providers/functions/:function', [
         controllers.admin.AiProviders,
         'chooseFunctionModel',

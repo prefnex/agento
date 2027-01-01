@@ -81,6 +81,12 @@ export default class AiProvidersController {
     return ctx.response.redirect().back()
   }
 
+  async destroy(ctx: HttpContext) {
+    await this.catalog.deleteProvider(this.actor(ctx), ctx.params.id as string)
+    ctx.session.flash('success', ctx.i18n.t('admin.aiProviders.providerDeleted'))
+    return ctx.response.redirect().toPath('/admin/ai-providers')
+  }
+
   async chooseFunctionModel(ctx: HttpContext) {
     const { params, ...choice } = await ctx.request.validateUsing(chooseFunctionModelValidator)
     await this.functionModels.choose(this.actor(ctx), params.function, choice)
