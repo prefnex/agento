@@ -388,11 +388,12 @@ async function readAloudInChat(
 /** Families whose chat models all read images, for a provider that lists only names. */
 const READS_IMAGES =
   /(^|[/:._-])(claude-(?!2|v2|instant)|gpt-4(o|\.1|-turbo)|gpt-[5-9]|gemini-|gemma-[34]|pixtral|llama-4|grok-4)|[._-]vl([._:-]|$)|vision/i
+/** Families whose chat models all call tools, and those that all think first. */
+const CALLS_TOOLS =
+  /(^|[/:._-])(claude-(?!2|v2|instant)|gpt-4(o|\.1|-turbo)|gpt-[5-9]|gemini-|grok-4)/i
+const REASONS =
+  /(^|[/:._-])(claude-(opus|sonnet|haiku|fable)-[4-9]|gpt-[5-9]|gemini-([3-9]|2\.5)|grok-4)/i
 const NOT_A_CHAT_MODEL = /audio|tts|transcribe|realtime|image|embed|search/i
-
-function readsImagesByName(id: string): boolean {
-  return READS_IMAGES.test(id) && !NOT_A_CHAT_MODEL.test(id)
-}
 
 /** A model on a live connection only: it can't answer over the normal endpoints. */
 const LIVE_MODEL = /[-_](realtime|live)([-_.:]|$)/
@@ -400,50 +401,106 @@ const LIVE_MODEL = /[-_](realtime|live)([-_.:]|$)/
 const TALKING_CHAT_MODEL = /\bgpt-audio\b/
 const LIVE_TEXT_MODEL = /transcribe|scribe|whisper|translate/
 
+function lowerStrings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string').map((s) => s.toLowerCase())
+    : []
+}
+
+/** `image/png` and `image` are both an image. */
+function modalities(...lists: unknown[]): string[] {
+  return [...new Set(lists.flatMap(lowerStrings).map((item) => item.split('/')[0]))]
+}
+
+/** Each provider has its own word for what a model is. One not here says nothing. */
+const MODEL_KINDS: Record<string, string> = {
+  'chat': 'text',
+  'text': 'text',
+  'language': 'text',
+  'image': 'image',
+  'video': 'video',
+  '3d': '3d',
+  'audio': 'audio',
+  'decision': 'decision',
+  'embedding': 'embedding',
+  'embeddings': 'embedding',
+  'realtime': 'realtime',
+  'transcription': 'transcription',
+  'transcribe': 'transcription',
+  'speech': 'speech',
+  'tts': 'speech',
+}
+
+/** The features a row lists, as names or as `{ tools: true }` or `{ tools: { supported: true } }`. */
+function featuresOf(row: Record<string, unknown>): { on: Set<string>; off: Set<string> } {
+  const on = new Set([...lowerStrings(row.capabilities), ...lowerStrings(row.supported_parameters)])
+  const off = new Set<string>()
+  const flags = { ...(isPlainRecord(row.capabilities) ? row.capabilities : {}) }
+  for (const name of ['tools', 'reasoning', 'thinking', 'vision']) {
+    if (typeof row[name] === 'boolean') {
+      flags[name] = row[name]
+    }
+  }
+  for (const [name, value] of Object.entries(flags)) {
+    const supported = isPlainRecord(value) ? value.supported : value
+    if (supported === true) {
+      on.add(name.toLowerCase())
+    } else if (supported === false) {
+      off.add(name.toLowerCase())
+    }
+  }
+  return { on, off }
+}
+
+const VISION_FEATURES = ['vision', 'image_input']
+const TOOL_FEATURES = ['tools', 'tool_calling', 'function_calling']
+const REASONING_FEATURES = [
+  'reasoning',
+  'thinking',
+  'reasoning_effort',
+  'reasoning_efforts',
+  'include_reasoning',
+]
+
 /**
- * Infers catalog capabilities (`chat`, `vision`, `embedding`, `transcribe`,
- * `speech`) from a provider's model-list metadata when available (e.g.
- * Pollinations/OpenRouter `input_modalities`, `output_modalities`,
- * `supported_endpoints`, `category`), with a conservative ID fallback.
+ * Infers catalog capabilities from one row of a provider's model list. Every
+ * provider writes the same facts its own way, so they are read into one shape
+ * first: what the model is (`type`, `category`, `modality`), what goes in and
+ * out, its endpoints and its features. What the row doesn't say is taken from
+ * the name, and only for families we know (AIM-12).
  */
 export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiCapability[] {
   const caps = new Set<AiCapability>()
   const id = typeof row.id === 'string' ? row.id.toLowerCase() : ''
-  const category = typeof row.category === 'string' ? row.category.toLowerCase() : ''
-  const inMods = Array.isArray(row.input_modalities)
-    ? row.input_modalities
-        .filter((m): m is string => typeof m === 'string')
-        .map((m) => m.toLowerCase())
-    : []
-  const outMods = Array.isArray(row.output_modalities)
-    ? row.output_modalities
-        .filter((m): m is string => typeof m === 'string')
-        .map((m) => m.toLowerCase())
-    : []
-  const endpoints = Array.isArray(row.supported_endpoints)
-    ? row.supported_endpoints
-        .filter((e): e is string => typeof e === 'string')
-        .map((e) => e.toLowerCase())
-    : []
+  const category =
+    [row.category, row.type, row.modality]
+      .map((kind) => (typeof kind === 'string' ? MODEL_KINDS[kind.toLowerCase()] : undefined))
+      .find((kind) => kind !== undefined) ?? ''
+  const nested = isPlainRecord(row.modalities) ? row.modalities : {}
+  const architecture = isPlainRecord(row.architecture) ? row.architecture : {}
+  const inMods = modalities(row.input_modalities, nested.input, architecture.input_modalities)
+  const outMods = modalities(row.output_modalities, nested.output, architecture.output_modalities)
+  const endpoints = lowerStrings(row.supported_endpoints)
+  const features = featuresOf(row)
 
   const hasEndpoint = (needle: string) => endpoints.some((e) => e.includes(needle))
-  const metaCaps = Array.isArray(row.capabilities)
-    ? row.capabilities.filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase())
-    : []
+  const has = (names: string[]) => names.some((name) => features.on.has(name))
+  const denies = (names: string[]) => names.some((name) => features.off.has(name))
+  const addFeatures = () => {
+    if (has(TOOL_FEATURES)) caps.add('tools')
+    if (has(REASONING_FEATURES)) caps.add('reasoning')
+  }
 
   const isLive =
     category === 'realtime' || (endpoints.length === 0 && !category && LIVE_MODEL.test(id))
   if (isLive) {
     // One that only writes what it hears can't hold a conversation.
     const speaks = outMods.length > 0 ? outMods.includes('audio') : !LIVE_TEXT_MODEL.test(id)
-    if (!speaks) {
-      return []
+    if (speaks) {
+      caps.add('realtime')
+      addFeatures()
     }
-    return [
-      'realtime',
-      ...(row.tools === true || metaCaps.includes('tool_calling') ? (['tools'] as const) : []),
-      ...(row.reasoning === true || metaCaps.includes('reasoning') ? (['reasoning'] as const) : []),
-    ]
+    return [...caps]
   }
 
   const isImageGen =
@@ -467,10 +524,15 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
   if (TALKING_CHAT_MODEL.test(id)) {
     caps.add('speech')
   }
-  if (hasEndpoint('/audio/transcriptions') || /whisper|transcribe|stt\b/.test(id)) {
+  if (
+    category === 'transcription' ||
+    hasEndpoint('/audio/transcriptions') ||
+    /whisper|transcribe|stt\b/.test(id)
+  ) {
     caps.add('transcribe')
   }
   if (
+    category === 'speech' ||
     hasEndpoint('/audio/speech') ||
     (category === 'audio' && endpoints.length === 0 && outMods.includes('audio')) ||
     /\btts\b|speech-/.test(id)
@@ -479,34 +541,61 @@ export function inferCapabilitiesFromMetadata(row: Record<string, unknown>): AiC
   }
 
   // A voice model can be listed under `/chat/completions` too, where it only reads aloud.
-  const isNonChatCategory = ['image', 'video', '3d', 'audio'].includes(category)
+  const isNonChatCategory =
+    ['image', 'video', '3d', 'audio', 'embedding', 'transcription', 'speech'].includes(category) ||
+    // A decision model answers over its own endpoint, unless the list says otherwise.
+    (category === 'decision' && !hasEndpoint('/chat/completions'))
   const isChatModel =
     !isNonChatCategory &&
     !isImageGen &&
     (hasEndpoint('/chat/completions') ||
       category === 'text' ||
       (outMods.includes('text') && !caps.has('transcribe')))
-  if (isChatModel) {
+  if (isChatModel || (caps.size === 0 && !isNonChatCategory && !isImageGen)) {
     caps.add('chat')
-    if (inMods.includes('image') || inMods.includes('video')) {
+  }
+  // A video, 3D or decision model we can't use is listed with nothing.
+  if (caps.size === 0) {
+    return []
+  }
+
+  addFeatures()
+  if (caps.has('chat')) {
+    const byName = (family: RegExp) => family.test(id) && !NOT_A_CHAT_MODEL.test(id)
+    const saysFeatures = features.on.size > 0 || features.off.size > 0
+    if (
+      inMods.includes('image') ||
+      inMods.includes('video') ||
+      has(VISION_FEATURES) ||
+      (inMods.length === 0 && !denies(VISION_FEATURES) && byName(READS_IMAGES))
+    ) {
       caps.add('vision')
     }
-  }
-
-  if (row.tools === true || metaCaps.includes('tool_calling') || metaCaps.includes('tools')) {
-    caps.add('tools')
-  }
-  if (row.reasoning === true || metaCaps.includes('reasoning')) {
-    caps.add('reasoning')
-  }
-
-  if (caps.size === 0 && !isNonChatCategory && !isImageGen) {
-    caps.add('chat')
-  }
-  if (caps.has('chat') && inMods.length === 0 && readsImagesByName(id)) {
-    caps.add('vision')
+    if (!saysFeatures && inMods.length === 0 && byName(CALLS_TOOLS)) {
+      caps.add('tools')
+    }
+    if (!saysFeatures && inMods.length === 0 && byName(REASONS)) {
+      caps.add('reasoning')
+    }
   }
   return [...caps]
+}
+
+/** One listed model, with what its name alone would have said about it. */
+function toListedModel(row: Record<string, unknown> & { id: string }): AiListedModel {
+  const voices = Array.isArray(row.voices)
+    ? row.voices.filter((voice): voice is string => typeof voice === 'string')
+    : []
+  return {
+    id: row.id,
+    capabilities: inferCapabilitiesFromMetadata(row),
+    guessedFromName: inferCapabilitiesFromMetadata({ id: row.id }),
+    ...(voices.length > 0 ? { voices } : {}),
+  }
+}
+
+function hasId(row: Record<string, unknown>): row is Record<string, unknown> & { id: string } {
+  return typeof row.id === 'string'
 }
 
 async function listModelsViaRest(
@@ -523,11 +612,7 @@ async function listModelsViaRest(
       throw new ProviderHttpError(response.status)
     }
     const body = (await response.json()) as { data?: Array<Record<string, unknown>> }
-    return (body.data ?? []).flatMap((row) =>
-      typeof row.id === 'string'
-        ? [{ id: row.id, capabilities: inferCapabilitiesFromMetadata(row) }]
-        : []
-    )
+    return (body.data ?? []).filter(hasId).map(toListedModel)
   }
 
   if (provider.sdkProvider === 'anthropic') {
@@ -548,15 +633,14 @@ async function listModelsViaRest(
         throw new ProviderHttpError(response.status)
       }
       const body = (await response.json()) as {
-        data?: Array<{ id?: unknown }>
+        data?: Array<Record<string, unknown>>
         has_more?: unknown
         last_id?: unknown
       }
-      for (const row of body.data ?? []) {
-        if (typeof row.id === 'string') {
-          models.push({ id: row.id, capabilities: inferCapabilitiesFromMetadata({ id: row.id }) })
-        }
-      }
+      // Its list says nothing about tools, and every Claude model calls them.
+      models.push(
+        ...(body.data ?? []).filter(hasId).map((row) => toListedModel({ ...row, tools: true }))
+      )
       if (body.has_more !== true || typeof body.last_id !== 'string') {
         return models
       }
@@ -583,7 +667,11 @@ async function listModelsViaRest(
         throw new ProviderHttpError(response.status)
       }
       const body = (await response.json()) as {
-        models?: Array<{ name?: unknown; supportedGenerationMethods?: unknown }>
+        models?: Array<{
+          name?: unknown
+          supportedGenerationMethods?: unknown
+          thinking?: unknown
+        }>
         nextPageToken?: unknown
       }
       for (const row of body.models ?? []) {
@@ -607,6 +695,12 @@ async function listModelsViaRest(
           capabilities.push('speech')
         } else if (canGenerate) {
           capabilities.push('chat', 'vision')
+          if (CALLS_TOOLS.test(row.name) && !NOT_A_CHAT_MODEL.test(row.name)) {
+            capabilities.push('tools')
+          }
+          if (row.thinking === true) {
+            capabilities.push('reasoning')
+          }
         }
         if (canEmbed) {
           capabilities.push('embedding')
@@ -634,20 +728,7 @@ async function listModelsViaRest(
       throw new ProviderHttpError(response.status)
     }
     const body = (await response.json()) as { data?: Array<Record<string, unknown>> }
-    return (body.data ?? []).flatMap((row) => {
-      const voices = Array.isArray(row.voices)
-        ? row.voices.filter((voice): voice is string => typeof voice === 'string')
-        : []
-      return typeof row.id === 'string'
-        ? [
-            {
-              id: row.id,
-              capabilities: inferCapabilitiesFromMetadata(row),
-              ...(voices.length > 0 ? { voices } : {}),
-            },
-          ]
-        : []
-    })
+    return (body.data ?? []).filter(hasId).map(toListedModel)
   }
 
   throw new UnsupportedAiSdkProviderError(provider.sdkProvider)

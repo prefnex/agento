@@ -392,6 +392,8 @@ export interface AiListProviderModelsInput {
 export interface AiListedModel {
   id: string
   capabilities?: AiCapability[]
+  /** What the name alone says. The same set means the list told us nothing more. */
+  guessedFromName?: AiCapability[]
   /** The voices it can speak with, when the provider lists them. */
   voices?: string[]
 }

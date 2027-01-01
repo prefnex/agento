@@ -39,7 +39,7 @@ const ICONS: Record<string, typeof MessageSquare> = {
   speech: Volume2,
 }
 
-/** These sit in their own list, away from what answers in text. */
+/** These sit in their own tab, away from what answers in text. */
 const VOICE_FUNCTIONS = ['realtime', 'transcribe', 'speech']
 
 function ModelSelect({
@@ -243,7 +243,13 @@ function FunctionRow({
 }
 
 /** Which model serves each function, and its fallback (P020 AIM-11). */
-export default function FunctionModels({ functions }: { functions: FunctionEntry[] }) {
+export default function FunctionModels({
+  functions,
+  group,
+}: {
+  functions: FunctionEntry[]
+  group: 'text' | 'voice'
+}) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState<string | null>(null)
   const [toConfirm, setToConfirm] = useState<Choice | null>(null)
@@ -268,30 +274,22 @@ export default function FunctionModels({ functions }: { functions: FunctionEntry
     save(entry.name, choice)
   }
 
-  const rowsOf = (entries: FunctionEntry[]) =>
-    entries.map((entry) => (
-      <FunctionRow
-        key={entry.name}
-        entry={entry}
-        busy={busy === entry.name}
-        onChoose={(choice) => choose(entry, choice)}
-      />
-    ))
+  const texts =
+    group === 'voice' ? 'admin.aiProviders.functions.voices' : 'admin.aiProviders.functions'
 
   return (
     <>
-      <GroupedList
-        title={t('admin.aiProviders.functions.title')}
-        description={t('admin.aiProviders.functions.description')}
-      >
-        {rowsOf(functions.filter((entry) => !VOICE_FUNCTIONS.includes(entry.name)))}
-      </GroupedList>
-
-      <GroupedList
-        title={t('admin.aiProviders.functions.voices.title')}
-        description={t('admin.aiProviders.functions.voices.description')}
-      >
-        {rowsOf(functions.filter((entry) => VOICE_FUNCTIONS.includes(entry.name)))}
+      <GroupedList title={t(`${texts}.title`)} description={t(`${texts}.description`)}>
+        {functions
+          .filter((entry) => VOICE_FUNCTIONS.includes(entry.name) === (group === 'voice'))
+          .map((entry) => (
+            <FunctionRow
+              key={entry.name}
+              entry={entry}
+              busy={busy === entry.name}
+              onChoose={(choice) => choose(entry, choice)}
+            />
+          ))}
       </GroupedList>
 
       <AlertDialog

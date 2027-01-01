@@ -311,7 +311,6 @@
     "noMatches": "No models match your search or filters.",
     "clearFilters": "Clear filters",
     "searchPlaceholder": "Search models…",
-    "modelsEnabled": "{enabled} of {total} enabled",
     "missingCount": "{count} missing",
     "ready": "Ready",
     "fetched": "Model list updated: {addedCount} added, {missingCount} marked missing, {restoredCount} restored, {totalCount} listed.",
@@ -479,6 +478,30 @@
         "typeVoice": "Voice name",
         "voiceHint": "This model's provider doesn't list its voices, so type the name as its page writes it."
       }
+    },
+    "modelsOn": "{enabled} of {total} on",
+    "tabs": {
+      "providers": "Providers",
+      "functions": "Functions",
+      "voice": "Voice"
+    },
+    "models": {
+      "kind": "Kind of model",
+      "kinds": {
+        "all": "All",
+        "chat": "Chat",
+        "voice": "Voice",
+        "search": "Search by meaning",
+        "image": "Image generation",
+        "other": "Other"
+      },
+      "status": "Model status",
+      "can": "Supports",
+      "without": "Does not support {name}",
+      "unsupported": "Not used by the assistant",
+      "voices": "{count, plural, one {# voice} other {# voices}}",
+      "routing": "Price tier {tier} · Priority {priority}",
+      "more": "Show more ({count})"
     }
   },
   "channels": {
