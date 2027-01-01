@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import AiGateway, {
   aiProviderServes,
+  knownVoices,
   realtimeWritesUserText,
   type RealtimeVoiceInput,
   type RealtimeVoiceSession,
@@ -21,6 +22,8 @@ export const VOICE_GATE_INTERVAL_MS = 15_000
 export interface OpenVoiceInput extends Omit<RealtimeVoiceInput, 'userId'> {
   /** The user's language, for the model that writes what they say. */
   language?: string
+  /** How a model that only reads should say it (LVC-16). */
+  directions?: string
   /** The tool that gets every sentence when there is no realtime model (LVC-13). */
   assistantTool: string
   /** The allowance ended during the conversation, which is being closed. */
@@ -41,6 +44,14 @@ export default class RealtimeVoiceService {
   async isAvailable(): Promise<boolean> {
     const ways = await this.ways()
     return ways.realtime || ways.listenAndSpeak
+  }
+
+  /** The voices a user can choose from: those of the model they will hear (LVC-12). */
+  async voices(): Promise<string[]> {
+    const ways = await this.ways()
+    const speaker = ways.realtime ? 'realtime' : ways.listenAndSpeak ? 'speech' : null
+    const [model] = speaker ? await this.usable(speaker) : []
+    return model ? [...knownVoices(model.model)] : []
   }
 
   /** Refuses when the user may not hold a voice conversation now (LVC-08). */
@@ -97,7 +108,7 @@ export default class RealtimeVoiceService {
   /** The realtime model, or hearing and speaking with a model each when there is none. */
   private async start(actor: Actor, input: OpenVoiceInput): Promise<RealtimeVoiceSession> {
     const { userId } = actor
-    const { instructions, tools, language, assistantTool, onEvent } = input
+    const { instructions, tools, language, voice, directions, assistantTool, onEvent } = input
     const ways = await this.ways()
     if (ways.realtime) {
       const written = new WrittenSpeech(this.gateway, { userId, language }, onEvent)
@@ -105,6 +116,7 @@ export default class RealtimeVoiceService {
       try {
         const session = await this.gateway.openRealtimeVoice({
           userId,
+          voice,
           instructions,
           tools,
           onEvent: (event) => {
@@ -123,27 +135,34 @@ export default class RealtimeVoiceService {
     if (!ways.listenAndSpeak) {
       throw new AiUnavailableException()
     }
-    return listenAndSpeak(this.gateway, { userId, language, tool: assistantTool, onEvent })
+    return listenAndSpeak(this.gateway, {
+      userId,
+      language,
+      voice,
+      directions,
+      tool: assistantTool,
+      onEvent,
+    })
   }
 
   private async ways(): Promise<{ realtime: boolean; listenAndSpeak: boolean }> {
     const [realtime, transcribe, speech] = await Promise.all(
-      (['realtime', 'transcribe', 'speech'] as const).map(async (capability) => {
-        const { chosen, automatic } = await this.routing.candidates(capability)
-        return [...chosen, ...automatic]
-          .map(({ provider }) => provider)
-          .filter(
-            (provider) =>
-              provider.apiKeyEncrypted !== null && aiProviderServes(capability, provider)
-          )
-      })
+      (['realtime', 'transcribe', 'speech'] as const).map((capability) => this.usable(capability))
     )
     return {
       // Both sides are kept as text (ACC-40), so someone must write the user's.
       realtime: realtime.some(
-        (provider) => transcribe.length > 0 || realtimeWritesUserText(provider)
+        ({ provider }) => transcribe.length > 0 || realtimeWritesUserText(provider)
       ),
       listenAndSpeak: transcribe.length > 0 && speech.length > 0,
     }
+  }
+
+  /** The models that can serve, in the order they are tried. */
+  private async usable(capability: 'realtime' | 'transcribe' | 'speech') {
+    const { chosen, automatic } = await this.routing.candidates(capability)
+    return [...chosen, ...automatic].filter(
+      ({ provider }) => provider.apiKeyEncrypted !== null && aiProviderServes(capability, provider)
+    )
   }
 }

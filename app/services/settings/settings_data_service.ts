@@ -46,6 +46,7 @@ import UserSecretService from '#services/secrets/user_secret_service'
 import VaultKeyService from '#services/keys/vault_key_service'
 import RetentionOptionsSettingsService from '#services/settings/retention_options_settings_service'
 import DataExportService from '#services/privacy/data_export_service'
+import RealtimeVoiceService from '#services/voice/realtime_voice_service'
 import PrivacySettingsTransformer, {
   type PrivacySettingsData,
 } from '#transformers/privacy/privacy_settings_transformer'
@@ -135,7 +136,8 @@ export default class SettingsDataService {
     private systemHealth: SystemHealthService,
     private vaultKeys: VaultKeyService,
     private retentionOptionsSettings: RetentionOptionsSettingsService,
-    private dataExport: DataExportService
+    private dataExport: DataExportService,
+    private voice: RealtimeVoiceService
   ) {}
 
   async accountData(
@@ -221,9 +223,10 @@ export default class SettingsDataService {
     const profile =
       precomputedProfile ?? (await this.personalization.getOrProvisionProfile(user.id))
     const defaults = await this.personalization.getDefaults()
-    const [personalityPresets, stylePresets] = await Promise.all([
+    const [personalityPresets, stylePresets, voices] = await Promise.all([
       this.personalization.listEnabledPresets('personality'),
       this.personalization.listEnabledPresets('style'),
+      this.voice.voices(),
     ])
 
     const toOption = (preset: { id: string; label: unknown }): AssistantPresetOptionResource => ({
@@ -237,6 +240,8 @@ export default class SettingsDataService {
       stylePresetId: profile.stylePresetId,
       customDescription: profile.customDescription,
       avatarPreset: profile.avatarPreset,
+      voice: profile.voice,
+      voices,
       personalityPresets: personalityPresets.map(toOption),
       stylePresets: stylePresets.map(toOption),
       allowCustomDescription: defaults.allowCustomDescription,

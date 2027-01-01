@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import AiRouting from '#contracts/ai_routing'
-import { aiProviderServes } from '#contracts/ai_gateway'
+import { aiProviderServes, knownVoices } from '#contracts/ai_gateway'
 import AiFunctionModelRejectedException from '#exceptions/ai/ai_function_model_rejected_exception'
 import { AI_FUNCTIONS, SPEAKING_FUNCTIONS, type AiFunction } from '#models/ai_function_model'
 import type AiModel from '#models/ai_model'
@@ -103,7 +103,7 @@ export default class FunctionModelService {
       // AIM-07: the fallback stays inside the main model's price tier.
       (fallback && (!main || fallback.id === main.id || fallback.priceTier !== main.priceTier)) ||
       // A model that lists its voices speaks with no other one.
-      (main && voice && main.voices.length > 0 && !main.voices.includes(voice))
+      (main && voice && knownVoices(main).length > 0 && !knownVoices(main).includes(voice))
     ) {
       throw new AiFunctionModelRejectedException()
     }

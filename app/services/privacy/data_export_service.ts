@@ -385,6 +385,7 @@ export default class DataExportService {
             customDescription: assistantProfile.customDescription,
             avatarPreset: assistantProfile.avatarPreset,
             avatarFileId: assistantProfile.avatarFileId,
+            voice: assistantProfile.voice,
             documents,
             documentVersions: { soul: soulVersions, style: styleVersions },
           },

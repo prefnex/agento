@@ -71,7 +71,7 @@ test.group('API settings (K102)', (group) => {
     const saves: [status: number, ...Call][] = [
       [204, 'patch', 'account', { fullName: 'New Name', locale: 'en', timezone: 'Africa/Cairo' }],
       [200, 'post', 'account/pause', { duration: '24h' }],
-      [204, 'patch', 'assistant', { assistantName: 'Nour', personalityPresetId }],
+      [204, 'patch', 'assistant', { assistantName: 'Nour', personalityPresetId, voice: 'ash' }],
       [204, 'patch', 'appearance', { themeMode: 'dark', reduceMotion: true, quietStart: '22:00' }],
       [201, 'post', 'approvals', { actionType: 'send_email', counterparty: 'a@example.test' }],
       [
@@ -110,6 +110,7 @@ test.group('API settings (K102)', (group) => {
     assert.equal(site.account.status, 'paused')
     assert.equal(mine.account.pausedUntil, site.account.pausedUntil)
     assert.equal(site.assistant.profile.assistantName, 'Nour')
+    assert.equal(site.assistant.profile.voice, 'ash')
     assert.equal(site.appearance.appearance.mode, 'dark')
     const me = await dataOf(api(client, 'get', '/api/v1/me', { token }))
     assert.include(me.theme, { mode: 'dark', motion: 'reduced' })

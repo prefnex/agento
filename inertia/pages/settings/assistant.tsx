@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Form } from '@adonisjs/inertia/react'
 import { PresetPicker } from '~/components/common/segmented'
 import AvatarEditor from '~/components/assistant/avatar_editor'
+import VoicePicker from '~/components/assistant/voice_picker'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import PageHeader from '~/components/common/page_header'
 import { Button } from '~/components/ui/button'
@@ -13,6 +14,7 @@ import type { Data } from '@generated/data'
 
 export default function AssistantSettings({
   profile,
+  voices,
   personalityPresets,
   stylePresets,
   allowCustomDescription,
@@ -21,6 +23,7 @@ export default function AssistantSettings({
   const { t } = useTranslation()
   const [personalityPresetId, setPersonalityPresetId] = useState(profile.personalityPresetId ?? '')
   const [stylePresetId, setStylePresetId] = useState(profile.stylePresetId ?? '')
+  const [voice, setVoice] = useState(profile.voice ?? '')
   const [customDescription, setCustomDescription] = useState(profile.customDescription)
 
   return (
@@ -83,6 +86,12 @@ export default function AssistantSettings({
                   noneLabel={t('settings.assistant.noPreset')}
                 />
               </GroupedListRow>
+
+              {voices.length > 0 && (
+                <GroupedListRow>
+                  <VoicePicker name="voice" value={voice} voices={voices} onChange={setVoice} />
+                </GroupedListRow>
+              )}
 
               {allowCustomDescription ? (
                 <GroupedListRow>

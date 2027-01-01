@@ -11,6 +11,9 @@ const BEFORE_SPEECH_SECONDS = 0.4
 export interface ListenAndSpeakInput {
   userId: string
   language?: string
+  voice?: string | null
+  /** How the reply should be said (LVC-16). */
+  directions?: string
   /** The tool that every sentence of the user is handed to. */
   tool: string
   onEvent: (event: RealtimeVoiceEvent) => void
@@ -24,7 +27,7 @@ export interface ListenAndSpeakInput {
  */
 export function listenAndSpeak(
   gateway: AiGateway,
-  { userId, language, tool, onEvent }: ListenAndSpeakInput
+  { userId, language, voice, directions, tool, onEvent }: ListenAndSpeakInput
 ): RealtimeVoiceSession {
   const openedAt = performance.now()
   const detector = new SpeechDetector()
@@ -72,7 +75,7 @@ export function listenAndSpeak(
     const prepare = (piece: string | undefined): Promise<AiSpeakResult | null> | null =>
       piece === undefined
         ? null
-        : gateway.speak({ userId, text: piece }).then(
+        : gateway.speak({ userId, text: piece, voice, directions }).then(
             (result) => {
               usage.add(result)
               return result

@@ -294,12 +294,41 @@ export interface AiTranscribeResult extends AiCallOutcome {
 export interface AiSpeakInput {
   userId: string
   text: string
+  /** The user's voice, when the model has it (T308 LVC-12). */
+  voice?: string | null
+  /** How to say it: dialect, pauses, mood (LVC-16). */
+  directions?: string
   taskId?: string | null
 }
 
 export interface AiSpeakResult extends AiCallOutcome {
   audio: Buffer
   mimeType: string
+}
+
+/** The voices of OpenAI's live models, which providers do not always list. */
+const OPENAI_LIVE_VOICES = [
+  'alloy',
+  'ash',
+  'ballad',
+  'cedar',
+  'coral',
+  'echo',
+  'marin',
+  'sage',
+  'shimmer',
+  'verse',
+]
+
+/** The voices a model is known to have (T308 LVC-12). Empty when nobody says. */
+export function knownVoices(model: {
+  readonly modelKey: string
+  readonly voices: readonly string[]
+}): readonly string[] {
+  if (model.voices.length > 0) {
+    return model.voices
+  }
+  return /\bgpt-realtime\b/.test(model.modelKey) ? OPENAI_LIVE_VOICES : []
 }
 
 /** What happens in a live voice session, in the order it happens. */
@@ -329,6 +358,8 @@ export interface RealtimeVoiceOutcome extends AiCallOutcome {
 
 export interface RealtimeVoiceInput {
   userId: string
+  /** The user's voice, when the model has it (T308 LVC-12). */
+  voice?: string | null
   instructions: string
   tools?: readonly AiToolDefinition[]
   onEvent: (event: RealtimeVoiceEvent) => void

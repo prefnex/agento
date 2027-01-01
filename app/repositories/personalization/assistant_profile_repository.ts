@@ -11,6 +11,7 @@ export interface UpsertAssistantProfileData {
   customDescription: string
   avatarPreset: string
   avatarFileId: string | null
+  voice?: string | null
 }
 
 export default class AssistantProfileRepository {

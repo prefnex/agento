@@ -16,6 +16,8 @@ export interface AssistantProfileResource {
   stylePresetId: string | null
   customDescription: string
   avatarPreset: string
+  voice: string | null
+  voices: string[]
   personalityPresets: AssistantPresetOptionResource[]
   stylePresets: AssistantPresetOptionResource[]
   allowCustomDescription: boolean
@@ -35,7 +37,11 @@ export type AssistantProfileData = {
     stylePresetId: string | null
     customDescription: string
     avatarPreset: string
+    /** Null: the default voice. */
+    voice: string | null
   }
+  /** The voices to choose from. Empty when there is no choice. */
+  voices: string[]
   personalityPresets: AssistantPresetOptionData[]
   stylePresets: AssistantPresetOptionData[]
   allowCustomDescription: boolean
@@ -55,7 +61,9 @@ export default class AssistantProfileTransformer extends BaseTransformer<Assista
         stylePresetId: this.resource.stylePresetId,
         customDescription: this.resource.customDescription,
         avatarPreset: this.resource.avatarPreset,
+        voice: this.resource.voice,
       },
+      voices: this.resource.voices,
       personalityPresets: this.resource.personalityPresets.map((preset) => ({
         id: preset.id,
         label: this.localizedLabel(preset.label),
