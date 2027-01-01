@@ -100,6 +100,7 @@ test.group('Chats read presenter (K042)', () => {
       // K083/K084: a message without a reply or reactions carries the empty values.
       replyTo: null,
       reactions: [],
+      attachment: null,
     })
     assert.notProperty(data, 'userId')
   })

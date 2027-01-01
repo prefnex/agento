@@ -220,7 +220,9 @@ test.group('Embedding model switch re-embed (K061)', (group) => {
     const recall = await app.container.make(MemoryRecallService)
     const hits = await recall.recall(
       drifted.id,
-      'Which foods must the user avoid because of an allergy?'
+      'Which foods must the user avoid because of an allergy?',
+      // Fewer than there are, so they are searched and not all given back.
+      { limit: 1 }
     )
     assert.isTrue(hits.length >= 1)
     assert.equal(hits[0].id, first.id)
@@ -251,7 +253,7 @@ test.group('Embedding model switch re-embed (K061)', (group) => {
 
     // Nothing migrated yet: semantic search filters to model B, so
     // only the keyword half can surface the quokka memory.
-    let hits = await recall.recall(user.id, 'quokka photography excursion dawn')
+    let hits = await recall.recall(user.id, 'quokka photography excursion dawn', { limit: 1 })
     assert.isTrue(
       hits.some((hit) => hit.id === unmigrated.id),
       'keyword recall must find the unmigrated memory at transition start'
@@ -273,7 +275,13 @@ test.group('Embedding model switch re-embed (K061)', (group) => {
     const modelsMidTransition = await embeddingModelsFor(user.id)
     assert.deepEqual(modelsMidTransition.sort(), [MODEL_A_KEY, MODEL_B_KEY])
 
-    hits = await recall.recall(user.id, 'quokka photography excursion dawn')
+    // One more than the limit, so they are searched and not all given back.
+    await memories.create(actorFor(user), {
+      type: 'fact',
+      content: 'The user drinks mint tea in the evening',
+      source: 'dashboard',
+    })
+    hits = await recall.recall(user.id, 'quokka photography excursion dawn', { limit: 2 })
     assert.isTrue(
       hits.some((hit) => hit.id === unmigrated.id),
       'keyword recall must keep finding the unmigrated memory mid-transition'
