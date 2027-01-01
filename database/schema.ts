@@ -133,7 +133,7 @@ export class ApprovalDeliverySchema extends BaseModel {
 }
 
 export class ApprovalSchema extends BaseModel {
-  static $columns = ['actionType', 'amountMinor', 'createdAt', 'currency', 'decidedAt', 'decidedChannelIdentityId', 'decidedVia', 'expiresAt', 'id', 'payload', 'payloadHash', 'recipient', 'reversible', 'standingApprovalId', 'status', 'targetAccount', 'taskId', 'taskStepId', 'updatedAt', 'userId'] as const
+  static $columns = ['actionType', 'amountMinor', 'createdAt', 'currency', 'decidedAt', 'decidedChannelIdentityId', 'decidedVia', 'expiresAt', 'id', 'payload', 'payloadHash', 'preview', 'recipient', 'reversible', 'standingApprovalId', 'status', 'targetAccount', 'taskId', 'taskStepId', 'updatedAt', 'userId'] as const
   $columns = ApprovalSchema.$columns
   @column()
   declare actionType: string
@@ -157,6 +157,8 @@ export class ApprovalSchema extends BaseModel {
   declare payload: any
   @column()
   declare payloadHash: Buffer
+  @column()
+  declare preview: any | null
   @column()
   declare recipient: string | null
   @column()

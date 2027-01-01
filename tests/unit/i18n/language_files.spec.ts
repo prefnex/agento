@@ -68,8 +68,12 @@ test('an approval card never asks for a value it does not have', async ({ assert
   for (const locale of ['ar', 'en']) {
     const { assistant } = await read(locale, 'common.json')
     const { chats } = await read(locale, 'conversations.json')
-    const shown = { ...assistant.approvals.actions, ...chats.card.actions }
-    const withValues = Object.keys(shown).filter((type) => shown[type].includes('{'))
-    assert.deepEqual(withValues, [], locale)
+    const drawn = Object.keys(chats.approval.kinds)
+    const actions: Record<string, string> = assistant.approvals.actions
+    assert.deepEqual(
+      Object.keys(actions).filter((type) => !drawn.includes(type)),
+      [],
+      locale
+    )
   }
 })

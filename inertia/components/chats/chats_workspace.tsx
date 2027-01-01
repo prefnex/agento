@@ -35,6 +35,7 @@ import type {
   ChatSidebarMemory,
   ChatWelcome,
 } from '~/components/chats/sidebar_types'
+import ApprovalCard from '~/components/chats/approval/approval_card'
 import MessageCard from '~/components/chats/message_card'
 import ChatBubble from '~/components/chats/chat_bubble'
 import LiveBubble from '~/components/chats/live_bubble'
@@ -262,6 +263,7 @@ export default function ChatsWorkspace({
       if (
         newest?.role === 'assistant' &&
         newest.content &&
+        newest.card?.type !== 'approval' &&
         !messages.some(({ id }) => id === newest.id)
       ) {
         setArrivingId(newest.id)
@@ -1008,6 +1010,25 @@ export default function ChatsWorkspace({
                           card={message.card}
                           name={assistantName}
                           avatarPreset={assistantSummary?.avatarPreset ?? ''}
+                        />
+                      </li>
+                    )
+                  }
+
+                  // The card says it all. The message's own text is for the channels.
+                  if (message.card?.type === 'approval' && message.card.status) {
+                    return (
+                      <li
+                        key={message.id}
+                        ref={(node) => {
+                          if (node) messageRefs.current.set(message.id, node)
+                          else messageRefs.current.delete(message.id)
+                        }}
+                        className="scroll-my-24"
+                      >
+                        <ApprovalCard
+                          card={message.card}
+                          onAskAgain={(text) => composerControls.current?.write(text)}
                         />
                       </li>
                     )

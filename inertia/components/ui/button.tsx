@@ -12,6 +12,7 @@ const buttonVariants = cva(
           'bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground',
         ghost: 'bg-transparent hover:bg-accent hover:text-accent-foreground',
         destructive: 'bg-destructive text-primary-foreground hover:opacity-90',
+        strong: 'bg-foreground text-background hover:opacity-90',
         link: 'text-brand underline-offset-4 hover:underline',
       },
       size: {

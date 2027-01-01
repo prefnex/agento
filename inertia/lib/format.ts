@@ -28,3 +28,12 @@ export function formatDate(
   const date = typeof value === 'string' ? new Date(value) : value
   return new Intl.DateTimeFormat(locale, { ...options, numberingSystem: 'latn' }).format(date)
 }
+
+/** "in 23 hours": whole hours, and minutes inside the last one. */
+export function formatTimeUntil(value: string, now: number, locale: string): string {
+  const minutes = Math.max(1, Math.floor((Date.parse(value) - now) / 60_000))
+  const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`)
+  return minutes < 60
+    ? format.format(minutes, 'minute')
+    : format.format(Math.floor(minutes / 60), 'hour')
+}

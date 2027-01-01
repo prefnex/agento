@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
 import Approval from '#models/approval'
+import Message from '#models/message'
 import ApprovalService from '#services/approvals/approval_service'
 import Task from '#models/task'
 import TaskStep from '#models/task_step'
@@ -53,7 +54,7 @@ import {
 } from '#agent/tools/drive_tools'
 import ConnectorGateException from '#exceptions/connections/connector_gate_exception'
 import type { Actor } from '#services/actor'
-import type { AssistantToolContext } from '#contracts/assistant_tool'
+import { previewToolCall, type AssistantToolContext } from '#contracts/assistant_tool'
 
 /**
  * K065 Google Drive connector proofs (INT-34, CN-03..07): a fake
@@ -790,7 +791,42 @@ test.group('Google Drive connector (K065)', (group) => {
       'approval payload carries the recipient (INT-34/P017)'
     )
     assert.include(JSON.stringify(pending[0].payload), 'file-in')
-    await approvals.decide(actorFor(user), pending[0].id, 'approve', { via: 'dashboard' })
+
+    // K136, APR-06: the owner reads which file, and where. The model and the hash do not.
+    assert.deepEqual(pending[0].preview, {
+      account: 'me@example.com',
+      subject: { kind: 'file', title: 'In scope notes.txt', size: 45 },
+    })
+    assert.notInclude(JSON.stringify(pending[0].payload), 'In scope notes.txt')
+    const asked = await Message.query().where('conversation_id', conversation.id).firstOrFail()
+    assert.deepEqual(asked.card, { type: 'approval', id: pending[0].id })
+    assert.notInclude(asked.content!, 'In scope notes.txt', 'the model reads this history')
+    await assert.rejects(
+      () =>
+        approvals.decide(actorFor(user), pending[0].id, 'edit', {
+          via: 'dashboard',
+          edits: { role: 'owner' },
+        }),
+      'The edited version is not valid.'
+    )
+
+    // An edit keeps the file's name, even when Drive does not answer.
+    const readFile = harness.drive.getFile
+    harness.drive.getFile = async () => {
+      throw new Error('Drive is down')
+    }
+    const { newApprovalId } = await approvals.decide(actorFor(user), pending[0].id, 'edit', {
+      via: 'dashboard',
+      edits: { role: 'commenter' },
+    })
+    harness.drive.getFile = readFile
+    const edited = await Approval.findOrFail(newApprovalId)
+    assert.deepEqual(edited.preview, pending[0].preview)
+    await approvals.decide(actorFor(user), edited.id, 'approve', { via: 'dashboard' })
+    const channelText = await approvals.resolveLateLandingCopy(edited.id)
+    assert.include(channelText!, 'Item: In scope notes.txt')
+    assert.include(channelText!, 'To: bob@example.com')
+    assert.include(channelText!, 'Where: me@example.com')
 
     await runner.dispatchTask(task.id)
     const shareCalls = harness.drive.calls.filter((call) => call.method === 'createPermission')
@@ -798,6 +834,25 @@ test.group('Google Drive connector (K065)', (group) => {
     assert.equal(shareCalls[0].args.emailAddress, 'bob@example.com')
     const done = await TaskStep.findOrFail(step.id)
     assert.equal(done.status, 'succeeded')
+  })
+
+  test('K136: an approval is still asked when the service does not answer', async ({ assert }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k136-silent@test.local')
+    await configureDrive(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+    const tool = new DriveDeleteFileTool(harness.resolveDeps)
+    const args = { id: 'file-in' }
+
+    harness.drive.getFile = async () => {
+      throw new Error('Drive is down')
+    }
+    assert.deepEqual(await previewToolCall(tool, ctxFor(user), args), { account: 'me@example.com' })
+    tool.previewApproval = async () => {
+      throw new Error('unexpected')
+    }
+    assert.isNull(await previewToolCall(tool, ctxFor(user), args))
   })
 
   test('CN-04: stopped connection refuses typed; disabling drive unregisters tools and refuses at execute', async ({

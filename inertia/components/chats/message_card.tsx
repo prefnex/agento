@@ -1,7 +1,7 @@
 import { Link } from '@adonisjs/inertia/react'
 import { Form } from '@adonisjs/inertia/react'
 import { Paperclip, ShieldCheck, ListChecks, Brain, Bell } from 'lucide-react'
-import ApprovalCard from '~/components/chats/approval_card'
+import ApprovalCard from '~/components/chats/approval/approval_card'
 import ScreenControlOffer from '~/components/chats/screen_control_offer'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'

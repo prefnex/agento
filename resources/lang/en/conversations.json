@@ -44,7 +44,6 @@
     "loadOlder": "Load older messages",
     "back": "Back to chats",
     "card": {
-      "approval": "Approval",
       "task": "Task",
       "reminder": "Reminder",
       "reminderOpen": "Open reminder",
@@ -69,17 +68,11 @@
       "suggestionDismiss": "No thanks",
       "suggestionAccepted": "Set up",
       "suggestionDismissed": "Dismissed",
-      "approvalApprove": "Approve",
       "approvalReject": "Reject",
       "approvalEdit": "Edit",
       "approvalEditSave": "Save changes",
       "approvalEditCancel": "Cancel",
       "approvalEditHint": "You'll be asked to approve the new version.",
-      "actions": {
-        "control_computer": "control your computer",
-        "work_on_computer": "work on your computer",
-        "screen_control_step": "a step on your computer"
-      },
       "fields": {
         "folder": "Folder",
         "step": "Step",
@@ -105,7 +98,13 @@
         "accountRef": "Account",
         "calendarRef": "Calendar",
         "pageRef": "Page",
-        "name": "Name"
+        "name": "Name",
+        "emailAddress": "To",
+        "allDay": "All day",
+        "link": "Link",
+        "recurrence": "Repeats",
+        "account": "Account",
+        "targetAccount": "Account"
       },
       "screenControl": "Screen control",
       "screenControlOff": "It is off on {device}. Turn it on so I can see the screen and use the mouse and keyboard, with your permission each time.",
@@ -142,7 +141,266 @@
     "replyYou": "You",
     "replyUnknown": "Reply",
     "reactionByAssistant": "{name} reacted",
-    "reactionByYou": "Your reaction"
+    "reactionByYou": "Your reaction",
+    "approval": {
+      "kinds": {
+        "gmail_send": {
+          "title": "Send this email?",
+          "titleTo": "Send this email to {value}?",
+          "go": "Send email",
+          "working": "Sending the email…",
+          "done": "Email sent",
+          "doneTo": "Email sent to {value}",
+          "notDone": "Email not sent",
+          "notDoneTo": "Email to {value} not sent",
+          "note": "It can’t be undone once sent.",
+          "again": "Ask me again to send the email.",
+          "againTo": "Ask me again to send the email to {value}."
+        },
+        "gmail_delete": {
+          "title": "Move this email to trash?",
+          "go": "Move to trash",
+          "working": "Moving the email to trash…",
+          "done": "Email moved to trash",
+          "doneNamed": "“{value}” moved to trash",
+          "notDone": "Email not moved to trash",
+          "notDoneNamed": "“{value}” not moved to trash",
+          "note": "It stays in trash for 30 days, then it is deleted for good.",
+          "again": "Ask me again to move the email to trash.",
+          "againNamed": "Ask me again to move the email “{value}” to trash."
+        },
+        "calendar_create_event": {
+          "title": "Add this event?",
+          "go": "Add event",
+          "working": "Adding the event…",
+          "done": "Event added",
+          "doneNamed": "“{value}” added",
+          "notDone": "Event not added",
+          "notDoneNamed": "“{value}” not added",
+          "note": "You can change or delete it later. Guests, if any, get the invitation at once.",
+          "again": "Ask me again to add the event.",
+          "againNamed": "Ask me again to add the event “{value}”."
+        },
+        "calendar_update_event": {
+          "title": "Change this event?",
+          "go": "Change event",
+          "working": "Changing the event…",
+          "done": "Event changed",
+          "doneNamed": "“{value}” changed",
+          "notDone": "Event not changed",
+          "notDoneNamed": "“{value}” not changed",
+          "note": "You can change it again later.",
+          "again": "Ask me again to change the event.",
+          "againNamed": "Ask me again to change the event “{value}”."
+        },
+        "calendar_delete_event": {
+          "title": "Delete this event?",
+          "go": "Delete event",
+          "working": "Deleting the event…",
+          "done": "Event deleted",
+          "doneNamed": "“{value}” deleted",
+          "notDone": "Event not deleted",
+          "notDoneNamed": "“{value}” not deleted",
+          "note": "It stays in the calendar’s trash for 30 days, then it is deleted for good.",
+          "again": "Ask me again to delete the event.",
+          "againNamed": "Ask me again to delete the event “{value}”."
+        },
+        "drive_update_file": {
+          "title": "Replace the content of this file?",
+          "go": "Replace content",
+          "working": "Replacing the file’s content…",
+          "done": "File content replaced",
+          "doneNamed": "Content of “{value}” replaced",
+          "notDone": "File not changed",
+          "notDoneNamed": "“{value}” not changed",
+          "note": "The new text takes the place of everything in the file.",
+          "again": "Ask me again to edit the file.",
+          "againNamed": "Ask me again to edit the file “{value}”."
+        },
+        "drive_share_file": {
+          "title": "Share this file?",
+          "titleTo": "Share this file with {value}?",
+          "go": "Share file",
+          "working": "Sharing the file…",
+          "done": "File shared",
+          "doneTo": "File shared with {value}",
+          "doneNamed": "“{value}” shared",
+          "notDone": "File not shared",
+          "notDoneNamed": "“{value}” not shared",
+          "note": "You can stop sharing from Google Drive at any time.",
+          "again": "Ask me again to share the file.",
+          "againNamed": "Ask me again to share the file “{value}”."
+        },
+        "drive_delete_file": {
+          "title": "Move this file to trash?",
+          "go": "Move to trash",
+          "working": "Moving the file to trash…",
+          "done": "File moved to trash",
+          "doneNamed": "“{value}” moved to trash",
+          "notDone": "File not moved to trash",
+          "notDoneNamed": "“{value}” not moved to trash",
+          "note": "It stays in trash for 30 days, then it is deleted for good.",
+          "again": "Ask me again to move the file to trash.",
+          "againNamed": "Ask me again to move the file “{value}” to trash."
+        },
+        "notion_archive_page": {
+          "title": "Move this page to trash?",
+          "go": "Move to trash",
+          "working": "Moving the page to trash…",
+          "done": "Page moved to trash",
+          "doneNamed": "“{value}” moved to trash",
+          "notDone": "Page not moved to trash",
+          "notDoneNamed": "“{value}” not moved to trash",
+          "note": "You can restore it from Notion’s trash.",
+          "again": "Ask me again to move the page to trash.",
+          "againNamed": "Ask me again to move the page “{value}” to trash."
+        },
+        "facebook_publish_post": {
+          "title": "Publish this post now?",
+          "go": "Publish post",
+          "working": "Publishing the post…",
+          "done": "Post published",
+          "notDone": "Post not published",
+          "note": "Everyone sees it at once. You can delete it later, but people may see it first.",
+          "again": "Ask me again to publish the post."
+        },
+        "facebook_schedule_post": {
+          "title": "Schedule this post?",
+          "go": "Schedule post",
+          "working": "Scheduling the post…",
+          "done": "Post scheduled",
+          "notDone": "Post not scheduled",
+          "note": "You can cancel it before it is published.",
+          "again": "Ask me again to schedule the post."
+        },
+        "facebook_delete_post": {
+          "title": "Delete this post?",
+          "go": "Delete post",
+          "working": "Deleting the post…",
+          "done": "Post deleted",
+          "notDone": "Post not deleted",
+          "note": "It can’t be undone once deleted.",
+          "again": "Ask me again to delete the post."
+        },
+        "facebook_reply_comment": {
+          "title": "Publish this reply?",
+          "go": "Publish reply",
+          "working": "Publishing the reply…",
+          "done": "Reply published",
+          "notDone": "Reply not published",
+          "note": "Everyone sees it at once. You can delete it later from Facebook.",
+          "again": "Ask me again to publish the reply."
+        },
+        "control_computer": {
+          "title": "Let me control your computer?",
+          "go": "Allow control",
+          "working": "Starting on your computer…",
+          "done": "Started controlling your computer",
+          "notDone": "Your computer was not controlled",
+          "note": "I will see the screen and use the mouse and keyboard. You can stop me at any moment.",
+          "again": "Ask me again to control my computer."
+        },
+        "work_on_computer": {
+          "title": "Let me work on your computer?",
+          "go": "Allow work",
+          "working": "Starting on your computer…",
+          "done": "Started working on your computer",
+          "notDone": "Nothing was done on your computer",
+          "note": "I may change files in this folder, and that can’t be undone automatically.",
+          "again": "Ask me again to work on my computer."
+        },
+        "screen_control_step": {
+          "title": "Do this step on your computer?",
+          "go": "Do the step",
+          "working": "Doing the step…",
+          "done": "You approved the step",
+          "notDone": "The step was not done",
+          "note": "It may not be possible to undo it.",
+          "again": "Ask me again to do the step."
+        },
+        "scheduled_message": {
+          "title": "Send this message on time?",
+          "titleTo": "Send this message to {value} on time?",
+          "go": "Approve sending",
+          "working": "Preparing the message…",
+          "done": "The message will be sent on time",
+          "doneTo": "The message to {value} will be sent on time",
+          "notDone": "The message will not be sent",
+          "notDoneTo": "The message to {value} will not be sent",
+          "note": "You can cancel it before it is sent.",
+          "again": "Ask me again to schedule the message.",
+          "againTo": "Ask me again to schedule the message to {value}."
+        },
+        "payment": {
+          "title": "Pay this amount?",
+          "titleTo": "Pay this amount to {value}?",
+          "go": "Confirm payment",
+          "working": "Paying…",
+          "done": "Amount paid",
+          "doneTo": "Amount paid to {value}",
+          "notDone": "Amount not paid",
+          "notDoneTo": "Amount not paid to {value}",
+          "note": "It can’t be undone once paid.",
+          "again": "Ask me again to pay."
+        },
+        "other": {
+          "title": "Do this?",
+          "go": "Approve",
+          "working": "Doing it…",
+          "done": "Done",
+          "notDone": "Not done",
+          "again": "Ask me again to do this."
+        },
+        "send_email": {
+          "title": "Send this email?",
+          "titleTo": "Send this email to {value}?",
+          "go": "Send email",
+          "working": "Sending the email…",
+          "done": "Email sent",
+          "doneTo": "Email sent to {value}",
+          "notDone": "Email not sent",
+          "notDoneTo": "Email to {value} not sent",
+          "note": "It can’t be undone once sent.",
+          "again": "Ask me again to send the email.",
+          "againTo": "Ask me again to send the email to {value}."
+        }
+      },
+      "roles": {
+        "reader": "View only",
+        "commenter": "View and comment",
+        "writer": "Edit"
+      },
+      "channels": {
+        "telegram": "Telegram"
+      },
+      "approved": "You approved · {time}",
+      "approvedFrom": "Approved from {channel} · {time}",
+      "rejected": "You rejected · {time}",
+      "rejectedFrom": "Rejected from {channel} · {time}",
+      "withdrawn": "You withdrew your approval · {time}",
+      "withdrawnFrom": "Approval withdrawn from {channel} · {time}",
+      "accepted": "You approved it",
+      "edited": "You edited this request",
+      "editedNote": "The new version asks for its own approval.",
+      "expired": "The request expired without an answer.",
+      "tooLate": "You withdrew after it had started, so it did not stop.",
+      "failed": "It could not be done.",
+      "unknown": "I could not confirm that this was done",
+      "unknownNote": "Check it yourself before asking again, so it does not happen twice.",
+      "canWithdraw": "You can withdraw your approval until it starts.",
+      "withdraw": "Withdraw",
+      "askAgain": "Ask for approval again",
+      "tryAgain": "Try again",
+      "undoable": "It can be undone later.",
+      "notUndoable": "It may not be possible to undo it.",
+      "expires": "Expires {time}",
+      "overlaps": "Overlaps with {events}.",
+      "untitled": "An event with no title",
+      "was": "Was: {when}",
+      "when": "Send at",
+      "noName": "I could not find the name of this item. Reject it if you are not sure.",
+      "noPost": "A saved draft. I can’t show its text here."
+    }
   },
   "voice": {
     "label": "Voice conversation",

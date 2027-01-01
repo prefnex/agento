@@ -230,7 +230,10 @@
         "control_computer": "التحكم في جهازك لتنفيذ هذا: {goal}",
         "work_on_computer": "العمل بالملفات والأوامر على جهازك، في المجلد {folder}، لتنفيذ هذا: {goal}",
         "screen_control_step": "تنفيذ هذه الخطوة على جهازك: {step}"
-      }
+      },
+      "subjectLabel": "العنصر",
+      "overlapsLabel": "يتعارض مع",
+      "untitledEvent": "موعد بلا عنوان"
     },
     "screenControl": {
       "onlyYou": "هذه الخطوة لك وحدك: {target}",

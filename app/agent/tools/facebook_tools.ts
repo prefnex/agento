@@ -1,3 +1,5 @@
+import type { ApprovalPreview } from '#contracts/approval_preview'
+import { previewFromAccount } from '#agent/tools/approval_preview'
 import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -171,7 +173,7 @@ abstract class FacebookTool implements AssistantTool {
   abstract parametersSchema: Record<string, unknown>
   abstract parametersValidator: ReturnType<typeof vine.create>
 
-  constructor(private resolveDeps: FacebookToolDepsResolver) {}
+  constructor(protected resolveDeps: FacebookToolDepsResolver) {}
 
   protected async run<T>(
     ctx: AssistantToolContext,
@@ -448,6 +450,24 @@ export class FacebookPublishPostTool extends FacebookTool {
     ...accountArgs,
   })
 
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'facebook', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth, connection) => {
+      const { page } = await resolvePage(
+        deps.facebook,
+        auth,
+        args,
+        connection,
+        this.connectionPermission
+      )
+      return { place: page.name }
+    })
+  }
+
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (_deps, facebook, auth, connection) => {
       const postId = (args.postId as string | undefined) ?? null
@@ -500,6 +520,24 @@ export class FacebookReplyCommentTool extends FacebookTool {
     ...accountArgs,
   })
 
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'facebook', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth, connection) => {
+      const { page } = await resolvePage(
+        deps.facebook,
+        auth,
+        args,
+        connection,
+        this.connectionPermission
+      )
+      return { place: page.name }
+    })
+  }
+
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (_deps, facebook, auth, connection) => {
       const resolved = await resolvePage(
@@ -543,6 +581,29 @@ export class FacebookDeletePostTool extends FacebookTool {
     ...pageArgs,
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'facebook', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth, connection) => {
+      const { page } = await resolvePage(
+        deps.facebook,
+        auth,
+        args,
+        connection,
+        this.connectionPermission
+      )
+      const { recentPosts } = await deps.facebook.getPageInsights({ auth, pageId: page.id })
+      const post = recentPosts.find(({ id }) => id === args.postId)
+      return {
+        place: page.name,
+        subject: { kind: 'post', title: post?.messageExcerpt ?? null },
+      }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (_deps, facebook, auth, connection) => {
@@ -593,6 +654,24 @@ export class FacebookSchedulePostTool extends FacebookTool {
     ...pageArgs,
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'facebook', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth, connection) => {
+      const { page } = await resolvePage(
+        deps.facebook,
+        auth,
+        args,
+        connection,
+        this.connectionPermission
+      )
+      return { place: page.name }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (deps, facebook, auth, connection) => {

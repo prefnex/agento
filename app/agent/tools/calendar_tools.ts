@@ -1,3 +1,5 @@
+import type { ApprovalOverlap, ApprovalPreview } from '#contracts/approval_preview'
+import { previewFromAccount } from '#agent/tools/approval_preview'
 import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -134,6 +136,34 @@ async function resolveCalendarId(
     throw new InvalidConnectionRequestException('ambiguous_calendar')
   }
   throw new InvalidConnectionRequestException('calendar_not_found')
+}
+
+/** The timed events already in the calendar at that time (APR-07). Events that last all day do not count. */
+async function overlapping(
+  calendar: CalendarClient,
+  auth: CalendarClientAuth,
+  args: CalendarTargetArgs,
+  { start, end, except }: { start: string; end: string; except?: string }
+): Promise<ApprovalOverlap[]> {
+  if (timeKind(start) !== 'datetime' || timeKind(end) !== 'datetime') {
+    return []
+  }
+  const events = await calendar.listEvents({
+    auth,
+    calendarId: await resolveCalendarId(calendar, auth, args),
+    timeMin: start,
+    maxResults: 10,
+  })
+  return events.flatMap((event) =>
+    !event.allDay &&
+    event.start &&
+    event.end &&
+    event.id !== except &&
+    Date.parse(event.start) < Date.parse(end) &&
+    Date.parse(event.end) > Date.parse(start)
+      ? [{ title: event.summary, start: event.start, end: event.end }]
+      : []
+  )
 }
 
 /**
@@ -461,6 +491,20 @@ export class CalendarCreateEventTool extends CalendarTool {
     return Array.isArray(args.attendees) && args.attendees.length > 0
   }
 
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'google_calendar', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => ({
+      overlaps: await overlapping(deps.calendar, auth, args, {
+        start: String(args.start),
+        end: String(args.end),
+      }),
+    }))
+  }
+
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (calendar, auth) => {
       const calendarId = await resolveCalendarId(calendar, auth, args)
@@ -570,6 +614,33 @@ export class CalendarUpdateEventTool extends CalendarTool {
     }
   }
 
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'google_calendar', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const calendarId = await resolveCalendarId(deps.calendar, auth, args)
+      const event = await deps.calendar.getEvent({
+        auth,
+        calendarId,
+        eventId: String(args.eventId),
+      })
+      return {
+        subject: { kind: 'event', title: event.summary, start: event.start, end: event.end },
+        overlaps:
+          typeof args.start === 'string' && typeof args.end === 'string'
+            ? await overlapping(deps.calendar, auth, args, {
+                start: args.start,
+                end: args.end,
+                except: event.id,
+              })
+            : [],
+      }
+    })
+  }
+
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (calendar, auth) => {
       const calendarId = await resolveCalendarId(calendar, auth, args)
@@ -656,6 +727,25 @@ export class CalendarDeleteEventTool extends CalendarTool {
     ...calendarArgs,
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'google_calendar', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const calendarId = await resolveCalendarId(deps.calendar, auth, args)
+      const event = await deps.calendar.getEvent({
+        auth,
+        calendarId,
+        eventId: String(args.eventId),
+      })
+      return {
+        subject: { kind: 'event', title: event.summary, start: event.start, end: event.end },
+      }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (calendar, auth) => {

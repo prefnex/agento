@@ -3759,6 +3759,37 @@ components:
               key: { type: string }
               value: { type: string }
               editable: { type: boolean }
+        approval:
+          description: '`approval`: what it is about, as the service names it, and how it ended.'
+          type: object
+          required:
+            - preview
+            - reversible
+            - expiresAt
+            - decidedAt
+            - decidedVia
+            - decidedChannel
+            - outcome
+            - canWithdraw
+          additionalProperties: false
+          properties:
+            preview:
+              oneOf:
+                - $ref: '#/components/schemas/ApprovalPreview'
+                - type: 'null'
+            reversible: { type: boolean }
+            expiresAt: { type: [string, 'null'], format: date-time }
+            decidedAt: { type: [string, 'null'], format: date-time }
+            decidedVia: { enum: [dashboard, channel, null] }
+            decidedChannel: { type: [string, 'null'] }
+            outcome:
+              description: |
+                What came of it. `null` before an approval, or when there is nothing to follow.
+                `unknown`: it ran, and the service did not confirm it.
+              enum: [working, done, failed, unknown, not_done, null]
+            canWithdraw:
+              type: boolean
+              description: It is approved and has not started, so `withdraw` still stops it.
         nextFireAt: { type: [string, 'null'], format: date-time }
         recurrence: { type: [string, 'null'] }
         recurrenceLabel:
@@ -3771,6 +3802,36 @@ components:
         kind:
           type: [string, 'null']
           description: '`reminder`: `self` or `third_party`.'
+
+    ApprovalPreview:
+      type: object
+      description: Read when the approval was asked. Only what the service answered is here.
+      additionalProperties: false
+      properties:
+        account: { type: [string, 'null'] }
+        place: { type: [string, 'null'], description: The Facebook Page. }
+        subject:
+          type: object
+          required: [kind, title]
+          additionalProperties: false
+          properties:
+            kind: { enum: [file, email, event, post, page] }
+            title: { type: [string, 'null'] }
+            from: { type: [string, 'null'] }
+            start: { type: [string, 'null'] }
+            end: { type: [string, 'null'] }
+            size: { type: [integer, 'null'], description: In bytes. }
+        overlaps:
+          description: The events already at that time.
+          type: array
+          items:
+            type: object
+            required: [title, start, end]
+            additionalProperties: false
+            properties:
+              title: { type: [string, 'null'] }
+              start: { type: string }
+              end: { type: string }
 
     ChatSidebar:
       type: object

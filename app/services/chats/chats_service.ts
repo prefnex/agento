@@ -8,12 +8,14 @@ import ConversationService, {
 import ApprovalService from '#services/approvals/approval_service'
 import ChannelLinkService from '#services/channels/channel_link_service'
 import { approvalDetails } from '#services/approvals/approval_details'
+import { approvalOutcome } from '#services/approvals/approval_outcome'
 import ApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type {
   ChatCardResource,
   ChatReactionChip,
   ChatReplyRef,
 } from '#transformers/chats/chat_message_transformer'
+import type { ChatCardApproval } from '#transformers/chats/chat_message_transformer'
 import type { ChatSummaryResource } from '#transformers/chats/chat_summary_transformer'
 import type { ChatConversationResource } from '#transformers/chats/chat_conversation_transformer'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
@@ -366,6 +368,30 @@ export default class ChatsService {
     }
   }
 
+  private async approvalState(
+    approval: Awaited<ReturnType<ApprovalService['getApprovalForUser']>>
+  ): Promise<ChatCardApproval> {
+    const { userId, status, taskStepId, decidedChannelIdentityId } = approval
+    const step =
+      status === 'approved' || status === 'withdrawn'
+        ? await this.conversations.findStepForUser(userId, taskStepId)
+        : null
+    const identities = decidedChannelIdentityId
+      ? await this.channelLinks.listLinkedIdentitiesForUser(userId)
+      : []
+    const identity = identities.find(({ id }) => id === decidedChannelIdentityId)
+    return {
+      preview: approval.preview,
+      reversible: approval.reversible,
+      expiresAt: approval.expiresAt.toISO(),
+      decidedAt: approval.decidedAt?.toISO() ?? null,
+      decidedVia: approval.decidedVia,
+      decidedChannel: identity?.channel ?? null,
+      outcome: approvalOutcome(status, step?.status ?? null),
+      canWithdraw: status === 'approved' && step?.status === 'pending',
+    }
+  }
+
   /**
    * Resolve a stored `{type, id}` stub against its live record.
    * Approvals resolve through the K040 owner-scoped read (foreign or
@@ -421,6 +447,7 @@ export default class ChatsService {
           details: data.actionType === 'scheduled_message' ? [] : approvalDetails(data.payload),
           nextFireAt,
           recurrenceLabel: scheduledRecurrenceLabel,
+          approval: await this.approvalState(approval),
         }
       } catch (error) {
         if (error instanceof ApprovalNotFoundException) {

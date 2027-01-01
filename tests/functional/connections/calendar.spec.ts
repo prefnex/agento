@@ -21,7 +21,11 @@ import {
 } from '#contracts/calendar_client'
 import type { ConnectorDefinition } from '#contracts/connector'
 import ResourceLimits from '#contracts/extensions/resource_limits'
-import { resolveToolSensitive, type AssistantToolContext } from '#contracts/assistant_tool'
+import {
+  previewToolCall,
+  resolveToolSensitive,
+  type AssistantToolContext,
+} from '#contracts/assistant_tool'
 import ConnectionRepository from '#repositories/connections/connection_repository'
 import ConnectionPermissionRepository from '#repositories/connections/connection_permission_repository'
 import ActivityService from '#services/activity/activity_service'
@@ -626,6 +630,31 @@ test.group('Google Calendar connector (K064)', (group) => {
     assert.lengthOf(harness.calendar.callsFor('insertEvent'), 1)
     await runner.dispatchTask(task.id)
     assert.lengthOf(harness.calendar.callsFor('insertEvent'), 1, 'redelivery never re-executes')
+  })
+
+  test('K136/APR-07: the approval of an event names the ones already at its time', async ({
+    assert,
+  }) => {
+    const harness = await makeHarness()
+    const user = await createUser('k136-overlap@test.local')
+    await configureCalendar(harness, user)
+    const connection = await connectReadOnly(harness, user)
+    await upgradeToWrite(harness, user, connection.id)
+    const at = (from: string, to: string) => ({
+      start: `2027-01-03T${from}:00Z`,
+      end: `2027-01-03T${to}:00Z`,
+    })
+    harness.calendar.listEvents = async () => [
+      cannedEvent({ id: 'dentist', summary: 'Dentist', ...at('11:30', '12:30') }),
+      cannedEvent({ id: 'later', summary: 'Touches the end only', ...at('12:00', '13:00') }),
+      cannedEvent({ id: 'day', summary: 'Holiday', ...at('00:00', '23:00'), allDay: true }),
+    ]
+    const preview = await previewToolCall(
+      new CalendarCreateEventTool(harness.resolveDeps),
+      ctxFor(user),
+      { summary: 'Review', ...at('11:00', '12:00'), attendees: ['sara@example.com'] }
+    )
+    assert.deepEqual(preview?.overlaps, [{ title: 'Dentist', ...at('11:30', '12:30') }])
   })
 
   test('read-only link refuses creates typed upgrade_required (write permission), zero API calls', async ({

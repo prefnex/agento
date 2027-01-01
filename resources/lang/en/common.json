@@ -230,7 +230,10 @@
         "control_computer": "control your computer to do this: {goal}",
         "work_on_computer": "work with files and commands on your computer, in the folder {folder}, to do this: {goal}",
         "screen_control_step": "do this step on your computer: {step}"
-      }
+      },
+      "subjectLabel": "Item",
+      "overlapsLabel": "Overlaps with",
+      "untitledEvent": "an event with no title"
     },
     "screenControl": {
       "onlyYou": "this step is yours alone: {target}",

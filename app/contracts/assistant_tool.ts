@@ -1,3 +1,4 @@
+import type { ApprovalPreview } from '#contracts/approval_preview'
 import type { ScreenControlAvailability } from '#contracts/screen_control'
 import type { VineValidator } from '@vinejs/vine'
 
@@ -251,6 +252,14 @@ export interface AssistantTool {
    */
   classifierMayLowerSensitivity?: boolean
   /**
+   * K136: what this call is about, by name, for the card the user decides
+   * on (APR-13). Arguments are validated first. See {@link previewToolCall}.
+   */
+  previewApproval?(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null>
+  /**
    * K085: when set, the tool is offered to the model only on turns
    * for which this returns true (for example reactions, offered only
    * on a channel that supports them). A tool with this hook is never
@@ -309,6 +318,30 @@ export async function resolveToolSensitive(
     }
   }
   return tool.sensitive !== false
+}
+
+/** The user waits for the question, so the service gets a short time to answer. */
+const PREVIEW_TIMEOUT_MS = 5_000
+
+/** What a call is about, or null. Asking the user never depends on it. */
+export async function previewToolCall(
+  tool: AssistantTool | undefined,
+  ctx: Omit<AssistantToolContext, 'signal'>,
+  args: Record<string, unknown>
+): Promise<ApprovalPreview | null> {
+  if (!tool?.previewApproval) {
+    return null
+  }
+  const signal = AbortSignal.timeout(PREVIEW_TIMEOUT_MS)
+  const tooLate = new Promise<null>((resolve) => {
+    signal.addEventListener('abort', () => resolve(null), { once: true })
+  })
+  try {
+    const validated = await tool.parametersValidator.validate(args)
+    return await Promise.race([tool.previewApproval({ ...ctx, signal }, validated), tooLate])
+  } catch {
+    return null
+  }
 }
 
 /** AG-02/EX-03: the execution class; unclassified tools are isolated. */

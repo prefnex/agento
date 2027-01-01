@@ -36,6 +36,8 @@ export interface OutgoingMessage {
 export interface ComposerControls {
   talk: () => void
   focus: () => void
+  /** Puts words in the box, for the user to send. */
+  write: (text: string) => void
 }
 
 /** About seven lines; past it the text scrolls inside the box. */
@@ -117,8 +119,6 @@ export default function ChatComposer({
     setTalkedAfterId(lastMessage?.id ?? null)
     voice.start()
   }
-  useImperativeHandle(controls, () => ({ talk, focus: () => textareaRef.current?.focus() }))
-
   // Also covers text that did not come from typing: a starter, or a message that came back.
   useEffect(() => {
     const el = textareaRef.current
@@ -151,6 +151,12 @@ export default function ChatComposer({
       el?.setSelectionRange(el.value.length, el.value.length)
     })
   }
+
+  useImperativeHandle(controls, () => ({
+    talk,
+    focus: () => textareaRef.current?.focus(),
+    write: startWith,
+  }))
 
   const clearFile = () => {
     setSelectedFile(null)
