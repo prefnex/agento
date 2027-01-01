@@ -365,4 +365,40 @@ test.group('Approvals web + settings (K040)', (group) => {
     const withdrawn = await Approval.findOrFail(approval.id)
     assert.equal(withdrawn.status, 'withdrawn')
   })
+
+  test('K136: the chat card follows the action itself, and withdraws only before it starts (APR-19)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('approvals-outcome@test.local')
+    const session = await authSessionFor(user)
+    const approval = await makePendingApproval(user)
+    const service = await app.container.make(ApprovalService)
+    const chats = await app.container.make(ChatsService)
+    const conversations = await app.container.make(ConversationService)
+    const main = await conversations.getOrProvisionMain(user.id)
+    const card = async () => {
+      const { messages } = await chats.getHistoryPage(user.id, main.id, null)
+      return messages[0].card?.approval
+    }
+
+    await service.decide({ userId: user.id, via: 'dashboard' }, approval.id, 'approve', {
+      via: 'dashboard',
+    })
+    assert.include(await card(), { outcome: 'working', canWithdraw: true })
+
+    await conversations.updateStep(user.id, approval.taskStepId, { status: 'failed' })
+    assert.include(await card(), { outcome: 'failed', canWithdraw: false })
+
+    await conversations.updateStep(user.id, approval.taskStepId, { status: 'succeeded' })
+    const late = await client
+      .post(`/approvals/${approval.id}/withdraw`)
+      .withSession(session)
+      .withInertia()
+      .redirects(0)
+      .withCsrfToken()
+    late.assertStatus(302)
+    // It was done before the withdrawal, so the card never says that it was not.
+    assert.include(await card(), { outcome: 'done', canWithdraw: false })
+  })
 })

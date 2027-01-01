@@ -1,3 +1,6 @@
+import type { ApprovalPreview } from '#contracts/approval_preview'
+import { previewToolCall } from '#contracts/assistant_tool'
+import AssistantToolRegistry from '#agent/tools/registry'
 import { inject } from '@adonisjs/core'
 import i18nManager from '@adonisjs/i18n/services/main'
 import db from '@adonisjs/lucid/services/db'
@@ -132,6 +135,8 @@ export interface ApprovalDisplay {
   start?: string | null
   /** K064-R9: attendee emails involved (INT-31 approval context). */
   attendees?: string[]
+  /** What the service says it is about (K136). */
+  preview?: ApprovalPreview | null
 }
 
 export interface RequestApprovalInput {
@@ -287,7 +292,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     private outbox: OutboxService,
     private recipients: UserRecipientService,
     private store: OutboundStateStore,
-    private screenControl: ActiveScreenControlService
+    private screenControl: ActiveScreenControlService,
+    private tools: AssistantToolRegistry
   ) {
     super()
   }
@@ -329,6 +335,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     const standing = input.bypassStanding
       ? null
       : await this.findStandingMatch(userId, { ...input, actionType }, now, timezone)
+
+    // Read before the transaction, and only for a question somebody will see.
+    const preview = standing
+      ? null
+      : await this.previewOf(userId, { ...input, actionType, conversationId: task?.conversationId })
 
     const result = await db.transaction(async (trx) => {
       if (standing) {
@@ -383,6 +394,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           actionType,
           payload: input.payload,
           payloadHash: hash,
+          preview,
           targetAccount: input.display.where ?? null,
           recipient: input.display.to ?? null,
           amountMinor:
@@ -406,8 +418,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       )
       const text = this.approvalText(locale, {
         actionType,
-        display: input.display,
+        display: this.withPreview(input.display, input.payload, preview),
       })
+      // The model reads the chat's history, so what the service said stays out of it:
+      // somebody else may have written that name. The card shows it from the approval.
+      const historyText = this.approvalText(locale, { actionType, display: input.display })
       if (task) {
         await this.conversations.appendMessage(
           actor,
@@ -415,7 +430,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
             conversationId: task.conversationId,
             role: 'assistant',
             inputType: 'text',
-            content: text,
+            content: historyText,
             card: { type: 'approval', id: approval.id },
           },
           trx
@@ -509,7 +524,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
         : null
     return `${this.approvalText(locale, {
       actionType: approval.actionType,
-      display: this.displayFromApproval(approval),
+      display: this.withPreview(
+        this.displayFromApproval(approval),
+        approval.payload,
+        approval.preview
+      ),
     })}\n${this.decidedNoteText(locale, approval.status, via)}`
   }
 
@@ -574,6 +593,81 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     }
   }
 
+  /** The owner's own version (APR-14). One the tool would refuse is refused now, not after the approval. */
+  private async editedVersion(
+    approval: Approval,
+    { edits, editedPayload }: Pick<DecideOptions, 'edits' | 'editedPayload'>
+  ) {
+    const payload = edits
+      ? withEdits(approval.payload, edits)
+      : (editedPayload as Record<string, unknown>)
+    const tool = this.tools.get(approval.actionType)
+    if (tool) {
+      await tool.parametersValidator.validate(payload).catch(() => {
+        throw new InvalidApprovalDecisionException('The edited version is not valid.')
+      })
+    }
+    const task = await this.conversations.findTaskForUser(approval.userId, approval.taskId)
+    const preview = await this.previewOf(approval.userId, {
+      taskId: approval.taskId,
+      stepId: approval.taskStepId,
+      actionType: approval.actionType,
+      payload,
+      conversationId: task?.conversationId,
+    })
+    if (!edits) {
+      return { payload, preview }
+    }
+    // The card's texts never change which thing it is, so its name still holds when
+    // the service does not answer now. Its overlaps do not: the time may be new.
+    const { account, place, subject } = approval.preview ?? {}
+    const known = { account, place, subject }
+    return { payload, preview: approval.preview || preview ? { ...known, ...preview } : null }
+  }
+
+  private async previewOf(
+    userId: string,
+    input: {
+      taskId: string
+      stepId: string
+      actionType: string
+      payload: Record<string, unknown>
+      conversationId?: string
+    }
+  ): Promise<ApprovalPreview | null> {
+    const tool = this.tools.get(input.actionType)
+    if (!tool?.previewApproval || !input.conversationId) {
+      return null
+    }
+    const step = await this.conversations.findStepForUser(userId, input.stepId)
+    return previewToolCall(
+      tool,
+      {
+        userId,
+        conversationId: input.conversationId,
+        taskId: input.taskId,
+        gatedConnectionId: step?.connectionId ?? undefined,
+      },
+      input.payload
+    )
+  }
+
+  /** For reading only: the stored account and recipient are what standing approvals match on. */
+  private withPreview(
+    display: ApprovalDisplay,
+    payload: unknown,
+    preview: ApprovalPreview | null
+  ): ApprovalDisplay {
+    const email = isPlainRecord(payload) ? payload.emailAddress : null
+    return {
+      ...display,
+      where:
+        display.where ?? ([preview?.account, preview?.place].filter(Boolean).join(' · ') || null),
+      to: display.to ?? (typeof email === 'string' ? email : null),
+      preview,
+    }
+  }
+
   /**
    * The only decision path (APR-14/24): conditional pending→decided
    * update. Foreign ids 404 (existence hiding, APR-17); a lost race
@@ -606,6 +700,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     const toStatus =
       decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'edited'
     const now = DateTime.now()
+    const edited = decision === 'edit' ? await this.editedVersion(approval, options) : null
 
     return db.transaction(async (trx) => {
       const won = await this.approvals.transitionApproval(
@@ -656,10 +751,8 @@ export default class ApprovalService extends ApprovalDispatchGuard {
 
       await this.closeSiblingDeliveries(actor.userId, approval, toStatus, options.via, locale, trx)
 
-      if (decision === 'edit') {
-        const editedPayload = options.edits
-          ? withEdits(approval.payload, options.edits)
-          : (options.editedPayload as Record<string, unknown>)
+      if (edited) {
+        const { payload: editedPayload, preview } = edited
         const display = this.displayForEdit(approval, editedPayload, options.editedDisplay)
         const successor = await this.approvals.createApproval(
           {
@@ -670,6 +763,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
             actionType: approval.actionType,
             payload: editedPayload,
             payloadHash: canonicalPayloadHash(editedPayload),
+            preview,
             targetAccount: display.where ?? null,
             recipient: display.to ?? null,
             amountMinor:
@@ -705,7 +799,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
           ],
           trx
         )
-        const text = this.approvalText(locale, { actionType: approval.actionType, display })
+        const text = this.approvalText(locale, {
+          actionType: approval.actionType,
+          display: this.withPreview(display, editedPayload, preview),
+        })
+        const historyText = this.approvalText(locale, { actionType: approval.actionType, display })
         const task = await this.conversations.findTaskForUser(actor.userId, approval.taskId, trx)
         if (task) {
           await this.conversations.appendMessage(
@@ -714,7 +812,7 @@ export default class ApprovalService extends ApprovalDispatchGuard {
               conversationId: task.conversationId,
               role: 'assistant',
               inputType: 'text',
-              content: text,
+              content: historyText,
               card: { type: 'approval', id: successor.id },
             },
             trx
@@ -1246,7 +1344,11 @@ export default class ApprovalService extends ApprovalDispatchGuard {
     const identities = await this.outbound.listOutboundIdentitiesForUser(userId)
     const closedText = `${this.approvalText(locale, {
       actionType: approval.actionType,
-      display: this.displayFromApproval(approval),
+      display: this.withPreview(
+        this.displayFromApproval(approval),
+        approval.payload,
+        approval.preview
+      ),
     })}\n${this.decidedNoteText(locale, status, via)}`
     for (const delivery of channelDeliveries) {
       const identity = identities.find((entry) => entry.id === delivery.channelIdentityId)
@@ -1381,6 +1483,15 @@ export default class ApprovalService extends ApprovalDispatchGuard {
       if (params.recurrence) {
         lines.push(`${this.t(locale, 'scheduledRecurrenceLabel')}: ${params.recurrence}`)
       }
+    }
+    const { subject, overlaps = [] } = input.display.preview ?? {}
+    if (subject?.title) {
+      const from = subject.from ? ` (${subject.from})` : ''
+      lines.push(`${this.t(locale, 'subjectLabel')}: ${subject.title.slice(0, 300)}${from}`)
+    }
+    if (overlaps.length > 0) {
+      const titles = overlaps.map(({ title }) => title ?? this.t(locale, 'untitledEvent'))
+      lines.push(`${this.t(locale, 'overlapsLabel')}: ${titles.join('، ')}`)
     }
     lines.push(
       `${this.t(locale, 'reversibleLabel')}: ${this.t(

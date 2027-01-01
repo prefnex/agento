@@ -1,5 +1,21 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type { ApprovalPreview } from '#contracts/approval_preview'
 import type { ApprovalDetail } from '#services/approvals/approval_details'
+import type { ApprovalOutcome } from '#services/approvals/approval_outcome'
+
+/** An approval beyond its fields: what it is about, and how it ended (K136). */
+export type ChatCardApproval = {
+  preview: ApprovalPreview | null
+  reversible: boolean
+  expiresAt: string | null
+  decidedAt: string | null
+  decidedVia: string | null
+  /** The channel it was answered from, when that was not the site or the app. */
+  decidedChannel: string | null
+  outcome: ApprovalOutcome | null
+  /** Consent can still be taken back: nothing has started (APR-19). */
+  canWithdraw: boolean
+}
 
 /**
  * Live-resolved card shown under a message (K042): only `type` + `id`
@@ -22,6 +38,7 @@ export interface ChatCardResource {
   overflowCount?: number
   /** K110 approval: what will be done, and which texts may change first. */
   details?: ApprovalDetail[]
+  approval?: ChatCardApproval
   /** K055 reminder (live-resolved): schedule facts for the card. */
   nextFireAt?: string | null
   recurrence?: string | null
@@ -47,6 +64,7 @@ export type ChatCardData = {
   overflowCount?: number
   /** K110 approval: what will be done, and which texts may change first. */
   details?: ApprovalDetail[]
+  approval?: ChatCardApproval
   /** K055 reminder (live-resolved): schedule facts for the card. */
   nextFireAt?: string | null
   recurrence?: string | null

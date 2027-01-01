@@ -1,3 +1,5 @@
+import type { ApprovalPreview } from '#contracts/approval_preview'
+import { previewFromAccount } from '#agent/tools/approval_preview'
 import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -97,7 +99,7 @@ abstract class NotionTool implements AssistantTool {
   abstract parametersSchema: Record<string, unknown>
   abstract parametersValidator: ReturnType<typeof vine.create>
 
-  constructor(private resolveDeps: NotionToolDepsResolver) {}
+  constructor(protected resolveDeps: NotionToolDepsResolver) {}
 
   protected async run<T>(
     ctx: AssistantToolContext,
@@ -465,6 +467,18 @@ export class NotionArchivePageTool extends NotionTool {
     pageId: idValue,
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'notion', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const { page } = await deps.notion.readPage({ auth, id: String(args.pageId) })
+      return { subject: { kind: 'page', title: page.title } }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (notion, auth) => {

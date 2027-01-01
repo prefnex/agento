@@ -1,3 +1,5 @@
+import type { ApprovalPreview } from '#contracts/approval_preview'
+import { previewFromAccount } from '#agent/tools/approval_preview'
 import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -194,7 +196,7 @@ abstract class DriveTool implements AssistantTool {
   abstract parametersSchema: Record<string, unknown>
   abstract parametersValidator: ReturnType<typeof vine.create>
 
-  constructor(private resolveDeps: DriveToolDepsResolver) {}
+  constructor(protected resolveDeps: DriveToolDepsResolver) {}
 
   protected async run<T>(
     ctx: AssistantToolContext,
@@ -552,6 +554,18 @@ export class DriveUpdateFileTool extends DriveTool {
     ...accountArgs,
   })
 
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'google_drive', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const file = await deps.drive.getFile({ auth, id: String(args.id) })
+      return { subject: { kind: 'file', title: file.name, size: file.size } }
+    })
+  }
+
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (deps, drive, auth, connection) => {
       const folders = await scopedFoldersFor(
@@ -607,6 +621,18 @@ export class DriveShareFileTool extends DriveTool {
     role: vine.enum(['reader', 'commenter', 'writer']).optional(),
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'google_drive', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const file = await deps.drive.getFile({ auth, id: String(args.id) })
+      return { subject: { kind: 'file', title: file.name, size: file.size } }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (deps, drive, auth, connection) => {
@@ -666,6 +692,18 @@ export class DriveDeleteFileTool extends DriveTool {
     id: vine.string().trim().minLength(1).maxLength(200),
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'google_drive', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const file = await deps.drive.getFile({ auth, id: String(args.id) })
+      return { subject: { kind: 'file', title: file.name, size: file.size } }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (deps, drive, auth, connection) => {

@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import type { ApprovalPreview } from '#contracts/approval_preview'
 import Approval, { type ApprovalDecidedVia, type ApprovalStatus } from '#models/approval'
 import ApprovalDelivery from '#models/approval_delivery'
 import StandingApproval from '#models/standing_approval'
@@ -12,6 +13,8 @@ export interface NewApprovalRecord {
   actionType: string
   payload: Record<string, unknown>
   payloadHash: Buffer
+  /** What the service said it is about. Shown to the owner only. */
+  preview?: ApprovalPreview | null
   targetAccount?: string | null
   recipient?: string | null
   amountMinor?: string | null
@@ -251,6 +254,7 @@ export default class ApprovalRepository {
         actionType: record.actionType,
         payload: record.payload,
         payloadHash: record.payloadHash,
+        preview: record.preview ?? null,
         targetAccount: record.targetAccount ?? null,
         recipient: record.recipient ?? null,
         amountMinor: record.amountMinor ?? null,

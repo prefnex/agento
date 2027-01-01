@@ -20,6 +20,11 @@ const EDITABLE_KEYS = new Set([
   'message',
   'content',
   'description',
+  'start',
+  'end',
+  'publishAt',
+  'emailAddress',
+  'role',
 ])
 
 const INTERNAL_KEY = /^(?:id|reversible)$|Ids?$/

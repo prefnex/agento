@@ -1,3 +1,5 @@
+import type { ApprovalPreview } from '#contracts/approval_preview'
+import { previewFromAccount } from '#agent/tools/approval_preview'
 import vine from '@vinejs/vine'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -91,7 +93,7 @@ abstract class GmailTool implements AssistantTool {
   abstract parametersSchema: Record<string, unknown>
   abstract parametersValidator: ReturnType<typeof vine.create>
 
-  constructor(private resolveDeps: GmailToolDepsResolver) {}
+  constructor(protected resolveDeps: GmailToolDepsResolver) {}
 
   protected async run<T>(
     ctx: AssistantToolContext,
@@ -441,6 +443,15 @@ export class GmailSendTool extends GmailTool {
     ...accountArgs,
   })
 
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'gmail', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async () => ({}))
+  }
+
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (gmail, auth) => {
       const sent = await gmail.sendMessage({
@@ -475,6 +486,18 @@ export class GmailDeleteTool extends GmailTool {
     id: vine.string().trim().minLength(1).maxLength(200),
     ...accountArgs,
   })
+
+  async previewApproval(
+    ctx: AssistantToolContext,
+    args: Record<string, unknown>
+  ): Promise<ApprovalPreview | null> {
+    const deps = await this.resolveDeps()
+    const target = { connector: 'gmail', permission: this.connectionPermission }
+    return previewFromAccount(deps, ctx, args, target, async (auth) => {
+      const email = await deps.gmail.getMessage({ auth, id: String(args.id) })
+      return { subject: { kind: 'email', title: email.subject, from: email.from } }
+    })
+  }
 
   async execute(ctx: AssistantToolContext, args: Record<string, unknown>) {
     return this.run(ctx, args, async (gmail, auth) => {
