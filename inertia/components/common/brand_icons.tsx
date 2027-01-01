@@ -203,7 +203,7 @@ export function AiProviderBrandIcon({
     if (preset === 'pollinations') {
       return <PollinationsIcon className={className} />
     }
-    if (preset === 'opencode') {
+    if (preset === 'opencode' || preset === 'opencode_go') {
       return <OpenCodeIcon className={className} />
     }
     return <CustomProviderIcon className={className} />

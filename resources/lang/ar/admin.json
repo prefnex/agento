@@ -336,7 +336,8 @@
         "anthropic": "Anthropic",
         "google": "Gemini",
         "pollinations": "Pollinations",
-        "opencode": "OpenCode",
+        "opencode": "OpenCode (بالرصيد)",
+        "opencode_go": "OpenCode Go (بالاشتراك)",
         "custom": "مخصّص (متوافق مع OpenAI)"
       },
       "baseUrl": {

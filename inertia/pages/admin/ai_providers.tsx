@@ -40,9 +40,9 @@ const TABS = ['providers', 'functions', 'voice'] as const
 type Tab = (typeof TABS)[number]
 
 type ProviderKindOption = {
-  id: 'openai' | 'anthropic' | 'google' | 'pollinations' | 'opencode' | 'custom'
+  id: 'openai' | 'anthropic' | 'google' | 'pollinations' | 'opencode' | 'opencode_go' | 'custom'
   sdkProvider: 'openai' | 'anthropic' | 'google' | 'openai_compatible'
-  preset: 'pollinations' | 'opencode' | null
+  preset: 'pollinations' | 'opencode' | 'opencode_go' | null
   defaultName: string
   keyUrl: string | null
   supportsByok: boolean
@@ -96,6 +96,15 @@ const PROVIDER_KIND_OPTIONS: readonly ProviderKindOption[] = [
     fixedBaseUrl: 'https://opencode.ai/inference/openai/v1',
   },
   {
+    id: 'opencode_go',
+    sdkProvider: 'openai_compatible',
+    preset: 'opencode_go',
+    defaultName: 'OpenCode Go',
+    keyUrl: 'https://opencode.ai/docs/go',
+    supportsByok: true,
+    fixedBaseUrl: 'https://opencode.ai/inference/go/openai/v1',
+  },
+  {
     id: 'custom',
     sdkProvider: 'openai_compatible',
     preset: null,
@@ -108,9 +117,10 @@ const PROVIDER_KIND_OPTIONS: readonly ProviderKindOption[] = [
 
 function kindOptionFor(sdkProvider: string, preset: string | null): ProviderKindOption {
   if (sdkProvider === 'openai_compatible') {
-    if (preset === 'pollinations') return PROVIDER_KIND_OPTIONS[3]
-    if (preset === 'opencode') return PROVIDER_KIND_OPTIONS[4]
-    return PROVIDER_KIND_OPTIONS[5]
+    return (
+      PROVIDER_KIND_OPTIONS.find((item) => item.preset !== null && item.preset === preset) ??
+      PROVIDER_KIND_OPTIONS[PROVIDER_KIND_OPTIONS.length - 1]
+    )
   }
   return (
     PROVIDER_KIND_OPTIONS.find((item) => item.sdkProvider === sdkProvider) ??

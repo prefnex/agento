@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   APICallError,
   embedMany,
@@ -56,11 +57,13 @@ export interface AiSdkCaller {
     modelKey: string
     messages: AiGatewayMessage[]
     tools?: readonly AiToolDefinition[]
+    sessionId?: string
   }): Promise<{ text: string; usage: AiTokenUsage; toolCalls: AiToolCall[] }>
   streamText(request: {
     modelKey: string
     messages: AiGatewayMessage[]
     tools?: readonly AiToolDefinition[]
+    sessionId?: string
   }): AiSdkStreamHandle
   embed(request: {
     modelKey: string
@@ -338,6 +341,15 @@ class ProviderHttpError extends Error {
     this.name = 'ProviderHttpError'
     this.statusCode = statusCode
   }
+}
+
+/** Says who calls and for which conversation, where the provider asks; a lone call gets its own id. */
+function sessionHeaders(
+  provider: AiProviderDescriptor,
+  sessionId: string | undefined
+): Record<string, string> {
+  const header = PRESET_ENDPOINTS[provider.preset as AiProviderPreset]?.sessionHeader
+  return header ? { 'user-agent': 'Agento/1.0', [header]: sessionId ?? randomUUID() } : {}
 }
 
 /** Has a talking chat model say a text word for word, as a speech model does (T308 LVC-16). */
@@ -777,7 +789,7 @@ export function createAiSdkCaller(
   const provider = createSdkProvider(providerInput, apiKey, effectiveFetch)
 
   return {
-    async generateText({ modelKey, messages, tools }) {
+    async generateText({ modelKey, messages, tools, sessionId }) {
       const split = splitSystemMessages(messages)
       const sdkTools = toSdkTools(tools)
       const result = await generateText({
@@ -785,6 +797,7 @@ export function createAiSdkCaller(
         messages: toSdkMessages(split.messages),
         ...(split.instructions !== undefined ? { instructions: split.instructions } : {}),
         ...(sdkTools !== undefined ? { tools: sdkTools } : {}),
+        headers: sessionHeaders(providerInput, sessionId),
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
       return {
@@ -794,7 +807,7 @@ export function createAiSdkCaller(
       }
     },
 
-    streamText({ modelKey, messages, tools }) {
+    streamText({ modelKey, messages, tools, sessionId }) {
       const split = splitSystemMessages(messages)
       const sdkTools = toSdkTools(tools)
       const result = streamText({
@@ -802,6 +815,7 @@ export function createAiSdkCaller(
         messages: toSdkMessages(split.messages),
         ...(split.instructions !== undefined ? { instructions: split.instructions } : {}),
         ...(sdkTools !== undefined ? { tools: sdkTools } : {}),
+        headers: sessionHeaders(providerInput, sessionId),
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
       return {

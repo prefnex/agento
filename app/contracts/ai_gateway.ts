@@ -120,13 +120,15 @@ export const AI_PROVIDER_API_HOSTS: Record<string, string> = {
 }
 
 /** Built-in presets for `openai_compatible` providers (T300 AI-07). */
-export const AI_PROVIDER_PRESETS = ['pollinations', 'opencode'] as const
+export const AI_PROVIDER_PRESETS = ['pollinations', 'opencode', 'opencode_go'] as const
 export type AiProviderPreset = (typeof AI_PROVIDER_PRESETS)[number]
 
 export interface AiPresetEndpoint {
   chatBaseUrl: string
   modelsUrl: string
   host: string
+  /** The header that names the conversation, where the provider asks for one. */
+  sessionHeader?: string
 }
 
 /**
@@ -144,6 +146,13 @@ export const PRESET_ENDPOINTS: Record<AiProviderPreset, AiPresetEndpoint> = {
     chatBaseUrl: 'https://opencode.ai/inference/openai/v1',
     modelsUrl: 'https://opencode.ai/inference/v1/models',
     host: 'opencode.ai',
+  },
+  // The Go subscription has its own address: the one above bills the balance.
+  opencode_go: {
+    chatBaseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    modelsUrl: 'https://opencode.ai/inference/go/openai/v1/models',
+    host: 'opencode.ai',
+    sessionHeader: 'x-opencode-session',
   },
 }
 
@@ -234,6 +243,8 @@ export interface AiGenerateTextInput {
   byok?: AiByokOverride
   /** Task correlation written to the usage row (K039 stamps the turn task). */
   taskId?: string | null
+  /** The conversation, for a provider that wants one id for all its calls; defaults to the task. */
+  sessionId?: string
   /** Tools offered to the model on this call; omitted/empty = plain chat. */
   tools?: readonly AiToolDefinition[]
 }

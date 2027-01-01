@@ -59,7 +59,7 @@ export interface AdminAiProviderResource {
   sdkProvider: string
   baseUrl: string | null
   preset: string | null
-  /** Derived display kind (K081/K082): openai | anthropic | google | pollinations | opencode | custom. */
+  /** Derived display kind (K081/K082): openai | anthropic | google | pollinations | opencode | opencode_go | custom. */
   kind: string
   enabled: boolean
   /** Whether a key is stored; the key itself never leaves the server (AIM-01). */
