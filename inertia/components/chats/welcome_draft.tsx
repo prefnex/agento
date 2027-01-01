@@ -61,7 +61,7 @@ export default function WelcomeDraft({
               {DRAFTED.map((file) => (
                 <section key={file} className="flex min-w-0 flex-col gap-2 px-6 py-5">
                   <h3 className="flex items-center gap-2.5 text-sm font-semibold tracking-wider">
-                    <FileShape file={file} className="text-brand size-5" />
+                    <FileShape file={file} className="text-mind size-5" />
                     <bdi>{fileName(file)}</bdi>
                   </h3>
                   {isEditing ? (

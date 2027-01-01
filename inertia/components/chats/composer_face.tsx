@@ -21,10 +21,13 @@ function caretAcross(box: HTMLTextAreaElement): number {
   return style.direction === 'rtl' ? 1 - 2 * along : 2 * along - 1
 }
 
+/** The three letters that rise from a sleeper, each bigger than the one before. */
+const SLEEP_MARKS = ['M3 24h5l-5 6h5', 'M10 14h6l-6 7h6', 'M17 2h8l-8 9h8'] as const
+
 /**
  * The assistant's face over the message box, with small moves of his own
  * (ACC-48): he reads along, dives with the message, plays with the shapes
- * of his files while he works, hops when the reply is there, melts when the
+ * of his files while he works, hops when the reply is there, nods off when the
  * chat is quiet, and wobbles when pressed. Pressing him says nothing the
  * page does not, so he is hidden from screen readers.
  */
@@ -89,10 +92,16 @@ export default function ComposerFace({
         </div>
         {move === 'juggle'
           ? ASSISTANT_FILES.map((file) => (
-              <FileShape key={file} file={file} className="composer-face-shape text-brand" />
+              <FileShape key={file} file={file} className="composer-face-shape text-mind" />
             ))
           : null}
-        {move === 'rest' ? <span className="composer-face-bubble" /> : null}
+        {move === 'rest' ? (
+          <svg viewBox="0 0 28 32" className="composer-face-sleep text-brand">
+            {SLEEP_MARKS.map((mark) => (
+              <path key={mark} d={mark} />
+            ))}
+          </svg>
+        ) : null}
       </div>
     </div>
   )

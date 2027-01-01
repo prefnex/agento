@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react'
 import { Form, Link } from '@adonisjs/inertia/react'
-import {
-  FileShape,
-  OpenHead,
-  fileName,
-  type AssistantFile,
-} from '~/components/assistant/assistant_files'
+import { OpenHead, fileName, type AssistantFile } from '~/components/assistant/assistant_files'
+import { MemoryArt, SoulArt, StyleArt } from '~/components/assistant/mind_art'
 import type { ChatSidebarDocument, ChatSidebarMemory } from '~/components/chats/sidebar_types'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
@@ -17,10 +13,12 @@ const COUNTED = ['fact', 'person', 'commitment', 'preference'] as const
 
 function FileTile({
   file,
+  counts = [],
   className,
   children,
 }: {
   file: AssistantFile
+  counts?: readonly number[]
   className?: string
   children: ReactNode
 }) {
@@ -28,15 +26,18 @@ function FileTile({
     <Link
       route="assistant.files.show"
       routeParams={{ file }}
+      data-mind={file}
       className={cn(
-        'hover:bg-brand-soft focus-visible:ring-ring flex min-w-0 flex-col gap-2 p-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset',
+        'mind-tile press border-border shadow-elevation-1 focus-visible:ring-ring flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border p-4 outline-none focus-visible:ring-2',
         className
       )}
     >
-      <span className="flex items-center justify-between">
-        <FileShape file={file} className="text-brand size-6" />
-        <bdi className="text-xs font-semibold tracking-wider">{fileName(file)}</bdi>
+      <span className="flex justify-center py-1">
+        {file === 'soul' && <SoulArt />}
+        {file === 'style' && <StyleArt />}
+        {file === 'memory' && <MemoryArt counts={counts} />}
       </span>
+      <bdi className="text-mind text-xs font-semibold tracking-wider">{fileName(file)}</bdi>
       {children}
     </Link>
   )
@@ -86,6 +87,7 @@ export default function AssistantMind({
   memory?: ChatSidebarMemory
 }) {
   const { t, locale } = useTranslation()
+  const counts = COUNTED.map((type) => memory?.counts[type] ?? 0)
   const waiting = memory?.latest?.pending ? memory.latest : null
 
   const history = ({ author, updatedAt }: ChatSidebarDocument) =>
@@ -98,28 +100,24 @@ export default function AssistantMind({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-card border-border shadow-elevation-1 grid w-full grid-cols-2 overflow-hidden rounded-xl border">
+      <div className="grid w-full grid-cols-2 gap-3">
         {documents.map((document) => (
-          <FileTile
-            key={document.kind}
-            file={document.kind}
-            className="border-border not-first:border-s"
-          >
+          <FileTile key={document.kind} file={document.kind}>
             <span dir="auto" className="line-clamp-4 flex-1 text-sm leading-relaxed">
               {document.excerpt}
             </span>
             <span className="text-muted-foreground text-xs">{history(document)}</span>
           </FileTile>
         ))}
-        <FileTile
-          file="memory"
-          className={cn('col-span-2', documents.length > 0 && 'border-border border-t')}
-        >
-          <span className="grid grid-cols-4 gap-1">
-            {COUNTED.map((type) => (
-              <span key={type} className="text-muted-foreground flex min-w-0 flex-col text-xs">
+        <FileTile file="memory" counts={counts} className="col-span-2">
+          <span className="grid grid-cols-4">
+            {COUNTED.map((type, index) => (
+              <span
+                key={type}
+                className="text-muted-foreground flex min-w-0 flex-col items-center text-center text-xs"
+              >
                 <span className="text-foreground text-xl font-semibold tabular-nums">
-                  {formatNumber(memory?.counts[type] ?? 0, locale)}
+                  {formatNumber(counts[index], locale)}
                 </span>
                 {t(`conversations.mind.${type}`)}
               </span>
