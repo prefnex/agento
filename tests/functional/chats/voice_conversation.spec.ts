@@ -58,6 +58,7 @@ const OUTCOME: AiCallOutcome = {
 class VoiceGateway extends AiGateway {
   heard: string[] = []
   read: string[] = []
+  spoken: AiSpeakInput[] = []
   prompts: string[] = []
   realtime: RealtimeVoiceInput | null = null
   toolAnswers: unknown[] = []
@@ -69,7 +70,9 @@ class VoiceGateway extends AiGateway {
   async transcribe() {
     return { ...OUTCOME, text: this.heard.shift() ?? '' }
   }
-  async speak({ text }: AiSpeakInput) {
+  async speak(input: AiSpeakInput) {
+    const { text } = input
+    this.spoken.push(input)
     this.read.push(text)
     return { ...OUTCOME, audio: Buffer.from(`mp3:${text}`), mimeType: 'audio/mpeg' }
   }
@@ -275,6 +278,11 @@ test.group('Voice conversation (K126, T308)', (group) => {
       const voice = await setup(['transcribe', 'speech'])
       cleanup(voice.stop)
       voice.gateway.heard = ['عندي إيه بكرة؟']
+      const personalization = await app.container.make(PersonalizationService)
+      await personalization.updateProfile(
+        { userId: voice.user.id, via: 'dashboard' },
+        { voice: 'ash' }
+      )
 
       let ticket: string
       if (caller === 'app') {
@@ -315,6 +323,9 @@ test.group('Voice conversation (K126, T308)', (group) => {
       )
       assert.equal(sounds[0].toString(), 'mp3:عندك ميعاد الساعة خمسة.')
       assert.include(voice.gateway.prompts[0], 'المستخدم يكلمك بصوته الآن')
+      // In the voice they chose, and the way a person talks (K135).
+      assert.equal(voice.gateway.spoken[0].voice, 'ash')
+      assert.include(voice.gateway.spoken[0].directions ?? '', 'مصري قاهري')
       socket.send(JSON.stringify({ type: 'end' }))
       await waitUntil(() => got('ended').length === 1)
       assert.equal(got('ended')[0].reason, 'user')
@@ -335,6 +346,8 @@ test.group('Voice conversation (K126, T308)', (group) => {
     const actor = { userId: voice.user.id, via: 'app' as const }
     const webChat = await app.container.make(WebChatService)
     await webChat.storeSpoken(actor, voice.main.id, 'assistant', 'نتكلم عن رحلة أسوان')
+    // The screens are in English, and the chat is not (K135).
+    await voice.user.merge({ locale: 'en' }).save()
     const documents = await app.container.make(AssistantDocumentService)
     await documents.save(actor, 'soul', { content: 'بيحب النيل.' })
     const welcome = await app.container.make(WelcomeService)
@@ -346,6 +359,7 @@ test.group('Voice conversation (K126, T308)', (group) => {
     // It knows what was being talked about before the call.
     assert.include(instructions, 'نتكلم عن رحلة أسوان')
     assert.include(instructions, 'بيحب النيل.')
+    assert.include(instructions, 'مصري قاهري')
     // They chose to get to know each other by voice (ACC-47).
     assert.include(instructions, 'محادثة تعارف')
     // The only tool: nothing sensitive is in the voice model's hands (ACC-34).

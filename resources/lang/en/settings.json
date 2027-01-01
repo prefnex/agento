@@ -143,6 +143,13 @@
     "style": {
       "label": "Communication style"
     },
+    "voice": {
+      "label": "Assistant voice",
+      "hint": "Used in voice conversations and when replies are read aloud. Press play to listen before you choose.",
+      "default": "Default voice",
+      "play": "Listen to {voice}",
+      "stop": "Stop {voice}"
+    },
     "description": {
       "label": "Custom description",
       "hint": "Tell your assistant how it should sound, beyond the presets."

@@ -5,7 +5,7 @@ import { avatarPresetField } from '#validators/personalization/avatar_validator'
 const emptyPresetIdRule = vine.createRule((value) => value, { name: 'emptyPresetId' })
 
 /**
- * Preset id form field: an empty submission (the "no preset" choice) clears
+ * A choice in a form, such as a preset: an empty submission (the "none" choice) clears
  * the reference, a missing field keeps the current value on a patch.
  */
 const presetIdField = () =>
@@ -67,6 +67,8 @@ export const updateAssistantProfileValidator = vine.create({
   personalityPresetId: presetIdField(),
   stylePresetId: presetIdField(),
   customDescription: vine.string().trim().maxLength(10000).nullable().optional(),
+  // Not checked against a list: a voice the model lacks is never sent to it (T308 LVC-12).
+  voice: presetIdField(),
 })
 
 /** Both documents travel with every reply, so they stay short enough to be cheap. */

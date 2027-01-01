@@ -1,6 +1,7 @@
 import logger from '@adonisjs/core/services/logger'
 import AiGateway, {
   aiProviderServes,
+  knownVoices,
   decryptAiProviderKey,
   resolveAiProviderHost,
   type AiCallOutcome,
@@ -56,6 +57,11 @@ interface UsableCandidate extends ResolvedAiCandidate {
   viaByok: boolean
   /** The admin's voice, when this model can speak with it. */
   voice?: string
+}
+
+/** The user's voice if the model is known to have it, then the admin's (T308 LVC-12). */
+function voiceOf(candidate: UsableCandidate, wanted?: string | null): string | undefined {
+  return wanted && knownVoices(candidate.model).includes(wanted) ? wanted : candidate.voice
 }
 
 function providerStatusCode(error: unknown): number | undefined {
@@ -287,8 +293,13 @@ export default class AiSdkGateway extends AiGateway {
       input,
       'speech',
       { usage: { ...ZERO_USAGE, inputTokens: input.text.length }, seconds: null },
-      ({ model, voice }, caller) =>
-        caller.speak?.({ modelKey: model.modelKey, text: input.text, voice })
+      (candidate, caller) =>
+        caller.speak?.({
+          modelKey: candidate.model.modelKey,
+          text: input.text,
+          voice: voiceOf(candidate, input.voice),
+          directions: input.directions,
+        })
     )
     return { ...value, ...outcome }
   }
@@ -309,7 +320,7 @@ export default class AiSdkGateway extends AiGateway {
           modelKey: candidate.model.modelKey,
           instructions: input.instructions,
           tools: input.tools,
-          voice: candidate.voice,
+          voice: voiceOf(candidate, input.voice),
           onEvent: input.onEvent,
         })
         if (!session) {
@@ -543,7 +554,7 @@ export default class AiSdkGateway extends AiGateway {
         return []
       }
       // A fallback may not know the main model's voice, and speaks with its own.
-      const { voices } = candidate.model
+      const voices = knownVoices(candidate.model)
       const speaks = voice && (voices.length === 0 || voices.includes(voice))
       return [speaks ? { ...candidate, voice } : candidate]
     })

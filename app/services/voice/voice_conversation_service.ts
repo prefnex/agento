@@ -149,7 +149,7 @@ export default class VoiceConversationService {
   ): Promise<void> {
     try {
       const earlier = await this.webChat.recentWords(actor, conversationId, EARLIER_MESSAGES)
-      const { locale, instructions } = await this.instructions(
+      const { locale, instructions, voice, directions, language } = await this.instructions(
         actor.userId,
         conversationId,
         earlier
@@ -157,7 +157,9 @@ export default class VoiceConversationService {
       conversation.begin(
         await this.voice.open(actor, {
           instructions,
-          language: spokenLanguage(locale, earlier),
+          language,
+          voice,
+          directions,
           tools: [this.assistantTool(locale)],
           assistantTool: ASSISTANT_TOOL,
           onEvent: (event) => conversation.receive(event),
@@ -204,14 +206,23 @@ export default class VoiceConversationService {
     userId: string,
     conversationId: string,
     earlier: readonly EarlierMessage[]
-  ): Promise<{ locale: string; instructions: string }> {
+  ): Promise<{
+    /** The language of what is said to the model. */
+    locale: string
+    instructions: string
+    voice: string | null
+    directions: string
+    language: string | undefined
+  }> {
     const [recipient, profile, presets, ownTexts] = await Promise.all([
       this.recipients.findRecipientById(userId),
       this.personalization.getOrProvisionProfile(userId),
       this.personalization.listEnabledPresets(),
       this.documents.storedTexts(userId),
     ])
-    const locale = recipient?.locale ?? 'en'
+    // An Arabic chat is spoken to in Arabic, whatever the screens are in (LVC-11).
+    const language = spokenLanguage(recipient?.locale ?? 'en', earlier)
+    const locale = language ?? recipient?.locale ?? 'en'
     const system = this.prompts.assemble({
       assistantName: profile.assistantName,
       documents: assistantDocumentTexts(ownTexts, profile, presets, locale),
@@ -220,7 +231,12 @@ export default class VoiceConversationService {
       timezone: recipient?.timezone ?? 'UTC',
     })
     const i18n = i18nManager.locale(locale)
-    const lines = [system, i18n.t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL })]
+    const directions = i18n.t('common.assistant.voice.manner')
+    const lines = [
+      system,
+      i18n.t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL }),
+      directions,
+    ]
     if (isWelcomeRunning(profile.welcome, conversationId)) {
       lines.push(i18n.t('common.assistant.voice.welcome', { tool: ASSISTANT_TOOL }))
     }
@@ -231,7 +247,7 @@ export default class VoiceConversationService {
         lines.push(`${who}: ${JSON.stringify(said.slice(0, EARLIER_CHARACTERS))}`)
       }
     }
-    return { locale, instructions: lines.join('\n') }
+    return { locale, instructions: lines.join('\n'), voice: profile.voice, directions, language }
   }
 
   private assistantTool(locale: string): AiToolDefinition {

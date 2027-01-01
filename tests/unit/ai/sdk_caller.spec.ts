@@ -1,5 +1,6 @@
 import { test } from '@japa/runner'
 import {
+  createAiSdkCaller,
   inferCapabilitiesFromMetadata,
   splitSystemMessages,
   toSdkMessages,
@@ -259,5 +260,42 @@ test.group('Model capability inference', () => {
 
   test('a plain text model is still chat', ({ assert }) => {
     assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'gpt-x', category: 'text' }), ['chat'])
+  })
+})
+
+test.group('Reading aloud with a talking chat model (K135)', () => {
+  test('it is listed as a voice, and reads the text as directed', async ({ assert }) => {
+    const modelKey = 'openai/gpt-audio-1.5'
+    assert.includeMembers(
+      inferCapabilitiesFromMetadata({
+        id: modelKey,
+        category: 'text',
+        supported_endpoints: ['/v1/chat/completions'],
+      }),
+      ['chat', 'speech']
+    )
+
+    let url = ''
+    let sent: any
+    const fetchFn = (async (to: string, init: RequestInit) => {
+      url = to
+      sent = JSON.parse(init.body as string)
+      const data = Buffer.from('mp3').toString('base64')
+      return Response.json({ choices: [{ message: { audio: { data } } }] })
+    }) as unknown as typeof fetch
+    const provider = { id: 'p', name: 'P', sdkProvider: 'openai', baseUrl: null, preset: null }
+    const caller = createAiSdkCaller(provider, 'k', fetchFn)
+    const spoken = await caller.speak!({
+      modelKey,
+      text: 'عندك ميعاد',
+      voice: 'ash',
+      directions: 'Slowly.',
+    })
+
+    assert.equal(url, 'https://api.openai.com/v1/chat/completions')
+    assert.equal(sent.audio.voice, 'ash')
+    assert.include(sent.messages[0].content, 'Slowly.')
+    assert.include(sent.messages[1].content, 'عندك ميعاد')
+    assert.deepEqual(spoken, { audio: Buffer.from('mp3'), mimeType: 'audio/mpeg' })
   })
 })

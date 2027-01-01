@@ -51,6 +51,8 @@ export interface UpdateAssistantProfilePatch {
   stylePresetId?: string | null
   customDescription?: string | null
   avatarPreset?: string
+  /** Null: the default voice (ACC-49). */
+  voice?: string | null
 }
 
 /**
@@ -156,6 +158,7 @@ export default class PersonalizationService {
         customDescription: profile.customDescription,
         avatarPreset: profile.avatarPreset,
         avatarFileId: profile.avatarFileId,
+        voice: validated.voice === undefined ? profile.voice : validated.voice,
       }
 
       if (validated.assistantName !== undefined) {

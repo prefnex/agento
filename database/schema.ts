@@ -266,7 +266,7 @@ export class AssistantPresetSchema extends BaseModel {
 }
 
 export class AssistantProfileSchema extends BaseModel {
-  static $columns = ['assistantName', 'avatarFileId', 'avatarPreset', 'customDescription', 'personalityPresetId', 'stylePresetId', 'updatedAt', 'userId', 'welcome', 'welcomedAt'] as const
+  static $columns = ['assistantName', 'avatarFileId', 'avatarPreset', 'customDescription', 'personalityPresetId', 'stylePresetId', 'updatedAt', 'userId', 'voice', 'welcome', 'welcomedAt'] as const
   $columns = AssistantProfileSchema.$columns
   @column()
   declare assistantName: string
@@ -284,6 +284,8 @@ export class AssistantProfileSchema extends BaseModel {
   declare updatedAt: DateTime
   @column({ isPrimary: true })
   declare userId: string
+  @column()
+  declare voice: string | null
   @column()
   declare welcome: any | null
   @column.dateTime()

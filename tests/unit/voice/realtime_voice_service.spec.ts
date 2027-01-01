@@ -162,6 +162,47 @@ test.group('Voice models (K125)', (group) => {
     assert.deepEqual(reasons, ['voice_minutes'])
   })
 
+  test('the user is spoken to in their own voice, and only by a model that has it (K135)', async ({
+    assert,
+  }) => {
+    const { user, createModel, calls, gateway, service } = await setup([
+      ['openai/gpt-realtime-2.1', { audioError: new Error('refused') }],
+    ])
+    const actor = { userId: user.id, via: 'dashboard' as const }
+    assert.deepEqual(await service.voices(), [])
+    await createModel('writes', 'transcribe')
+    const tts = await createModel('tts', 'speech', ['onyx', 'nova'])
+    await AiFunctionModel.create({ function: 'speech', modelId: tts.id, voice: 'onyx' })
+    assert.deepEqual(await service.voices(), ['onyx', 'nova'])
+    for (const voice of ['nova', 'ash', null]) {
+      await gateway.speak({ userId: user.id, text: 'x', voice })
+    }
+
+    // Its provider lists no voices, and they are known all the same.
+    const live = await createModel('openai/gpt-realtime-2.1', 'realtime')
+    const spare = await createModel('spare', 'realtime', ['marin'])
+    await AiFunctionModel.create({
+      function: 'realtime',
+      modelId: live.id,
+      fallbackModelId: spare.id,
+      voice: 'marin',
+    })
+    assert.includeMembers(await service.voices(), ['ash', 'cedar'])
+    const session = await service.open(actor, { ...input, voice: 'ash' })
+    await session.close()
+
+    assert.deepEqual(
+      calls.map((call) => [call.modelKey, call.voice]),
+      [
+        ['tts', 'nova'],
+        ['tts', 'onyx'],
+        ['tts', 'onyx'],
+        ['openai/gpt-realtime-2.1', 'ash'],
+        ['spare', 'marin'],
+      ]
+    )
+  })
+
   test('hearing and speaking each use their own model', async ({ assert }) => {
     const { user, createModel, calls, gateway } = await setup([
       ['busy', { audioError: new FakeApiError(429) }],

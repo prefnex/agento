@@ -2972,6 +2972,9 @@ paths:
                 personalityPresetId: { type: [string, 'null'] }
                 stylePresetId: { type: [string, 'null'] }
                 customDescription: { type: [string, 'null'] }
+                voice:
+                  type: [string, 'null']
+                  description: One of `voices`. Null is the default voice.
       responses:
         '204': { description: Saved }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5106,6 +5109,7 @@ components:
       required:
         [
           profile,
+          voices,
           personalityPresets,
           stylePresets,
           allowCustomDescription,
@@ -5116,7 +5120,14 @@ components:
         profile:
           type: object
           required:
-            [assistantName, personalityPresetId, stylePresetId, customDescription, avatarPreset]
+            [
+              assistantName,
+              personalityPresetId,
+              stylePresetId,
+              customDescription,
+              avatarPreset,
+              voice,
+            ]
           additionalProperties: false
           properties:
             assistantName: { type: string }
@@ -5124,6 +5135,11 @@ components:
             stylePresetId: { type: [string, 'null'], format: uuid }
             customDescription: { type: string }
             avatarPreset: { type: string }
+            voice: { type: [string, 'null'] }
+        voices:
+          type: array
+          description: The voices to choose from. Empty when there is no choice.
+          items: { type: string }
         personalityPresets:
           type: array
           items:
