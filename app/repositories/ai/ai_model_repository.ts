@@ -96,6 +96,20 @@ export default class AiModelRepository {
     return Number(deleted) > 0
   }
 
+  /** Deletes a provider's models, and turns off those usage records point at. Says how many stayed. */
+  async deleteUnusedOf(providerId: string, trx: TransactionClientContract): Promise<number> {
+    await AiModel.query({ client: trx })
+      .where('provider_id', providerId)
+      .whereNotExists((usage) => {
+        usage.from('usage_records').whereColumn('usage_records.model_id', 'ai_models.id')
+      })
+      .delete()
+    const [kept] = await AiModel.query({ client: trx })
+      .where('provider_id', providerId)
+      .update({ enabled: false })
+    return Number(kept)
+  }
+
   /**
    * Enabled models that have not vanished from their provider, in
    * resolution order (AIM-07): price tier ascending, then priority

@@ -212,6 +212,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.store': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.chooseFunctionModel': { paramsTuple: [ParamValue]; params: {'function': ParamValue} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.addModel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -829,6 +830,7 @@ export type ScannedRoutes = {
     'settings.approvals.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.secrets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.assistantPresets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.aiProviders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.deleteModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
     'api.v1.memories.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.memories.pending.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

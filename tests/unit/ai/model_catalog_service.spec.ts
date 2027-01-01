@@ -108,6 +108,8 @@ function catalogService(gateway: StubGateway): ModelCatalogService {
 
     new AiModelRepository(),
 
+    new AiFunctionModelRepository(),
+
     gateway,
 
     new ActivityService(new ActivityLogRepository(), new SilentLiveUpdates()),

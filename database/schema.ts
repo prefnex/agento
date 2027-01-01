@@ -93,7 +93,7 @@ export class AiModelSchema extends BaseModel {
 }
 
 export class AiProviderSchema extends BaseModel {
-  static $columns = ['apiKeyEncrypted', 'baseUrl', 'createdAt', 'enabled', 'id', 'name', 'preset', 'sdkProvider', 'updatedAt'] as const
+  static $columns = ['apiKeyEncrypted', 'baseUrl', 'createdAt', 'deletedAt', 'enabled', 'id', 'name', 'preset', 'sdkProvider', 'updatedAt'] as const
   $columns = AiProviderSchema.$columns
   @column()
   declare apiKeyEncrypted: Buffer | null
@@ -101,6 +101,8 @@ export class AiProviderSchema extends BaseModel {
   declare baseUrl: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
   @column()
   declare enabled: boolean
   @column({ isPrimary: true })

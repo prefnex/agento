@@ -116,6 +116,12 @@ test.group('Admin AI providers (K037)', (group) => {
           .redirects(0),
       () =>
         client
+          .delete(`/admin/ai-providers/${providerId}`)
+          .withSession(session)
+          .withCsrfToken()
+          .redirects(0),
+      () =>
+        client
           .post(`/admin/ai-providers/${providerId}/fetch-models`)
           .withSession(session)
           .withCsrfToken()
@@ -278,6 +284,69 @@ test.group('Admin AI providers (K037)', (group) => {
       left.map((model) => model.modelKey),
       ['listed', 'used']
     )
+  })
+
+  test('a deleted provider is gone, and only its used models stay, hidden (AIM-14)', async ({
+    assert,
+    client,
+  }) => {
+    const admin = await createAdmin('ai-admin-delete-provider@test.local')
+    const session = await authSessionFor(admin)
+    const create = (name: string) =>
+      AiProvider.create({
+        name,
+        sdkProvider: 'openai',
+        enabled: true,
+        apiKeyEncrypted: encryptAiProviderKey(SECRET),
+      })
+    const [fresh, worked, kept] = [
+      await create('Fresh'),
+      await create('Worked'),
+      await create('Kept'),
+    ]
+    const model = (provider: AiProvider, modelKey: string) =>
+      AiModel.create({ providerId: provider.id, modelKey, capabilities: ['chat'], enabled: true })
+    await model(fresh, 'never-used')
+    await model(worked, 'unused')
+    const used = await model(worked, 'used')
+    const other = await model(kept, 'other')
+    await UsageRecord.create({ userId: admin.id, modelId: used.id, kind: 'chat' })
+    await AiFunctionModel.create({ function: 'chat', modelId: used.id })
+    await AiFunctionModel.create({
+      function: 'vision',
+      modelId: other.id,
+      fallbackModelId: used.id,
+    })
+
+    for (const provider of [fresh, worked]) {
+      const response = await client
+        .delete(`/admin/ai-providers/${provider.id}`)
+        .withSession(session)
+        .withCsrfToken()
+        .redirects(0)
+      response.assertStatus(302)
+    }
+
+    assert.isNull(await AiProvider.find(fresh.id))
+    await worked.refresh()
+    assert.isNotNull(worked.deletedAt)
+    assert.isNull(worked.apiKeyEncrypted)
+    const left = await AiModel.query().where('provider_id', worked.id)
+    assert.deepEqual(
+      left.map((row) => [row.modelKey, row.enabled]),
+      [['used', false]]
+    )
+    const choices = await AiFunctionModel.all()
+    assert.deepEqual(
+      choices.map((row) => [row.function, row.modelId, row.fallbackModelId]),
+      [['vision', other.id, null]]
+    )
+    const page = await client.get('/admin/ai-providers').withSession(session).withInertia()
+    const names = (page.inertiaProps as { providers: Array<{ name: string }> }).providers.map(
+      (provider) => provider.name
+    )
+    assert.include(names, 'Kept')
+    assert.notInclude(names, 'Worked')
   })
 
   test('blank key on provider update keeps the stored key', async ({ assert, client }) => {

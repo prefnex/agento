@@ -1256,6 +1256,12 @@ const routes = {
     tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"]],
     types: placeholder as Registry['admin.aiProviders.update']['types'],
   },
+  'admin.aiProviders.destroy': {
+    methods: ["DELETE"],
+    pattern: '/admin/ai-providers/:id',
+    tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"]],
+    types: placeholder as Registry['admin.aiProviders.destroy']['types'],
+  },
   'admin.aiProviders.chooseFunctionModel': {
     methods: ["PUT"],
     pattern: '/admin/ai-providers/functions/:function',

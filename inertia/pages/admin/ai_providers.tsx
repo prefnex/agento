@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Head, router } from '@inertiajs/react'
 import { Form } from '@adonisjs/inertia/react'
-import { AlertTriangle, ExternalLink, Loader2, Plus, RefreshCw, Server } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Loader2, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
 import AdminLayout from '~/layouts/admin'
 import {
   CAPABILITIES,
@@ -196,6 +196,7 @@ export default function AiProviders({ providers, functions }: Data.Admin.AiProvi
 
   // Add model by its ID (AIM-09)
   const [addModelOpen, setAddModelOpen] = useState(false)
+  const [providerToDelete, setProviderToDelete] = useState<Provider | null>(null)
   const [modelToDelete, setModelToDelete] = useState<AiModel | null>(null)
   const [newCapabilities, setNewCapabilities] = useState<Capability[]>(['chat'])
 
@@ -422,6 +423,17 @@ export default function AiProviders({ providers, functions }: Data.Admin.AiProvi
                         onClick={() => openEditProvider(selectedProvider)}
                       >
                         {t('admin.aiProviders.edit')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        aria-label={t('admin.aiProviders.deleteProvider.action')}
+                        title={t('admin.aiProviders.deleteProvider.action')}
+                        onClick={() => setProviderToDelete(selectedProvider)}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                       <Switch
                         checked={selectedProvider.enabled}
@@ -845,6 +857,44 @@ export default function AiProviders({ providers, functions }: Data.Admin.AiProvi
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={providerToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setProviderToDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('admin.aiProviders.deleteProvider.title', { name: providerToDelete?.name ?? '' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('admin.aiProviders.deleteProvider.body')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {providerToDelete ? (
+            <Form
+              route="admin.aiProviders.destroy"
+              routeParams={{ id: providerToDelete.id }}
+              method="delete"
+              options={{ preserveScroll: true }}
+              onSuccess={() => setProviderToDelete(null)}
+            >
+              {({ processing }) => (
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={processing}>
+                    {t('admin.aiProviders.modelEditor.cancel')}
+                  </AlertDialogCancel>
+                  <Button type="submit" variant="destructive" disabled={processing}>
+                    {t('admin.aiProviders.deleteProvider.action')}
+                  </Button>
+                </AlertDialogFooter>
+              )}
+            </Form>
+          ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={modelToDelete !== null}

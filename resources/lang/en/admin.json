@@ -303,6 +303,12 @@
     "addedManually": "Added by hand",
     "modelAdded": "Model added. Turn it on when you are ready to use it.",
     "modelDeleted": "Model deleted.",
+    "providerDeleted": "Provider deleted.",
+    "deleteProvider": {
+      "action": "Delete provider",
+      "title": "Delete {name}?",
+      "body": "The provider, its saved key and its models will be deleted for good. This can't be undone. Functions that use one of its models go back to the automatic order. Past usage records stay as they are."
+    },
     "deleteModel": {
       "action": "Delete",
       "title": "Delete this model?",
