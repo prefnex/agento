@@ -126,7 +126,8 @@ test.group('Memory store + recall (K043)', (group) => {
 
     const hits = await recall.recall(
       user.id,
-      'Which foods must the user avoid because of an allergy?'
+      'Which foods must the user avoid because of an allergy?',
+      { limit: 1 }
     )
     assert.isTrue(hits.length >= 1)
     assert.equal(hits[0].id, saved.id)
@@ -150,7 +151,7 @@ test.group('Memory store + recall (K043)', (group) => {
       source: 'chat',
     })
 
-    const hits = await recall.recall(user.id, 'kayak')
+    const hits = await recall.recall(user.id, 'kayak', { limit: 1 })
     assert.equal(hits[0].id, saved.id)
 
     // The keyword half on its own is exact: only the kayak memory matches.
@@ -192,13 +193,43 @@ test.group('Memory store + recall (K043)', (group) => {
       source: 'dashboard',
     })
 
-    const first = await recall.recall(user.id, 'allergy peanut zucchini')
-    const second = await recall.recall(user.id, 'allergy peanut zucchini')
+    const limit = { limit: 2 }
+    const first = await recall.recall(user.id, 'allergy peanut zucchini', limit)
+    const second = await recall.recall(user.id, 'allergy peanut zucchini', limit)
     assert.deepEqual(first, second)
     assert.equal(first[0].id, semanticTop.id)
     assert.include(
       first.map((hit) => hit.id),
       keywordOnly.id
+    )
+  })
+
+  test('the reply waits for no provider when all memories fit, and not for long when they do not', async ({
+    assert,
+    cleanup,
+  }) => {
+    const gateway = await setupEmbeddingModel(cleanup)
+    const user = await createUser('mem-fast@test.local')
+    const memories = await app.container.make(MemoryService)
+    const recall = await app.container.make(MemoryRecallService)
+    for (const content of ['likes strong coffee', 'works in a bakery', 'plays kayak on friday']) {
+      await memories.create(actorFor(user), { type: 'fact', content, source: 'dashboard' })
+    }
+    const saving = gateway.embedCalls
+
+    const all = await recall.recall(user.id, 'something else', { limit: 3 })
+    assert.deepEqual(
+      all.map(({ content }) => content),
+      ['plays kayak on friday', 'works in a bakery', 'likes strong coffee']
+    )
+    assert.equal(gateway.embedCalls, saving)
+
+    gateway.embed = () => new Promise(() => {})
+    recall.setSemanticTimeoutForTesting(20)
+    const found = await recall.recall(user.id, 'kayak', { limit: 2 })
+    assert.deepEqual(
+      found.map(({ content }) => content),
+      ['plays kayak on friday']
     )
   })
 

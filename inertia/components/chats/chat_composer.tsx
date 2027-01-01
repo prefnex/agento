@@ -8,13 +8,16 @@ import {
   FolderLock,
   Image,
   ListChecks,
+  PenLine,
   Plug,
   Plus,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import type { AssistantStatusState } from '~/components/assistant/assistant_avatar'
+import { UploadProgress } from '~/components/chats/attachment'
 import ComposerFace from '~/components/chats/composer_face'
+import ImageEditor from '~/components/chats/image_editor'
 import VoiceConversation from '~/components/chats/voice_conversation'
 import { Button } from '~/components/ui/button'
 import { Textarea } from '~/components/ui/textarea'
@@ -22,6 +25,7 @@ import { notifyComposer } from '~/hooks/use_assistant_expression'
 import { useTranslation } from '~/hooks/use_translation'
 import { useVoiceConversation } from '~/hooks/use_voice_conversation'
 import { formatBytes } from '~/lib/format'
+import { isPicture } from '~/lib/image_marks'
 import { cn } from '~/lib/utils'
 
 /** Content-sniffed kinds the server accepts (ACC-33/K090); .doc is excluded. */
@@ -30,6 +34,8 @@ const ACCEPTED_FILE_TYPES = '.pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp,.txt,.csv,.m
 export interface OutgoingMessage {
   text: string
   fileName: string | null
+  /** Shows the picture in the chat, which keeps it once it is sent. */
+  pictureUrl: string | null
 }
 
 /** What the welcome starts in the box (ACC-47). */
@@ -73,6 +79,7 @@ export default function ChatComposer({
   voiceAvailable,
   lastMessage,
   onSending,
+  onUploading,
   onSettled,
   controls,
 }: {
@@ -87,12 +94,15 @@ export default function ChatComposer({
   lastMessage: { id: string; content: string | null } | null
   /** The message left the box, and shows in the chat until the server has it. */
   onSending: (message: OutgoingMessage) => void
+  onUploading: (percent: number) => void
   onSettled: (isSent: boolean) => void
   controls?: Ref<ComposerControls>
 }) {
   const { t, locale } = useTranslation()
   const [text, setText] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [pictureUrl, setPictureUrl] = useState<string | null>(null)
+  const [isEditing, setIsEditing] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const outgoing = useRef({ text: '', isSent: false })
@@ -158,7 +168,15 @@ export default function ChatComposer({
     write: startWith,
   }))
 
-  const clearFile = () => {
+  const chooseFile = (file: File | null) => {
+    if (pictureUrl) URL.revokeObjectURL(pictureUrl)
+    setPictureUrl(isPicture(file) ? URL.createObjectURL(file) : null)
+    setSelectedFile(file)
+  }
+
+  /** Its picture belongs to the chat by now, so the address stays. */
+  const forgetSentFile = () => {
+    setPictureUrl(null)
     setSelectedFile(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -171,19 +189,30 @@ export default function ChatComposer({
       routeParams={{ id: conversationId }}
       method="post"
       options={{ preserveScroll: true }}
+      // The input still holds the picture as it was before the drawing.
+      transform={(data) => (selectedFile ? { ...data, file: selectedFile } : data)}
       onStart={() => {
         outgoing.current = { text, isSent: false }
         setHasFailed(false)
         voice.clearEnding()
-        onSending({ text: text.trim(), fileName: selectedFile?.name ?? null })
+        onSending({
+          text: text.trim(),
+          fileName: selectedFile?.name ?? null,
+          pictureUrl,
+        })
         setText('')
         setSends((count) => count + 1)
         setIsMenuOpen(false)
       }}
+      onProgress={(progress) => {
+        if (selectedFile && progress?.percentage !== undefined) {
+          onUploading(Math.round(progress.percentage))
+        }
+      }}
       onSuccess={() => {
         outgoing.current.isSent = true
         notifyComposer('sent')
-        clearFile()
+        forgetSentFile()
       }}
       onFinish={() => {
         const { text: sent, isSent } = outgoing.current
@@ -274,21 +303,45 @@ export default function ChatComposer({
                     </div>
                   ) : null}
                   {selectedFile ? (
-                    <div className="flex items-center gap-2 px-1 pb-1">
+                    <div className="flex items-end gap-2 px-1 pb-1">
+                      {pictureUrl ? (
+                        <button
+                          type="button"
+                          disabled={processing}
+                          onClick={() => setIsEditing(true)}
+                          aria-label={t('conversations.chats.editor.open')}
+                          title={t('conversations.chats.editor.open')}
+                          className="border-border/60 focus-visible:ring-ring relative size-20 shrink-0 overflow-hidden rounded-xl border outline-none focus-visible:ring-2"
+                        >
+                          <img src={pictureUrl} alt="" className="size-full object-cover" />
+                          {processing ? (
+                            <UploadProgress percent={uploadPercent} />
+                          ) : (
+                            <span className="absolute end-1 bottom-1 grid size-6 place-items-center rounded-full bg-black/60 text-white">
+                              <PenLine className="size-3.5" aria-hidden="true" />
+                            </span>
+                          )}
+                        </button>
+                      ) : null}
                       <span className="bg-background/70 border-border/60 text-foreground inline-flex max-w-full items-center gap-1.5 rounded-pill border px-2.5 py-1 text-xs">
-                        <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                        {pictureUrl ? null : (
+                          <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                        )}
                         <span dir="auto" className="max-w-56 truncate">
                           {selectedFile.name}
                         </span>
                         <span className="text-muted-foreground shrink-0">
                           {formatBytes(selectedFile.size, locale)}
                         </span>
-                        {uploadPercent !== null ? (
+                        {uploadPercent !== null && !pictureUrl ? (
                           <span className="text-muted-foreground shrink-0">{uploadPercent}%</span>
                         ) : null}
                         <button
                           type="button"
-                          onClick={clearFile}
+                          onClick={() => {
+                            chooseFile(null)
+                            if (fileInputRef.current) fileInputRef.current.value = ''
+                          }}
                           disabled={processing}
                           aria-label={t('conversations.chats.composerRemoveFile')}
                           title={t('conversations.chats.composerRemoveFile')}
@@ -302,10 +355,9 @@ export default function ChatComposer({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    name={selectedFile ? 'file' : undefined}
                     accept={ACCEPTED_FILE_TYPES}
                     className="hidden"
-                    onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+                    onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
                   />
                   <Textarea
                     ref={(el) => {
@@ -380,6 +432,18 @@ export default function ChatComposer({
                 </>
               )}
             </div>
+            {isEditing && pictureUrl && selectedFile ? (
+              <ImageEditor
+                file={selectedFile}
+                url={pictureUrl}
+                onClose={() => setIsEditing(false)}
+                onDone={(edited) => {
+                  chooseFile(edited)
+                  setIsEditing(false)
+                  textareaRef.current?.focus()
+                }}
+              />
+            ) : null}
             {shownError ? (
               <p role="alert" className="text-destructive pointer-events-auto px-1 pt-1.5 text-xs">
                 {shownError}

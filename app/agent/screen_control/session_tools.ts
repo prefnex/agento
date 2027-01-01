@@ -102,7 +102,10 @@ const pressArgs = vine.create({
   keys: vine.array(vine.string().regex(KEY)).minLength(1).maxLength(4),
 })
 const waitArgs = vine.create({ seconds: vine.number().min(1).max(MAX_WAIT_SECONDS) })
-const openAppArgs = vine.create({ name: vine.string().trim().minLength(1).maxLength(80) })
+const openAppArgs = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(80),
+  window: vine.string().trim().maxLength(200).optional(),
+})
 const needUserArgs = vine.create({ message: vine.string().trim().minLength(1).maxLength(500) })
 const doneArgs = vine.create({
   success: vine.boolean(),
@@ -284,17 +287,25 @@ const SESSION_TOOLS: readonly SessionTool[] = [
   tool(
     'open_app',
     'Bring a program to the front by its name: its open window when there is one, otherwise it is started. Use this first whenever a program is needed: it is faster and surer than looking for an icon. It may still be loading in the screenshot: then wait.',
-    object({
-      name: { type: 'string', description: 'Its full name, such as "Visual Studio Code".' },
-    }),
+    object(
+      {
+        name: { type: 'string', description: 'Its full name, such as "Visual Studio Code".' },
+        window: {
+          type: 'string',
+          description:
+            'Only after "several_windows": the title of the one the request means, from the list.',
+        },
+      },
+      ['name']
+    ),
     async (args) => {
-      const { name } = await openAppArgs.validate(args)
-      return device({ type: 'open_app', name })
+      const { name, window } = await openAppArgs.validate(args)
+      return device({ type: 'open_app', name, ...(window ? { window } : {}) })
     }
   ),
   tool(
     'need_user',
-    'Pause and ask the user to do something only they may do on the screen: type a password, a sign-in code or card details, or solve a captcha. You see nothing until they continue.',
+    'Pause and ask the user to do something only they may do on the screen: type a password, a sign-in code or card details, solve a captcha, or choose between the open windows of a program. You see nothing until they continue.',
     object({ message: { type: 'string', description: "What to do, in the user's language." } }),
     async (args) => {
       const { message } = await needUserArgs.validate(args)

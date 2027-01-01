@@ -66,6 +66,20 @@ export default class MemoryRepository {
       .exec()
   }
 
+  listNewestConfirmedForUser(
+    userId: string,
+    limit: number,
+    trx?: TransactionClientContract
+  ): Promise<Memory[]> {
+    return Memory.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .whereNotNull('confirmed_at')
+      .orderBy('created_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit)
+      .exec()
+  }
+
   /**
    * The dashboard saved list (MEM-05): newest first, optionally one
    * MEM-03 type and/or a text search. Search matches the keyword index

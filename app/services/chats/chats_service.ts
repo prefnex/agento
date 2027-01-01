@@ -13,6 +13,7 @@ import ApprovalTransformer from '#transformers/approvals/approval_transformer'
 import type {
   ChatCardResource,
   ChatReactionChip,
+  ChatAttachment,
   ChatReplyRef,
 } from '#transformers/chats/chat_message_transformer'
 import type { ChatCardApproval } from '#transformers/chats/chat_message_transformer'
@@ -60,9 +61,23 @@ interface MessageRow {
   role: string
   content: string | null
   card: unknown
+  inputType?: string
+  attachmentSummary?: Record<string, unknown> | null
   replyToMessageId?: string | null
   replyQuote?: string | null
   createdAt: { toISO(): string | null }
+}
+
+export function chatAttachment({
+  inputType,
+  attachmentSummary,
+}: Pick<MessageRow, 'inputType' | 'attachmentSummary'>): ChatAttachment | null {
+  const name = attachmentSummary?.file_name
+  if (inputType !== 'file' || typeof name !== 'string') {
+    return null
+  }
+  const type = attachmentSummary?.mime_type
+  return { name, isImage: typeof type === 'string' && type.startsWith('image/') }
 }
 
 export interface ChatHistoryPage {
@@ -73,6 +88,7 @@ export interface ChatHistoryPage {
     content: string | null
     createdAt: string | null
     card: ChatCardResource | null
+    attachment: ChatAttachment | null
     replyTo: ChatReplyRef | null
     reactions: ChatReactionChip[]
   }>
@@ -363,6 +379,7 @@ export default class ChatsService {
       content: message.content,
       createdAt: message.createdAt?.toISO() ?? null,
       card: await this.resolveCard(userId, message.card, message.id),
+      attachment: chatAttachment(message),
       replyTo: null,
       reactions: [],
     }

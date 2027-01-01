@@ -3667,7 +3667,7 @@ components:
 
     Message:
       type: object
-      required: [id, role, content, createdAt, card, replyTo, reactions]
+      required: [id, role, content, createdAt, card, attachment, replyTo, reactions]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3680,6 +3680,14 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Card'
             - type: 'null'
+        attachment:
+          description: The file the user sent. Only its name is kept, so there is nothing to download.
+          type: [object, 'null']
+          required: [name, isImage]
+          additionalProperties: false
+          properties:
+            name: { type: string }
+            isImage: { type: boolean }
         replyTo:
           description: The message this one answers.
           type: [object, 'null']
@@ -4910,6 +4918,10 @@ components:
           properties:
             type: { const: open_app }
             name: { type: string, maxLength: 80 }
+            window:
+              type: string
+              maxLength: 200
+              description: The title of the window that is meant, when the program has several.
 
     WorkAction:
       description: |
@@ -5049,6 +5061,13 @@ components:
           description: |
             `user_took_over`: the user touched the mouse or the keyboard. The session is
             paused until the device resumes it.
+
+            `several_windows`: the program to open has several windows, and none was chosen.
+            Their titles are in `windows`.
+        windows:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 200 }
         window:
           {
             type: string,

@@ -9,6 +9,9 @@ export type ScreenControlSupport = (typeof SCREEN_CONTROL_SUPPORT)[number]
  */
 export const USER_TOOK_OVER = 'user_took_over'
 
+/** The app's reason for not choosing between the open windows of a program (DC-45). */
+export const SEVERAL_WINDOWS = 'several_windows'
+
 /** What the app says about the computer it runs on (P026 SCN-06). Never a name, a file or a program. */
 export interface DeviceSystem {
   readonly os: string
@@ -132,7 +135,12 @@ export type DeviceAction =
   | { readonly type: 'press'; readonly keys: readonly string[] }
   | { readonly type: 'wait'; readonly seconds: number }
   /** Started by the system, not through the screen. The app finds it there by its name. */
-  | { readonly type: 'open_app'; readonly name: string }
+  | {
+      readonly type: 'open_app'
+      readonly name: string
+      /** A part of the title of the window that is meant, when it has several. */
+      readonly window?: string
+    }
 
 /**
  * What the app does in a work session (T307 CW-10). A path is in the
@@ -224,6 +232,8 @@ export interface DeviceCommandResult {
   readonly reason?: string
   /** The program in front, as its system names it: surer than a picture. */
   readonly window?: string
+  /** The titles to choose from, one in a line, with `several_windows`. Kept nowhere. */
+  readonly windows?: readonly string[]
   /** What a work action found or did, for the model. Kept nowhere (WRK-30). */
   readonly text?: string
   /** The session's folder on the device, and whether commands are kept inside it. */

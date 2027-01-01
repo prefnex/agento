@@ -11,6 +11,7 @@ import type { AiGatewayContentPart, AiGatewayMessage } from '#contracts/ai_gatew
 import { DeviceCommandTransport } from '#contracts/device_command_transport'
 import { LiveUpdates } from '#contracts/live_updates'
 import {
+  SEVERAL_WINDOWS,
   USER_TOOK_OVER,
   type DeviceAction,
   type DeviceCommandResult,
@@ -36,6 +37,7 @@ const INSTRUCTIONS = `You control the user's computer through screenshots, the m
 - Coordinates are pixels of the last whole screenshot.
 - Before the first action, decide the shortest way: which program, which window, which one or two steps. Then follow it, and do not wander into other programs.
 - To open a program or go back to it, call open_app with its name ("Visual Studio Code"). When the reason is "app_not_found", try its other usual name once, then open the system's menu with the meta key, type the name and press enter.
+- When the reason of open_app is "${SEVERAL_WINDOWS}", the program has several windows open and you get their titles. If the request clearly means one of them, call open_app again with its title in window. Otherwise never guess: call need_user, name the windows, and ask the user to put the one they want in front and continue. Then work in the window that is in front.
 - Work in the window that is already open. Never open a second window, a new file or another program unless the request says so or nothing is open to work in.
 - A terminal is not a way to open a program, and not a place to write a text meant for another program.
 - "After N minutes" or "in N seconds": prepare first (the program in front, the cursor in its place), then call wait once with the whole time, then do it.
@@ -50,7 +52,8 @@ const INSTRUCTIONS = `You control the user's computer through screenshots, the m
 - You share the mouse and the keyboard with the user. When the reason of a step is "${USER_TOOK_OVER}", the user touched them: the app asked for them back politely, and you go on only after the user agreed. They may have changed something, so trust only the new screenshot, and never undo what the user did.
 - If an action changes nothing twice, try another way. If there is none, call done with success false and say why.
 - With a screenshot you may get the name of the window in front, from the system itself. Trust it over what the picture looks like.
-- Call done only for what you saw on the screen, and never claim more.`
+- Call done only for what you saw on the screen, and never claim more.
+- As soon as the screen shows the result, call done. Someone else checks it then, so do not check it yourself in another way: no terminal, no opening the file again, no looking for its path.`
 
 type Session = NonNullable<Awaited<ReturnType<ScreenControlSessionService['current']>>>
 
@@ -514,7 +517,11 @@ export default class ScreenControlLoop {
       case 'unknown':
         return { status: 'unknown', note: 'It may have happened. Look before you repeat it.' }
       default:
-        return { status: outcome.status, reason: outcome.reason ?? 'unknown' }
+        return {
+          status: outcome.status,
+          reason: outcome.reason ?? 'unknown',
+          ...(outcome.windows ? { windows: outcome.windows } : {}),
+        }
     }
   }
 
