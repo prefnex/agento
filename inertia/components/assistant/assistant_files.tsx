@@ -9,7 +9,7 @@ export type AssistantFile = (typeof ASSISTANT_FILES)[number]
 
 export const fileName = (file: AssistantFile) => file.toUpperCase()
 
-const SHAPES: Record<AssistantFile, string> = {
+export const FILE_SHAPES: Record<AssistantFile, string> = {
   // A drop: what he is made of.
   soul: 'M12 2.5c4 4.3 6.8 7.5 6.8 11.3a6.8 6.8 0 0 1-13.6 0C5.2 10 8 6.8 12 2.5z',
   // A word with a smile.
@@ -34,6 +34,7 @@ export function FileShape({
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
+      data-mind={file}
       fill={isEmpty || file === 'style' ? 'none' : 'currentColor'}
       stroke="currentColor"
       strokeWidth={isEmpty ? 1.6 : 2}
@@ -42,7 +43,7 @@ export function FileShape({
       strokeLinejoin="round"
       className={cn('shrink-0', className)}
     >
-      <path d={SHAPES[file]} />
+      <path d={FILE_SHAPES[file]} />
     </svg>
   )
 }

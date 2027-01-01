@@ -39,6 +39,8 @@ const domePath = (() => {
   ]
   return `M0 400V${y}H${left}A${HEAD_DOME.rx * UNIT} ${HEAD_DOME.ry * UNIT} 0 0 1 ${right} ${y}H400V400Z`
 })()
+/** What of his collar is in front of him. Its ends beside his cheeks are not, so he turns over them. */
+const COLLAR_FRONT_PATH = 'M0 400V277L52 290V240H347V285L400 264V400Z'
 
 /** The pointer counts as gone after this long still, and he looks around. */
 const POINTER_STILL_MS = 4_000
@@ -281,6 +283,9 @@ export default function LiveFace({
         <clipPath id={`${id}dome`}>
           <path d={domePath} />
         </clipPath>
+        <clipPath id={`${id}collar`}>
+          <path d={COLLAR_FRONT_PATH} />
+        </clipPath>
         <clipPath id={`${id}left`}>
           <rect x="-100" y="-150" width="300" height="600" />
         </clipPath>
@@ -290,6 +295,7 @@ export default function LiveFace({
       </defs>
       <g transform={`translate(200 400) scale(${zoom}) translate(-200 -400)`}>
         {backUrl && <image href={backUrl} width="400" height="400" />}
+        {hoodUrl && !look.headwear?.wrap && <image href={hoodUrl} width="400" height="400" />}
         <g ref={headRef}>
           <g ref={wearRef}>
             {arm(-1)}
@@ -370,7 +376,15 @@ export default function LiveFace({
               ))}
           </g>
         </g>
-        {hoodUrl && <image href={hoodUrl} width="400" height="400" />}
+        {hoodUrl && (
+          <image
+            href={hoodUrl}
+            width="400"
+            height="400"
+            // What wraps his head covers his cheeks too, and goes down inside the collar.
+            clipPath={look.headwear?.wrap ? undefined : `url(#${id}collar)`}
+          />
+        )}
         {/* More of his clothes under the picture, for when the camera steps back. */}
         <g transform="translate(0 1597) scale(1 -3)">
           {backUrl && <image href={backUrl} width="400" height="400" />}

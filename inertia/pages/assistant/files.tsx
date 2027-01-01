@@ -131,14 +131,15 @@ export default function AssistantFiles({
           preserveState
           preserveScroll
           aria-current={other === file ? 'page' : undefined}
+          data-mind={other}
           className={cn(
             'focus-visible:ring-ring flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition-colors outline-none focus-visible:ring-2 @3xl:flex-row @3xl:justify-start @3xl:gap-3 @3xl:px-4 @3xl:text-start',
-            other === file ? 'bg-brand-soft' : 'hover:bg-muted'
+            other === file ? 'bg-mind-soft' : 'hover:bg-muted'
           )}
         >
           <FileShape
             file={other}
-            className={cn('size-7', other === file ? 'text-brand' : 'text-muted-foreground')}
+            className={cn('size-7', other === file ? 'text-mind' : 'text-muted-foreground')}
           />
           <span className="min-w-0">
             <span className="block text-sm font-semibold tracking-wider">
