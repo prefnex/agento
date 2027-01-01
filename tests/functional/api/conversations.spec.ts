@@ -80,6 +80,15 @@ test.group('API conversations (K097, T109)', (group) => {
     return () => limiter.clear()
   })
 
+  test('the app starts a side chat outside any space (PRV-07)', async ({ assert, client }) => {
+    const { token, user, conversations } = await setup('api-new-side@test.local')
+    const started = await api(client, 'post', LIST, { token })
+    started.assertStatus(201)
+    const { conversationId } = started.body().data
+    const opened = await conversations.getConversationForUser(user.id, conversationId)
+    assert.equal(opened.kind, 'side')
+  })
+
   test('AC1: the app and the site share one conversation (OVR-12)', async ({ assert, client }) => {
     const { user, main, token } = await setup('api-shared@test.local')
     const devices = await app.container.make(DeviceService)

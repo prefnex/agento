@@ -320,6 +320,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['index']>>>
     }
   }
+  'chats.store': {
+    methods: ["POST"]
+    pattern: '/chats'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['store']>>>
+    }
+  }
   'chats.show': {
     methods: ["GET","HEAD"]
     pattern: '/chats/:id'
@@ -3022,6 +3035,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['index']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['index']>>>
+    }
+  }
+  'api.v1.conversations.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/conversations'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['store']>>>
     }
   }
   'api.v1.conversations.sidebar': {

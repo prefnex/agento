@@ -28,6 +28,7 @@ export type ScannedRoutes = {
     'password_reset.update': { paramsTuple?: []; params?: {} }
     'dashboard': { paramsTuple?: []; params?: {} }
     'chats.index': { paramsTuple?: []; params?: {} }
+    'chats.store': { paramsTuple?: []; params?: {} }
     'chats.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -236,6 +237,7 @@ export type ScannedRoutes = {
     'api.v1.settings.security.two_factor.setup': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.two_factor.confirm': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.index': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.store': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.sidebar': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.index': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -576,6 +578,7 @@ export type ScannedRoutes = {
     'login.passkey.verify': { paramsTuple?: []; params?: {} }
     'password_reset.send': { paramsTuple?: []; params?: {} }
     'password_reset.update': { paramsTuple?: []; params?: {} }
+    'chats.store': { paramsTuple?: []; params?: {} }
     'chats.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'chats.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -680,6 +683,7 @@ export type ScannedRoutes = {
     'api.v1.terms.accept': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.two_factor.setup': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.two_factor.confirm': { paramsTuple?: []; params?: {} }
+    'api.v1.conversations.store': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.messages.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.voice.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.conversations.files.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

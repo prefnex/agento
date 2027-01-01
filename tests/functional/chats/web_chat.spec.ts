@@ -41,6 +41,36 @@ async function makeIdentity(user: User, externalId: string): Promise<ChannelIden
 }
 
 test.group('Web chat endpoint (K089)', (group) => {
+  test('a new side chat opens without a space, and an empty one is opened again (PRV-07)', async ({
+    assert,
+    client,
+  }) => {
+    const user = await createUser('webchat-new-side@test.local')
+    const session = await authSessionFor(user)
+    const conversations = await app.container.make(ConversationService)
+    const start = async () => {
+      const response = await client.post('/chats').withSession(session).withCsrfToken().redirects(0)
+      response.assertStatus(302)
+      return String(response.header('location')).replace('/chats/', '')
+    }
+
+    const first = await start()
+    const opened = await conversations.getConversationForUser(user.id, first)
+    assert.equal(opened.kind, 'side')
+    assert.equal(await start(), first)
+
+    await conversations.appendMessage(
+      { userId: user.id, via: 'dashboard' },
+      {
+        conversationId: first,
+        role: 'assistant',
+        inputType: 'text',
+        content: 'hello',
+      }
+    )
+    assert.notEqual(await start(), first)
+  })
+
   test('POST file stores a file message with its caption and persists temp bytes (K090)', async ({
     assert,
     client,

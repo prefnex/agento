@@ -111,6 +111,10 @@ router
       .as('chats.index')
       .use(middleware.requireTerms())
     router
+      .post('/chats', [controllers.chats.Chats, 'store'])
+      .as('chats.store')
+      .use(middleware.requireTerms())
+    router
       .get('/chats/:id', [controllers.chats.Chats, 'show'])
       .as('chats.show')
       .where('id', router.matchers.uuid())

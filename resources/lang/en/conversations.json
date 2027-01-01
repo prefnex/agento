@@ -10,6 +10,7 @@
   },
   "chats": {
     "title": "Chats",
+    "new": "New chat",
     "emptyList": "No conversations yet. When you talk to your assistant, your chats will appear here.",
     "main": "Main chat",
     "channel": "Channel chat",

@@ -152,6 +152,12 @@ const routes = {
     tokens: [[0,"chats"]],
     types: placeholder as Registry['chats.index']['types'],
   },
+  'chats.store': {
+    methods: ["POST"],
+    pattern: '/chats',
+    tokens: [[0,"chats"]],
+    types: placeholder as Registry['chats.store']['types'],
+  },
   'chats.show': {
     methods: ["GET","HEAD"],
     pattern: '/chats/:id',
@@ -1399,6 +1405,12 @@ const routes = {
     pattern: '/api/v1/conversations',
     tokens: [[0,"api"],[0,"v1"],[0,"conversations"]],
     types: placeholder as Registry['api.v1.conversations.index']['types'],
+  },
+  'api.v1.conversations.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/conversations',
+    tokens: [[0,"api"],[0,"v1"],[0,"conversations"]],
+    types: placeholder as Registry['api.v1.conversations.store']['types'],
   },
   'api.v1.conversations.sidebar': {
     methods: ["GET","HEAD"],

@@ -115,6 +115,7 @@ router
         router
           .group(() => {
             router.get('/conversations', [chats.Conversations, 'index']).as('conversations.index')
+            router.post('/conversations', [chats.Conversations, 'store']).as('conversations.store')
             router
               .get('/conversations/sidebar', [chats.Conversations, 'sidebar'])
               .as('conversations.sidebar')

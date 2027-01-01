@@ -98,6 +98,14 @@ export default class ChatsController {
     })
   }
 
+  /** A new side chat, opened at once (PRV-07). */
+  async store({ auth, bouncer, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const user = auth.getUserOrFail()
+    const id = await this.chats.startSideChat({ userId: user.id, via: 'dashboard' })
+    return response.redirect().toRoute('chats.show', { id })
+  }
+
   /**
    * Send a text message from the site (K089, PRV-08): validates, hands
    * the text to {@link WebChatService} (which refuses anything but the

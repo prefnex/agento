@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
+import type { Actor } from '#services/actor'
 import ConversationService, {
   type LatestMessageSummary,
   type MessageCursor,
@@ -181,6 +182,17 @@ export default class ChatsService {
     }
     await this.conversations.getOrProvisionMain(userId)
     return this.listChats(userId)
+  }
+
+  /**
+   * A new side chat outside any space (PRV-07). One that is still empty is
+   * opened again, so pressing the button twice leaves no empty chats behind.
+   */
+  async startSideChat(actor: Actor): Promise<string> {
+    const sideChats = await this.conversations.listConversations(actor.userId, { kinds: ['side'] })
+    const empty = sideChats.find((chat) => chat.title === null && chat.lastMessageAt === null)
+    const { id } = empty ?? (await this.conversations.createSideConversation(actor))
+    return id
   }
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */

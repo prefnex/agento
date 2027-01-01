@@ -351,6 +351,27 @@ paths:
                     items: { $ref: '#/components/schemas/ConversationSummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: startConversation
+      summary: Start a side chat, or open the one that is still empty
+      responses:
+        '201':
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [conversationId]
+                    additionalProperties: false
+                    properties:
+                      conversationId: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
 
   /conversations/sidebar:
     get:

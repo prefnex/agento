@@ -12,11 +12,13 @@ import {
   FolderOpen,
   KeyRound,
   LogOut,
+  MessageCircle,
   Palette,
   PanelLeft,
   PanelRight,
   Pencil,
   Search,
+  SquarePen,
   Send,
   ShieldCheck,
   Sparkles,
@@ -746,16 +748,31 @@ export default function ChatsWorkspace({
                   <p className="text-muted-foreground text-[11px] font-medium">
                     {isAr ? 'دردشات جانبية' : 'Side chats'}
                   </p>
-                  <Link
-                    route="spaces.index"
-                    className="text-brand text-[11px] font-medium hover:underline"
-                  >
-                    {isAr ? 'المساحات' : 'Spaces'}
-                  </Link>
+                  <span className="flex items-center gap-3">
+                    <Link
+                      route="spaces.index"
+                      className="text-muted-foreground hover:text-foreground text-[11px] font-medium"
+                    >
+                      {isAr ? 'المساحات' : 'Spaces'}
+                    </Link>
+                    <Form route="chats.store" method="post" className="flex">
+                      {({ processing }) => (
+                        <button
+                          type="submit"
+                          disabled={processing}
+                          className="text-brand text-[11px] font-medium hover:underline disabled:opacity-50"
+                        >
+                          {t('conversations.chats.new')}
+                        </button>
+                      )}
+                    </Form>
+                  </span>
                 </div>
                 {sideChats.length > 0 ? (
                   sideChats.map((chat) => {
                     const active = conversation?.id === chat.id
+                    // A chat of a space carries its name; one started alone has none.
+                    const Icon = chat.title ? FolderOpen : MessageCircle
                     return (
                       <Link
                         key={chat.id}
@@ -766,7 +783,7 @@ export default function ChatsWorkspace({
                           active ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted/50'
                         )}
                       >
-                        <FolderOpen
+                        <Icon
                           className={cn(
                             'size-4 shrink-0',
                             active ? 'text-brand' : 'text-muted-foreground'
@@ -826,6 +843,19 @@ export default function ChatsWorkspace({
                 <span aria-hidden="true" className="bg-brand size-2 rounded-pill" />
               ) : null}
             </button>
+            <Form route="chats.store" method="post" className="flex">
+              {({ processing }) => (
+                <button
+                  type="submit"
+                  disabled={processing}
+                  aria-label={t('conversations.chats.new')}
+                  title={t('conversations.chats.new')}
+                  className="glass-thick text-foreground shadow-elevation-1 inline-flex size-10 items-center justify-center rounded-pill transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+                >
+                  <SquarePen className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </Form>
           </div>
 
           {/* Dead-center conversation title regardless of side button widths */}

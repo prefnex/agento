@@ -24,6 +24,15 @@ export default class ConversationsController {
     return serialize(ChatSummaryTransformer.transform(chats))
   }
 
+  /** A new side chat, outside any space (PRV-07). */
+  async store({ auth, bouncer, response, serialize }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const actor = { userId: auth.getUserOrFail().id, via: 'app' as const }
+    const conversationId = await this.chats.startSideChat(actor)
+    response.status(201)
+    return serialize({ conversationId })
+  }
+
   async sidebar({ auth, bouncer, serialize }: HttpContext) {
     await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
     return serialize(await this.chatSidebar.forUser(auth.getUserOrFail().id))

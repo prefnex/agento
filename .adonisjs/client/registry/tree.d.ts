@@ -49,6 +49,7 @@ export interface ApiDefinition {
   dashboard: typeof routes['dashboard']
   chats: {
     index: typeof routes['chats.index']
+    store: typeof routes['chats.store']
     show: typeof routes['chats.show']
     messages: {
       store: typeof routes['chats.messages.store']
@@ -516,6 +517,7 @@ export interface ApiDefinition {
       }
       conversations: {
         index: typeof routes['api.v1.conversations.index']
+        store: typeof routes['api.v1.conversations.store']
         sidebar: typeof routes['api.v1.conversations.sidebar']
         messages: {
           index: typeof routes['api.v1.conversations.messages.index']
