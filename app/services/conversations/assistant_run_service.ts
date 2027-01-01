@@ -2816,6 +2816,7 @@ export default class AssistantRunService {
       userId: args.userId,
       messages: args.messages,
       taskId: args.taskId,
+      sessionId: args.conversationId,
       tools: args.tools,
     })
 

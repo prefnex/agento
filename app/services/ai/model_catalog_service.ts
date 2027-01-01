@@ -72,6 +72,14 @@ export interface FetchModelsSummary {
   totalCount: number
 }
 
+/** Which features a model has says nothing about whether the admin edited its set. */
+function withoutFeatures(capabilities: readonly AiCapability[]): string {
+  return capabilities
+    .filter((cap) => cap !== 'tools' && cap !== 'reasoning')
+    .sort()
+    .join()
+}
+
 /**
  * Admin operations over the AI catalog (P020, AIM-01..04). Provider keys
  * are write-only (EML-10 precedent): encrypted at rest with APP_KEY,
@@ -330,7 +338,11 @@ export default class ModelCatalogService {
       let restoredCount = 0
 
       for (const modelKey of liveIds) {
-        const { capabilities: inferred, voices = [] } = liveById.get(modelKey) ?? {}
+        const {
+          capabilities: inferred,
+          guessedFromName = [],
+          voices = [],
+        } = liveById.get(modelKey) ?? {}
         // `undefined` means the listing had no metadata (ID-only fallback); an empty
         // inferred set is a video or 3D model that is never a chat model.
         const capabilities = inferred ?? ['chat']
@@ -368,19 +380,27 @@ export default class ModelCatalogService {
             const changed =
               existingCaps.length !== inferred.length ||
               inferred.some((cap) => !existingCaps.includes(cap))
-            // Never overwrite an admin edit: replace only the untouched
-            // default (`['chat']`, which also fixes image models first
-            // stored as chat) or a set the new inference only adds to.
-            const untouched = existingCaps.length === 1 && existingCaps[0] === 'chat'
+            // Never overwrite an admin edit: replace only what we stored
+            // ourselves, which is the default (`['chat']`) or a guess from
+            // the name, or a set the new inference only adds to.
+            const untouched =
+              (existingCaps.length === 1 && existingCaps[0] === 'chat') ||
+              (guessedFromName.length > 0 &&
+                withoutFeatures(existingCaps) === withoutFeatures(guessedFromName))
             const onlyAdds = existingCaps.every((cap) => inferred.includes(cap))
             if (changed && (untouched || onlyAdds)) {
               await this.modelRepository.update(current.id, { capabilities: inferred }, trx)
             }
           } else {
-            // For enabled models, only add new metadata tags (`tools`, `reasoning`)
-            // without ever removing admin-chosen capabilities.
+            // An enabled model only gains what it can also do, and never loses
+            // a capability the admin chose. Vision needs the provider's word:
+            // a guess from the name would bring back one the admin removed.
+            const canGain: AiCapability[] = ['tools', 'reasoning']
+            if (existingCaps.includes('chat') && !guessedFromName.includes('vision')) {
+              canGain.push('vision')
+            }
             const extras = inferred.filter(
-              (cap) => (cap === 'tools' || cap === 'reasoning') && !existingCaps.includes(cap)
+              (cap) => canGain.includes(cap) && !existingCaps.includes(cap)
             )
             if (extras.length > 0) {
               await this.modelRepository.update(

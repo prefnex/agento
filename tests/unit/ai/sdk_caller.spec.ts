@@ -258,6 +258,73 @@ test.group('Model capability inference', () => {
     )
   })
 
+  test('each provider says what a model can do in its own way', ({ assert }) => {
+    // DeepRelay: `modality`, and features among the request parameters.
+    assert.sameMembers(
+      inferCapabilitiesFromMetadata({
+        id: 'deeprelay/deepseek-v4.1-flash',
+        modality: 'chat',
+        category: 'chat',
+        supported_parameters: ['messages', 'tools', 'reasoning_effort', 'vision'],
+      }),
+      ['chat', 'vision', 'tools', 'reasoning']
+    )
+    assert.sameMembers(
+      inferCapabilitiesFromMetadata({
+        id: 'deeprelay/glm-5.3',
+        category: 'chat',
+        supported_parameters: ['messages', 'tools', 'reasoning_effort'],
+      }),
+      ['chat', 'tools', 'reasoning']
+    )
+
+    // OpenCode: `type`, `modalities` with MIME types, and a flag per feature.
+    const openCode = (id: string, type: string, input: string[], output: string[], tools = false) =>
+      inferCapabilitiesFromMetadata({
+        id,
+        type,
+        modalities: { input, output },
+        capabilities: { tools: { supported: tools }, reasoning: { supported: tools } },
+      })
+    assert.sameMembers(
+      openCode('deepseek-v4.1-flash', 'chat', ['text', 'image/png'], ['text'], true),
+      ['chat', 'vision', 'tools', 'reasoning']
+    )
+    // The name belongs to a family that sees, but the provider says this one doesn't.
+    assert.sameMembers(openCode('gpt-5.3-codex-spark', 'chat', ['text'], ['text'], true), [
+      'chat',
+      'tools',
+      'reasoning',
+    ])
+    assert.deepEqual(openCode('muse-image-2.0', 'image', ['text'], ['image/png']), ['image'])
+    assert.deepEqual(openCode('voyage-4', 'embedding', ['text'], ['embedding']), ['embedding'])
+    assert.deepEqual(openCode('sonic-3', 'speech', ['text'], ['audio/mpeg']), ['speech'])
+    assert.deepEqual(openCode('veo-3.1', 'video', ['text', 'image/png'], ['video/mp4']), [])
+    assert.deepEqual(openCode('jev-1.16', 'decision', ['text', 'image/png'], ['decision']), [])
+    assert.deepEqual(
+      openCode('voxtral-small-transcribe-3', 'transcription', ['audio/mpeg'], ['text']),
+      ['transcribe']
+    )
+
+    // OpenRouter's shape, which many compatible gateways copy.
+    assert.sameMembers(
+      inferCapabilitiesFromMetadata({
+        id: 'vendor/model',
+        architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] },
+        supported_parameters: ['tools', 'reasoning'],
+      }),
+      ['chat', 'vision', 'tools', 'reasoning']
+    )
+
+    // Names only: what the whole family does.
+    assert.sameMembers(inferCapabilitiesFromMetadata({ id: 'claude-opus-5-6', type: 'model' }), [
+      'chat',
+      'vision',
+      'tools',
+      'reasoning',
+    ])
+  })
+
   test('a plain text model is still chat', ({ assert }) => {
     assert.deepEqual(inferCapabilitiesFromMetadata({ id: 'gpt-x', category: 'text' }), ['chat'])
   })

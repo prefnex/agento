@@ -311,7 +311,6 @@
     "noMatches": "لا توجد موديلات تطابق البحث أو التصفية.",
     "clearFilters": "مسح التصفية",
     "searchPlaceholder": "ابحث عن موديل…",
-    "modelsEnabled": "{enabled} من {total} مفعّل",
     "missingCount": "{count} مختفٍ",
     "ready": "جاهز",
     "fetched": "تم تحديث قائمة الموديلات: أُضيف {addedCount}، وعُلّم {missingCount} كمختفٍ، واسترجع {restoredCount}، وإجمالي المعروض {totalCount}.",
@@ -337,7 +336,8 @@
         "anthropic": "Anthropic",
         "google": "Gemini",
         "pollinations": "Pollinations",
-        "opencode": "OpenCode",
+        "opencode": "OpenCode (بالرصيد)",
+        "opencode_go": "OpenCode Go (بالاشتراك)",
         "custom": "مخصّص (متوافق مع OpenAI)"
       },
       "baseUrl": {
@@ -479,6 +479,30 @@
         "typeVoice": "اسم الصوت",
         "voiceHint": "مزود هذا الموديل لا يعرض أصواته، فاكتب اسم الصوت كما في صفحة المزود."
       }
+    },
+    "modelsOn": "{enabled} مفعّل من {total}",
+    "tabs": {
+      "providers": "المزودون",
+      "functions": "الوظائف",
+      "voice": "الصوت"
+    },
+    "models": {
+      "kind": "نوع الموديل",
+      "kinds": {
+        "all": "الكل",
+        "chat": "محادثة",
+        "voice": "صوت",
+        "search": "بحث بالمعنى",
+        "image": "توليد صور",
+        "other": "أخرى"
+      },
+      "status": "حالة الموديل",
+      "can": "يدعم",
+      "without": "لا يدعم: {name}",
+      "unsupported": "لا يستخدمه المساعد",
+      "voices": "{count, plural, one {صوت واحد} two {صوتان} few {# أصوات} many {# صوتًا} other {# صوت}}",
+      "routing": "فئة السعر {tier} · الأولوية {priority}",
+      "more": "عرض المزيد ({count})"
     }
   },
   "channels": {

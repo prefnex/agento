@@ -662,11 +662,25 @@ test.group('AI model catalog service (K037)', (group) => {
     const flux = await row('flux', ['chat'], false)
     const edited = await row('edited', ['vision'], false)
     const live = await row('live', ['chat', 'vision'], true)
+    const guessed = await row('gpt-5-text', ['chat', 'vision'], false)
+    const blind = await row('blind', ['chat'], true)
+    const turnedOff = await row('gpt-5-seen', ['chat'], true)
 
     gateway.listedModels = [
       { id: 'flux', capabilities: ['image'] },
       { id: 'edited', capabilities: ['chat', 'tools'] },
       { id: 'live', capabilities: ['chat', 'tools', 'reasoning', 'embedding'] },
+      {
+        id: 'gpt-5-text',
+        capabilities: ['chat', 'tools'],
+        guessedFromName: ['chat', 'vision', 'tools', 'reasoning'],
+      },
+      { id: 'blind', capabilities: ['chat', 'vision'], guessedFromName: ['chat'] },
+      {
+        id: 'gpt-5-seen',
+        capabilities: ['chat', 'vision'],
+        guessedFromName: ['chat', 'vision'],
+      },
     ]
     await service.fetchProviderModels(actorFor(admin), provider.id)
 
@@ -681,6 +695,13 @@ test.group('AI model catalog service (K037)', (group) => {
     assert.deepEqual(editedAfter.capabilities, ['vision'])
     // An enabled model keeps its set and only gains tools/reasoning.
     assert.deepEqual(liveAfter.capabilities, ['chat', 'vision', 'tools', 'reasoning'])
+    // A guess from the name gives way to what the provider says.
+    await guessed.refresh()
+    assert.deepEqual(guessed.capabilities, ['chat', 'tools'])
+    // An enabled model gains vision on the provider's word, never on a guess.
+    await Promise.all([blind.refresh(), turnedOff.refresh()])
+    assert.deepEqual(blind.capabilities, ['chat', 'vision'])
+    assert.deepEqual(turnedOff.capabilities, ['chat'])
   })
   test('fetch-models: a video or 3D model is never stored as a chat model', async ({ assert }) => {
     const admin = await createAdmin('catalog-video@test.local')

@@ -187,4 +187,43 @@ test.group('K081 AI provider kinds & SSRF guard', () => {
     assert.equal(requestedUrls[0], PRESET_ENDPOINTS.opencode.modelsUrl)
     assert.equal(requestedUrls[1], PRESET_ENDPOINTS.pollinations.modelsUrl)
   })
+
+  test('OpenCode Go is told which conversation a call belongs to, and no one else is', async ({
+    assert,
+  }) => {
+    const sent: Array<{ url: string; session: string | null; agent: string | null }> = []
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const headers = new Headers(init?.headers)
+      sent.push({
+        url: input.toString(),
+        session: headers.get('x-opencode-session'),
+        agent: headers.get('user-agent'),
+      })
+      return Response.json({
+        choices: [
+          { index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' },
+        ],
+      })
+    }
+    const ask = (preset: string, sessionId?: string) =>
+      createAiSdkCaller(
+        { sdkProvider: 'openai_compatible', preset },
+        'key',
+        fakeFetch
+      ).generateText({
+        modelKey: 'm',
+        messages: [{ role: 'user', content: 'hi' }],
+        sessionId,
+      })
+
+    await ask('opencode_go', 'conversation-1')
+    await ask('opencode_go')
+    await ask('opencode', 'conversation-1')
+
+    assert.equal(sent[0].url, 'https://opencode.ai/inference/go/openai/v1/chat/completions')
+    assert.equal(sent[0].session, 'conversation-1')
+    assert.match(sent[0].agent ?? '', /^Agento\//)
+    assert.isNotEmpty(sent[1].session)
+    assert.isNull(sent[2].session)
+  })
 })

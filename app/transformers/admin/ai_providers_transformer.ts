@@ -49,6 +49,8 @@ export interface AdminAiModelResource {
   enabled: boolean
   missingSince: string | null
   addedManually: boolean
+  /** The voices it speaks with. Empty when its provider lists none. */
+  voices: string[]
 }
 
 export interface AdminAiProviderResource {
@@ -57,7 +59,7 @@ export interface AdminAiProviderResource {
   sdkProvider: string
   baseUrl: string | null
   preset: string | null
-  /** Derived display kind (K081/K082): openai | anthropic | google | pollinations | opencode | custom. */
+  /** Derived display kind (K081/K082): openai | anthropic | google | pollinations | opencode | opencode_go | custom. */
   kind: string
   enabled: boolean
   /** Whether a key is stored; the key itself never leaves the server (AIM-01). */
@@ -127,6 +129,7 @@ function toModelResource(model: AiModelCatalogRow): AdminAiModelResource {
     enabled: model.enabled,
     missingSince: model.missingSince ? model.missingSince.toISO() : null,
     addedManually: model.addedManually,
+    voices: Array.isArray(model.voices) ? [...(model.voices as string[])] : [],
   }
 }
 
@@ -171,6 +174,7 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
         models: provider.models.map((model) => ({
           ...model,
           capabilities: [...model.capabilities],
+          voices: [...model.voices],
         })),
       })),
       functions: this.resource.functions.map((entry) => ({

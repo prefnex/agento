@@ -174,6 +174,7 @@ export default class AiSdkGateway extends AiGateway {
           modelKey: candidate.model.modelKey,
           messages: input.messages,
           tools: input.tools,
+          sessionId: input.sessionId ?? input.taskId ?? undefined,
         })
         const outcome = await this.#recordSuccess(candidate, ctx, result.usage, attemptIndex)
         return { text: result.text, toolCalls: result.toolCalls, ...outcome }
@@ -453,6 +454,7 @@ export default class AiSdkGateway extends AiGateway {
           modelKey: candidate.model.modelKey,
           messages: input.messages,
           tools: input.tools,
+          sessionId: input.sessionId ?? input.taskId ?? undefined,
         })
         const iterator = handle.textStream[Symbol.asyncIterator]()
 
