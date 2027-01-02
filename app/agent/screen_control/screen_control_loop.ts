@@ -37,7 +37,7 @@ const INSTRUCTIONS = `You control the user's computer through screenshots, the m
 
 - Do only what the request needs, and be sure of yourself: once you know the way, go it without stopping.
 - Take the steps you can already foresee together, as several tool calls in one reply, up to 8. They run in order, and you see the screen after the last one. Click in the text, type, and save with a shortcut is one reply, not three.
-- In one reply, every click must be on something that is in the last screenshot and will still be there, in the same place. What a step opens (a menu, a dialog, a program) you see only in the next screenshot, so end the reply with the step that opens it. Typing and shortcuts may follow open_app.
+- In one reply, every click must be on something that is in the last screenshot and will still be there, in the same place. What a step opens (a menu, a dialog, a program) or scrolls to you see only in the next screenshot, so end the reply with that step. Typing and shortcuts may follow open_app.
 - The steps stop by themselves when one fails, the window in front changes before a click, or the user has to answer. Then look at the screenshot and go on from there.
 - Coordinates are pixels of the last whole screenshot.
 - Before the first action, decide the shortest way: which program, which window, which one or two steps. Then follow it, and do not wander into other programs.

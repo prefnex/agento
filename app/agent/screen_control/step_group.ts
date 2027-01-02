@@ -14,7 +14,7 @@ export function hasPlace(action: DeviceAction): boolean {
 /**
  * The steps of one reply that can follow each other without another look
  * (T306 DC-47): up to the first word to the session, the first mistake, a
- * close look, or a place on a screen that a program has just covered.
+ * close look, or a place on a screen that a program covered or a scroll moved.
  */
 export function stepGroup(steps: readonly { readonly kind: string }[]): DeviceStep[] {
   const group: DeviceStep[] = []
@@ -22,8 +22,8 @@ export function stepGroup(steps: readonly { readonly kind: string }[]): DeviceSt
     if (step.kind !== 'device') {
       break
     }
-    const isCovered = group.some(({ action }) => action.type === 'open_app')
-    if (group.length > 0 && (step.action.type === 'zoom' || (isCovered && hasPlace(step.action)))) {
+    const isMoved = group.some(({ action }) => ['open_app', 'scroll'].includes(action.type))
+    if (group.length > 0 && (step.action.type === 'zoom' || (isMoved && hasPlace(step.action)))) {
       break
     }
     group.push(step)
