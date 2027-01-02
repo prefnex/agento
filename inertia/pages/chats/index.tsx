@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react'
 import AppFullBleedLayout from '~/layouts/app_full_bleed'
 import ChatsWorkspace, { type ChatHistoryPage } from '~/components/chats/chats_workspace'
 import type {
+  ChatSidebarActivity,
   ChatSidebarDocument,
   ChatSidebarMemory,
   ChatSidebarReminder,
@@ -19,6 +20,7 @@ type PageProps = InertiaProps<{
   history?: ChatHistoryPage | null
   olderHistory?: ChatHistoryPage | null
   upcomingReminders?: ChatSidebarReminder[]
+  recentActivity?: ChatSidebarActivity[]
   pendingApprovalsCount?: number
   memorySummary?: ChatSidebarMemory
   assistantDocuments?: ChatSidebarDocument[]
@@ -32,6 +34,7 @@ export default function ChatsIndex({
   voiceAvailable = false,
   history = null,
   upcomingReminders = [],
+  recentActivity = [],
   pendingApprovalsCount = 0,
   memorySummary,
   assistantDocuments,
@@ -49,6 +52,7 @@ export default function ChatsIndex({
         voiceAvailable={voiceAvailable}
         history={history}
         upcomingReminders={upcomingReminders}
+        recentActivity={recentActivity}
         pendingApprovalsCount={pendingApprovalsCount}
         memorySummary={memorySummary}
         assistantDocuments={assistantDocuments}

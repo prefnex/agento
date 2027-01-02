@@ -5,7 +5,6 @@ import { test } from '@japa/runner'
 /** By file URL, as the server's type check does not take the site's files in. */
 const load = (file: string) => import(pathToFileURL(join(process.cwd(), 'inertia/lib', file)).href)
 const { chatItems } = await load('chat_feed.ts')
-const { reminderGroups } = await load('reminder_groups.ts')
 const { sideOf } = await load('text_side.ts')
 
 const message = (id: string, over: object = {}) => ({
@@ -36,24 +35,6 @@ test.group('What the chat puts together (ACC-51)', () => {
     assert.deepEqual(
       items.map((item: { id: string }[]) => item.map(({ id }) => id).join('')),
       ['123', '4', '5', '6']
-    )
-  })
-
-  test('dates go by their day, then what repeats by how often', ({ assert }) => {
-    const now = new Date(2027, 0, 2, 9)
-    const at = (day: number) => new Date(2027, 0, day, 22).toISOString()
-    const groups = reminderGroups(
-      [
-        { nextFireAt: at(2), recurrence: null },
-        { nextFireAt: at(2), recurrence: 'RRULE:FREQ=DAILY' },
-        { nextFireAt: at(3), recurrence: null },
-        { nextFireAt: at(9), recurrence: null },
-      ],
-      now
-    )
-    assert.deepEqual(
-      groups.map(({ group }: { group: string }) => group),
-      ['today', 'tomorrow', '2027-1-9', 'daily']
     )
   })
 

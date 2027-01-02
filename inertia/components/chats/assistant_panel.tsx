@@ -1,242 +1,146 @@
-import { useState, type ReactNode } from 'react'
-import { Form, Link } from '@adonisjs/inertia/react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from '@adonisjs/inertia/react'
+import {
+  Bell,
+  CalendarClock,
+  Check,
+  Clock,
+  FileText,
+  Fingerprint,
+  KeyRound,
+  LogOut,
+  Palette,
+  Pencil,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  X,
+} from 'lucide-react'
 import type { AssistantStatusState } from '~/components/assistant/assistant_avatar'
 import AssistantHero from '~/components/assistant/assistant_hero'
+import AssistantMind, { MindHead } from '~/components/assistant/assistant_mind'
 import type {
+  ChatSidebarActivity,
   ChatSidebarDocument,
   ChatSidebarMemory,
   ChatSidebarReminder,
 } from '~/components/chats/sidebar_types'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { buttonVariants } from '~/components/ui/button'
 import { useTranslation } from '~/hooks/use_translation'
-import { formatDate, formatNumber } from '~/lib/format'
-import { isolate } from '~/lib/i18n'
-import { reminderGroups } from '~/lib/reminder_groups'
+import { formatDate } from '~/lib/format'
 import { cn } from '~/lib/utils'
 
-const TABS = ['about', 'approvals', 'dates'] as const
-type Tab = (typeof TABS)[number]
+const SIDE_TABS = [
+  {
+    id: 0,
+    labelAr: 'المهام المجدولة',
+    labelEn: 'Scheduled',
+    Icon: CalendarClock,
+  },
+  {
+    id: 1,
+    labelAr: 'الموافقات',
+    labelEn: 'Approvals',
+    Icon: ShieldCheck,
+  },
+  {
+    id: 2,
+    labelAr: 'هوية المساعد',
+    labelEn: 'Assistant',
+    Icon: Fingerprint,
+  },
+] as const
 
-/** A ready-made document opens with "Personality: serious", and its row already says which. */
-const sayingOf = (excerpt: string) => excerpt.replace(/^[^:.]{1,20}:\s*/, '')
-const SHORT = 24
-
-const HAS_A_DAY = new Set(['weekly', 'monthly', 'yearly', 'repeated'])
-
-const ROW =
-  'border-border flex min-h-13 items-center gap-3 border-b py-2.5 last:border-b-0 text-base'
-const TEXT_LINK = 'text-brand inline-flex min-h-11 items-center text-[15px] hover:underline'
-
-function Section({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="px-6 pt-5.5">
-      {title ? <h3 className="text-muted-foreground mb-1 text-sm font-medium">{title}</h3> : null}
-      {children}
-    </section>
-  )
+const ACTIVITY_LABELS: Record<string, { ar: string; en: string }> = {
+  'account.registered': { ar: 'تم إنشاء الحساب', en: 'Account created' },
+  'account.signed_in': { ar: 'تسجيل دخول جديد', en: 'Signed in' },
+  'account.password_reset': { ar: 'تم تغيير كلمة المرور', en: 'Password changed' },
+  'account.password_changed': { ar: 'تم تغيير كلمة المرور', en: 'Password changed' },
+  'account.appearance_updated': { ar: 'تم تحديث المظهر', en: 'Appearance updated' },
+  'account.other_devices_revoked': {
+    ar: 'تم تسجيل الخروج من الأجهزة الأخرى',
+    en: 'Other devices signed out',
+  },
+  'account.screen_control_enabled': {
+    ar: 'تم تفعيل التحكم في الشاشة',
+    en: 'Screen control turned on',
+  },
+  'account.screen_control_disabled': {
+    ar: 'تم إيقاف التحكم في الشاشة',
+    en: 'Screen control turned off',
+  },
+  'screen_control.started': { ar: 'بدأ التحكم في الشاشة', en: 'Screen control started' },
+  'screen_control.ended': { ar: 'انتهى التحكم في الشاشة', en: 'Screen control ended' },
+  'account.computer_work_enabled': {
+    ar: 'تم تفعيل العمل بالملفات والأوامر',
+    en: 'Files and commands turned on',
+  },
+  'account.computer_work_disabled': {
+    ar: 'تم إيقاف العمل بالملفات والأوامر',
+    en: 'Files and commands turned off',
+  },
+  'computer_work.started': { ar: 'بدأ العمل على الجهاز', en: 'Work on the computer started' },
+  'computer_work.ended': { ar: 'انتهى العمل على الجهاز', en: 'Work on the computer ended' },
+  'settings.security_updated': { ar: 'تم تحديث إعدادات الأمان', en: 'Security settings updated' },
+  'settings.account_updated': { ar: 'تم تحديث بيانات الحساب', en: 'Account details updated' },
+  'settings.assistant_updated': { ar: 'تم تحديث إعدادات المساعد', en: 'Assistant updated' },
 }
 
-function About({
-  documents,
-  memory,
-  onMeet,
-}: {
-  documents: readonly ChatSidebarDocument[]
-  memory?: ChatSidebarMemory
-  onMeet?: () => void
-}) {
-  const { t, locale, direction } = useTranslation()
-  const Chevron = direction === 'rtl' ? ChevronLeft : ChevronRight
-  const waiting = memory?.latest?.pending ? memory.latest : null
-  const total = memory ? Object.values(memory.counts).reduce((sum, count) => sum + count, 0) : 0
-  return (
-    <>
-      {documents.length > 0 ? (
-        <Section title={t('conversations.panel.manner')}>
-          {documents.map(({ kind, excerpt }) => {
-            const saying = sayingOf(excerpt)
-            const isShort = saying.length <= SHORT
-            return (
-              <Link
-                key={kind}
-                route="assistant.files.show"
-                routeParams={{ file: kind }}
-                className={cn(ROW, 'group')}
-              >
-                <span className={cn('min-w-0 flex-1', isShort && 'flex justify-between gap-3')}>
-                  <span className="block">{t(`conversations.panel.${kind}`)}</span>
-                  <span
-                    dir="auto"
-                    className={cn('text-muted-foreground', !isShort && 'line-clamp-2 text-sm')}
-                  >
-                    {saying}
-                  </span>
-                </span>
-                <Chevron
-                  aria-hidden="true"
-                  className="text-muted-foreground group-hover:text-foreground size-4 shrink-0"
-                />
-              </Link>
-            )
-          })}
-        </Section>
-      ) : null}
-
-      <Section title={t('conversations.panel.knows')}>
-        {memory && memory.known.length > 0 ? (
-          memory.known.map((known, index) => (
-            <p key={index} dir="auto" className={ROW}>
-              {known}
-            </p>
-          ))
-        ) : (
-          <p className="text-muted-foreground py-2.5 text-[15px]">
-            {t('conversations.panel.knowsNothing')}
-          </p>
-        )}
-        <Link
-          route="assistant.files.show"
-          routeParams={{ file: 'memory' }}
-          className={cn(TEXT_LINK, 'mt-1')}
-        >
-          {total > 0
-            ? t('conversations.panel.knowsAll', { number: formatNumber(total, locale) })
-            : t('conversations.panel.knowsOpen')}
-        </Link>
-      </Section>
-
-      {waiting ? (
-        <Section title={t('conversations.panel.asks')}>
-          <p dir="auto" className="pt-1.5 pb-3">
-            {waiting.content}
-          </p>
-          <div className="flex gap-2">
-            <Form
-              route="memory.confirmPending"
-              routeParams={{ id: waiting.id }}
-              method="patch"
-              options={{ preserveScroll: true }}
-            >
-              {({ processing }) => (
-                <Button
-                  type="submit"
-                  disabled={processing}
-                  className="bg-foreground text-background hover:bg-foreground/90 rounded-full"
-                >
-                  {t('conversations.panel.save')}
-                </Button>
-              )}
-            </Form>
-            <Form
-              route="memory.dismissPending"
-              routeParams={{ id: waiting.id }}
-              method="delete"
-              options={{ preserveScroll: true }}
-            >
-              {({ processing }) => (
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  disabled={processing}
-                  className="rounded-full"
-                >
-                  {t('conversations.panel.dismiss')}
-                </Button>
-              )}
-            </Form>
-          </div>
-        </Section>
-      ) : null}
-
-      {onMeet ? (
-        <div className="mt-auto px-6 pt-6 pb-5">
-          <button
-            type="button"
-            onClick={onMeet}
-            className="text-muted-foreground hover:text-foreground min-h-11 text-[15px]"
-          >
-            {t('conversations.panel.meet')}
-          </button>
-        </div>
-      ) : null}
-    </>
-  )
+function formatActivityAction(action: string, isAr: boolean): string {
+  const known = ACTIVITY_LABELS[action]
+  if (known) return isAr ? known.ar : known.en
+  return action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function Approvals({ count }: { count: number }) {
-  const { t, locale } = useTranslation()
-  return (
-    <Section>
-      <p className="font-semibold">
-        {count > 0
-          ? t('conversations.panel.waiting', { count, number: formatNumber(count, locale) })
-          : t('conversations.panel.nothingWaits')}
-      </p>
-      <p className="text-muted-foreground mt-1 text-[15px] leading-relaxed">
-        {t('conversations.panel.approvalsAbout')}
-      </p>
-      {count > 0 ? (
-        <Link
-          route="tasks.index"
-          className={cn(buttonVariants({ variant: 'secondary' }), 'mt-4 rounded-full')}
-        >
-          {t('conversations.panel.review')}
-        </Link>
-      ) : null}
-    </Section>
-  )
+function activityIcon(action: string) {
+  if (action.includes('registered') || action.includes('signed_in')) return UserCheck
+  if (action.includes('password')) return KeyRound
+  if (action.includes('devices_revoked')) return LogOut
+  if (action.includes('security')) return ShieldCheck
+  if (action.includes('appearance')) return Palette
+  if (action.includes('assistant')) return Sparkles
+  if (action.includes('reminder') || action.includes('schedule')) return Send
+  return Check
 }
 
-function Dates({ reminders }: { reminders: readonly ChatSidebarReminder[] }) {
-  const { t, locale } = useTranslation()
-  if (reminders.length === 0) {
-    return (
-      <Section>
-        <p className="font-semibold">{t('conversations.panel.noDates')}</p>
-        <p className="text-muted-foreground mt-1 text-[15px] leading-relaxed">
-          {t('conversations.panel.noDatesAbout')}
-        </p>
-      </Section>
-    )
+function dayBucketLabel(iso: string | null, locale: string, isAr: boolean): string {
+  if (!iso) return isAr ? 'أحدث النشاط' : 'Recent activity'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return isAr ? 'أحدث النشاط' : 'Recent activity'
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const itemStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const diffDays = Math.round((todayStart - itemStart) / 86_400_000)
+  if (diffDays === 0) return isAr ? 'اليوم' : 'Today'
+  if (diffDays === 1) return isAr ? 'أمس' : 'Yesterday'
+  return formatDate(iso, locale, { day: 'numeric', month: 'short' })
+}
+
+function reminderIcon(recurrence: string | null) {
+  if (!recurrence || recurrence === 'once') return Bell
+  if (recurrence === 'daily') return FileText
+  return Clock
+}
+
+function formatRecurrence(recurrence: string | null, isAr: boolean): string {
+  switch (recurrence) {
+    case 'hourly':
+      return isAr ? 'كل ساعة' : 'Hourly'
+    case 'daily':
+      return isAr ? 'يومياً' : 'Daily'
+    case 'weekly':
+      return isAr ? 'أسبوعياً' : 'Weekly'
+    case 'monthly':
+      return isAr ? 'شهرياً' : 'Monthly'
+    case 'once':
+    case null:
+    default:
+      return isAr ? 'مرة واحدة' : 'Once'
   }
-  const title = (group: string, first: string | null) =>
-    /^\d/.test(group) && first
-      ? formatDate(first, locale, { weekday: 'long', day: 'numeric', month: 'long' })
-      : t(`conversations.panel.when.${group}`)
-  return (
-    <>
-      {reminderGroups(reminders, new Date()).map(({ group, items }) => (
-        <Section key={group} title={title(group, items[0].nextFireAt)}>
-          {items.map(({ id, body, nextFireAt }) => (
-            <div key={id} className={ROW}>
-              <p dir="auto" className="min-w-0 flex-1">
-                {body}
-              </p>
-              {nextFireAt ? (
-                <time dateTime={nextFireAt} className="text-muted-foreground shrink-0 tabular-nums">
-                  {formatDate(nextFireAt, locale, {
-                    // The group does not say which day of its week or month.
-                    ...(HAS_A_DAY.has(group) ? { day: 'numeric', month: 'short' } : {}),
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </time>
-              ) : null}
-            </div>
-          ))}
-        </Section>
-      ))}
-      <Section>
-        <Link route="tasks.index" className={TEXT_LINK}>
-          {t('conversations.panel.allDates')}
-        </Link>
-      </Section>
-    </>
-  )
 }
 
-/** Who the assistant is, what waits for the user, and what is coming, beside the chat. */
+/** The assistant beside the chat: what is scheduled, what waits for the user, and who he is. */
 export default function AssistantPanel({
   name,
   avatarPreset,
@@ -246,6 +150,7 @@ export default function AssistantPanel({
   memory,
   approvalsCount,
   reminders,
+  activity,
   onMeet,
   onClose,
 }: {
@@ -253,71 +158,265 @@ export default function AssistantPanel({
   avatarPreset: string | null
   status: AssistantStatusState
   draftText: string | null
-  documents: readonly ChatSidebarDocument[]
+  documents: ChatSidebarDocument[]
   memory?: ChatSidebarMemory
   approvalsCount: number
   reminders: readonly ChatSidebarReminder[]
+  activity: readonly ChatSidebarActivity[]
   /** Opens the welcome again (ACC-47). */
   onMeet?: () => void
   onClose: () => void
 }) {
-  const { t, locale } = useTranslation()
-  const [tab, setTab] = useState<Tab>('about')
-  const close = (
-    <button
-      type="button"
-      onClick={onClose}
-      aria-label={t('conversations.panel.close')}
-      title={t('conversations.panel.close')}
-      className="hover:bg-muted focus-visible:ring-ring grid size-11 shrink-0 place-items-center self-start rounded-full transition-colors outline-none focus-visible:ring-2"
-    >
-      <X className="size-5" aria-hidden="true" />
-    </button>
-  )
+  const { locale } = useTranslation()
+  const isAr = locale === 'ar'
+  const [sideTab, setSideTab] = useState<0 | 1 | 2>(0)
   return (
     <aside
       aria-label={name}
-      className="bg-background border-border hidden h-full w-96 shrink-0 flex-col border-s lg:flex"
+      className="glass-regular border-border/70 hidden h-full w-[344px] shrink-0 flex-col rounded-none border-y-0 border-e-0 border-s lg:flex"
     >
-      {avatarPreset !== null ? (
+      {/* Minimal header */}
+      <div className="flex items-center justify-end px-4 pt-3">
+        <button
+          type="button"
+          aria-label={isAr ? 'إغلاق اللوحة' : 'Close panel'}
+          onClick={onClose}
+          className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg transition-colors"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Identity hero */}
+      {avatarPreset !== null && sideTab === 2 ? (
+        <MindHead name={name} avatarPreset={avatarPreset} onMeet={onMeet} />
+      ) : avatarPreset !== null ? (
         <AssistantHero
           name={name}
           avatarPreset={avatarPreset}
           status={status}
           approvalWaiting={approvalsCount > 0}
           draftText={draftText}
-          action={close}
+          action={
+            <Link
+              route="settings.assistant.show"
+              aria-label={isAr ? 'تعديل المساعد' : 'Edit assistant'}
+              title={isAr ? 'تعديل المساعد' : 'Edit assistant'}
+              className="bg-background border-border/70 text-muted-foreground hover:text-foreground shadow-elevation-1 absolute bottom-1.5 end-1.5 flex size-7 items-center justify-center rounded-full border transition-all hover:scale-105"
+            >
+              <Pencil className="size-3" aria-hidden="true" />
+            </Link>
+          }
         />
-      ) : (
-        <div className="flex justify-end p-3">{close}</div>
-      )}
-      <div className="border-border flex gap-5.5 border-b px-6">
-        {TABS.map((each) => (
-          <button
-            key={each}
-            type="button"
-            aria-pressed={tab === each}
-            onClick={() => setTab(each)}
-            className={cn(
-              'focus-visible:ring-ring -mb-px inline-flex min-h-11.5 items-center gap-1.5 border-b-2 border-transparent text-[15px] transition-colors outline-none focus-visible:ring-2',
-              tab === each
-                ? 'border-foreground font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            {t(`conversations.panel.tabs.${each}`, { name: isolate(name) })}
-            {each === 'approvals' && approvalsCount > 0 ? (
-              <span className="bg-brand text-primary-foreground min-w-5 rounded-full px-1.5 text-center text-xs leading-5 tabular-nums">
-                {formatNumber(approvalsCount, locale)}
-              </span>
-            ) : null}
-          </button>
-        ))}
+      ) : null}
+
+      {/* Refined slim segmented tabs */}
+      <div className="px-4 pb-4">
+        <div className="bg-muted/75 flex gap-1 rounded-xl p-1">
+          {SIDE_TABS.map(({ id, labelAr, labelEn, Icon }) => {
+            const active = sideTab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setSideTab(id)}
+                aria-label={isAr ? labelAr : labelEn}
+                title={isAr ? labelAr : labelEn}
+                className={cn(
+                  'relative flex h-8 flex-1 items-center justify-center rounded-lg transition-all',
+                  active
+                    ? 'bg-background text-foreground shadow-elevation-1'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {id === 1 && approvalsCount > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="bg-brand absolute top-1.5 end-2.5 size-1.5 rounded-full"
+                  />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
       </div>
-      <div className="flex flex-1 flex-col overflow-y-auto pb-5">
-        {tab === 'about' ? <About documents={documents} memory={memory} onMeet={onMeet} /> : null}
-        {tab === 'approvals' ? <Approvals count={approvalsCount} /> : null}
-        {tab === 'dates' ? <Dates reminders={reminders} /> : null}
+
+      {/* Scrollable tab content */}
+      <div className="border-border/50 flex flex-1 flex-col gap-5 overflow-y-auto border-t px-4 py-4">
+        {sideTab === 0 ? (
+          <>
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
+                  {reminders.length > 0
+                    ? isAr
+                      ? `${reminders.length} مهام مجدولة`
+                      : `${reminders.length} scheduled`
+                    : isAr
+                      ? 'المهام المجدولة'
+                      : 'Scheduled tasks'}
+                </h3>
+                <Link
+                  route="tasks.index"
+                  className="text-brand text-xs font-medium hover:underline"
+                >
+                  {isAr ? 'الكل' : 'See all'}
+                </Link>
+              </div>
+
+              {reminders.length === 0 ? (
+                <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
+                  <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
+                    <Clock className="size-4" aria-hidden="true" />
+                  </span>
+                  <p className="text-muted-foreground text-xs leading-snug">
+                    {isAr ? 'لا توجد مهام مجدولة حالياً.' : 'Nothing scheduled yet.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {reminders.map((r) => {
+                    const RIcon = reminderIcon(r.recurrence)
+                    return (
+                      <div
+                        key={r.id}
+                        className="hover:bg-muted/45 -mx-2 flex items-start gap-3 rounded-md px-2 py-1.5 transition-colors"
+                      >
+                        <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
+                          <RIcon className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <p
+                            dir="auto"
+                            className="text-foreground truncate text-[13px] leading-snug font-medium"
+                          >
+                            {r.body}
+                          </p>
+                          {r.nextFireAt ? (
+                            <p className="text-foreground/85 text-xs leading-snug font-semibold tabular-nums">
+                              {formatDate(r.nextFireAt, locale, {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                            </p>
+                          ) : null}
+                          <p className="text-muted-foreground text-[11px]">
+                            {formatRecurrence(r.recurrence, isAr)}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <Link
+                    route="tasks.index"
+                    className="text-brand pt-1 text-center text-xs font-medium hover:underline"
+                  >
+                    {isAr ? 'كل المهام المجدولة' : 'All scheduled tasks'}
+                  </Link>
+                </div>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-3">
+              {activity.length === 0 ? (
+                <>
+                  <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
+                    {isAr ? 'آخر النشاط' : 'Recent activity'}
+                  </h3>
+                  <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
+                    <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
+                      <Check className="size-4" aria-hidden="true" />
+                    </span>
+                    <p className="text-muted-foreground text-xs">
+                      {isAr ? 'لا يوجد نشاط حديث بعد.' : 'No activity yet.'}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                (() => {
+                  const sorted = [...activity].sort((a, b) => {
+                    const at = a.occurredAt ? Date.parse(a.occurredAt) : 0
+                    const bt = b.occurredAt ? Date.parse(b.occurredAt) : 0
+                    return bt - at
+                  })
+                  const groups: { label: string; items: ChatSidebarActivity[] }[] = []
+                  for (const act of sorted) {
+                    const label = dayBucketLabel(act.occurredAt, locale, isAr)
+                    const last = groups[groups.length - 1]
+                    if (last && last.label === label) last.items.push(act)
+                    else groups.push({ label, items: [act] })
+                  }
+                  return groups.map((group) => (
+                    <div key={group.label} className="flex flex-col gap-2">
+                      <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
+                        {group.label}
+                      </h3>
+                      <div className="flex flex-col gap-1">
+                        {group.items.map((act) => {
+                          const AIcon = activityIcon(act.action)
+                          return (
+                            <div
+                              key={act.id}
+                              className="hover:bg-muted/45 -mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors"
+                            >
+                              <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
+                                <AIcon className="size-4" aria-hidden="true" />
+                              </span>
+                              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <p className="text-foreground truncate text-[13px] leading-snug font-medium">
+                                  {formatActivityAction(act.action, isAr)}
+                                </p>
+                                {act.occurredAt ? (
+                                  <p className="text-muted-foreground text-[11px] tabular-nums">
+                                    {formatDate(act.occurredAt, locale, { timeStyle: 'short' })}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))
+                })()
+              )}
+            </section>
+          </>
+        ) : null}
+
+        {sideTab === 1 ? (
+          <section className="bg-muted/40 border-border/40 flex flex-col gap-3 rounded-xl border p-3.5">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck
+                className={cn(
+                  'mt-0.5 size-4 shrink-0',
+                  approvalsCount > 0 ? 'text-brand' : 'text-muted-foreground/70'
+                )}
+                aria-hidden="true"
+              />
+              <p className="text-foreground text-[13px] leading-snug font-medium">
+                {approvalsCount > 0
+                  ? isAr
+                    ? `${approvalsCount} قرارات بانتظار موافقتك`
+                    : `${approvalsCount} waiting for approval`
+                  : isAr
+                    ? 'لا توجد موافقات معلّقة.'
+                    : 'All caught up — nothing pending.'}
+              </p>
+            </div>
+            <Link
+              route="tasks.index"
+              className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'w-full')}
+            >
+              {isAr ? 'عرض في المهام' : 'Review in Tasks'}
+            </Link>
+          </section>
+        ) : null}
+
+        {sideTab === 2 ? <AssistantMind name={name} documents={documents} memory={memory} /> : null}
       </div>
     </aside>
   )

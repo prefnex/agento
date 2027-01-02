@@ -9,9 +9,8 @@ import type { AssistantDocumentKind } from '#services/personalization/assistant_
 import WelcomeService, { type WelcomeView } from '#services/personalization/welcome_service'
 import ReminderService from '#services/schedule/reminder_service'
 
-const REMINDERS_SHOWN = 8
+const REMINDERS_SHOWN = 4
 const ACTIVITY_SHOWN = 5
-const KNOWN_SHOWN = 3
 
 export type ChatSidebarReminder = {
   id: string
@@ -28,8 +27,6 @@ export type ChatSidebarActivity = {
 
 export type ChatSidebarMemory = {
   counts: { fact: number; person: number; commitment: number; preference: number }
-  /** The newest things he remembers about the user. */
-  known: string[]
   latest: {
     id: string
     content: string
@@ -139,7 +136,6 @@ export default class ChatSidebarService {
       pendingApprovalsCount: waitingApprovals.status === 'fulfilled' ? waitingApprovals.value : 0,
       memorySummary: {
         counts,
-        known: saved.slice(0, KNOWN_SHOWN).map(({ content }) => content),
         latest: latest
           ? {
               id: latest.id,

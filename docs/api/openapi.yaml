@@ -3955,7 +3955,7 @@ components:
         pendingApprovalsCount: { type: integer }
         memorySummary:
           type: object
-          required: [counts, known, latest]
+          required: [counts, latest]
           additionalProperties: false
           properties:
             counts:
@@ -3967,10 +3967,6 @@ components:
                 person: { type: integer }
                 commitment: { type: integer }
                 preference: { type: integer }
-            known:
-              type: array
-              description: The newest things it remembers about the user, up to three.
-              items: { type: string }
             latest:
               type: [object, 'null']
               required: [id, content, type, pending, createdAt]

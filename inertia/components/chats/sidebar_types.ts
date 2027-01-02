@@ -24,7 +24,6 @@ export type ChatSidebarMemory = {
     commitment: number
     preference: number
   }
-  known: string[]
   latest: {
     id: string
     content: string
@@ -32,4 +31,10 @@ export type ChatSidebarMemory = {
     pending: boolean
     createdAt: string
   } | null
+}
+
+export type ChatSidebarActivity = {
+  id: string
+  action: string
+  occurredAt: string | null
 }

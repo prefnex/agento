@@ -602,42 +602,21 @@
     "highAbout": "Compares options and checks itself. Slower.",
     "maxAbout": "For hard and long work. Uses the most."
   },
-  "panel": {
-    "look": "Name and look",
-    "close": "Close",
-    "tabs": {
-      "about": "About {name}",
-      "approvals": "Approvals",
-      "dates": "Dates"
-    },
-    "manner": "How they are with you",
+  "mind": {
+    "settings": "Name and look",
+    "byUser": "You edited it {date}",
+    "byAssistant": "{name} edited it {date}",
+    "byDefault": "A ready-made choice",
+    "fact": "About you",
+    "person": "People",
+    "commitment": "Events",
+    "preference": "Preferences",
+    "waiting": "Waiting to confirm",
+    "confirm": "Correct",
+    "dismiss": "Forget this",
+    "meet": "Get to know each other again",
     "soul": "Personality",
     "style": "Reply style",
-    "knows": "What they know about you",
-    "knowsNothing": "Nothing yet. What matters to you is remembered as you talk.",
-    "knowsAll": "See everything remembered ({number})",
-    "knowsOpen": "Open the memory",
-    "asks": "Asking before saving",
-    "save": "Save it",
-    "dismiss": "Don't save it",
-    "meet": "Get to know each other again",
-    "waiting": "{count, plural, one {{number} request waits for your approval} other {{number} requests wait for your approval}}",
-    "nothingWaits": "Nothing waits for your approval",
-    "approvalsAbout": "Before anything is sent, paid or deleted, the request shows here and in the chat.",
-    "review": "Review requests",
-    "noDates": "Nothing coming up",
-    "noDatesAbout": "Ask for a reminder, and its time shows here.",
-    "allDates": "See all dates",
-    "when": {
-      "today": "Today",
-      "tomorrow": "Tomorrow",
-      "later": "Later",
-      "hourly": "Every hour",
-      "daily": "Every day",
-      "weekly": "Every week",
-      "monthly": "Every month",
-      "yearly": "Every year",
-      "repeated": "Repeated"
-    }
+    "memory": "What they know about you"
   }
 }

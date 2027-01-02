@@ -16,6 +16,7 @@ import {
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import type {
+  ChatSidebarActivity,
   ChatSidebarDocument,
   ChatSidebarMemory,
   ChatSidebarReminder,
@@ -70,6 +71,7 @@ export default function ChatsWorkspace({
   canSend = false,
   voiceAvailable = false,
   upcomingReminders = [],
+  recentActivity = [],
   pendingApprovalsCount = 0,
   memorySummary,
   assistantDocuments = [],
@@ -83,6 +85,7 @@ export default function ChatsWorkspace({
   /** A voice conversation can be opened here (P005 ACC-42). */
   voiceAvailable?: boolean
   upcomingReminders?: ChatSidebarReminder[]
+  recentActivity?: ChatSidebarActivity[]
   pendingApprovalsCount?: number
   memorySummary?: ChatSidebarMemory
   assistantDocuments?: ChatSidebarDocument[]
@@ -1234,6 +1237,7 @@ export default function ChatsWorkspace({
           memory={memorySummary}
           approvalsCount={pendingApprovalsCount}
           reminders={upcomingReminders}
+          activity={recentActivity}
           onMeet={
             conversation?.kind === 'main' && welcome?.canMeet && !isWelcoming
               ? () => setIsMeetingAgain(true)
