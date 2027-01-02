@@ -11,7 +11,7 @@ import { cn } from '~/lib/utils'
 const COUNTED = ['fact', 'person', 'commitment', 'preference'] as const
 
 const TILE =
-  'mind-tile press focus-visible:ring-ring focus-visible:ring-offset-background flex min-w-0 gap-3 overflow-hidden rounded-3xl px-5 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
+  'mind-tile press focus-visible:ring-ring focus-visible:ring-offset-background flex min-w-0 gap-3 overflow-hidden rounded-2xl px-5 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
 
 /** A ready-made choice opens with "Personality: serious", and the card already says which. */
 const sayingOf = (excerpt: string) => excerpt.replace(/^[^:.]{1,20}:\s*/, '')

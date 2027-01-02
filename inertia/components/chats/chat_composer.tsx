@@ -228,8 +228,8 @@ export default function ChatComposer({
   const post = (
     route: 'chats.files.store' | 'chats.messages.store',
     data: Record<string, string | boolean | File>
-  ) =>
-    new Promise<Record<string, string> | null>((resolve) => {
+  ): Promise<Record<string, string> | null> =>
+    new Promise((resolve) => {
       let refusal: Record<string, string> | null = {}
       router.post({ route, routeParams: { id: conversationId } }, data, {
         preserveScroll: true,
@@ -330,7 +330,7 @@ export default function ChatComposer({
               textareaRef.current?.focus()
             }
           }}
-          className="bg-card border-border focus-within:border-foreground/25 pointer-events-auto flex flex-col gap-1.5 rounded-[28px] border p-2.5 transition-colors"
+          className="bg-card border-border focus-within:border-foreground/25 pointer-events-auto flex flex-col gap-1.5 rounded-2xl border p-2.5 transition-colors"
         >
           {isTalking ? (
             <VoiceConversation

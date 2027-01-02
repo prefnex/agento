@@ -25,7 +25,7 @@ export default function ChatBubble({
     <div
       className={cn(
         'text-foreground text-base leading-[1.75] [overflow-wrap:anywhere] transition-shadow duration-300 motion-reduce:transition-none',
-        isUser ? 'bg-muted max-w-[min(35rem,82%)] rounded-[22px] px-4.5 py-2' : 'w-full rounded-lg',
+        isUser ? 'bg-muted max-w-[min(35rem,82%)] rounded-xl px-4.5 py-2' : 'w-full rounded-lg',
         highlighted && 'ring-brand/60 ring-2'
       )}
     >

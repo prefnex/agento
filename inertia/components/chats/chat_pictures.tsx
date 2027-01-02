@@ -133,7 +133,7 @@ function PictureViewer({
           if (event.key === forward) move(at + 1)
           if (event.key === back) move(at - 1)
         }}
-        className="flex flex-col bg-[rgb(8_8_10/0.94)] text-white"
+        className="flex flex-col chat-viewer text-white"
       >
         <div className="flex items-center gap-1 p-3">
           <DialogClose aria-label={t('conversations.chats.closePicture')} className={LAYER_BUTTON}>

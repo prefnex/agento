@@ -62,15 +62,11 @@ export default function ThinkingLevel({
         aria-label={`${t('conversations.thinking.title')}: ${name(shown)}`}
         className="hover:bg-muted aria-expanded:bg-muted focus-visible:ring-ring inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-[15px] transition-colors outline-none focus-visible:ring-2"
       >
-        <span aria-hidden="true" className="flex items-end gap-[2.5px]">
+        <span aria-hidden="true" className="level-bars flex items-end">
           {BARS.map((height, index) => (
             <span
               key={height}
-              className={cn(
-                'w-[3.5px] rounded-[2px] bg-current transition-opacity',
-                height,
-                index > at && 'opacity-25'
-              )}
+              className={cn('bg-current transition-opacity', height, index > at && 'opacity-25')}
             />
           ))}
         </span>
@@ -78,7 +74,7 @@ export default function ThinkingLevel({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="top" align="start" sideOffset={10} className="z-40">
-          <Popover.Popup className="bg-card text-card-foreground border-border shadow-elevation-3 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1.5 rounded-[22px] border p-4.5 outline-none">
+          <Popover.Popup className="bg-card text-card-foreground border-border shadow-elevation-3 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1.5 rounded-xl border p-4.5 outline-none">
             <div className="flex items-center gap-3.5">
               <AssistantAvatar preset={avatarPreset} size={56} mood={mood} className="shrink-0" />
               <div className="min-w-0">
