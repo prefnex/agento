@@ -45,6 +45,19 @@ import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_ex
 
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 
+import ProviderPolicy, {
+  type ModelActivationDecision,
+  type ModelActivationInput,
+  type ProviderCredentialSourceDecision,
+  type ProviderCredentialSourceInput,
+  type ProviderResponsePolicy,
+  type ProviderResponsePolicyInput,
+} from '#contracts/extensions/provider_policy'
+
+import ModelActivationRefusedException from '#exceptions/ai/model_activation_refused_exception'
+
+import InstanceProviderPolicy from '#integrations/extensions/defaults/instance_provider_policy'
+
 import { updateAiModelValidator } from '#validators/ai/ai_provider_validators'
 
 import type { Actor } from '#services/actor'
@@ -102,7 +115,24 @@ class StubGateway extends AiGateway {
   }
 }
 
-function catalogService(gateway: StubGateway): ModelCatalogService {
+/** K151 fixture: refuses every activation, keeps instance choices otherwise. */
+class RefusingActivationPolicy extends ProviderPolicy {
+  async permittedSources(
+    _input: ProviderCredentialSourceInput
+  ): Promise<ProviderCredentialSourceDecision> {
+    return { sources: ['user', 'instance'] }
+  }
+
+  async mayActivateModel(_input: ModelActivationInput): Promise<ModelActivationDecision> {
+    return { allowed: false, reasonCode: 'fixture.activation_refused' }
+  }
+
+  async responsePolicy(_input: ProviderResponsePolicyInput): Promise<ProviderResponsePolicy> {
+    return { instructions: [] }
+  }
+}
+
+function catalogService(gateway: StubGateway, policy?: ProviderPolicy): ModelCatalogService {
   return new ModelCatalogService(
     new AiProviderRepository(),
 
@@ -118,7 +148,9 @@ function catalogService(gateway: StubGateway): ModelCatalogService {
       new AiProviderRepository(),
       new AiModelRepository(),
       new AiFunctionModelRepository()
-    )
+    ),
+
+    policy ?? new InstanceProviderPolicy()
   )
 }
 
@@ -740,5 +772,74 @@ test.group('AI model catalog service (K037)', (group) => {
     assert.deepEqual(created.capabilities, [])
     const fixed = await AiModel.findOrFail(oldVideo.id)
     assert.deepEqual(fixed.capabilities, [])
+  })
+
+  test('AC3: activation refused on manual update persists nothing (K151)', async ({ assert }) => {
+    const admin = await createAdmin('catalog-activation-refused@test.local')
+    const service = catalogService(new StubGateway(), new RefusingActivationPolicy())
+    const provider = await service.createProvider(actorFor(admin), {
+      name: 'Activation Co',
+      sdkProvider: 'openai',
+      apiKey: SECRET,
+      enabled: true,
+    })
+    const model = await AiModel.create({
+      providerId: provider.id,
+      modelKey: 'off-model',
+      capabilities: ['chat'],
+      priceTier: '1',
+      priority: 0,
+      costInputPerMtok: '0',
+      costOutputPerMtok: '0',
+      costCachePerMtok: null,
+      costPerMinute: null,
+      embeddingDims: 1024,
+      enabled: false,
+      missingSince: null,
+    })
+
+    await assert.rejects(
+      () => service.updateModel(actorFor(admin), model.id, { enabled: true }),
+      ModelActivationRefusedException
+    )
+
+    const after = await AiModel.findOrFail(model.id)
+    assert.isFalse(after.enabled)
+  })
+
+  test('AC3: activation refused on catalog sync keeps a reappearing model disabled (K151)', async ({
+    assert,
+  }) => {
+    const admin = await createAdmin('catalog-sync-activation@test.local')
+    const gateway = new StubGateway()
+    const service = catalogService(gateway, new RefusingActivationPolicy())
+    const provider = await service.createProvider(actorFor(admin), {
+      name: 'Sync Activation Co',
+      sdkProvider: 'openai',
+      apiKey: SECRET,
+      enabled: true,
+    })
+    const model = await AiModel.create({
+      providerId: provider.id,
+      modelKey: 'returning-model',
+      capabilities: ['chat'],
+      priceTier: '1',
+      priority: 0,
+      costInputPerMtok: '0',
+      costOutputPerMtok: '0',
+      costCachePerMtok: null,
+      costPerMinute: null,
+      embeddingDims: 1024,
+      enabled: true,
+      missingSince: DateTime.now().minus({ days: 1 }),
+    })
+    gateway.listedIds = ['returning-model']
+
+    const summary = await service.fetchProviderModels(actorFor(admin), provider.id)
+
+    assert.equal(summary.restoredCount, 1)
+    const after = await AiModel.findOrFail(model.id)
+    assert.isFalse(after.enabled)
+    assert.isNull(after.missingSince)
   })
 })

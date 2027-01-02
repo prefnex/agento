@@ -18,6 +18,7 @@ import AiGateway, {
   type AiListProviderModelsInput,
   type AiStreamTextInput,
   type AiStreamTextResult,
+  type AiGatewayMessage,
   type AiTokenUsage,
   type AiToolCall,
   type AiByokResolver,
@@ -30,6 +31,15 @@ import type AiRouting from '#contracts/ai_routing'
 import type { ResolvedAiCandidate } from '#contracts/ai_routing'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
+import UsageRefusedException from '#exceptions/extensions/usage_refused_exception'
+import type UsageLifecycle from '#contracts/extensions/usage_lifecycle'
+import type { UsageOperation } from '#contracts/extensions/usage_gate'
+import type ProviderPolicy from '#contracts/extensions/provider_policy'
+import type { CredentialSource } from '#contracts/extensions/provider_policy'
+import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage_gate'
+import GatewayUsageRecorder from '#integrations/extensions/defaults/gateway_usage_recorder'
+import DelegatingUsageLifecycle from '#integrations/extensions/defaults/delegating_usage_lifecycle'
+import InstanceProviderPolicy from '#integrations/extensions/defaults/instance_provider_policy'
 import type UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import type AiProvider from '#models/ai_provider'
 import type { AiCapability } from '#models/ai_model'
@@ -155,7 +165,10 @@ const ZERO_USAGE: AiTokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens
  * The AiGateway implementation over the Vercel AI SDK (T300 AI-01..06):
  * catalog-driven resolution, same-price-tier fallback, per-attempt usage
  * ledger rows (AI-03) and BYOK override for a single call (AI-05).
- * Nothing outside this integration talks to a model vendor.
+ * Every metered dispatch is admitted through the usage lifecycle
+ * before it leaves (EXT-15) and completed exactly once after its
+ * attempt, carrying the ledger row it appended; a refusal dispatches
+ * nothing. Nothing outside this integration talks to a model vendor.
  */
 export default class AiSdkGateway extends AiGateway {
   /** Levels a model refused, so its next answers don't ask twice. */
@@ -166,13 +179,28 @@ export default class AiSdkGateway extends AiGateway {
     private usageRepository: UsageRecordRepository,
     private callerFactory: AiSdkCallerFactory = createAiSdkCaller,
     private onExhausted: AiExhaustionAlertHandler | null = null,
-    private byokResolver: AiByokResolver | null = null
+    private byokResolver: AiByokResolver | null = null,
+    lifecycle: UsageLifecycle | null = null,
+    providerPolicy: ProviderPolicy | null = null
   ) {
     super()
+    // Direct constructions (tests, tools) keep the standalone default:
+    // allow every attempt and record completions nowhere new, because
+    // the ledger rows below remain the record (EXT-02, EXT-15).
+    this.lifecycle =
+      lifecycle ?? new DelegatingUsageLifecycle(new AllowAllUsageGate(), new GatewayUsageRecorder())
+    // EXT-16: direct constructions keep the standalone policy (user
+    // credential preferred, instance key otherwise, no extra response
+    // instructions), so existing behaviour is unchanged.
+    this.providerPolicy = providerPolicy ?? new InstanceProviderPolicy()
   }
+
+  private readonly lifecycle: UsageLifecycle
+  private readonly providerPolicy: ProviderPolicy
 
   async generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult> {
     const ctx = this.#context(input)
+    const messages = await this.#withResponsePolicy(ctx, input.messages)
     const pool = await this.#resolvePool(ctx)
 
     let attemptIndex = 0
@@ -181,17 +209,40 @@ export default class AiSdkGateway extends AiGateway {
       if (!caller) {
         continue
       }
+      const attemptId = await this.#admit(ctx, candidate)
+      const startedAt = performance.now()
       try {
         const result = await caller.generateText({
           modelKey: candidate.model.modelKey,
-          messages: input.messages,
+          messages,
           tools: input.tools,
           sessionId: input.sessionId ?? input.taskId ?? undefined,
         })
-        const outcome = await this.#recordSuccess(candidate, ctx, result.usage, attemptIndex)
-        return { text: result.text, toolCalls: result.toolCalls, ...outcome }
+        const recorded = await this.#recordSuccess(candidate, ctx, result.usage, attemptIndex)
+        await this.#finish(
+          attemptId,
+          candidate,
+          ctx,
+          attemptIndex,
+          startedAt,
+          'succeeded',
+          result.usage,
+          recorded
+        )
+        return { text: result.text, toolCalls: result.toolCalls, ...recorded.outcome }
       } catch (error) {
-        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        const ledger = await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        await this.#finish(
+          attemptId,
+          candidate,
+          ctx,
+          attemptIndex,
+          startedAt,
+          'failed',
+          ZERO_USAGE,
+          ledger,
+          error
+        )
         attemptIndex += 1
         if (!isRetryableAiError(error)) {
           throw new AiRequestRejectedException(providerStatusCode(error))
@@ -237,6 +288,8 @@ export default class AiSdkGateway extends AiGateway {
       if (!caller) {
         continue
       }
+      const attemptId = await this.#admit(ctx, candidate)
+      const startedAt = performance.now()
       let dimsMismatch = false
       try {
         const result = await caller.embed({
@@ -253,7 +306,17 @@ export default class AiSdkGateway extends AiGateway {
           result.embeddings.some((embedding) => embedding.length !== candidate.model.embeddingDims)
         ) {
           dimsMismatch = true
-          await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+          const ledger = await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+          await this.#finish(
+            attemptId,
+            candidate,
+            ctx,
+            attemptIndex,
+            startedAt,
+            'failed',
+            ZERO_USAGE,
+            ledger
+          )
           throw new AiRequestRejectedException()
         }
         const usage: AiTokenUsage = {
@@ -261,18 +324,39 @@ export default class AiSdkGateway extends AiGateway {
           outputTokens: 0,
           cachedTokens: 0,
         }
-        const outcome = await this.#recordSuccess(candidate, ctx, usage, attemptIndex)
+        const recorded = await this.#recordSuccess(candidate, ctx, usage, attemptIndex)
+        await this.#finish(
+          attemptId,
+          candidate,
+          ctx,
+          attemptIndex,
+          startedAt,
+          'succeeded',
+          usage,
+          recorded
+        )
         return {
           embeddings: result.embeddings,
           embeddingDims: candidate.model.embeddingDims,
-          ...outcome,
+          ...recorded.outcome,
         }
       } catch (error) {
         if (dimsMismatch) {
           // Already recorded above; surface without a second failure row.
           throw error
         }
-        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        const ledger = await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        await this.#finish(
+          attemptId,
+          candidate,
+          ctx,
+          attemptIndex,
+          startedAt,
+          'failed',
+          ZERO_USAGE,
+          ledger,
+          error
+        )
         attemptIndex += 1
         if (!isRetryableAiError(error)) {
           throw new AiRequestRejectedException(providerStatusCode(error))
@@ -328,8 +412,14 @@ export default class AiSdkGateway extends AiGateway {
 
     let attemptIndex = 0
     for (const candidate of pool) {
+      const caller = this.#callerFor(candidate)
+      if (!caller?.openRealtime) {
+        continue
+      }
+      const attemptId = await this.#admit(ctx, candidate)
+      const startedAt = performance.now()
       try {
-        const session = await this.#callerFor(candidate)?.openRealtime?.({
+        const session = await caller.openRealtime({
           modelKey: candidate.model.modelKey,
           instructions: input.instructions,
           tools: input.tools,
@@ -337,15 +427,38 @@ export default class AiSdkGateway extends AiGateway {
           onEvent: input.onEvent,
         })
         if (!session) {
+          await this.#finish(
+            attemptId,
+            candidate,
+            ctx,
+            attemptIndex,
+            startedAt,
+            'failed',
+            ZERO_USAGE,
+            { ledgerAppendFailed: false }
+          )
           continue
         }
-        const openedAt = performance.now()
+        const openedAt = startedAt
         const servedBy = attemptIndex
         const outcome = session.ended.then(
           async ({ usage, dropped }): Promise<RealtimeVoiceOutcome> => {
             const seconds = (performance.now() - openedAt) / 1000
+            const recorded = await this.#recordSuccess(candidate, ctx, usage, servedBy, seconds)
+            await this.#finish(
+              attemptId,
+              candidate,
+              ctx,
+              servedBy,
+              openedAt,
+              'succeeded',
+              usage,
+              recorded,
+              undefined,
+              seconds
+            )
             return {
-              ...(await this.#recordSuccess(candidate, ctx, usage, servedBy, seconds)),
+              ...recorded.outcome,
               seconds,
               dropped,
             }
@@ -359,10 +472,21 @@ export default class AiSdkGateway extends AiGateway {
           close: () => session.close(),
           outcome,
         }
-      } catch {
+      } catch (error) {
         // A refused WebSocket carries no status to tell a bad request from a
         // provider that is down, so the fallback is always tried (AI-04).
-        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        const ledger = await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        await this.#finish(
+          attemptId,
+          candidate,
+          ctx,
+          attemptIndex,
+          startedAt,
+          'failed',
+          ZERO_USAGE,
+          ledger,
+          error
+        )
         attemptIndex += 1
       }
     }
@@ -389,25 +513,54 @@ export default class AiSdkGateway extends AiGateway {
     let attemptIndex = 0
     for (const candidate of pool) {
       const caller = this.#callerFor(candidate)
-      const pending = caller ? call(candidate, caller) : undefined
-      if (!pending) {
+      const serves = kind === 'transcribe' ? caller?.transcribe : caller?.speak
+      if (!caller || !serves) {
         continue
       }
+      const attemptId = await this.#admit(ctx, candidate)
+      const startedAt = performance.now()
       let value: T
       try {
-        value = await pending
+        value = await call(candidate, caller)!
       } catch (error) {
-        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        const ledger = await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+        await this.#finish(
+          attemptId,
+          candidate,
+          ctx,
+          attemptIndex,
+          startedAt,
+          'failed',
+          ZERO_USAGE,
+          ledger,
+          error
+        )
         attemptIndex += 1
         if (!isRetryableAiError(error)) {
           throw new AiRequestRejectedException(providerStatusCode(error))
         }
         continue
       }
-      return {
-        value,
-        outcome: await this.#recordSuccess(candidate, ctx, used.usage, attemptIndex, used.seconds),
-      }
+      const recorded = await this.#recordSuccess(
+        candidate,
+        ctx,
+        used.usage,
+        attemptIndex,
+        used.seconds
+      )
+      await this.#finish(
+        attemptId,
+        candidate,
+        ctx,
+        attemptIndex,
+        startedAt,
+        'succeeded',
+        used.usage,
+        recorded,
+        undefined,
+        used.seconds
+      )
+      return { value, outcome: recorded.outcome }
     }
 
     await this.#alertExhausted(ctx)
@@ -449,6 +602,7 @@ export default class AiSdkGateway extends AiGateway {
     usageResolver: PromiseWithResolvers<AiCallOutcome>,
     toolCallsResolver: PromiseWithResolvers<readonly AiToolCall[]>
   ): AsyncGenerator<string> {
+    const messages = await this.#withResponsePolicy(ctx, input.messages)
     let attemptIndex = 0
     for (const candidate of pool) {
       const caller = this.#callerFor(candidate)
@@ -462,10 +616,36 @@ export default class AiSdkGateway extends AiGateway {
         // a late failure can only fail the stream honestly.
         let started = false
         let handle: AiSdkStreamHandle | undefined
+        let attemptId = ''
+        const startedAt = performance.now()
+        let finished = false
+        const finish = async (
+          outcome: 'succeeded' | 'failed',
+          usage: AiTokenUsage,
+          ledger: { usageRecordId?: string; ledgerAppendFailed: boolean; outcome?: AiCallOutcome },
+          error?: unknown
+        ) => {
+          if (finished || !attemptId) {
+            return
+          }
+          finished = true
+          await this.#finish(
+            attemptId,
+            candidate,
+            ctx,
+            attemptIndex,
+            startedAt,
+            outcome,
+            usage,
+            ledger,
+            error
+          )
+        }
         try {
+          attemptId = await this.#admit(ctx, candidate)
           handle = caller.streamText({
             modelKey: candidate.model.modelKey,
-            messages: input.messages,
+            messages,
             tools: input.tools,
             sessionId: input.sessionId ?? input.taskId ?? undefined,
             thinking,
@@ -483,8 +663,9 @@ export default class AiSdkGateway extends AiGateway {
           }
 
           const streamUsage = await Promise.resolve(handle.usage).catch(() => ZERO_USAGE)
-          const outcome = await this.#recordSuccess(candidate, ctx, streamUsage, attemptIndex)
-          usageResolver.resolve(outcome)
+          const recorded = await this.#recordSuccess(candidate, ctx, streamUsage, attemptIndex)
+          await finish('succeeded', streamUsage, recorded)
+          usageResolver.resolve(recorded.outcome)
           // A failed tool-call collection on an otherwise successful
           // stream reads as "no calls" rather than masking the reply.
           toolCallsResolver.resolve(
@@ -492,6 +673,13 @@ export default class AiSdkGateway extends AiGateway {
           )
           return
         } catch (error) {
+          if (error instanceof UsageRefusedException) {
+            // Refused before dispatch: settle the handed-out promises with
+            // the same refusal instead of leaving their awaiters hanging.
+            usageResolver.reject(error)
+            toolCallsResolver.reject(error)
+            throw error
+          }
           // R7a: the SDK usage promise rejects when the stream errors; always
           // observe it so no unhandled rejection can escape the generator.
           if (handle) {
@@ -500,12 +688,14 @@ export default class AiSdkGateway extends AiGateway {
           }
           if (thinking && !started && refusesRequest(error)) {
             // With a tool's result in it the request may be refused for another reason.
-            if (!input.messages.some(({ role }) => role === 'tool')) {
+            if (!messages.some(({ role }) => role === 'tool')) {
               this.#refusedLevels.add(levelKey(candidate, thinking))
             }
+            await finish('failed', ZERO_USAGE, { ledgerAppendFailed: false }, error)
             continue
           }
-          await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+          const ledger = await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+          await finish('failed', ZERO_USAGE, ledger, error)
           attemptIndex += 1
           if (!isRetryableAiError(error)) {
             const rejected = new AiRequestRejectedException(providerStatusCode(error))
@@ -578,10 +768,14 @@ export default class AiSdkGateway extends AiGateway {
     // K041: BYOK resolution is cached per call/provider — a secret is
     // decrypted at most once per gateway call and never beyond it.
     const byokCache = new Map<string, Promise<string | null>>()
+    // EXT-16: permitted credential origins are cached per call/provider
+    // and checked before primary and fallback selection, so a retry
+    // keeps the same allowed origin.
+    const sourceCache = new Map<string, Promise<readonly CredentialSource[]>>()
     // AIM-11: the admin's choice answers alone while one of its models is usable.
-    let usable = await this.#usableOf(chosen, ctx, byokCache)
+    let usable = await this.#usableOf(chosen, ctx, byokCache, sourceCache)
     if (usable.length === 0) {
-      usable = await this.#usableOf(automatic, ctx, byokCache)
+      usable = await this.#usableOf(automatic, ctx, byokCache, sourceCache)
     }
 
     if (usable.length === 0) {
@@ -604,7 +798,8 @@ export default class AiSdkGateway extends AiGateway {
   async #usableOf(
     candidates: readonly ResolvedAiCandidate[],
     ctx: AttemptContext,
-    byokCache: Map<string, Promise<string | null>>
+    byokCache: Map<string, Promise<string | null>>,
+    sourceCache: Map<string, Promise<readonly CredentialSource[]>>
   ): Promise<UsableCandidate[]> {
     const usable: UsableCandidate[] = []
     for (const candidate of candidates) {
@@ -613,7 +808,7 @@ export default class AiSdkGateway extends AiGateway {
       if (!aiProviderServes(ctx.capability, candidate.provider)) {
         continue
       }
-      const apiKey = await this.#apiKeyFor(candidate.provider, ctx, byokCache)
+      const apiKey = await this.#apiKeyFor(candidate.provider, ctx, byokCache, sourceCache)
       if (apiKey) {
         usable.push({ ...candidate, apiKey: apiKey.key, viaByok: apiKey.viaByok })
       }
@@ -621,23 +816,109 @@ export default class AiSdkGateway extends AiGateway {
     return usable
   }
 
+  /**
+   * EXT-16: the origins permitted for this provider on this call, asked
+   * of policy once per provider per call. A policy failure permits no
+   * origin (fail closed): a missing or rejected user credential must
+   * never silently widen to the instance credential. Only ids/codes are
+   * ever logged — never key material or error payloads (P009, T600).
+   */
+  #permittedSources(
+    provider: AiProvider,
+    ctx: AttemptContext,
+    sourceCache: Map<string, Promise<readonly CredentialSource[]>>
+  ): Promise<readonly CredentialSource[]> {
+    let pending = sourceCache.get(provider.id)
+    if (!pending) {
+      pending = this.providerPolicy
+        .permittedSources({
+          actor: { userId: ctx.userId, via: 'job' },
+          providerId: provider.id,
+          capability: ctx.capability,
+          explicitUserKey: ctx.byok !== undefined,
+        })
+        .then((decision) => decision.sources)
+        .catch((error: unknown) => {
+          logger
+            .use('app')
+            .warn(
+              { providerId: provider.id, errName: errorName(error) },
+              'AI provider policy source check failed; no origin permitted'
+            )
+          return [] as readonly CredentialSource[]
+        })
+      sourceCache.set(provider.id, pending)
+    }
+    return pending
+  }
+
+  /**
+   * EXT-16: prepend the configured response instructions (if any) as one
+   * system message for this text call. A policy failure adds nothing and
+   * never masks the call; the standalone default adds nothing at all.
+   */
+  async #withResponsePolicy(
+    ctx: AttemptContext,
+    messages: readonly AiGatewayMessage[]
+  ): Promise<AiGatewayMessage[]> {
+    let instructions: readonly string[]
+    try {
+      const policy = await this.providerPolicy.responsePolicy({
+        actor: { userId: ctx.userId, via: 'job' },
+        capability: ctx.capability,
+      })
+      instructions = policy.instructions
+    } catch (error) {
+      logger
+        .use('app')
+        .warn(
+          { userId: ctx.userId, errName: errorName(error) },
+          'AI provider response policy failed; continuing without added instructions'
+        )
+      return [...messages]
+    }
+    const text = instructions
+      .map((each) => each.trim())
+      .filter(Boolean)
+      .join('\n\n')
+    if (!text) {
+      return [...messages]
+    }
+    return [{ role: 'system', content: text }, ...messages]
+  }
+
   async #apiKeyFor(
     provider: AiProvider,
     ctx: AttemptContext,
-    byokCache: Map<string, Promise<string | null>>
+    byokCache: Map<string, Promise<string | null>>,
+    sourceCache: Map<string, Promise<readonly CredentialSource[]>>
   ): Promise<{ key: string; viaByok: boolean } | null> {
+    // EXT-16: permitted origins gate every key below, before selection.
+    // The user credential resolves only for the call's own actor
+    // (ctx.userId, AI-05) and only when the user origin is permitted;
+    // the instance key applies only when that origin is permitted, so
+    // under a user-only decision a missing, rejected or expired user
+    // key never falls back to instance funds — on primary or fallback.
+    const sources = await this.#permittedSources(provider, ctx, sourceCache)
+    const userAllowed = sources.includes('user')
+    const instanceAllowed = sources.includes('instance')
+    if (!userAllowed && !instanceAllowed) {
+      return null
+    }
     // R2: the BYOK override is bound to one provider — it applies only to
     // that provider's candidates; everyone else uses their stored key.
     // An explicit override (K037 contract) always wins over stored
     // BYOK secrets (K041).
-    if (ctx.byok && ctx.byok.providerId === provider.id) {
+    if (userAllowed && ctx.byok && ctx.byok.providerId === provider.id) {
       return { key: ctx.byok.apiKey, viaByok: true }
     }
-    const resolved = await this.#resolveStoredByok(provider, ctx, byokCache)
-    if (resolved) {
-      return { key: resolved, viaByok: true }
+    if (userAllowed) {
+      const resolved = await this.#resolveStoredByok(provider, ctx, byokCache)
+      if (resolved) {
+        return { key: resolved, viaByok: true }
+      }
     }
-    if (!provider.apiKeyEncrypted) {
+    if (!instanceAllowed || !provider.apiKeyEncrypted) {
       return null
     }
     try {
@@ -716,16 +997,101 @@ export default class AiSdkGateway extends AiGateway {
     usage: AiTokenUsage,
     attemptIndex: number,
     audioSeconds: number | null = null
-  ): Promise<AiCallOutcome> {
+  ): Promise<{ outcome: AiCallOutcome; usageRecordId?: string; ledgerAppendFailed: boolean }> {
     const providerCostUsd = computeProviderCostUsd(candidate.model, usage, audioSeconds ?? 0)
-    await this.#recordAttempt(candidate, ctx, usage, attemptIndex, providerCostUsd, audioSeconds)
-    return {
-      ...usage,
-      modelId: candidate.model.id,
-      providerId: candidate.provider.id,
+    const ledger = await this.#recordAttempt(
+      candidate,
+      ctx,
+      usage,
+      attemptIndex,
       providerCostUsd,
-      viaByok: candidate.viaByok,
-      fallbackUsed: attemptIndex > 0,
+      audioSeconds
+    )
+    return {
+      ...ledger,
+      outcome: {
+        ...usage,
+        modelId: candidate.model.id,
+        providerId: candidate.provider.id,
+        providerCostUsd,
+        viaByok: candidate.viaByok,
+        fallbackUsed: attemptIndex > 0,
+      },
+    }
+  }
+
+  /** Admits one provider attempt before dispatch (EXT-15); refusal dispatches nothing. */
+  async #admit(ctx: AttemptContext, candidate: UsableCandidate): Promise<string> {
+    const admission = await this.lifecycle.before({
+      actor: { userId: ctx.userId, via: 'job' },
+      operation: this.#operationFor(ctx),
+      source: ctx.capability,
+      taskId: ctx.taskId,
+      providerId: candidate.provider.id,
+      modelId: candidate.model.id,
+    })
+    if (!admission.allowed) {
+      throw new UsageRefusedException(admission.reasonCode)
+    }
+    return admission.attemptId
+  }
+
+  #operationFor(ctx: AttemptContext): UsageOperation {
+    return ctx.kind === 'realtime' || ctx.kind === 'transcribe' || ctx.kind === 'speech'
+      ? 'voice'
+      : 'ai'
+  }
+
+  /**
+   * The single completion signal for an admitted attempt (EXT-15).
+   * A lifecycle failure never masks the provider result or the typed
+   * error about to surface; only codes/names are ever logged.
+   */
+  async #finish(
+    attemptId: string,
+    candidate: UsableCandidate,
+    ctx: AttemptContext,
+    attemptIndex: number,
+    startedAt: number,
+    outcome: 'succeeded' | 'failed',
+    usage: AiTokenUsage,
+    ledger: { usageRecordId?: string; ledgerAppendFailed: boolean; outcome?: AiCallOutcome },
+    error?: unknown,
+    audioSeconds?: number | null
+  ): Promise<void> {
+    try {
+      await this.lifecycle.after({
+        attemptId,
+        actor: { userId: ctx.userId, via: 'job' },
+        operation: this.#operationFor(ctx),
+        source: ctx.capability,
+        taskId: ctx.taskId,
+        outcome,
+        providerId: candidate.provider.id,
+        modelId: candidate.model.id,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        cachedTokens: usage.cachedTokens,
+        providerCostUsd: ledger.outcome?.providerCostUsd ?? 0,
+        durationMs: performance.now() - startedAt,
+        audioSeconds: audioSeconds ?? null,
+        viaByok: candidate.viaByok,
+        fallbackUsed: attemptIndex > 0,
+        usageRecordId: ledger.usageRecordId,
+        ledgerAppendFailed: ledger.ledgerAppendFailed,
+        errorCode: error === undefined ? undefined : errorCode(error),
+        errorName: error === undefined ? undefined : errorName(error),
+      })
+    } catch (finishError) {
+      logger.use('app').warn(
+        {
+          userId: ctx.userId,
+          modelId: candidate.model.id,
+          errName: errorName(finishError),
+          errCode: errorCode(finishError),
+        },
+        'AI usage lifecycle completion failed'
+      )
     }
   }
 
@@ -736,9 +1102,9 @@ export default class AiSdkGateway extends AiGateway {
     attemptIndex: number,
     providerCostUsd = 0,
     audioSeconds: number | null = null
-  ): Promise<void> {
+  ): Promise<{ usageRecordId?: string; ledgerAppendFailed: boolean }> {
     try {
-      await this.usageRepository.append({
+      const row = await this.usageRepository.append({
         userId: ctx.userId,
         taskId: ctx.taskId,
         modelId: candidate.model.id,
@@ -751,6 +1117,7 @@ export default class AiSdkGateway extends AiGateway {
         viaByok: candidate.viaByok,
         fallbackUsed: attemptIndex > 0,
       })
+      return { usageRecordId: row.id, ledgerAppendFailed: false }
     } catch (error) {
       // A ledger write must never mask a completed provider call (or the
       // typed error about to surface). Only the error name and its
@@ -765,6 +1132,7 @@ export default class AiSdkGateway extends AiGateway {
         },
         'AI usage record failed'
       )
+      return { ledgerAppendFailed: true }
     }
   }
 

@@ -22,6 +22,10 @@ import {
   type ScheduledMessageRecipient,
 } from '#contracts/scheduled_message_sender'
 import type { Actor } from '#services/actor'
+import ResourcePolicy, {
+  policyAllowsFeature,
+  tightestLimit,
+} from '#contracts/extensions/resource_policy'
 import ReminderNotFoundException from '#exceptions/schedule/reminder_not_found_exception'
 import InvalidReminderRequestException from '#exceptions/schedule/invalid_reminder_request_exception'
 
@@ -362,7 +366,8 @@ export default class ReminderService {
     private outbound: OutboundDeliveryService,
     private conversations: ConversationService,
     private approvals: ApprovalService,
-    private sender: ScheduledMessageSender
+    private sender: ScheduledMessageSender,
+    private resourcePolicy: ResourcePolicy
   ) {}
 
   /** Test seam (precedent: NotificationService): fake wall clock, returns a restore fn. */
@@ -393,19 +398,64 @@ export default class ReminderService {
     return i18nManager.locale(locale).t(key)
   }
 
-  /** The instance active-reminder cap (null = unlimited), read at create time. */
-  async maxActiveReminders(): Promise<number | null> {
+  /**
+   * The active-reminder cap (null = unlimited), read at create
+   * time: the instance cap tightened by the actor's policy cap
+   * (K150, EXT-14) when an actor is given.
+   */
+  async maxActiveReminders(actor?: Actor): Promise<number | null> {
     const row = await this.instanceSettings.read(REMINDERS_MAX_ACTIVE_SETTING_KEY)
     const value = row?.value.maxActive
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+    const instanceCap =
+      typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+    if (!actor) {
+      return instanceCap
+    }
+    const policy = await this.resourcePolicy.forActor(actor)
+    return tightestLimit(instanceCap, policy.maxReminders)
   }
 
-  /** Throws `over_limit` when the owner already holds the instance cap of active reminders. */
+  /** K150: feature access for reminders, checked before any approval is minted. */
+  private async assertReminderFeature(actor: Actor): Promise<void> {
+    const policy = await this.resourcePolicy.forActor(actor)
+    if (!policyAllowsFeature(policy, 'reminders')) {
+      await this.recordReminderRefusal(actor, 'feature_disabled')
+      throw new InvalidReminderRequestException('feature_disabled')
+    }
+  }
+
+  /** Failed create attempts stay visible (P018): ids + reason only, never the body. */
+  private async recordReminderRefusal(actor: Actor, reason: string): Promise<void> {
+    try {
+      await db.transaction(async (trx) => {
+        await this.activity.append(
+          actor,
+          {
+            action: 'reminder.create_refused',
+            decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+            result: 'failed',
+            params: { reason },
+          },
+          trx
+        )
+      })
+    } catch (error) {
+      logger
+        .use('app')
+        .warn(
+          { errName: error instanceof Error ? error.name : 'UnknownError', reason },
+          'Reminder refusal activity failed'
+        )
+    }
+  }
+
+  /** Throws `over_limit` when the owner already holds the effective active-reminder cap. */
   private async assertWithinActiveLimit(
     userId: string,
-    trx?: TransactionClientContract
+    trx?: TransactionClientContract,
+    actor?: Actor
   ): Promise<void> {
-    const maxActive = await this.maxActiveReminders()
+    const maxActive = await this.maxActiveReminders(actor ?? { userId, via: 'job' })
     if (maxActive !== null) {
       const active = await this.reminders.countActiveForUser(userId, trx)
       if (active >= maxActive) {
@@ -521,7 +571,8 @@ export default class ReminderService {
     const timezone = await this.timezoneFor(actor.userId, input.timezone)
     const schedule = this.resolveSchedule(input, timezone, this.now())
     // Cap first: an over-limit schedule never mints a pending approval.
-    await this.assertWithinActiveLimit(actor.userId)
+    await this.assertReminderFeature(actor)
+    await this.assertWithinActiveLimit(actor.userId, undefined, actor)
     const taskId = input.taskId ?? (await this.mintApprovalAnchorTask(actor))
     const requested = await this.approvals.requestApproval(actor, {
       taskId,
@@ -533,7 +584,7 @@ export default class ReminderService {
     })
     const createdCardText = await this.localeText(actor.userId, 'schedule.card.createdMessage')
     const reminder = await db.transaction(async (trx) => {
-      await this.assertWithinActiveLimit(actor.userId, trx)
+      await this.assertWithinActiveLimit(actor.userId, trx, actor)
       const created = await this.reminders.create(
         {
           userId: actor.userId,
@@ -650,9 +701,10 @@ export default class ReminderService {
     const now = this.now()
     const timezone = await this.timezoneFor(actor.userId, input.timezone)
     const schedule = this.resolveSchedule(input, timezone, now)
+    await this.assertReminderFeature(actor)
     const createdCardText = await this.localeText(actor.userId, 'schedule.card.createdMessage')
     return db.transaction(async (trx) => {
-      await this.assertWithinActiveLimit(actor.userId, trx)
+      await this.assertWithinActiveLimit(actor.userId, trx, actor)
       const reminder = await this.reminders.create(
         {
           userId: actor.userId,
@@ -1021,6 +1073,9 @@ export default class ReminderService {
         occurrence = now.plus({ minutes })
         await this.reminders.update(reminder.id, { snoozedUntil: occurrence }, trx)
       } else if (reminder.status === 'done') {
+        // K150: snooze re-arms a finished one-shot to active — a
+        // new activation, so the actor's cap applies here too.
+        await this.assertWithinActiveLimit(actor.userId, trx, actor)
         occurrence = now.plus({ minutes })
         await this.reminders.update(
           reminder.id,

@@ -10,6 +10,11 @@ export interface AdminExtensionPage {
   key: string
   labelKey: string
   routeName: string
+  /**
+   * Route parameters for `routeName`, when the named route takes any
+   * (additive, EXT-17; existing entries without it keep linking as before).
+   */
+  routeParams?: Record<string, string | number>
   icon: string
   section?: string
 }

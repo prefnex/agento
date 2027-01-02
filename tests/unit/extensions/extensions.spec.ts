@@ -4,22 +4,30 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import app from '@adonisjs/core/services/app'
 import UsageGate from '#contracts/extensions/usage_gate'
+import RuntimeState from '#contracts/extensions/runtime_state'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
 import ExtensionsProvider from '#providers/extensions_provider'
 import { parseExtensionPackages } from '#config/extensions'
 
 test.group('Extension points and loader (K010)', () => {
-  test('AC1: the five contracts exist with no plan, price or Cloud wording', async ({ assert }) => {
+  test('AC1: the twelve contracts exist with no plan, price or Cloud wording', async ({ assert }) => {
     const dir = app.makePath('app/contracts/extensions')
     const entries = await readdir(dir)
     const files = entries.sort()
 
     assert.deepEqual(files, [
       'admin_extensions.ts',
+      'instance_administration.ts',
+      'provider_policy.ts',
       'registration_gate.ts',
+      'registration_lifecycle.ts',
       'resource_limits.ts',
+      'resource_policy.ts',
+      'runtime_state.ts',
       'usage_gate.ts',
+      'usage_lifecycle.ts',
       'usage_recorder.ts',
+      'web_extensions.ts',
     ])
 
     const forbidden = /\b(plan|plans|price|pricing|billing|subscription|cloud)\b/i
@@ -54,6 +62,11 @@ test.group('Extension points and loader (K010)', () => {
       via: 'admin',
     })
     assert.deepEqual(pages, [])
+
+    const runtimeState = await app.container.make(RuntimeState)
+    const state = await runtimeState.getState()
+    assert.equal(state.readiness, 'accepting')
+    assert.isTrue(state.acceptingIntake)
   })
 
   test('AC3: configured fixture extension overrides UsageGate and registers its migrations path', async ({
@@ -108,14 +121,19 @@ test.group('Extension points and loader (K010)', () => {
     )
   })
 
-  test('AC6: CHANGELOG.md records the five extension contracts', async ({ assert }) => {
+  test('AC6: CHANGELOG.md records the extension contracts', async ({ assert }) => {
     const changelog = await readFile(app.makePath('CHANGELOG.md'), 'utf8')
     for (const contract of [
       'UsageGate',
       'UsageRecorder',
+      'UsageLifecycle',
       'RegistrationGate',
+      'RegistrationLifecycle',
       'ResourceLimits',
+      'ResourcePolicy',
       'AdminExtensions',
+      'WebExtensions',
+      'RuntimeState',
     ]) {
       assert.include(changelog, contract)
     }

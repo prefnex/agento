@@ -205,6 +205,38 @@ export default class UserRepository {
       .exec()
   }
 
+  /** Every account for the instance-admin list (K183), oldest first. */
+  async listAllForAdmin(trx?: TransactionClientContract): Promise<User[]> {
+    const { default: UserModel } = await import('#models/user')
+    return UserModel.query({ client: trx }).orderBy('created_at', 'asc').exec()
+  }
+
+  /** Active `instance_admin` count (K183): the last one cannot be suspended. */
+  async countActiveInstanceAdmins(trx?: TransactionClientContract): Promise<number> {
+    const { default: UserModel } = await import('#models/user')
+    const row = await UserModel.query({ client: trx })
+      .where('role', 'instance_admin')
+      .where('status', 'active')
+      .count('* as total')
+      .first()
+    return Number(row?.$extras.total ?? 0)
+  }
+
+  /** K183: suspend (`status='suspended'`) or restore (`status='active'`), clearing any pause. */
+  async setSuspended(
+    userId: string,
+    suspended: boolean,
+    trx?: TransactionClientContract
+  ): Promise<User | null> {
+    const { default: UserModel } = await import('#models/user')
+    const user = await UserModel.query({ client: trx }).where('id', userId).first()
+    if (!user) return null
+    user.merge({ status: suspended ? 'suspended' : 'active', pausedUntil: null })
+    if (trx) user.useTransaction(trx)
+    await user.save()
+    return user
+  }
+
   /** Users whose timed pause has expired (`paused_until <= now`), for the resume sweep. */
   async listUsersWithExpiredPause(now: DateTime, trx?: TransactionClientContract): Promise<User[]> {
     const { default: UserModel } = await import('#models/user')

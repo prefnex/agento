@@ -453,7 +453,7 @@ export default class FileUnderstandingService {
    */
   async stageChatAttachment(input: ChatAttachmentInput): Promise<boolean> {
     const limits = await this.limits()
-    const vaultCap = await this.vault.maxFileSizeBytes()
+    const vaultCap = await this.vault.maxFileSizeBytes({ userId: input.userId, via: 'job' })
     const source = chatAttachmentSource(input)
     // K090: the telegram download ceiling applies only to telegram
     // bytes; an upload is bounded by the vault per-file cap and the

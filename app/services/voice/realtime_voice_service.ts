@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import AiGateway, {
   aiProviderServes,
@@ -9,8 +10,9 @@ import AiGateway, {
 } from '#contracts/ai_gateway'
 import AiRouting from '#contracts/ai_routing'
 import UsageGate from '#contracts/extensions/usage_gate'
-import UsageRecorder from '#contracts/extensions/usage_recorder'
+import ResourcePolicy, { policyAllowsFeature } from '#contracts/extensions/resource_policy'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
+import UsageRefusedException from '#exceptions/extensions/usage_refused_exception'
 import VoiceRefusedException from '#exceptions/voice/voice_refused_exception'
 import type { Actor } from '#services/actor'
 import { listenAndSpeak } from '#services/voice/listen_and_speak'
@@ -37,8 +39,15 @@ export default class RealtimeVoiceService {
     private gateway: AiGateway,
     private routing: AiRouting,
     private gate: UsageGate,
-    private recorder: UsageRecorder
+    // Optional so existing manual constructions keep working; the
+    // container always supplies the bound policy (EXT-14).
+    private resourcePolicy?: ResourcePolicy
   ) {}
+
+  private async policyFor(actor: Actor) {
+    const policy = this.resourcePolicy ?? (await app.container.make(ResourcePolicy))
+    return policy.forActor(actor)
+  }
 
   /** Whether a voice conversation can be held, so the button can be offered (ACC-42). */
   async isAvailable(): Promise<boolean> {
@@ -56,6 +65,12 @@ export default class RealtimeVoiceService {
 
   /** Refuses when the user may not hold a voice conversation now (LVC-08). */
   async assertAllowed(actor: Actor): Promise<void> {
+    // K150 (EXT-14): feature access and a zero duration cap refuse
+    // before the allowance gate is consulted.
+    const policy = await this.policyFor(actor)
+    if (!policyAllowsFeature(policy, 'voice') || policy.maxVoiceSeconds === 0) {
+      throw new VoiceRefusedException('feature_disabled')
+    }
     const decision = await this.gate.check({ actor, operation: 'voice' })
     if (!decision.allowed) {
       throw new VoiceRefusedException(decision.reasonCode)
@@ -68,8 +83,19 @@ export default class RealtimeVoiceService {
     gateIntervalMs = VOICE_GATE_INTERVAL_MS
   ): Promise<RealtimeVoiceSession> {
     const { onRefused } = input
-    await this.assertAllowed(actor)
-    const session = await this.start(actor, input)
+    // No gate check here: the gateway admits each provider attempt
+    // through the lifecycle before dispatch (EXT-15), and the
+    // interval below re-asks the plain gate while the session runs.
+    // A refusal therefore costs zero upstream calls, exactly once.
+    let session: RealtimeVoiceSession
+    try {
+      session = await this.start(actor, input)
+    } catch (error) {
+      if (error instanceof UsageRefusedException) {
+        throw new VoiceRefusedException(error.reasonCode)
+      }
+      throw error
+    }
     const timer = setInterval(async () => {
       try {
         const decision = await this.gate.check({ actor, operation: 'voice' })
@@ -82,24 +108,24 @@ export default class RealtimeVoiceService {
         logger.use('app').warn({ err: error, userId: actor.userId }, 'Voice allowance check failed')
       }
     }, gateIntervalMs)
+    // K150 (EXT-14): the actor's voice duration cap closes the
+    // session when it expires, whatever entry point opened it.
+    const policy = await this.policyFor(actor).catch(() => null)
+    let durationTimer: NodeJS.Timeout | undefined
+    if (policy && policy.maxVoiceSeconds !== null && policy.maxVoiceSeconds > 0) {
+      durationTimer = setTimeout(async () => {
+        clearInterval(timer)
+        onRefused('voice_duration_limit')
+        await session.close().catch(() => undefined)
+      }, policy.maxVoiceSeconds * 1000)
+    }
 
+    // The gateway completes each attempt once through the lifecycle
+    // (EXT-15), so this wrapper records nothing itself: recording the
+    // session outcome here as well would count one attempt twice.
     const outcome = session.outcome.then(async (result) => {
       clearInterval(timer)
-      try {
-        await this.recorder.record({
-          actor,
-          operation: 'voice',
-          provider: result.providerId,
-          model: result.modelId,
-          inputTokens: result.inputTokens,
-          outputTokens: result.outputTokens,
-          units: Math.ceil(result.seconds),
-          costMicros: Math.round(result.providerCostUsd * 1_000_000),
-          metadata: { dropped: result.dropped, viaByok: result.viaByok },
-        })
-      } catch (error) {
-        logger.use('app').warn({ err: error, userId: actor.userId }, 'Voice usage record failed')
-      }
+      if (durationTimer) clearTimeout(durationTimer)
       return result
     })
     return { ...session, outcome }

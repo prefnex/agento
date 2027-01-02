@@ -73,6 +73,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/health_controller').default['index']>>>
     }
   }
+  'readiness': {
+    methods: ["GET","HEAD"]
+    pattern: '/ready'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/readiness_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/readiness_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/readiness_controller').default['index']>>>
+    }
+  }
   'telegram.webhook': {
     methods: ["POST"]
     pattern: '/telegram/webhook'
@@ -1436,6 +1449,71 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['show']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['show']>>>
+    }
+  }
+  'admin.storageBackends.primary.update': {
+    methods: ["PATCH"]
+    pattern: '/admin/storage-backends/primary'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/instance_account_validators').setPrimaryStorageBackendValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/instance_account_validators').setPrimaryStorageBackendValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['setPrimary']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['setPrimary']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/storage_backends_controller').default['setPrimary']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.accounts.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/admin/accounts'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['show']>>>
+    }
+  }
+  'admin.accounts.store': {
+    methods: ["POST"]
+    pattern: '/admin/accounts'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/account/instance_account_validators').createInstanceAccountValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/account/instance_account_validators').createInstanceAccountValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.accounts.suspend': {
+    methods: ["POST"]
+    pattern: '/admin/accounts/:id/suspend'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['suspend']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['suspend']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['suspend']>>>
+    }
+  }
+  'admin.accounts.restore': {
+    methods: ["POST"]
+    pattern: '/admin/accounts/:id/restore'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['restore']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['restore']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/instance_accounts_controller').default['restore']>>>
     }
   }
   'admin.storageBackends.limits.update': {
@@ -2814,6 +2892,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['deleteModel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['deleteModel']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['deleteModel']>>>
+    }
+  }
+  'extensions.page.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/extensions/:key'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { key: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/extensions/web_extension_page_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/extensions/web_extension_page_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/extensions/web_extension_page_controller').default['show']>>>
     }
   }
   'app.authorize': {

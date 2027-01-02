@@ -39,6 +39,11 @@ router.get('/', [controllers.Home, 'index']).as('home')
 // for Docker HEALTHCHECK, systemd, reverse proxies, and install.sh.
 router.get('/health', [controllers.Health, 'index']).as('health')
 
+// Readiness probe (SO-13): separate from liveness — answers 503 while this
+// process drains so the load balancer leaves rotation before exit, while
+// /health above keeps reporting liveness until the process actually stops.
+router.get('/ready', [controllers.Readiness, 'index']).as('readiness')
+
 // Telegram webhook (CH-13): machine endpoint outside the session/auth
 // groups below; CSRF-exempt via shield exceptRoutes, authenticated by
 // the Telegram secret token header inside the ingest service.
@@ -534,6 +539,33 @@ router
     router
       .get('/admin/storage-backends', [controllers.admin.StorageBackends, 'show'])
       .as('admin.storageBackends.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .patch('/admin/storage-backends/primary', [controllers.admin.StorageBackends, 'setPrimary'])
+      .as('admin.storageBackends.primary.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/accounts', [controllers.admin.InstanceAccounts, 'show'])
+      .as('admin.accounts.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/accounts', [controllers.admin.InstanceAccounts, 'store'])
+      .as('admin.accounts.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/accounts/:id/suspend', [controllers.admin.InstanceAccounts, 'suspend'])
+      .as('admin.accounts.suspend')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/accounts/:id/restore', [controllers.admin.InstanceAccounts, 'restore'])
+      .as('admin.accounts.restore')
+      .where('id', router.matchers.uuid())
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
@@ -1100,6 +1132,21 @@ router
   .use(middleware.requireActiveAccount())
   .use(middleware.verifiedEmail())
   .use(middleware.requireTwoFactor())
+
+/**
+ * Enabled packages' pages (EPG-02, EXT-17): one generic signed-in route;
+ * the `WebExtensions` contribution and this gate decide per actor whether
+ * the key exists at all, so unauthorized deep links are refused here.
+ */
+router
+  .get('/extensions/:key', [controllers.extensions.WebExtensionPage, 'show'])
+  .as('extensions.page.show')
+  .where('key', /^[a-z][a-z0-9_]*$/)
+  .use(middleware.auth())
+  .use(middleware.requireActiveAccount())
+  .use(middleware.verifiedEmail())
+  .use(middleware.requireTwoFactor())
+  .use(middleware.requireTerms())
 
 // Pages the app opens in the browser (T109 API-20, API-21). A visitor who
 // has to sign in first is brought back, so `rememberReturn` runs before `auth`.

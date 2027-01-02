@@ -28,7 +28,7 @@ import { formatBytes } from '~/lib/format'
 import type { Data } from '@generated/data'
 import type { InertiaProps } from '~/types'
 
-type Backend = Data.Vault.StorageBackend
+type Backend = Data.Vault.StorageBackend & { isPrimary: boolean }
 
 type PageProps = InertiaProps<{
   backends: Backend[]
@@ -199,6 +199,9 @@ export default function StorageBackends({ backends, vaultLimits }: PageProps) {
                 </span>
                 {statusBadge(backend.status)}
                 <Badge variant="neutral">{t(`admin.storageBackends.kinds.${backend.kind}`)}</Badge>
+                {backend.isPrimary ? (
+                  <Badge variant="success">{t('admin.storageBackends.primary')}</Badge>
+                ) : null}
               </span>
               <span className="text-xs text-muted-foreground">
                 {t('admin.storageBackends.weight')}: {backend.weight}
@@ -209,6 +212,22 @@ export default function StorageBackends({ backends, vaultLimits }: PageProps) {
                   : ''}
               </span>
             </span>
+            {backend.isPrimary ? null : backend.status === 'active' ? (
+              <Form
+                route="admin.storageBackends.primary.update"
+                method="patch"
+                options={{ preserveScroll: true }}
+              >
+                {({ processing }) => (
+                  <>
+                    <input type="hidden" name="backendId" value={backend.id} />
+                    <Button type="submit" variant="secondary" size="sm" disabled={processing}>
+                      {t('admin.storageBackends.makePrimary')}
+                    </Button>
+                  </>
+                )}
+              </Form>
+            ) : null}
             <Button
               type="button"
               variant="ghost"

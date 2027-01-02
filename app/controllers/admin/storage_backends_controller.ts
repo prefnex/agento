@@ -10,6 +10,8 @@ import {
   updateStorageBackendValidator,
   vaultLimitsValidator,
 } from '#validators/vault/vault_validators'
+import InstanceAdministration from '#contracts/extensions/instance_administration'
+import { setPrimaryStorageBackendValidator } from '#validators/account/instance_account_validators'
 import VaultInvalidOperationException from '#exceptions/vault/vault_invalid_operation_exception'
 
 /**
@@ -22,7 +24,8 @@ import VaultInvalidOperationException from '#exceptions/vault/vault_invalid_oper
 export default class StorageBackendsController {
   constructor(
     private backends: StorageBackendsService,
-    private adminExtensions: AdminExtensions
+    private adminExtensions: AdminExtensions,
+    private administration: InstanceAdministration
   ) {}
 
   private actor(ctx: HttpContext) {
@@ -53,6 +56,18 @@ export default class StorageBackendsController {
       config,
     })
     ctx.session.flash('success', ctx.i18n.t('admin.storageBackends.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  /**
+   * K183 (FS-11): choose the single primary managed backend. Other
+   * backends and their files are preserved and stay readable; new
+   * managed uploads land on the primary while it stays active.
+   */
+  async setPrimary(ctx: HttpContext) {
+    const payload = await ctx.request.validateUsing(setPrimaryStorageBackendValidator)
+    await this.administration.setPrimaryStorageBackend(this.actor(ctx), payload.backendId)
+    ctx.session.flash('success', ctx.i18n.t('admin.storageBackends.primarySaved'))
     return ctx.response.redirect().back()
   }
 

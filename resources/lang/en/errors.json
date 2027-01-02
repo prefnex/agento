@@ -58,10 +58,12 @@
       "cancelled": "This reminder was cancelled.",
       "invalid_snooze": "Choose between one minute and 7 days.",
       "over_limit": "You have reached the limit of active reminders.",
+      "feature_disabled": "Reminders are not available for this account.",
       "invalid_recipient": "Choose a recipient from a linked channel.",
       "third_party_no_snooze": "This message keeps its approved time. Edit it instead."
     },
     "INVALID_MONITOR_REQUEST": {
+      "feature_disabled": "Monitoring is not available for this account.",
       "invalid_time": "Write the time as HH:MM.",
       "not_active": "Only an active monitor can be changed.",
       "invalid_ends_at": "Choose an end date in the future."

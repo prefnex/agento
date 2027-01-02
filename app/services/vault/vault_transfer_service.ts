@@ -190,6 +190,28 @@ export default class VaultTransferService {
     if (active && active.id !== transfer.id) {
       throw new VaultInvalidOperationException('Another transfer is already in progress.')
     }
+    // K150: resuming re-checks the hosted quota, so a resume after
+    // limits tightened cannot bypass them.
+    if (transfer.toLocationId) {
+      const toLocation = await this.locations.findForUser(actor.userId, transfer.toLocationId)
+      if (!toLocation) {
+        throw new VaultInvalidOperationException('That transfer cannot be resumed.')
+      }
+      let movingBytes = 0
+      if (transfer.fileId) {
+        const file = await this.vault.findFile(actor.userId, transfer.fileId)
+        if (file && file.locationId !== transfer.toLocationId) {
+          movingBytes = Number(file.sizeBytes)
+        }
+      } else if (transfer.fromLocationId) {
+        const remaining = await this.vault.listAvailableForLocation(
+          actor.userId,
+          transfer.fromLocationId
+        )
+        movingBytes = remaining.reduce((sum, file) => sum + Number(file.sizeBytes), 0)
+      }
+      await this.assertTargetFits(actor, toLocation, movingBytes)
+    }
     await db.transaction(async (trx) => {
       await this.outbox.add(actor.userId, VAULT_TRANSFER_JOB_NAME, { transferId: transfer.id }, trx)
     })

@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import i18nManager from '@adonisjs/i18n/services/main'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -10,6 +11,10 @@ import {
   type ConnectorOAuthCredentials,
 } from '#contracts/connector_oauth_transport'
 import ResourceLimits from '#contracts/extensions/resource_limits'
+import ResourcePolicy, {
+  policyAllowsFeature,
+  tightestLimit,
+} from '#contracts/extensions/resource_policy'
 import type Connection from '#models/connection'
 import { CONNECTION_ACCESS_LEVELS, type ConnectionAccessLevel } from '#models/connection'
 import type ConnectionPermission from '#models/connection_permission'
@@ -119,7 +124,10 @@ export default class ConnectionService {
     private outbox: OutboxService,
     private recipients: UserRecipientService,
     private transport: ConnectorOAuthTransport,
-    private resourceLimits: ResourceLimits
+    private resourceLimits: ResourceLimits,
+    // Optional so existing manual constructions keep working; the
+    // container always supplies the bound policy (EXT-14).
+    private resourcePolicy?: ResourcePolicy
   ) {}
 
   // -- dashboard reads ------------------------------------------------------
@@ -194,6 +202,10 @@ export default class ConnectionService {
     // reconnect rounds re-authorize an existing link (R5: read
     // through the ResourceLimits seam, never the setting directly).
     if (intent === 'connect') {
+      const policy = await this.policyFor(actor)
+      if (policy && !policyAllowsFeature(policy, 'connections')) {
+        throw new InvalidConnectionRequestException('connection_limit')
+      }
       const cap = await this.maxConnectionsFor(actor)
       if (cap !== null) {
         const active = await this.connections.countUsableForUser(actor.userId)
@@ -245,10 +257,22 @@ export default class ConnectionService {
     }
   }
 
-  /** INT-05 cap via the ResourceLimits seam (EXT-04); absent = unlimited. */
+  private async policyFor(actor: Actor) {
+    const policy = this.resourcePolicy ?? (await app.container.make(ResourcePolicy))
+    return policy.forActor(actor)
+  }
+
+  /**
+   * INT-05 cap via the ResourceLimits seam (EXT-04), tightened by
+   * the actor's linked-account policy cap (K150, EXT-14);
+   * absent everywhere = unlimited.
+   */
   private async maxConnectionsFor(actor: Actor): Promise<number | null> {
-    const limits = await this.resourceLimits.forActor(actor)
-    return limits.maxConnections ?? null
+    const [limits, policy] = await Promise.all([
+      this.resourceLimits.forActor(actor),
+      this.policyFor(actor),
+    ])
+    return tightestLimit(limits.maxConnections ?? null, policy.maxLinkedAccounts)
   }
 
   /**

@@ -57,6 +57,8 @@ try {
 
   await app.start(async () => {
     const queueNames = parseWorkerQueues(env.get('WORKER_QUEUES'))
+    const { processRuntime } = await import('#services/system/process_runtime_service')
+    processRuntime.configure({ role: 'worker', queues: queueNames })
     queue.startWorkers(queueNames)
     if (queueNames.includes('maintenance')) {
       await queue.schedule('queue.reconcile', queueConfig.outbox.reconcileEveryMs)
@@ -87,6 +89,10 @@ try {
     }
     shuttingDown = true
     logger.use('app').info('Worker shutting down: finishing jobs in hand')
+    // Drain first (SO-13, OPS-21): readiness flips before workers stop,
+    // while stopWorkers lets each job in hand finish (or hand back).
+    const { processRuntime } = await import('#services/system/process_runtime_service')
+    processRuntime.beginDrain()
     await queue.stopWorkers()
     await queue.close()
     await app.terminate()

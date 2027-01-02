@@ -5,6 +5,7 @@
   "nav": {
     "title": "Administration",
     "instanceSettings": "Instance settings",
+    "accounts": "Accounts",
     "assistantPresets": "Assistant presets",
     "appearance": "Appearance",
     "aiProviders": "AI providers",
@@ -16,6 +17,7 @@
   "breadcrumb": {
     "admin": "Admin",
     "instance": "Instance settings",
+    "accounts": "Accounts",
     "assistantPresets": "Assistant presets",
     "appearance": "Appearance",
     "aiProviders": "AI providers",
@@ -641,6 +643,9 @@
     "weight": "Weight",
     "capacity": "Capacity (bytes, empty = unlimited)",
     "used": "Used now",
+    "primary": "Primary",
+    "makePrimary": "Make primary",
+    "primarySaved": "Primary storage backend saved.",
     "add": "Add a storage backend",
     "edit": "Edit",
     "save": "Save",
@@ -669,6 +674,41 @@
       "maxFileSize": "Max file size (bytes)",
       "managedQuota": "Managed quota (bytes)",
       "hint": "Empty = default. Quota counts available, non-trashed files."
+    }
+  },
+  "accounts": {
+    "title": "Accounts",
+    "subtitle": "Everyone with an account on this host. Add family accounts freely — there is no seat limit — and suspend an account to stop its normal access until you restore it.",
+    "added": "Account added.",
+    "suspended": "Account suspended.",
+    "restored": "Account restored.",
+    "add": "Add an account",
+    "addHint": "The new account can sign in right away with this password.",
+    "fullName": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "passwordConfirmation": "Confirm password",
+    "locale": "Language",
+    "locales": {
+      "ar": "Arabic",
+      "en": "English"
+    },
+    "save": "Add account",
+    "cancel": "Cancel",
+    "suspendAction": "Suspend",
+    "restoreAction": "Restore",
+    "suspendTitle": "Suspend this account?",
+    "suspendBody": "Account {{email}} will lose normal access and be signed out everywhere until you restore it.",
+    "restoreTitle": "Restore this account?",
+    "restoreBody": "Account {{email}} will be active again and can sign in normally.",
+    "roles": {
+      "instance_admin": "Instance admin"
+    },
+    "statuses": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "paused": "Paused",
+      "closed": "Closed"
     }
   },
   "taskCaps": {

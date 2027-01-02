@@ -10,9 +10,24 @@ import { defineConfig } from '@adonisjs/core/http'
 export const appUrl = env.get('APP_URL')
 
 /**
+ * Trusted proxies (SO-11): only the load balancer / reverse proxy in
+ * front of the web process may supply `X-Forwarded-For`/`X-Forwarded-Proto`.
+ * Unset trusts nobody, so a direct client cannot spoof its real address
+ * for rate limiting or make links come out as `https`.
+ */
+export function resolveTrustProxy(raw: string | undefined): string[] | false {
+  const proxies = raw
+    ?.split(',')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0)
+  return proxies && proxies.length > 0 ? proxies : false
+}
+
+/**
  * The configuration settings used by the HTTP server
  */
 export const http = defineConfig({
+  trustProxy: resolveTrustProxy(env.get('TRUSTED_PROXIES')),
   /**
    * Generate a unique request id for each incoming request.
    * Useful to correlate logs and debug a request flow.

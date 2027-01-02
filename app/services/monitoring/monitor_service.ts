@@ -26,6 +26,12 @@ import OutboundDeliveryService from '#services/channels/outbound_delivery_servic
 import { DateMonitorSource } from '#services/monitoring/date_monitor_source'
 import type { MonitorSource, MonitorState } from '#contracts/monitor_source'
 import type { Actor } from '#services/actor'
+import type UsageLifecycle from '#contracts/extensions/usage_lifecycle'
+import ResourceLimits from '#contracts/extensions/resource_limits'
+import ResourcePolicy, {
+  policyAllowsFeature,
+  tightestLimit,
+} from '#contracts/extensions/resource_policy'
 import MonitorNotFoundException from '#exceptions/monitoring/monitor_not_found_exception'
 import InvalidMonitorRequestException from '#exceptions/monitoring/invalid_monitor_request_exception'
 
@@ -161,7 +167,10 @@ export default class MonitorService {
     private reminders: ReminderService,
     private memories: MemoryService,
     private planning: TaskPlanningService,
-    private outbound: OutboundDeliveryService
+    private outbound: OutboundDeliveryService,
+    private lifecycle: UsageLifecycle,
+    private resourceLimits: ResourceLimits,
+    private resourcePolicy: ResourcePolicy
   ) {
     this.sources.set('date', new DateMonitorSource())
   }
@@ -177,6 +186,43 @@ export default class MonitorService {
 
   private now(): DateTime {
     return DateTime.fromJSDate(new Date(this.nowFn()))
+  }
+
+  /** The single completion signal for one admitted check (EXT-15). */
+  private async finishMonitorAttempt(
+    attemptId: string,
+    actor: Actor,
+    snapshot: Monitor,
+    startedAt: number,
+    outcome: 'succeeded' | 'failed'
+  ): Promise<void> {
+    try {
+      await this.lifecycle.after({
+        attemptId,
+        actor,
+        operation: 'monitor',
+        source: snapshot.kind,
+        taskId: null,
+        outcome,
+        providerId: snapshot.kind,
+        modelId: '',
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        providerCostUsd: 0,
+        durationMs: performance.now() - startedAt,
+        viaByok: false,
+        fallbackUsed: false,
+      })
+    } catch (error) {
+      logger.use('app').warn(
+        {
+          monitorId: snapshot.id,
+          errName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Monitor usage lifecycle completion failed'
+      )
+    }
   }
 
   /**
@@ -228,10 +274,64 @@ export default class MonitorService {
     }
   }
 
+  /**
+   * K150 (EXT-04/14): the actor's effective monitor limits — the
+   * tightest of the instance cap, `ResourceLimits.maxMonitors` and
+   * the supplementary policy count, and the highest check floor
+   * among the instance setting and the policy. A null tightest
+   * count keeps instance behaviour (unlimited).
+   */
+  private async monitorLimitsFor(actor: Actor): Promise<{
+    maxActive: number | null
+    minCheckMinutes: number
+    allowed: boolean
+  }> {
+    const settings = await this.getSettings()
+    const [limits, policy] = await Promise.all([
+      this.resourceLimits.forActor(actor),
+      this.resourcePolicy.forActor(actor),
+    ])
+    return {
+      maxActive: tightestLimit(settings.maxActive, limits.maxMonitors, policy.maxMonitors),
+      minCheckMinutes: Math.max(settings.minCheckMinutes, policy.minMonitorCheckMinutes ?? 0),
+      allowed: policyAllowsFeature(policy, 'monitors'),
+    }
+  }
+
+  /** Failed create attempts stay visible (P018): ids + reason only. */
+  private async recordMonitorRefusal(actor: Actor, reason: string): Promise<void> {
+    try {
+      await db.transaction(async (trx) => {
+        await this.activity.append(
+          actor,
+          {
+            action: 'monitor.create_refused',
+            decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+            result: 'failed',
+            params: { reason },
+          },
+          trx
+        )
+      })
+    } catch (error) {
+      logger
+        .use('app')
+        .warn(
+          { errName: error instanceof Error ? error.name : 'UnknownError', reason },
+          'Monitor refusal activity failed'
+        )
+    }
+  }
+
   /** The monitor's effective check cadence in minutes (floor applied). */
   async checkEveryMinutesOf(monitor: Monitor): Promise<number> {
     const settings = await this.getSettings()
-    return Math.max(intervalToMinutes(monitor.checkEvery), settings.minCheckMinutes)
+    const policy = await this.resourcePolicy.forActor({ userId: monitor.userId, via: 'job' })
+    return Math.max(
+      intervalToMinutes(monitor.checkEvery),
+      settings.minCheckMinutes,
+      policy.minMonitorCheckMinutes ?? 0
+    )
   }
 
   private stateHash(stateText: string): Buffer {
@@ -453,6 +553,15 @@ export default class MonitorService {
     const source = this.sourceFor(input.kind)
     void source
     const settings = await this.getSettings()
+    // K150 (EXT-14): the actor's own policy/refined caps apply on
+    // every entry point (web, API, chat tool, job) because they all
+    // funnel through this service.
+    const effective = await this.monitorLimitsFor(actor)
+    if (!effective.allowed) {
+      await this.recordMonitorRefusal(actor, 'feature_disabled')
+      throw new InvalidMonitorRequestException('feature_disabled')
+    }
+    const effectiveSettings = { ...settings, minCheckMinutes: effective.minCheckMinutes }
     const now = this.now()
     const endsAt =
       input.endsAt !== undefined
@@ -471,8 +580,8 @@ export default class MonitorService {
     }
     const requested =
       input.checkEveryMinutes ??
-      (input.kind === 'date' ? 1440 : Math.max(60, settings.minCheckMinutes))
-    const checkEveryMinutes = Math.max(requested, settings.minCheckMinutes)
+      (input.kind === 'date' ? 1440 : Math.max(60, effectiveSettings.minCheckMinutes))
+    const checkEveryMinutes = Math.max(requested, effectiveSettings.minCheckMinutes)
 
     if (input.standingApprovalId) {
       const standing = await this.approvals.listStandingApprovals(actor.userId)
@@ -494,9 +603,9 @@ export default class MonitorService {
     )
 
     return db.transaction(async (trx) => {
-      if (settings.maxActive !== null) {
+      if (effective.maxActive !== null) {
         const active = await this.monitors.countActiveForUser(actor.userId, trx)
-        if (active >= settings.maxActive) {
+        if (active >= effective.maxActive) {
           throw new InvalidMonitorRequestException('over_limit')
         }
       }
@@ -612,6 +721,7 @@ export default class MonitorService {
    */
   async extendMonitor(actor: Actor, monitorId: string, days?: number): Promise<Monitor> {
     const settings = await this.getSettings()
+    const effective = await this.monitorLimitsFor(actor)
     const extendDays = days ?? settings.defaultDays
     if (!Number.isInteger(extendDays) || extendDays < 1 || extendDays > 3650) {
       throw new InvalidMonitorRequestException('invalid_ends_at')
@@ -625,11 +735,26 @@ export default class MonitorService {
       if (monitor.kind === 'digest' || !monitor.endsAt || monitor.status === 'stopped') {
         throw new InvalidMonitorRequestException('not_active')
       }
+      const wasExpiredBefore = monitor.status === 'expired'
+      // K150: reviving an expired monitor is a new activation —
+      // feature access and the active count apply, so extending
+      // cannot bypass the limit. Extending an active one is not.
+      if (wasExpiredBefore) {
+        if (!effective.allowed) {
+          throw new InvalidMonitorRequestException('feature_disabled')
+        }
+        if (effective.maxActive !== null) {
+          const active = await this.monitors.countActiveForUser(actor.userId, trx)
+          if (active >= effective.maxActive) {
+            throw new InvalidMonitorRequestException('over_limit')
+          }
+        }
+      }
       const base = monitor.endsAt.toMillis() > now.toMillis() ? monitor.endsAt : now
       const endsAt = base.plus({ days: extendDays })
       const checkEveryMinutes = Math.max(
         intervalToMinutes(monitor.checkEvery),
-        settings.minCheckMinutes
+        effective.minCheckMinutes
       )
       const nextCheckAt = this.nextCheckFrom(
         { checkEveryMinutes, endsAt, expiryAskedAt: null },
@@ -807,10 +932,49 @@ export default class MonitorService {
       return expired ? 'expired' : 'skipped'
     }
 
+    // EXT-15: a monitor check is metered work even when its source is
+    // not a model. Admission runs before the source is touched, so a
+    // refusal makes zero upstream calls and the row stays due for a
+    // later occurrence; the attempt is completed once, after it.
+    const admission = await this.lifecycle.before({
+      actor,
+      operation: 'monitor',
+      source: snapshot.kind,
+      taskId: null,
+      providerId: snapshot.kind,
+      modelId: '',
+    })
+    if (!admission.allowed) {
+      await db.transaction(async (trx) => {
+        await this.activity.append(
+          actor,
+          {
+            action: 'monitor.check_refused',
+            decisionSource: 'automatic',
+            result: 'failed',
+            params: {
+              monitorId: snapshot.id,
+              kind: snapshot.kind,
+              reasonCode: admission.reasonCode,
+            },
+          },
+          trx
+        )
+      })
+      return 'skipped'
+    }
+    const attemptStartedAt = performance.now()
     let state: MonitorState
     try {
       state = await this.resolveState(snapshot, now, timezone)
     } catch (error) {
+      await this.finishMonitorAttempt(
+        admission.attemptId,
+        actor,
+        snapshot,
+        attemptStartedAt,
+        'failed'
+      )
       // K057-R2: fail the job so BullMQ backoff retries apply (the
       // row stays due on the same occurrence; the reconciler also
       // treats the failed job as absent). Never complete silently.
@@ -823,6 +987,13 @@ export default class MonitorService {
       )
       throw error
     }
+    await this.finishMonitorAttempt(
+      admission.attemptId,
+      actor,
+      snapshot,
+      attemptStartedAt,
+      'succeeded'
+    )
 
     const hash = this.stateHash(state.stateText)
     const changed = !this.hashEquals(snapshot.lastStateHash, hash)
@@ -1499,6 +1670,7 @@ export default class MonitorService {
     connectionId: string,
     trx: TransactionClientContract
   ): Promise<Monitor[]> {
+    const effective = await this.monitorLimitsFor(actor)
     const bound = await this.monitors.findByConnectionForUser(actor.userId, connectionId, trx)
     const resumed: Monitor[] = []
     for (const monitor of bound) {
@@ -1509,6 +1681,28 @@ export default class MonitorService {
         monitor.status !== 'stopped' ||
         monitor.stoppedReason !== 'connection'
       ) {
+        continue
+      }
+      // K150: reconnect-resume cannot bypass the actor's limits —
+      // a refused monitor stays stopped (existing data untouched)
+      // and the refusal is logged in the caller's transaction.
+      const active =
+        effective.maxActive !== null ? await this.monitors.countActiveForUser(actor.userId, trx) : 0
+      if (!effective.allowed || (effective.maxActive !== null && active >= effective.maxActive)) {
+        await this.activity.append(
+          actor,
+          {
+            action: 'monitor.resume_refused',
+            decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+            result: 'rejected',
+            params: {
+              monitorId: monitor.id,
+              kind: monitor.kind,
+              reason: !effective.allowed ? 'feature_disabled' : 'over_limit',
+            },
+          },
+          trx
+        )
         continue
       }
       await this.monitors.update(

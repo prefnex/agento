@@ -23,6 +23,7 @@ export const controllers = {
     ChannelsSettings: () => import('#controllers/admin/channels_settings_controller'),
     ConnectorsSettings: () => import('#controllers/admin/connectors_settings_controller'),
     GoalCategories: () => import('#controllers/admin/goal_categories_controller'),
+    InstanceAccounts: () => import('#controllers/admin/instance_accounts_controller'),
     InstanceSettings: () => import('#controllers/admin/instance_settings_controller'),
     StorageBackends: () => import('#controllers/admin/storage_backends_controller'),
   },
@@ -113,6 +114,9 @@ export const controllers = {
     Connections: () => import('#controllers/connections/connections_controller'),
   },
   Dashboard: () => import('#controllers/dashboard_controller'),
+  extensions: {
+    WebExtensionPage: () => import('#controllers/extensions/web_extension_page_controller'),
+  },
   feed: {
     Feed: () => import('#controllers/feed/feed_controller'),
   },
@@ -132,6 +136,7 @@ export const controllers = {
   privacy: {
     Erasure: () => import('#controllers/privacy/erasure_controller'),
   },
+  Readiness: () => import('#controllers/readiness_controller'),
   schedule: {
     Schedule: () => import('#controllers/schedule/schedule_controller'),
   },

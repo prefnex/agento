@@ -7,6 +7,7 @@ export interface ApiDefinition {
   unsubscribe: typeof routes['unsubscribe']
   home: typeof routes['home']
   health: typeof routes['health']
+  readiness: typeof routes['readiness']
   telegram: {
     webhook: typeof routes['telegram.webhook']
   }
@@ -205,11 +206,20 @@ export interface ApiDefinition {
     }
     storageBackends: {
       show: typeof routes['admin.storageBackends.show']
+      primary: {
+        update: typeof routes['admin.storageBackends.primary.update']
+      }
       limits: {
         update: typeof routes['admin.storageBackends.limits.update']
       }
       store: typeof routes['admin.storageBackends.store']
       update: typeof routes['admin.storageBackends.update']
+    }
+    accounts: {
+      show: typeof routes['admin.accounts.show']
+      store: typeof routes['admin.accounts.store']
+      suspend: typeof routes['admin.accounts.suspend']
+      restore: typeof routes['admin.accounts.restore']
     }
     goalCategories: {
       show: typeof routes['admin.goalCategories.show']
@@ -405,6 +415,11 @@ export interface ApiDefinition {
     show: typeof routes['approvals.show']
     decide: typeof routes['approvals.decide']
     withdraw: typeof routes['approvals.withdraw']
+  }
+  extensions: {
+    page: {
+      show: typeof routes['extensions.page.show']
+    }
   }
   app: {
     authorize: typeof routes['app.authorize'] & {

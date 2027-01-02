@@ -33,6 +33,8 @@ import AiModelInUseException from '#exceptions/ai/ai_model_in_use_exception'
 import AiModelFetchFailedException from '#exceptions/ai/ai_model_fetch_failed_exception'
 import AiRequestRejectedException from '#exceptions/ai/ai_request_rejected_exception'
 import EmbeddingDimsMismatchException from '#exceptions/ai/embedding_dims_mismatch_exception'
+import ModelActivationRefusedException from '#exceptions/ai/model_activation_refused_exception'
+import type ProviderPolicy from '#contracts/extensions/provider_policy'
 
 export interface ProviderWithModels {
   provider: AiProvider
@@ -95,8 +97,33 @@ export default class ModelCatalogService {
     private functionModelRepository: AiFunctionModelRepository,
     private gateway: AiGateway,
     private activityService: ActivityService,
-    private routing: AiRouting
+    private routing: AiRouting,
+    private providerPolicy: ProviderPolicy
   ) {}
+
+  /**
+   * EXT-16: activation is checked before anything is persisted. A refusal
+   * throws with only its reason code, so the caller's transaction (when
+   * there is one) rolls back and no activity success is recorded.
+   */
+  async #assertActivationAllowed(
+    actor: Actor,
+    providerId: string,
+    modelId: string | null,
+    modelKey: string | null,
+    capabilities: readonly string[]
+  ): Promise<void> {
+    const decision = await this.providerPolicy.mayActivateModel({
+      actor,
+      providerId,
+      modelId,
+      modelKey,
+      capabilities,
+    })
+    if (!decision.allowed) {
+      throw new ModelActivationRefusedException(decision.reasonCode)
+    }
+  }
 
   /** Provider rows only (K041 BYOK binding options; no keys, no models). */
   async listProviders(): Promise<AiProvider[]> {
@@ -449,6 +476,28 @@ export default class ModelCatalogService {
           await this.modelRepository.update(model.id, { missingSince: now }, trx)
           missingCount += 1
         } else if (isLive && model.missingSince) {
+          // EXT-16: a reappearing enabled model is re-activated by this
+          // sync, so activation is checked before persistence. A refusal
+          // clears the missing mark (the model is listed again) but the
+          // model stays disabled.
+          if (model.enabled) {
+            const decision = await this.providerPolicy.mayActivateModel({
+              actor,
+              providerId: provider.id,
+              modelId: model.id,
+              modelKey: model.modelKey,
+              capabilities: Array.isArray(model.capabilities) ? model.capabilities : [],
+            })
+            if (!decision.allowed) {
+              await this.modelRepository.update(
+                model.id,
+                { missingSince: null, enabled: false },
+                trx
+              )
+              restoredCount += 1
+              continue
+            }
+          }
           await this.modelRepository.update(model.id, { missingSince: null }, trx)
           restoredCount += 1
         }
@@ -631,6 +680,18 @@ export default class ModelCatalogService {
     // edge; the service refuses a capability-less model regardless.
     if (input.capabilities !== undefined && input.capabilities.length === 0) {
       throw new AiRequestRejectedException()
+    }
+    // EXT-16: turning a model on is activation — checked before the
+    // transaction opens, so a refusal persists nothing at all.
+    const existingBefore = await this.modelRepository.findById(modelId)
+    if (existingBefore && input.enabled === true && !existingBefore.enabled) {
+      await this.#assertActivationAllowed(
+        actor,
+        existingBefore.providerId,
+        existingBefore.id,
+        input.modelKey ?? existingBefore.modelKey,
+        input.capabilities ?? existingBefore.capabilities
+      )
     }
     return db.transaction(async (trx) => {
       trx.after('commit', () => this.routing.changed())

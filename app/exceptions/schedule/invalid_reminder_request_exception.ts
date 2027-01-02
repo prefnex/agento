@@ -11,6 +11,7 @@ export type InvalidReminderReason =
   | 'cancelled'
   | 'invalid_snooze'
   | 'over_limit'
+  | 'feature_disabled'
   | 'invalid_recipient'
   | 'not_third_party'
   | 'third_party_no_snooze'
@@ -37,6 +38,7 @@ export default class InvalidReminderRequestException extends Exception {
       cancelled: 'A cancelled reminder cannot be snoozed.',
       invalid_snooze: 'Snooze must be between 1 minute and 7 days.',
       over_limit: 'The active reminder limit for this instance is reached.',
+      feature_disabled: 'Reminders are not available for this account.',
       invalid_recipient:
         'A scheduled message needs a recipient channel and address from a linked identity.',
       not_third_party: 'Only scheduled third-party messages can be edited this way.',

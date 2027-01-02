@@ -10,6 +10,8 @@ import { Checkbox } from '~/components/ui/checkbox'
 import { useTranslation } from '~/hooks/use_translation'
 
 interface SignupLegalProps {
+  /** Optional admission token carried from `GET /signup?token=...` (EXT-13). */
+  token?: string | null
   legal?: {
     minimumAge: number
     requireTerms: boolean
@@ -18,7 +20,7 @@ interface SignupLegalProps {
   }
 }
 
-export default function Signup({ legal }: SignupLegalProps) {
+export default function Signup({ legal, token }: SignupLegalProps) {
   const { t } = useTranslation()
 
   return (
@@ -33,6 +35,7 @@ export default function Signup({ legal }: SignupLegalProps) {
       <Form route="new_account.store" className="mt-6">
         {({ errors, processing }) => (
           <div className="flex flex-col gap-4">
+            {token ? <input type="hidden" name="token" value={token} readOnly /> : null}
             <Field>
               <FieldLabel htmlFor="fullName">{t('auth.form.fullName.label')}</FieldLabel>
               <Input

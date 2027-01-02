@@ -3,6 +3,7 @@ import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import type User from '#models/user'
 import RegistrationGate from '#contracts/extensions/registration_gate'
+import RegistrationLifecycle from '#contracts/extensions/registration_lifecycle'
 import UserRepository, {
   type UpdateUserProfileData,
   type UserLocale,
@@ -11,7 +12,7 @@ import ActivityService from '#services/activity/activity_service'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import LegalSettingsService, { type LegalSettings } from '#services/settings/legal_settings_service'
 import TermsAcceptanceRepository from '#repositories/account/terms_acceptance_repository'
-import type { Actor } from '#services/actor'
+import type { Actor, ActorVia } from '#services/actor'
 import RegistrationClosedException from '#exceptions/account/registration_closed_exception'
 import RegistrationWaitlistedException from '#exceptions/account/registration_waitlisted_exception'
 import AccountSuspendedException from '#exceptions/account/account_suspended_exception'
@@ -37,6 +38,8 @@ export interface RegisterAccountInput {
   locale?: string
   timezone?: string
   token?: string | null
+  /** Entry point the account is created through; defaults to `dashboard`. */
+  via?: ActorVia
   ageConfirmed: boolean
   termsAccepted?: boolean
 }
@@ -52,6 +55,11 @@ export interface CurrentTerms {
 
 function normalizeLocale(locale?: string | null): UserLocale {
   return locale === 'ar' || locale === 'en' ? locale : 'en'
+}
+
+function normalizeToken(token?: string | null): string | null {
+  const trimmed = token?.trim()
+  return trimmed ? trimmed : null
 }
 
 function normalizeTimezone(timezone?: string | null): string {
@@ -70,6 +78,7 @@ export default class AccountService {
   constructor(
     private users: UserRepository,
     private registrationGate: RegistrationGate,
+    private registrationLifecycle: RegistrationLifecycle,
     private registrationSettings: RegistrationSettingsService,
     private activity: ActivityService,
     private legalSettings: LegalSettingsService,
@@ -80,9 +89,19 @@ export default class AccountService {
     private conversations: ConversationService
   ) {}
 
-  async isRegistrationAvailable(): Promise<boolean> {
+  async isRegistrationAvailable(input?: {
+    token?: string | null
+    locale?: string
+  }): Promise<boolean> {
     if ((await this.users.countAll()) === 0) return true
-    return this.registrationSettings.isOpenSetting()
+    if (await this.registrationSettings.isOpenSetting()) return true
+    // Ordinary registration is closed: only the lifecycle may keep the form
+    // reachable (e.g. for a request carrying an admission token, EXT-13).
+    // The token is passed to the lifecycle only, never logged.
+    return this.registrationLifecycle.isFormAvailable({
+      token: normalizeToken(input?.token),
+      locale: normalizeLocale(input?.locale),
+    })
   }
 
   async register(input: RegisterAccountInput): Promise<RegisterAccountResult> {
@@ -92,6 +111,7 @@ export default class AccountService {
 
     const locale = normalizeLocale(input.locale)
     const timezone = normalizeTimezone(input.timezone)
+    const token = normalizeToken(input.token)
 
     return db.transaction(async (trx) => {
       await this.users.acquireFirstUserLock(trx)
@@ -106,7 +126,7 @@ export default class AccountService {
         const decision = await this.registrationGate.evaluate({
           email: input.email,
           fullName: input.fullName,
-          token: input.token ?? null,
+          token,
           locale,
         })
 
@@ -164,8 +184,20 @@ export default class AccountService {
       // registration rolls the conversation (and profile) back with it.
       await this.conversations.getOrProvisionMain(user.id, trx)
 
+      // EXT-13: notify the lifecycle inside this transaction, only for a
+      // newly inserted user (never the duplicate-email branch above, and
+      // never after a reject/wait decision). Throwing here rolls user
+      // creation back. The token goes only to the lifecycle, never to logs.
+      await this.registrationLifecycle.complete({
+        user,
+        trx,
+        token,
+        locale,
+        via: input.via ?? 'dashboard',
+      })
+
       await this.activity.append(
-        { userId: user.id, via: 'dashboard' },
+        { userId: user.id, via: input.via ?? 'dashboard' },
         {
           action: 'account.registered',
           params: { role },

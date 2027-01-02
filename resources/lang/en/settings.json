@@ -494,6 +494,7 @@
       "days": "{days} days",
       "defaultHint": "Default: {choice}",
       "invalidChoice": "That retention choice is not available.",
+      "overLimit": "That retention choice is longer than your account allows.",
       "saved": "Message retention updated."
     },
     "vaultKey": {

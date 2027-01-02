@@ -8,6 +8,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import AiGateway from '#contracts/ai_gateway'
 import ResourceLimits from '#contracts/extensions/resource_limits'
+import ResourcePolicy, { tightestLimit } from '#contracts/extensions/resource_policy'
 import {
   isSensitiveTool,
   resolveToolSensitive,
@@ -202,7 +203,8 @@ export default class TaskRunnerService {
     private outbox: OutboxService,
     private execDispatcher: ExecDispatcherService,
     private connectorGate: ConnectorToolGate,
-    private connections: ConnectionService
+    private connections: ConnectionService,
+    private resourcePolicy: ResourcePolicy
   ) {}
 
   /** Test seam (precedent): fake wall clock, returns a restore fn. */
@@ -1315,11 +1317,14 @@ export default class TaskRunnerService {
   }
 
   private async concurrencyLimit(actor: Actor, caps: TaskCaps): Promise<number | null> {
-    const limits = await this.resourceLimits.forActor(actor)
-    if (limits.maxParallelTasks !== null) {
-      return limits.maxParallelTasks
-    }
-    return caps.concurrencyDefault
+    // K150 (EXT-04/14): the tightest of the EXT-04 cap, the actor's
+    // policy cap and the instance default — checked at claim time,
+    // so a resumed task cannot overrun the actor's concurrency.
+    const [limits, policy] = await Promise.all([
+      this.resourceLimits.forActor(actor),
+      this.resourcePolicy.forActor(actor),
+    ])
+    return tightestLimit(limits.maxParallelTasks, policy.maxParallelTasks, caps.concurrencyDefault)
   }
 
   /** Localized reason text for a notice code (K053-R11). */
