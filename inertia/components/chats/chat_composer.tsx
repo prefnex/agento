@@ -435,12 +435,7 @@ export default function ChatComposer({
                     aria-hidden="true"
                   />
                 </Button>
-                <ThinkingLevel
-                  key={conversationId}
-                  conversationId={conversationId}
-                  level={level}
-                  avatarPreset={avatarPreset}
-                />
+                <ThinkingLevel key={conversationId} conversationId={conversationId} level={level} />
                 <span className="flex-1" />
                 {voiceAvailable && !text && files.length === 0 ? (
                   <Button

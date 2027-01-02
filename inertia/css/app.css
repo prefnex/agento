@@ -506,21 +506,6 @@
 .work-thought { max-height: 18rem; overflow-y: auto; color: var(--muted-foreground); font-size: 14px; }
 .work-thought :is(p, strong, h1, h2, h3, h4) { color: inherit; font-size: inherit; line-height: 1.65; }
 
-/* ===== The thinking level (P005 ACC-54) ===== */
-.level-bars { gap: 2.5px; }
-.level-bars > span { width: 3.5px; border-radius: 2px; }
-.level-range {
-  --fill: calc(5% + 95% * var(--at)); --to: to right;
-  appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; outline: none;
-}
-.level-range[dir="rtl"] { --to: to left; }
-.level-range::-webkit-slider-runnable-track { height: 12px; border-radius: 99px; background: linear-gradient(var(--to), var(--brand) var(--fill), var(--muted) var(--fill)); }
-.level-range::-moz-range-track { height: 12px; border-radius: 99px; background: linear-gradient(var(--to), var(--brand) var(--fill), var(--muted) var(--fill)); }
-.level-range::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -8px; border-radius: 99px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
-.level-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 99px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.4); }
-.level-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
-.level-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
-
 @media (prefers-reduced-motion: reduce) {
   .text-shimmer { background: none; color: inherit; animation: none; }
   .work-step-new { animation: none; }

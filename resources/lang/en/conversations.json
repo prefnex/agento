@@ -597,10 +597,10 @@
     "medium": "Medium",
     "high": "High",
     "max": "Max",
-    "lowAbout": "A quick reply to simple questions. Uses the least.",
-    "mediumAbout": "Thinks before replying. Right for most requests.",
-    "highAbout": "Compares options and checks itself. Slower.",
-    "maxAbout": "For hard and long work. Uses the most."
+    "lowAbout": "Quick replies",
+    "mediumAbout": "Right for most requests",
+    "highAbout": "Slower, checks its work",
+    "maxAbout": "For hard work, uses the most"
   },
   "mind": {
     "settings": "Name and look",
