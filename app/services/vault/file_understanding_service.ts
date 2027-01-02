@@ -621,7 +621,11 @@ export default class FileUnderstandingService {
     const actor: Actor = { userId: input.userId, via: 'job' }
     try {
       const limits = await this.limits()
-      const summary = await this.summarize(input.userId, staged.name, staged.result, limits)
+      // What the model said of a picture is short already, and the reply waits for it.
+      const summary =
+        staged.result.kind === 'image' && staged.result.text.length <= SUMMARY_MAX_CHARS
+          ? staged.result.text.trim()
+          : await this.summarize(input.userId, staged.name, staged.result, limits)
       const message = await this.conversations.findMessageForUser(input.userId, input.messageId)
       const existing =
         message?.attachmentSummary && typeof message.attachmentSummary === 'object'
