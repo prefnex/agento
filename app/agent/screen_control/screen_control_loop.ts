@@ -17,6 +17,7 @@ import {
   type DeviceCommandResult,
 } from '#contracts/screen_control'
 import ConversationService from '#services/conversations/conversation_service'
+import { sealedNote } from '#services/screen_control/session_work'
 import ScreenControlApprovalService, {
   type StepApproval,
 } from '#services/screen_control/screen_control_approval_service'
@@ -466,8 +467,10 @@ export default class ScreenControlLoop {
       input: {
         type: action.type,
         ...(action.type === 'type' ? { characters: action.text.length } : {}),
+        ...sealedNote(session.userId, note, action.type === 'type' ? action.text : null),
       },
     })
+    await this.sessions.showWork(session)
 
     const commandId = randomUUID()
     await this.commands.send(session.deviceId, {

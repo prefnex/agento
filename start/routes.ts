@@ -126,6 +126,11 @@ router
       .use(middleware.requireTerms())
       .use(assistantMessageLimiter)
     router
+      .put('/chats/:id/thinking', [controllers.chats.Chats, 'updateThinking'])
+      .as('chats.thinking.update')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+    router
       .post('/chats/:id/voice', [controllers.voice.VoiceConversations, 'store'])
       .as('chats.voice.store')
       .where('id', router.matchers.uuid())

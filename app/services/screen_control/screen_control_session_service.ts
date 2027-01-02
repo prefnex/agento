@@ -22,6 +22,8 @@ import ApprovalService from '#services/approvals/approval_service'
 import ActivityService from '#services/activity/activity_service'
 import type { Actor } from '#services/actor'
 import OutboundDeliveryService from '#services/channels/outbound_delivery_service'
+import type { MessageWork } from '#contracts/message_work'
+import { sessionWork } from '#services/screen_control/session_work'
 import ConversationService from '#services/conversations/conversation_service'
 import OutboxService from '#services/queue/outbox_service'
 import ScreenControlSettingsService from '#services/settings/screen_control_settings_service'
@@ -196,7 +198,10 @@ export default class ScreenControlSessionService {
         { finishedAt: now },
         trx
       )
-      await this.tell(session, `ended.${reason}`, { device, summary }, trx)
+      const steps = await this.conversations.findStepsForTask(session.userId, session.taskId, trx)
+      const work = sessionWork(session, steps, now, reason)
+      await this.tell(session, `ended.${reason}`, { device, summary }, trx, work)
+      await this.conversations.forgetStepNotes(session.userId, session.taskId, trx)
       await this.activity.append(
         { userId: session.userId, via: 'job' },
         {
@@ -216,6 +221,7 @@ export default class ScreenControlSessionService {
       )
       trx.after('commit', () => this.live.accountChanged(session.userId, LIVE_AREA))
     })
+    await this.broadcastWork(session, null)
     // A step nobody answered: its buttons would do nothing now.
     await this.approvals.expireForTask(session.userId, session.taskId)
   }
@@ -249,6 +255,26 @@ export default class ScreenControlSessionService {
         this.tell(session, 'needUser', { device, summary: message }, trx)
       )
       this.live.accountChanged(session.userId, LIVE_AREA)
+    }
+  }
+
+  /** Shows the steps so far in the chat that asked (RT-10). */
+  async showWork(session: ScreenControlSession): Promise<void> {
+    const steps = await this.conversations.findStepsForTask(session.userId, session.taskId)
+    const work = sessionWork(session, steps, DateTime.now(), null)
+    if (work) {
+      await this.broadcastWork(session, work)
+    }
+  }
+
+  private async broadcastWork(
+    { userId, taskId, kind }: ScreenControlSession,
+    work: MessageWork | null
+  ): Promise<void> {
+    const task = await this.conversations.findTaskForUser(userId, taskId)
+    if (task) {
+      const source = kind === 'work' ? 'work' : 'screen'
+      this.live.conversationWork(userId, task.conversationId, { source, work })
     }
   }
 
@@ -370,7 +396,8 @@ export default class ScreenControlSessionService {
     session: ScreenControlSession,
     key: string,
     params: { device: string; summary: string },
-    trx: TransactionClientContract
+    trx: TransactionClientContract,
+    work: MessageWork | null = null
   ): Promise<void> {
     const { userId, taskId } = session
     const task = await this.conversations.findTaskForUser(userId, taskId, trx)
@@ -399,6 +426,7 @@ export default class ScreenControlSessionService {
         inputType: 'text',
         content: text,
         channel: identity?.channel ?? null,
+        work,
       },
       trx
     )

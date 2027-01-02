@@ -15,6 +15,8 @@ export interface NewMessageRecord {
   card?: Record<string, unknown> | null
   replyToMessageId?: string | null
   replyQuote?: string | null
+  /** Encrypted steps and thinking (AG-20). */
+  work?: string | null
 }
 
 /**
@@ -130,6 +132,7 @@ export default class MessageRepository {
         card: record.card ?? null,
         replyToMessageId: record.replyToMessageId ?? null,
         replyQuote: record.replyQuote ?? null,
+        work: record.work ?? null,
       },
       { client: trx }
     )

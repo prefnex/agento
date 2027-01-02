@@ -470,6 +470,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
+  /conversations/{id}/thinking:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: setThinkingLevel
+      summary: Choose how hard the assistant thinks in this conversation
+      description: |
+        Only this conversation changes. A model that does not take the level answers
+        with the nearest one it has.
+
+        Errors: `CONVERSATION_NOT_FOUND` (404, also when `canSend` is false) and
+        `E_VALIDATION_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [level]
+              properties:
+                level: { $ref: '#/components/schemas/ThinkingLevel' }
+      responses:
+        '204': { description: Changed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+
   /conversations/{id}/voice:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -525,6 +551,11 @@ paths:
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
                 caption: { type: string, minLength: 1, maxLength: 4096 }
+                hasMore:
+                  type: boolean
+                  description: |
+                    Other files of the same message follow. The reply waits for
+                    the last one, sent without it, and is to all of them.
                 clientMessageId: { type: string, format: uuid }
       responses:
         '202': { $ref: '#/components/responses/MessageAccepted' }
@@ -3644,9 +3675,46 @@ components:
         lastMessagePreview: { type: [string, 'null'] }
         lastActivityAt: { type: [string, 'null'], format: date-time }
 
+    ThinkingLevel:
+      description: From the fastest to the one that thinks most and uses most.
+      enum: [low, medium, high, max]
+
+    MessageWork:
+      type: object
+      description: |
+        What the assistant did for a message, to open under it. Text typed on a
+        device is never here, only its length.
+      required: [source, status, seconds, steps]
+      additionalProperties: false
+      properties:
+        source:
+          enum: [turn, screen, work]
+          description: A turn of the chat, or a session on the screen or the files of a device.
+        status: { enum: [running, done, failed, stopped] }
+        seconds: { type: integer, minimum: 0 }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [kind, name, detail, status, seconds]
+            additionalProperties: false
+            properties:
+              kind: { enum: [thinking, tool, device] }
+              name:
+                type: [string, 'null']
+                description: The tool or the device action. Show one you do not know as a plain step.
+              detail:
+                type: [string, 'null']
+                description: The thinking, or why a device action was taken.
+              characters:
+                type: integer
+                description: How much was typed.
+              status: { enum: [running, done, failed] }
+              seconds: { type: [integer, 'null'], description: '`null` while it runs.' }
+
     Conversation:
       type: object
-      required: [id, kind, title, channel, channelDisplayName, linked, spaces]
+      required: [id, kind, title, channel, channelDisplayName, linked, thinkingLevel, spaces]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3655,6 +3723,7 @@ components:
         channel: { type: [string, 'null'] }
         channelDisplayName: { type: [string, 'null'] }
         linked: { type: boolean }
+        thinkingLevel: { $ref: '#/components/schemas/ThinkingLevel' }
         spaces:
           type: array
           items:
@@ -3667,7 +3736,7 @@ components:
 
     Message:
       type: object
-      required: [id, role, content, createdAt, card, attachment, replyTo, reactions]
+      required: [id, role, content, createdAt, card, attachment, work, replyTo, reactions]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3692,6 +3761,10 @@ components:
               description: For `/vault/files/{id}/preview`. `null` until it is kept, and when it is not.
               type: [string, 'null']
               format: uuid
+        work:
+          oneOf:
+            - $ref: '#/components/schemas/MessageWork'
+            - type: 'null'
         replyTo:
           description: The message this one answers.
           type: [object, 'null']
@@ -3882,7 +3955,7 @@ components:
         pendingApprovalsCount: { type: integer }
         memorySummary:
           type: object
-          required: [counts, latest]
+          required: [counts, known, latest]
           additionalProperties: false
           properties:
             counts:
@@ -3894,6 +3967,10 @@ components:
                 person: { type: integer }
                 commitment: { type: integer }
                 preference: { type: integer }
+            known:
+              type: array
+              description: The newest things it remembers about the user, up to three.
+              items: { type: string }
             latest:
               type: [object, 'null']
               required: [id, content, type, pending, createdAt]
@@ -3941,6 +4018,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ConversationDraftEvent'
             - $ref: '#/components/schemas/ConversationChangedEvent'
+            - $ref: '#/components/schemas/ConversationWorkEvent'
             - $ref: '#/components/schemas/AssistantChangedEvent'
             - $ref: '#/components/schemas/AssistantExpressionEvent'
             - $ref: '#/components/schemas/AccountChangedEvent'
@@ -3959,6 +4037,22 @@ components:
           format: uuid
           description: The same for every draft of one reply.
         text: { type: string }
+
+    ConversationWorkEvent:
+      type: object
+      description: |
+        What the assistant has done so far for its next message: all of it, not the
+        new part. `work` is `null` once it is over; the message then carries it.
+      required: [type, conversationId, source, work]
+      additionalProperties: false
+      properties:
+        type: { const: conversation.work }
+        conversationId: { type: string, format: uuid }
+        source: { enum: [turn, screen, work] }
+        work:
+          oneOf:
+            - $ref: '#/components/schemas/MessageWork'
+            - type: 'null'
 
     ConversationChangedEvent:
       type: object

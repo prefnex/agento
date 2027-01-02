@@ -11,6 +11,7 @@ import type {
   AiToolCall,
   AiToolDefinition,
   AiTokenUsage,
+  ThinkingLevel,
 } from '#contracts/ai_gateway'
 import AiGateway from '#contracts/ai_gateway'
 import {
@@ -50,6 +51,7 @@ import OutboundDeliveryService, {
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import { assistantDocumentTexts } from '#services/personalization/assistant_document_texts'
 import { isWelcomeRunning } from '#services/personalization/welcome'
+import TurnWork from '#services/conversations/turn_work'
 import PersonalizationService from '#services/personalization/personalization_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
@@ -175,7 +177,10 @@ const ATTACHMENT_TERMINAL_STATUSES: Record<string, true> = {
   failed: true,
 }
 
-/** A slow provider reads a picture in 20 to 30 seconds. Without it the reply asks for it again. */
+/**
+ * For each file, as they are read a few at a time. A slow provider reads a picture in
+ * 20 to 30 seconds, and without it the reply asks for it again.
+ */
 const LONGEST_ATTACHMENT_WAIT_MS = 45_000
 
 function attachmentStatus(message: {
@@ -307,6 +312,11 @@ function toJsonValue(value: unknown): unknown {
   }
 }
 
+/** A tool that did not work answers with an `error`. */
+function hasFailed(output: unknown): boolean {
+  return isPlainRecord(output) && 'error' in output
+}
+
 /** Error text stored on steps: credential-shaped values scrubbed (R5). */
 function sanitizeError(error: unknown): string {
   const message = error instanceof Error ? error.message : 'unknown error'
@@ -318,6 +328,21 @@ interface LegResult {
   toolCalls: AiToolCall[]
   usage: AiTokenUsage | null
   externalMessageId?: string | null
+}
+
+interface NonSensitiveToolCall {
+  tool: AssistantTool
+  call: AiToolCall
+  userId: string
+  conversationId: string
+  taskId: string
+  toolTimeoutMs: number
+  handle: ConversationLockHandle
+  attachmentMessageIds?: readonly string[]
+  actor: Actor
+  identity: OutboundIdentity | null
+  locale: string
+  screenControl: ScreenControlAvailability
 }
 
 interface ToolExecutionResult {
@@ -372,6 +397,27 @@ export default class AssistantRunService {
 
   private nowFn: () => number = () => Date.now()
 
+  /** The steps of each running turn, by the lock it holds (AG-20). */
+  private works = new WeakMap<ConversationLockHandle, TurnWork>()
+
+  private collectWork(userId: string, conversationId: string, handle: ConversationLockHandle) {
+    this.works.set(
+      handle,
+      new TurnWork(
+        () => this.nowFn(),
+        (work) =>
+          this.liveUpdates.conversationWork(userId, conversationId, { source: 'turn', work })
+      )
+    )
+  }
+
+  /** A stale turn says nothing: the steps on the page are the newer one's. */
+  private hideWork(userId: string, conversationId: string, outcome: RunTurnOutcome | null): void {
+    if (outcome !== 'stale') {
+      this.liveUpdates.conversationWork(userId, conversationId, { source: 'turn', work: null })
+    }
+  }
+
   /**
    * Runs one turn for the pending user messages of a conversation.
    * `lock_busy` means another turn holds the conversation: the caller
@@ -385,7 +431,10 @@ export default class AssistantRunService {
     }
     const stopRenewal = this.lockService.startAutoRenewal(handle)
     try {
-      return await this.showingOutcome(input.userId, () => this.runTurnLocked(input, handle))
+      this.collectWork(input.userId, input.conversationId, handle)
+      return await this.showingOutcome(input.userId, input.conversationId, () =>
+        this.runTurnLocked(input, handle)
+      )
     } finally {
       stopRenewal()
       // K039-R11: a release failure must never mask a finished turn.
@@ -422,6 +471,7 @@ export default class AssistantRunService {
    */
   private async showingOutcome(
     userId: string,
+    conversationId: string,
     run: () => Promise<RunTurnOutcome>
   ): Promise<RunTurnOutcome> {
     let outcome: RunTurnOutcome
@@ -429,8 +479,10 @@ export default class AssistantRunService {
       outcome = await run()
     } catch (error) {
       this.showActivity(userId, null)
+      this.hideWork(userId, conversationId, null)
       throw error
     }
+    this.hideWork(userId, conversationId, outcome)
     if (outcome === 'parked') {
       this.showActivity(userId, 'approval')
     } else if (outcome === 'failed' || outcome === 'waiting_input') {
@@ -686,6 +738,7 @@ export default class AssistantRunService {
           taskId: task.id,
           tools,
           handle,
+          thinking: conversation.thinkingLevel,
         })
       } catch (error) {
         stepsUsed++
@@ -892,7 +945,7 @@ export default class AssistantRunService {
           }
 
           stepsUsed++
-          const result = await this.executeNonSensitiveTool({
+          const result = await this.runToolStep({
             tool: tool as AssistantTool,
             call,
             userId,
@@ -1106,6 +1159,7 @@ export default class AssistantRunService {
             inputType: 'text',
             content: finalText,
             channel: identity?.channel ?? null,
+            work: this.works.get(handle)?.finish('done'),
           },
           trx
         )
@@ -1607,6 +1661,7 @@ export default class AssistantRunService {
       locale: args.locale,
       toolName: call.name,
     })
+    this.works.get(handle)?.endStep(hasFailed(executed.output) ? 'failed' : 'done')
     if (executed.unknownOutcome) {
       // K040-R1: the executor already parked the task in
       // `waiting_input` with the user notice — the turn stops here.
@@ -1754,6 +1809,7 @@ export default class AssistantRunService {
       return { output: { error: 'step_not_pending' } }
     }
     this.showToolActivity(userId, args.toolName)
+    this.works.get(handle)?.startTool(args.toolName)
     if (!tool) {
       await this.recordStepOutcome({
         handle,
@@ -1993,7 +2049,8 @@ export default class AssistantRunService {
     }
     const stopRenewal = this.lockService.startAutoRenewal(handle)
     try {
-      return await this.showingOutcome(userId, () =>
+      this.collectWork(userId, conversationId, handle)
+      return await this.showingOutcome(userId, conversationId, () =>
         this.resumeParkedTurnLocked({
           approvalId: input.approvalId,
           userId,
@@ -2128,6 +2185,7 @@ export default class AssistantRunService {
         locale,
         recipient,
         conversationKind: conversation.kind,
+        thinking: conversation.thinkingLevel,
         toolName: step.toolName ?? approval.actionType,
         toolCallId: this.callIdFromStepKey(task.id, step.idempotencyKey),
         toolInput: isPlainRecord(step.input) ? step.input : {},
@@ -2304,6 +2362,7 @@ export default class AssistantRunService {
         locale,
         toolName: step.toolName ?? approval.actionType,
       })
+      this.works.get(handle)?.endStep(hasFailed(executed.output) ? 'failed' : 'done')
     } catch (error) {
       if (error instanceof StaleTurnSignal) {
         this.logStale(conversationId, task.id, 'resume_execute')
@@ -2377,6 +2436,7 @@ export default class AssistantRunService {
       locale,
       recipient,
       conversationKind: conversation.kind,
+      thinking: conversation.thinkingLevel,
       toolName: step.toolName ?? approval.actionType,
       toolCallId: this.callIdFromStepKey(task.id, step.idempotencyKey),
       toolInput: stepInput,
@@ -2402,6 +2462,7 @@ export default class AssistantRunService {
     locale: string
     recipient: { timezone: string } | null
     conversationKind: string
+    thinking: ThinkingLevel
     toolName: string
     toolCallId: string
     toolInput: Record<string, unknown>
@@ -2508,6 +2569,7 @@ export default class AssistantRunService {
           taskId,
           tools,
           handle,
+          thinking: args.thinking,
         })
       } catch (error) {
         stepsUsed++
@@ -2706,7 +2768,7 @@ export default class AssistantRunService {
             continue
           }
           stepsUsed++
-          const result = await this.executeNonSensitiveTool({
+          const result = await this.runToolStep({
             tool: tool as AssistantTool,
             call,
             userId,
@@ -2814,13 +2876,17 @@ export default class AssistantRunService {
     taskId: string
     tools: AiToolDefinition[]
     handle: ConversationLockHandle
+    thinking: ThinkingLevel
   }): Promise<LegResult> {
+    const work = this.works.get(args.handle)
     const stream = await this.gateway.streamText({
       userId: args.userId,
       messages: args.messages,
       taskId: args.taskId,
       sessionId: args.conversationId,
       tools: args.tools,
+      thinking: args.thinking,
+      onThinking: (thought) => work?.think(thought),
     })
 
     const queue =
@@ -2848,6 +2914,9 @@ export default class AssistantRunService {
     const draftEligible = args.identity === null || args.identity.channel === 'telegram'
     try {
       for await (const chunk of stream.textStream) {
+        if (text === '') {
+          work?.endStep()
+        }
         text += chunk
         // R1: the fence guard also runs at the snapshot push site —
         // once this turn is fenced out, nothing more reaches the
@@ -2884,6 +2953,7 @@ export default class AssistantRunService {
     } catch (error) {
       streamError = error
     }
+    work?.endStep()
     queue?.finish()
 
     let deliveryExternalMessageId: string | null = null
@@ -2920,6 +2990,15 @@ export default class AssistantRunService {
     return { text, toolCalls, usage, externalMessageId: deliveryExternalMessageId }
   }
 
+  /** Runs a tool and shows it as a step of the turn (ACC-52). */
+  private async runToolStep(args: NonSensitiveToolCall): Promise<ToolExecutionResult> {
+    const work = this.works.get(args.handle)
+    work?.startTool(args.call.name)
+    const result = await this.executeNonSensitiveTool(args)
+    work?.endStep(hasFailed(result.output) ? 'failed' : 'done')
+    return result
+  }
+
   /**
    * Executes one explicitly non-sensitive tool call (AG-02/AG-14/15):
    * the `executing` step + idempotency key commit before any external
@@ -2929,20 +3008,7 @@ export default class AssistantRunService {
    * same row; the model receives a JSON tool result (generic error
    * codes, never internal messages).
    */
-  private async executeNonSensitiveTool(args: {
-    tool: AssistantTool
-    call: AiToolCall
-    userId: string
-    conversationId: string
-    taskId: string
-    toolTimeoutMs: number
-    handle: ConversationLockHandle
-    attachmentMessageIds?: readonly string[]
-    actor: Actor
-    identity: OutboundIdentity | null
-    locale: string
-    screenControl: ScreenControlAvailability
-  }): Promise<ToolExecutionResult> {
+  private async executeNonSensitiveTool(args: NonSensitiveToolCall): Promise<ToolExecutionResult> {
     const {
       tool,
       call,
@@ -3271,6 +3337,9 @@ export default class AssistantRunService {
             inputType: 'text',
             content: args.text,
             channel: args.identity?.channel ?? null,
+            work: this.works
+              .get(args.handle)
+              ?.finish(args.outcome === 'failed' ? 'failed' : 'done'),
           },
           trx
         )
@@ -3449,14 +3518,20 @@ export default class AssistantRunService {
     if (!pending.some(isWaiting)) {
       return pending
     }
-    const deadlineMs = Date.now() + LONGEST_ATTACHMENT_WAIT_MS
+    let deadlineMs = Date.now() + LONGEST_ATTACHMENT_WAIT_MS
     let current = pending
+    let waiting = pending.filter(isWaiting).length
     while (Date.now() < deadlineMs) {
       await new Promise((resolve) => setTimeout(resolve, 500))
       current = await this.pendingUserMessages(userId, pending[0].conversationId)
-      if (!current.some(isWaiting)) {
+      const left = current.filter(isWaiting).length
+      if (left === 0) {
         break
       }
+      if (left < waiting) {
+        deadlineMs = Date.now() + LONGEST_ATTACHMENT_WAIT_MS
+      }
+      waiting = left
     }
     return current
   }

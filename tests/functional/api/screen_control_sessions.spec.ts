@@ -45,6 +45,7 @@ import DeviceService from '#services/account/device_service'
 import ApprovalService from '#services/approvals/approval_service'
 import AssistantRunService from '#services/conversations/assistant_run_service'
 import ConversationService from '#services/conversations/conversation_service'
+import { openWork } from '#services/conversations/message_work_seal'
 import ScreenControlAvailabilityService from '#services/screen_control/screen_control_availability_service'
 import ScreenControlSessionService from '#services/screen_control/screen_control_session_service'
 import { api, apiSignIn } from '#tests/helpers/api'
@@ -77,7 +78,10 @@ class ScriptedGateway extends AiGateway {
   seen: { kind: 'chat' | 'session' | 'check' | 'outcome'; input: AiGenerateTextInput }[] = []
 
   private next(kind: 'chat' | 'session', input: AiGenerateTextInput) {
-    this.seen.push({ kind, input: structuredClone({ ...input, abortSignal: undefined }) })
+    this.seen.push({
+      kind,
+      input: structuredClone({ ...input, abortSignal: undefined, onThinking: undefined }),
+    })
     const { text = '', calls = [] } = this[kind].shift() ?? { text: 'ok' }
     return {
       text,
@@ -87,7 +91,7 @@ class ScriptedGateway extends AiGateway {
 
   async generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult> {
     if (input.tools?.[0].name === 'verdict') {
-      this.seen.push({ kind: 'check', input: structuredClone(input) })
+      this.seen.push({ kind: 'check', input: structuredClone({ ...input, onThinking: undefined }) })
       const answer = this.checks.shift() ?? {
         verdict: 'normal',
         target: 'a list',
@@ -99,7 +103,10 @@ class ScriptedGateway extends AiGateway {
       return { text: '', toolCalls, ...USAGE, ...SERVED }
     }
     if (input.tools?.[0].name === 'outcome') {
-      this.seen.push({ kind: 'outcome', input: structuredClone(input) })
+      this.seen.push({
+        kind: 'outcome',
+        input: structuredClone({ ...input, onThinking: undefined }),
+      })
       const args = this.outcomes.shift() ?? { front: 'It', verdict: 'shown', missing: '' }
       return {
         text: '',
@@ -593,6 +600,12 @@ test.group('Screen control sessions (K114, P026)', (group) => {
       assert.lengthOf(rows, 0, table)
     }
     assert.notInclude(JSON.stringify(run.jobs), TYPED)
+    const ended = await Message.query().whereNotNull('work').firstOrFail()
+    const work = openWork(ended.userId, ended.work)!
+    assert.equal(work.source, 'screen')
+    assert.equal(work.status, 'done')
+    assert.containsSubset(work.steps[0], { name: 'type', characters: TYPED.length })
+    assert.notInclude(JSON.stringify(work), TYPED)
     const typed = await TaskStep.query().where('task_id', session.taskId).where('seq', 2).first()
     assert.deepEqual(typed!.input, { type: 'type', characters: TYPED.length })
   })

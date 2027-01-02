@@ -252,7 +252,7 @@ test.group('Queue foundation', (group) => {
       outbound: { concurrency: 10, limiter: { max: 30, duration: 1000 } },
       scheduled: { concurrency: 10 },
       background: { concurrency: 5 },
-      cpu: { concurrency: 1 },
+      cpu: { concurrency: 2 },
       exec: { concurrency: 2 },
       maintenance: { concurrency: 1 },
     })

@@ -39,7 +39,7 @@ export default class MessagesController {
   async storeFile(ctx: HttpContext) {
     const { params, request, response, serialize } = ctx
     const actor = await appActor(ctx)
-    const { caption, clientMessageId } = await request.validateUsing(appChatFileValidator)
+    const payload = await request.validateUsing(appChatFileValidator)
     const file = request.file('file')
     if (!file?.tmpPath) {
       throw new InvalidWebChatFileException('file_required')
@@ -53,8 +53,7 @@ export default class MessagesController {
         mimeType: uploadedMimeType(file),
         size: file.size,
       },
-      caption ?? null,
-      clientMessageId
+      payload
     )
     response.status(202)
     return serialize(ChatMessageTransformer.transform(toResource(message)))

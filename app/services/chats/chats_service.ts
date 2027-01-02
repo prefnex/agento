@@ -1,6 +1,9 @@
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
+import type { ThinkingLevel } from '#contracts/ai_gateway'
+import type { MessageWork } from '#contracts/message_work'
 import type { Actor } from '#services/actor'
+import { openWork } from '#services/conversations/message_work_seal'
 import ConversationService, {
   type LatestMessageSummary,
   type MessageCursor,
@@ -52,6 +55,7 @@ interface ConversationRow {
   kind: string
   title: string | null
   channelIdentityId: string | null
+  thinkingLevel: ThinkingLevel
   lastMessageAt: { toISO(): string | null } | null
   createdAt: { toISO(): string | null }
 }
@@ -65,6 +69,7 @@ interface MessageRow {
   attachmentSummary?: Record<string, unknown> | null
   replyToMessageId?: string | null
   replyQuote?: string | null
+  work?: string | null
   createdAt: { toISO(): string | null }
 }
 
@@ -94,6 +99,7 @@ export interface ChatHistoryPage {
     createdAt: string | null
     card: ChatCardResource | null
     attachment: ChatAttachment | null
+    work: MessageWork | null
     replyTo: ChatReplyRef | null
     reactions: ChatReactionChip[]
   }>
@@ -216,6 +222,11 @@ export default class ChatsService {
     const empty = sideChats.find((chat) => chat.title === null && chat.lastMessageAt === null)
     const { id } = empty ?? (await this.conversations.createSideConversation(actor))
     return id
+  }
+
+  /** How hard the assistant thinks in one chat (P005 ACC-54). */
+  setThinkingLevel(userId: string, conversationId: string, level: ThinkingLevel): Promise<void> {
+    return this.conversations.setThinkingLevel(userId, conversationId, level)
   }
 
   /** Main first, then channel chats, then side chats; `temporary` excluded. */
@@ -370,6 +381,7 @@ export default class ChatsService {
       channel: identity?.channel ?? latest?.channel ?? null,
       channelDisplayName: identity?.displayName ?? null,
       linked: identity !== undefined,
+      thinkingLevel: conversation.thinkingLevel,
       spaces: await this.spaces.spacesForConversation(userId, conversation.id),
     }
   }
@@ -385,6 +397,7 @@ export default class ChatsService {
       createdAt: message.createdAt?.toISO() ?? null,
       card: await this.resolveCard(userId, message.card, message.id),
       attachment: chatAttachment(message),
+      work: openWork(userId, message.work),
       replyTo: null,
       reactions: [],
     }

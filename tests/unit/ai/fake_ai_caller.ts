@@ -5,6 +5,7 @@ import type {
   AiProviderDescriptor,
   AiTokenUsage,
   AiToolCall,
+  ThinkingLevel,
 } from '#contracts/ai_gateway'
 
 export class FakeApiError extends Error {
@@ -30,6 +31,8 @@ export interface FakeModelBehavior {
   embeddings?: number[][]
   /** Tool calls the fake model requests (K039 contract extension). */
   toolCalls?: AiToolCall[]
+  /** Thinking levels this model answers with a 400. */
+  refusesLevels?: ThinkingLevel[]
   audioError?: unknown
   /** What a realtime session used, reported when it ends. */
   realtime?: { usage: AiTokenUsage; dropped: boolean }
@@ -50,6 +53,7 @@ export interface FakeCallerCall {
     | 'openRealtime'
   modelKey?: string
   voice?: string
+  thinking?: ThinkingLevel
 }
 
 export class FakeAiSdkCaller implements AiSdkCaller {
@@ -93,9 +97,19 @@ export class FakeAiSdkCaller implements AiSdkCaller {
     }
   }
 
-  streamText(request: { modelKey: string; messages: AiGatewayMessage[] }) {
+  streamText(request: {
+    modelKey: string
+    messages: AiGatewayMessage[]
+    thinking?: ThinkingLevel
+  }) {
     this.pushCall('streamText', request.modelKey)
-    const behavior = this.behaviorFor(request.modelKey)
+    const { thinking } = request
+    if (thinking) this.record.at(-1)!.thinking = thinking
+    const behavior = { ...this.behaviorFor(request.modelKey) }
+    if (thinking && behavior.refusesLevels?.includes(thinking)) {
+      behavior.streamError = new FakeApiError(400)
+      behavior.streamErrorAfterChunks = 0
+    }
     const chunks = behavior.streamChunks ?? ['fake', '-chunk']
 
     // R7a: mirror real SDK semantics — the usage promise REJECTS when the

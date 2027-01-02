@@ -21,6 +21,12 @@ export const BURST_DEBOUNCE_MS = 1200
 export const WEB_BURST_DEBOUNCE_MS = 250
 
 /**
+ * A file the user sent with others: the last one of them starts the reply. This is
+ * only how long the reply waits when that one never comes (P005 ACC-51).
+ */
+export const MORE_FILES_WAIT_MS = 60_000
+
+/**
  * Burst max wait (K039-Q3): once the OLDEST pending user message is
  * this old, the turn starts regardless of fresher arrivals — a steady
  * stream of messages can never starve the reply indefinitely.

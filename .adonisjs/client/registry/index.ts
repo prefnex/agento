@@ -170,6 +170,12 @@ const routes = {
     tokens: [[0,"chats"],[1,"id"],[0,"messages"]],
     types: placeholder as Registry['chats.messages.store']['types'],
   },
+  'chats.thinking.update': {
+    methods: ["PUT"],
+    pattern: '/chats/:id/thinking',
+    tokens: [[0,"chats"],[1,"id"],[0,"thinking"]],
+    types: placeholder as Registry['chats.thinking.update']['types'],
+  },
   'chats.voice.store': {
     methods: ["POST"],
     pattern: '/chats/:id/voice',
@@ -1435,6 +1441,12 @@ const routes = {
     pattern: '/api/v1/conversations/:id/messages',
     tokens: [[0,"api"],[0,"v1"],[0,"conversations"],[1,"id"],[0,"messages"]],
     types: placeholder as Registry['api.v1.conversations.messages.store']['types'],
+  },
+  'api.v1.conversations.thinking.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/conversations/:id/thinking',
+    tokens: [[0,"api"],[0,"v1"],[0,"conversations"],[1,"id"],[0,"thinking"]],
+    types: placeholder as Registry['api.v1.conversations.thinking.update']['types'],
   },
   'api.v1.conversations.voice.store': {
     methods: ["POST"],

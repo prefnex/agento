@@ -28,6 +28,7 @@ import {
   type WorkAction,
 } from '#contracts/screen_control'
 import ConversationService from '#services/conversations/conversation_service'
+import { sealedNote } from '#services/screen_control/session_work'
 import ScreenControlApprovalService from '#services/screen_control/screen_control_approval_service'
 import ScreenControlSessionService from '#services/screen_control/screen_control_session_service'
 import ScreenControlSettingsService from '#services/settings/screen_control_settings_service'
@@ -600,8 +601,13 @@ export default class WorkLoop {
       taskId: session.taskId,
       kind: 'tool',
       status: 'executing',
-      input: { type: action.type, what: describeWork(action).slice(0, MAX_RECORDED_STEP) },
+      input: {
+        type: action.type,
+        what: describeWork(action).slice(0, MAX_RECORDED_STEP),
+        ...sealedNote(session.userId, note),
+      },
     })
+    await this.sessions.showWork(session)
     const commandId = randomUUID()
     await this.commands.send(session.deviceId, {
       id: commandId,

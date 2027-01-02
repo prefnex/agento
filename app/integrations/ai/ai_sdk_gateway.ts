@@ -21,6 +21,7 @@ import AiGateway, {
   type AiTokenUsage,
   type AiToolCall,
   type AiByokResolver,
+  type ThinkingLevel,
   type RealtimeVoiceInput,
   type RealtimeVoiceOutcome,
   type RealtimeVoiceSession,
@@ -140,6 +141,14 @@ function isRetryableAiError(error: unknown): boolean {
   return false
 }
 
+/** The provider read the request and did not accept something in it. */
+function refusesRequest(error: unknown): boolean {
+  const status = providerStatusCode(error)
+  return status === 400 || status === 422
+}
+
+const levelKey = ({ model }: UsableCandidate, level: ThinkingLevel) => `${model.id}:${level}`
+
 const ZERO_USAGE: AiTokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 }
 
 /**
@@ -149,6 +158,9 @@ const ZERO_USAGE: AiTokenUsage = { inputTokens: 0, outputTokens: 0, cachedTokens
  * Nothing outside this integration talks to a model vendor.
  */
 export default class AiSdkGateway extends AiGateway {
+  /** Levels a model refused, so its next answers don't ask twice. */
+  #refusedLevels = new Set<string>()
+
   constructor(
     private routing: AiRouting,
     private usageRepository: UsageRecordRepository,
@@ -444,58 +456,70 @@ export default class AiSdkGateway extends AiGateway {
         continue
       }
 
-      // Whether any chunk already reached the consumer: once streaming
-      // has started, restarting on another model would duplicate text, so
-      // a late failure can only fail the stream honestly.
-      let started = false
-      let handle: AiSdkStreamHandle | undefined
-      try {
-        handle = caller.streamText({
-          modelKey: candidate.model.modelKey,
-          messages: input.messages,
-          tools: input.tools,
-          sessionId: input.sessionId ?? input.taskId ?? undefined,
-        })
-        const iterator = handle.textStream[Symbol.asyncIterator]()
+      for (const thinking of this.#levelsFor(candidate, input.thinking)) {
+        // Whether any chunk already reached the consumer: once streaming
+        // has started, restarting on another model would duplicate text, so
+        // a late failure can only fail the stream honestly.
+        let started = false
+        let handle: AiSdkStreamHandle | undefined
+        try {
+          handle = caller.streamText({
+            modelKey: candidate.model.modelKey,
+            messages: input.messages,
+            tools: input.tools,
+            sessionId: input.sessionId ?? input.taskId ?? undefined,
+            thinking,
+            onThinking: input.onThinking,
+          })
+          const iterator = handle.textStream[Symbol.asyncIterator]()
 
-        for (;;) {
-          const next = await iterator.next()
-          if (next.done) {
-            break
+          for (;;) {
+            const next = await iterator.next()
+            if (next.done) {
+              break
+            }
+            started = true
+            yield next.value
           }
-          started = true
-          yield next.value
-        }
 
-        const streamUsage = await Promise.resolve(handle.usage).catch(() => ZERO_USAGE)
-        const outcome = await this.#recordSuccess(candidate, ctx, streamUsage, attemptIndex)
-        usageResolver.resolve(outcome)
-        // A failed tool-call collection on an otherwise successful
-        // stream reads as "no calls" rather than masking the reply.
-        toolCallsResolver.resolve(
-          await Promise.resolve(handle.toolCalls).catch(() => [] as AiToolCall[])
-        )
-        return
-      } catch (error) {
-        // R7a: the SDK usage promise rejects when the stream errors; always
-        // observe it so no unhandled rejection can escape the generator.
-        if (handle) {
-          await Promise.resolve(handle.usage).catch(() => {})
-          await Promise.resolve(handle.toolCalls).catch(() => {})
-        }
-        await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
-        attemptIndex += 1
-        if (!isRetryableAiError(error)) {
-          const rejected = new AiRequestRejectedException(providerStatusCode(error))
-          usageResolver.reject(rejected)
-          toolCallsResolver.reject(rejected)
-          throw rejected
-        }
-        if (started) {
-          const unavailable = new AiUnavailableException()
-          usageResolver.reject(unavailable)
-          toolCallsResolver.reject(unavailable)
-          throw unavailable
+          const streamUsage = await Promise.resolve(handle.usage).catch(() => ZERO_USAGE)
+          const outcome = await this.#recordSuccess(candidate, ctx, streamUsage, attemptIndex)
+          usageResolver.resolve(outcome)
+          // A failed tool-call collection on an otherwise successful
+          // stream reads as "no calls" rather than masking the reply.
+          toolCallsResolver.resolve(
+            await Promise.resolve(handle.toolCalls).catch(() => [] as AiToolCall[])
+          )
+          return
+        } catch (error) {
+          // R7a: the SDK usage promise rejects when the stream errors; always
+          // observe it so no unhandled rejection can escape the generator.
+          if (handle) {
+            await Promise.resolve(handle.usage).catch(() => {})
+            await Promise.resolve(handle.toolCalls).catch(() => {})
+          }
+          if (thinking && !started && refusesRequest(error)) {
+            // With a tool's result in it the request may be refused for another reason.
+            if (!input.messages.some(({ role }) => role === 'tool')) {
+              this.#refusedLevels.add(levelKey(candidate, thinking))
+            }
+            continue
+          }
+          await this.#recordAttempt(candidate, ctx, ZERO_USAGE, attemptIndex)
+          attemptIndex += 1
+          if (!isRetryableAiError(error)) {
+            const rejected = new AiRequestRejectedException(providerStatusCode(error))
+            usageResolver.reject(rejected)
+            toolCallsResolver.reject(rejected)
+            throw rejected
+          }
+          if (started) {
+            const unavailable = new AiUnavailableException()
+            usageResolver.reject(unavailable)
+            toolCallsResolver.reject(unavailable)
+            throw unavailable
+          }
+          break
         }
       }
     }
@@ -505,6 +529,21 @@ export default class AiSdkGateway extends AiGateway {
     usageResolver.reject(unavailable)
     toolCallsResolver.reject(unavailable)
     throw unavailable
+  }
+
+  /** What to ask of a model, in order: the level, a lower one, then nothing (AI-09). */
+  #levelsFor(
+    candidate: UsableCandidate,
+    level: ThinkingLevel | undefined
+  ): (ThinkingLevel | undefined)[] {
+    if (!level || !candidate.model.capabilities.includes('reasoning')) {
+      return [undefined]
+    }
+    const levels: ThinkingLevel[] = level === 'max' ? ['max', 'high'] : [level]
+    return [
+      ...levels.filter((each) => !this.#refusedLevels.has(levelKey(candidate, each))),
+      undefined,
+    ]
   }
 
   #context(input: AiGenerateTextInput): AttemptContext {

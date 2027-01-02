@@ -92,3 +92,12 @@ export async function toFile(canvas: HTMLCanvasElement, original: File): Promise
   const name = isJpeg ? original.name : original.name.replace(/\.[^.]*$/, '') + '.png'
   return blob && new File([blob], name, { type })
 }
+
+/** A picture that is already on the page, as a file to draw on and send again. */
+export async function pictureFile(image: HTMLImageElement, name: string): Promise<File | null> {
+  const canvas = document.createElement('canvas')
+  Object.assign(canvas, editedSize(image))
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const type = /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'image/png'
+  return toFile(canvas, new File([], name, { type }))
+}

@@ -85,7 +85,8 @@ const queueConfig = {
     outbound: { concurrency: 10, limiter: { max: 30, duration: 1000 } },
     scheduled: { concurrency: 10 },
     background: { concurrency: 5 },
-    cpu: { concurrency: 1 },
+    // Two at most (QL-01): pictures sent together are read side by side.
+    cpu: { concurrency: 2 },
     exec: { concurrency: 2 },
     maintenance: { concurrency: 1 },
   } satisfies Record<

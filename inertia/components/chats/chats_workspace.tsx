@@ -3,42 +3,30 @@ import { usePage, router as inertiaRouter } from '@inertiajs/react'
 import { Form, Link, useRouter } from '@adonisjs/inertia/react'
 import {
   ArrowDown,
-  Bell,
-  CalendarClock,
-  Check,
   Clock,
-  FileText,
-  Fingerprint,
   FolderOpen,
-  KeyRound,
-  LogOut,
   MessageCircle,
-  Palette,
   PanelLeft,
   PanelRight,
-  Pencil,
   Search,
   SquarePen,
   Send,
-  ShieldCheck,
-  Sparkles,
   Trash2,
-  UserCheck,
-  X,
 } from 'lucide-react'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
-import AssistantMind, { MindHead } from '~/components/assistant/assistant_mind'
-import AssistantHero from '~/components/assistant/assistant_hero'
 import LiquidGlassOrb from '~/components/common/liquid_glass_orb'
 import type {
   ChatSidebarDocument,
   ChatSidebarMemory,
+  ChatSidebarReminder,
   ChatWelcome,
 } from '~/components/chats/sidebar_types'
 import ApprovalCard from '~/components/chats/approval/approval_card'
 import MessageCard from '~/components/chats/message_card'
+import AssistantPanel from '~/components/chats/assistant_panel'
 import Attachment from '~/components/chats/attachment'
 import ChatBubble from '~/components/chats/chat_bubble'
+import ChatPictures from '~/components/chats/chat_pictures'
 import LiveBubble from '~/components/chats/live_bubble'
 import ChatComposer, {
   type ComposerControls,
@@ -46,8 +34,9 @@ import ChatComposer, {
 } from '~/components/chats/chat_composer'
 import Welcome from '~/components/chats/welcome'
 import WelcomeDraft from '~/components/chats/welcome_draft'
-import TurnIndicator from '~/components/chats/turn_indicator'
+import MessageSteps from '~/components/chats/message_steps'
 import { subscribeLiveEvents } from '~/hooks/use_live_updates'
+import { useLiveWork } from '~/hooks/use_live_work'
 import { useTurnActivity } from '~/hooks/use_turn_activity'
 import { chatLabel } from '~/components/chats/chat_label'
 import { ReplyQuote } from '~/components/chats/reply_quote'
@@ -56,6 +45,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { urlFor } from '~/client'
 import { useTranslation } from '~/hooks/use_translation'
+import { chatItems } from '~/lib/chat_feed'
 import { formatDate } from '~/lib/format'
 import { dropPicture, keepPicture, picturesOf, type SentPicture } from '~/lib/sent_pictures'
 import { cn } from '~/lib/utils'
@@ -70,127 +60,8 @@ export type ChatHistoryPage = {
   nextCursor: { createdAt: string; id: string } | null
 }
 
-export type ChatSidebarReminder = {
-  id: string
-  body: string
-  nextFireAt: string | null
-  recurrence: string | null
-}
-
-export type ChatSidebarActivity = {
-  id: string
-  action: string
-  occurredAt: string | null
-}
-
-const SIDE_TABS = [
-  {
-    id: 0,
-    labelAr: 'المهام المجدولة',
-    labelEn: 'Scheduled',
-    Icon: CalendarClock,
-  },
-  {
-    id: 1,
-    labelAr: 'الموافقات',
-    labelEn: 'Approvals',
-    Icon: ShieldCheck,
-  },
-  {
-    id: 2,
-    labelAr: 'هوية المساعد',
-    labelEn: 'Assistant',
-    Icon: Fingerprint,
-  },
-] as const
-
-const ACTIVITY_LABELS: Record<string, { ar: string; en: string }> = {
-  'account.registered': { ar: 'تم إنشاء الحساب', en: 'Account created' },
-  'account.signed_in': { ar: 'تسجيل دخول جديد', en: 'Signed in' },
-  'account.password_reset': { ar: 'تم تغيير كلمة المرور', en: 'Password changed' },
-  'account.password_changed': { ar: 'تم تغيير كلمة المرور', en: 'Password changed' },
-  'account.appearance_updated': { ar: 'تم تحديث المظهر', en: 'Appearance updated' },
-  'account.other_devices_revoked': {
-    ar: 'تم تسجيل الخروج من الأجهزة الأخرى',
-    en: 'Other devices signed out',
-  },
-  'account.screen_control_enabled': {
-    ar: 'تم تفعيل التحكم في الشاشة',
-    en: 'Screen control turned on',
-  },
-  'account.screen_control_disabled': {
-    ar: 'تم إيقاف التحكم في الشاشة',
-    en: 'Screen control turned off',
-  },
-  'screen_control.started': { ar: 'بدأ التحكم في الشاشة', en: 'Screen control started' },
-  'screen_control.ended': { ar: 'انتهى التحكم في الشاشة', en: 'Screen control ended' },
-  'account.computer_work_enabled': {
-    ar: 'تم تفعيل العمل بالملفات والأوامر',
-    en: 'Files and commands turned on',
-  },
-  'account.computer_work_disabled': {
-    ar: 'تم إيقاف العمل بالملفات والأوامر',
-    en: 'Files and commands turned off',
-  },
-  'computer_work.started': { ar: 'بدأ العمل على الجهاز', en: 'Work on the computer started' },
-  'computer_work.ended': { ar: 'انتهى العمل على الجهاز', en: 'Work on the computer ended' },
-  'settings.security_updated': { ar: 'تم تحديث إعدادات الأمان', en: 'Security settings updated' },
-  'settings.account_updated': { ar: 'تم تحديث بيانات الحساب', en: 'Account details updated' },
-  'settings.assistant_updated': { ar: 'تم تحديث إعدادات المساعد', en: 'Assistant updated' },
-}
-
-function formatActivityAction(action: string, isAr: boolean): string {
-  const known = ACTIVITY_LABELS[action]
-  if (known) return isAr ? known.ar : known.en
-  return action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-}
-
-function activityIcon(action: string) {
-  if (action.includes('registered') || action.includes('signed_in')) return UserCheck
-  if (action.includes('password')) return KeyRound
-  if (action.includes('devices_revoked')) return LogOut
-  if (action.includes('security')) return ShieldCheck
-  if (action.includes('appearance')) return Palette
-  if (action.includes('assistant')) return Sparkles
-  if (action.includes('reminder') || action.includes('schedule')) return Send
-  return Check
-}
-
-function dayBucketLabel(iso: string | null, locale: string, isAr: boolean): string {
-  if (!iso) return isAr ? 'أحدث النشاط' : 'Recent activity'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return isAr ? 'أحدث النشاط' : 'Recent activity'
-  const now = new Date()
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const itemStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const diffDays = Math.round((todayStart - itemStart) / 86_400_000)
-  if (diffDays === 0) return isAr ? 'اليوم' : 'Today'
-  if (diffDays === 1) return isAr ? 'أمس' : 'Yesterday'
-  return formatDate(iso, locale, { day: 'numeric', month: 'short' })
-}
-
-function reminderIcon(recurrence: string | null) {
-  if (!recurrence || recurrence === 'once') return Bell
-  if (recurrence === 'daily') return FileText
-  return Clock
-}
-
-function formatRecurrence(recurrence: string | null, isAr: boolean): string {
-  switch (recurrence) {
-    case 'hourly':
-      return isAr ? 'كل ساعة' : 'Hourly'
-    case 'daily':
-      return isAr ? 'يومياً' : 'Daily'
-    case 'weekly':
-      return isAr ? 'أسبوعياً' : 'Weekly'
-    case 'monthly':
-      return isAr ? 'شهرياً' : 'Monthly'
-    case 'once':
-    case null:
-    default:
-      return isAr ? 'مرة واحدة' : 'Once'
-  }
-}
+/** How the id of a message that is still on its way starts. */
+const SENDING = 'sending-'
 
 export default function ChatsWorkspace({
   chats,
@@ -199,7 +70,6 @@ export default function ChatsWorkspace({
   canSend = false,
   voiceAvailable = false,
   upcomingReminders = [],
-  recentActivity = [],
   pendingApprovalsCount = 0,
   memorySummary,
   assistantDocuments = [],
@@ -213,7 +83,6 @@ export default function ChatsWorkspace({
   /** A voice conversation can be opened here (P005 ACC-42). */
   voiceAvailable?: boolean
   upcomingReminders?: ChatSidebarReminder[]
-  recentActivity?: ChatSidebarActivity[]
   pendingApprovalsCount?: number
   memorySummary?: ChatSidebarMemory
   assistantDocuments?: ChatSidebarDocument[]
@@ -225,12 +94,14 @@ export default function ChatsWorkspace({
   const router = useRouter()
   const page = usePage()
   const assistantSummary = page.props.assistantSummary
+  const assistantName = assistantSummary?.name || 'Agento'
+  const statusState = assistantSummary?.status.state ?? 'idle'
+  const avatarPreset = assistantSummary?.avatarPreset ?? ''
 
   const [panelOpen, setPanelOpen] = useState(false)
   const [isMeetingAgain, setIsMeetingAgain] = useState(false)
   const composerControls = useRef<ComposerControls>(null)
   const [sideOpen, setSideOpen] = useState(true)
-  const [sideTab, setSideTab] = useState<0 | 1 | 2>(0)
   const [search, setSearch] = useState('')
   const [chatFilter, setChatFilter] = useState<'all' | 'channels' | 'side'>('all')
 
@@ -319,6 +190,7 @@ export default function ChatsWorkspace({
   // conversation refreshes the list on the index page. A failed/absent
   // live connection never breaks the page (RT-04).
   const openConversationId = conversation?.id ?? null
+  const { works, settle } = useLiveWork(openConversationId)
   useEffect(() => {
     return subscribeLiveEvents((event) => {
       if (!('conversationId' in event)) {
@@ -327,12 +199,15 @@ export default function ChatsWorkspace({
       if (openConversationId && event.conversationId === openConversationId) {
         if (event.type === 'conversation.draft') {
           setDraft({ conversationId: event.conversationId, text: event.text })
-        } else {
+        } else if (event.type === 'conversation.changed') {
           // Both the open history and this conversation's own sidebar
           // preview refresh (K091-R1).
           inertiaRouter.reload({
             only: ['history', 'chats', 'pendingApprovalsCount'],
-            onSuccess: () => setDraft(null),
+            onSuccess: () => {
+              setDraft(null)
+              settle()
+            },
           })
         }
       } else if (event.type === 'conversation.changed') {
@@ -341,7 +216,7 @@ export default function ChatsWorkspace({
         inertiaRouter.reload({ only: ['chats', 'pendingApprovalsCount'] })
       }
     })
-  }, [openConversationId])
+  }, [openConversationId, settle])
 
   // The draft only ever shows for the conversation it belongs to; a
   // stale draft from a previous conversation is invisible here.
@@ -394,13 +269,17 @@ export default function ChatsWorkspace({
     | null
   >(null)
   // The form calls back with the functions it had when the sending started.
-  const sentPicture = useRef<SentPicture | null>(null)
+  const sentPictures = useRef<SentPicture[]>([])
   const newest = messages.at(-1)
+  /** Those of it that are in the chat by now. */
+  const landed =
+    outgoing && outgoing.conversationId === openConversationId
+      ? messages
+          .slice(messages.findIndex(({ id }) => id === outgoing.afterId) + 1)
+          .filter(({ role }) => role === 'user').length
+      : 0
   const sending =
-    outgoing?.conversationId === openConversationId &&
-    !messages
-      .slice(messages.findIndex(({ id }) => id === outgoing.afterId) + 1)
-      .some(({ role }) => role === 'user')
+    outgoing?.conversationId === openConversationId && landed < Math.max(1, outgoing.files.length)
       ? outgoing
       : null
   const { activity, begin } = useTurnActivity(
@@ -415,22 +294,63 @@ export default function ChatsWorkspace({
         afterId: newest?.id ?? null,
         percent: null,
       }
-      sentPicture.current = sent
-      keepPicture(sent)
+      sentPictures.current = message.files.map(({ name, pictureUrl }) => ({
+        conversationId: openConversationId,
+        afterId: sent.afterId,
+        fileName: name,
+        pictureUrl,
+      }))
+      sentPictures.current.forEach(keepPicture)
       setOutgoing(sent)
       requestAnimationFrame(() => scrollToBottom('smooth'))
     }
   }
-  const showUploading = (percent: number) =>
+  const showUploading = (percent: number | null) =>
     setOutgoing((current) => current && { ...current, percent })
   const pictures = picturesOf(openConversationId, messages)
-  const settleSending = (isSent: boolean) => {
+  const settleSending = (isSent: boolean, unsentFiles: number) => {
     setOutgoing(null)
     if (isSent) {
       begin()
-    } else if (sentPicture.current) {
-      dropPicture(sentPicture.current)
+    } else {
+      const { length } = sentPictures.current
+      sentPictures.current.slice(length - unsentFiles).forEach(dropPicture)
     }
+  }
+  /** On their way, shown as the messages they become. */
+  const leaving: ChatMessage[] = sending
+    ? (sending.files.length > 0 ? sending.files : [null])
+        .slice(landed)
+        .map((file, index, rest) => ({
+          id: `${SENDING}${index}`,
+          role: 'user',
+          content: index === rest.length - 1 ? sending.text || null : null,
+          createdAt: null,
+          card: null,
+          attachment: file && {
+            name: file.name,
+            isImage: file.pictureUrl !== null,
+            pictureId: null,
+          },
+          work: null,
+          replyTo: null,
+          reactions: [],
+        }))
+    : []
+  /** They go up one after another: the first of these is the one that moves. */
+  const uploadOf = ({ id }: ChatMessage) =>
+    id.startsWith(SENDING)
+      ? { percent: id === `${SENDING}0` ? (sending?.percent ?? null) : 0 }
+      : undefined
+  const pictureUrlOf = ({ id, attachment }: ChatMessage): string | null => {
+    if (!attachment?.isImage) return null
+    if (id.startsWith(SENDING)) {
+      return sending?.files[landed + Number(id.slice(SENDING.length))].pictureUrl ?? null
+    }
+    return (
+      pictures.get(id) ??
+      (attachment.pictureId ? urlFor('vault.files.preview', { id: attachment.pictureId }) : null)
+    )
   }
   const isWriting = draftText !== null && arrivingId === null
   const doing = isWriting
@@ -440,9 +360,17 @@ export default function ChatsWorkspace({
     : newest?.role === 'user' && !sending
       ? activity
       : null
+  /** One whose message is already here says nothing new. */
+  const liveWorks = works.filter(
+    ({ work, isOver }) =>
+      !(isOver && newest?.role === 'assistant' && newest.work?.source === work.source)
+  )
+  const turnWork = liveWorks.find(({ work }) => work.source === 'turn')?.work ?? null
+  const isOnTurn = statusState !== 'paused' && (doing !== null || turnWork !== null)
+  const liveSteps = liveWorks.reduce((count, { work }) => count + work.steps.length, 0)
   useEffect(() => {
-    if (doing) keepInView()
-  }, [doing, keepInView])
+    if (isOnTurn || liveSteps > 0) keepInView()
+  }, [isOnTurn, liveSteps, keepInView])
 
   const finishTyping = useCallback(() => {
     typedRef.current = ''
@@ -560,9 +488,6 @@ export default function ChatsWorkspace({
       loadOlder()
     }
   }, [nextCursor, loadingOlder, loadOlder])
-
-  const assistantName = assistantSummary?.name || 'Agento'
-  const statusState = assistantSummary?.status.state ?? 'idle'
 
   return (
     <div className="flex h-full w-full overflow-hidden">
@@ -856,10 +781,11 @@ export default function ChatsWorkspace({
               type="button"
               onClick={() => setPanelOpen((v) => !v)}
               aria-expanded={panelOpen}
-              className="glass-thick text-foreground shadow-elevation-1 relative inline-flex h-10 items-center gap-2 rounded-pill px-4 text-sm font-medium transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              aria-label={t('conversations.chats.title')}
+              className="glass-thick text-foreground shadow-elevation-1 relative inline-flex h-10 items-center gap-2 rounded-pill px-3 sm:px-4 text-sm font-medium transition-transform hover:scale-[1.02] active:scale-[0.98]"
             >
               <PanelLeft className="size-4" aria-hidden="true" />
-              <span>{t('conversations.chats.title')}</span>
+              <span className="hidden sm:inline">{t('conversations.chats.title')}</span>
               {!panelOpen && chats.length > 0 ? (
                 <span aria-hidden="true" className="bg-brand size-2 rounded-pill" />
               ) : null}
@@ -941,7 +867,7 @@ export default function ChatsWorkspace({
           className="flex-1 overflow-y-auto px-4 pb-28 pt-20 sm:px-8"
           style={composerHeight ? { paddingBottom: composerHeight + 40 } : undefined}
         >
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4">
+          <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col gap-4">
             {nextCursor && !isWelcoming ? (
               <div className="flex justify-center pb-2">
                 <Button
@@ -959,7 +885,7 @@ export default function ChatsWorkspace({
             {isWelcoming ? (
               <Welcome
                 name={assistantName}
-                avatarPreset={assistantSummary?.avatarPreset ?? ''}
+                avatarPreset={avatarPreset}
                 canMeet={welcome?.canMeet ?? false}
                 voiceAvailable={voiceAvailable}
                 onBack={isMeetingAgain ? () => setIsMeetingAgain(false) : undefined}
@@ -993,194 +919,212 @@ export default function ChatsWorkspace({
                 </Link>
               </div>
             ) : (
-              <ol className="flex flex-col gap-4">
-                {messages.map((message) => {
-                  const time = message.createdAt
-                    ? formatDate(message.createdAt, locale, { timeStyle: 'short' })
-                    : null
-                  if (message.role === 'system') {
-                    return (
-                      <li key={message.id} className="flex flex-col items-center gap-1 py-1">
-                        {time ? (
-                          <time
-                            dateTime={message.createdAt ?? undefined}
-                            className="text-muted-foreground text-[11px]"
-                          >
-                            {time}
-                          </time>
-                        ) : null}
-                        {message.content ? (
-                          <p
-                            dir="auto"
-                            className="text-muted-foreground text-center text-xs whitespace-pre-wrap"
-                          >
-                            {message.content}
-                          </p>
-                        ) : null}
-                        {message.card ? <MessageCard card={message.card} /> : null}
-                      </li>
-                    )
-                  }
+              <ol className="flex flex-col gap-1">
+                {chatItems([...messages, ...leaving], (each) => pictureUrlOf(each) !== null).map(
+                  (group) => {
+                    const message = group[0]
+                    const time = message.createdAt
+                      ? formatDate(message.createdAt, locale, { timeStyle: 'short' })
+                      : null
+                    if (message.role === 'system') {
+                      return (
+                        <li key={message.id} className="flex flex-col items-center gap-1 py-1">
+                          {time ? (
+                            <time
+                              dateTime={message.createdAt ?? undefined}
+                              className="text-muted-foreground text-[11px]"
+                            >
+                              {time}
+                            </time>
+                          ) : null}
+                          {message.content ? (
+                            <p
+                              dir="auto"
+                              className="text-muted-foreground text-center text-xs whitespace-pre-wrap"
+                            >
+                              {message.content}
+                            </p>
+                          ) : null}
+                          {message.card ? <MessageCard card={message.card} /> : null}
+                        </li>
+                      )
+                    }
 
-                  if (message.card?.type === 'welcome_draft') {
-                    return (
-                      <li key={message.id}>
-                        <WelcomeDraft
-                          card={message.card}
-                          name={assistantName}
-                          avatarPreset={assistantSummary?.avatarPreset ?? ''}
-                        />
-                      </li>
-                    )
-                  }
+                    if (message.card?.type === 'welcome_draft') {
+                      return (
+                        <li key={message.id}>
+                          <WelcomeDraft
+                            card={message.card}
+                            name={assistantName}
+                            avatarPreset={avatarPreset}
+                          />
+                        </li>
+                      )
+                    }
 
-                  // The card says it all. The message's own text is for the channels.
-                  if (message.card?.type === 'approval' && message.card.status) {
+                    // The card says it all. The message's own text is for the channels.
+                    if (message.card?.type === 'approval' && message.card.status) {
+                      return (
+                        <li
+                          key={message.id}
+                          ref={(node) => {
+                            if (node) messageRefs.current.set(message.id, node)
+                            else messageRefs.current.delete(message.id)
+                          }}
+                          className="scroll-my-24"
+                        >
+                          <ApprovalCard
+                            card={message.card}
+                            onAskAgain={(text) => composerControls.current?.write(text)}
+                          />
+                        </li>
+                      )
+                    }
+
+                    const isUser = message.role === 'user'
+                    const last = group[group.length - 1]
+                    const isPicture = pictureUrlOf(message) !== null
+                    const isLeaving = message.id.startsWith(SENDING)
+                    const quote = message.replyTo ? (
+                      <ReplyQuote
+                        role={message.replyTo.role}
+                        excerpt={message.replyTo.excerpt}
+                        assistantName={assistantName}
+                        onJump={
+                          message.replyTo.id ? () => jumpToReply(message.replyTo?.id) : undefined
+                        }
+                      />
+                    ) : null
+                    const bubble = {
+                      isUser,
+                      highlighted: group.some(({ id }) => id === highlightedId),
+                      header: (
+                        <>
+                          {quote}
+                          {message.attachment && !isPicture ? (
+                            <Attachment
+                              name={message.attachment.name}
+                              isImage={message.attachment.isImage}
+                              upload={uploadOf(message)}
+                            />
+                          ) : null}
+                        </>
+                      ),
+                      footer: last.card ? (
+                        <div className="mt-2 max-w-lg text-sm">
+                          <MessageCard card={last.card} />
+                        </div>
+                      ) : undefined,
+                    }
+                    const hasBubble =
+                      last.content || last.card || quote || (message.attachment && !isPicture)
                     return (
                       <li
                         key={message.id}
                         ref={(node) => {
-                          if (node) messageRefs.current.set(message.id, node)
-                          else messageRefs.current.delete(message.id)
+                          for (const { id } of group) {
+                            if (node) messageRefs.current.set(id, node)
+                            else messageRefs.current.delete(id)
+                          }
                         }}
-                        className="scroll-my-24"
+                        className={cn(
+                          'group/message flex flex-col gap-1.5 scroll-my-24',
+                          isUser ? 'items-end' : 'items-start'
+                        )}
                       >
-                        <ApprovalCard
-                          card={message.card}
-                          onAskAgain={(text) => composerControls.current?.write(text)}
-                        />
-                      </li>
-                    )
-                  }
-
-                  const isUser = message.role === 'user'
-                  const bubble = {
-                    isUser,
-                    highlighted: highlightedId === message.id,
-                    header: (
-                      <>
-                        {message.replyTo ? (
-                          <ReplyQuote
-                            role={message.replyTo.role}
-                            excerpt={message.replyTo.excerpt}
-                            assistantName={assistantName}
-                            onJump={
-                              message.replyTo.id
-                                ? () => jumpToReply(message.replyTo?.id)
+                        {isPicture ? (
+                          <ChatPictures
+                            pictures={group.map((each) => ({
+                              name: each.attachment?.name ?? '',
+                              url: pictureUrlOf(each) ?? '',
+                              downloadUrl: each.attachment?.pictureId
+                                ? urlFor('vault.files.download', { id: each.attachment.pictureId })
+                                : null,
+                              upload: uploadOf(each),
+                            }))}
+                            onEdit={
+                              canSend
+                                ? (picture) => composerControls.current?.draw(picture)
                                 : undefined
                             }
                           />
                         ) : null}
-                        {message.attachment ? (
-                          <Attachment
-                            name={message.attachment.name}
-                            isImage={message.attachment.isImage}
-                            url={
-                              pictures.get(message.id) ??
-                              (message.attachment.pictureId
-                                ? urlFor('vault.files.preview', {
-                                    id: message.attachment.pictureId,
-                                  })
-                                : null)
-                            }
-                          />
+                        {message.work ? (
+                          <MessageSteps work={message.work} avatarPreset={avatarPreset} />
                         ) : null}
-                      </>
-                    ),
-                    footer: message.card ? (
-                      <div className="mt-2">
-                        <MessageCard card={message.card} />
-                      </div>
-                    ) : undefined,
-                  }
-                  return (
-                    <li
-                      key={message.id}
-                      ref={(node) => {
-                        if (node) messageRefs.current.set(message.id, node)
-                        else messageRefs.current.delete(message.id)
-                      }}
-                      className={cn(
-                        'flex flex-col gap-1 scroll-my-24',
-                        isUser ? 'items-end' : 'items-start'
-                      )}
-                    >
-                      {message.id === arrivingId && message.content ? (
-                        <LiveBubble
-                          {...bubble}
-                          text={message.content}
-                          typed={typedRef}
-                          onGrow={keepInView}
-                          onDone={finishTyping}
-                        />
-                      ) : (
-                        <ChatBubble {...bubble} text={message.content} />
-                      )}
-                      {message.reactions && message.reactions.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1 px-1">
-                          {message.reactions.map((reaction, idx) => (
-                            <span
-                              key={`${reaction.actor}-${reaction.emoji ?? reaction.fallback}-${idx}`}
-                              className={cn(
-                                'border-border/70 bg-background/80 inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-xs',
-                                reaction.actor === 'assistant' && 'border-brand/50'
-                              )}
-                              aria-label={
-                                reaction.actor === 'assistant'
-                                  ? t('conversations.chats.reactionByAssistant', {
-                                      name: assistantName,
-                                    })
-                                  : t('conversations.chats.reactionByYou')
-                              }
-                            >
-                              <span>{reaction.emoji ?? reaction.fallback}</span>
-                              {reaction.actor === 'assistant' ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="bg-brand size-1.5 rounded-full"
-                                />
-                              ) : null}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                      {time ? (
-                        <time
-                          dateTime={message.createdAt ?? undefined}
-                          className="text-muted-foreground px-1 text-[11px]"
-                        >
-                          {time}
-                        </time>
-                      ) : null}
-                    </li>
-                  )
-                })}
-                {sending ? (
-                  <li className="flex flex-col items-end gap-1">
-                    <ChatBubble
-                      isUser
-                      text={sending.text}
-                      header={
-                        sending.fileName ? (
-                          <Attachment
-                            name={sending.fileName}
-                            isImage={sending.pictureUrl !== null}
-                            url={sending.pictureUrl}
-                            upload={{ percent: sending.percent }}
+                        {message.id === arrivingId && message.content ? (
+                          <LiveBubble
+                            {...bubble}
+                            text={message.content}
+                            typed={typedRef}
+                            onGrow={keepInView}
+                            onDone={finishTyping}
                           />
-                        ) : undefined
+                        ) : hasBubble ? (
+                          <ChatBubble {...bubble} text={last.content} />
+                        ) : null}
+                        {message.reactions && message.reactions.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1 px-1">
+                            {message.reactions.map((reaction, idx) => (
+                              <span
+                                key={`${reaction.actor}-${reaction.emoji ?? reaction.fallback}-${idx}`}
+                                className={cn(
+                                  'border-border/70 bg-background/80 inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-xs',
+                                  reaction.actor === 'assistant' && 'border-brand/50'
+                                )}
+                                aria-label={
+                                  reaction.actor === 'assistant'
+                                    ? t('conversations.chats.reactionByAssistant', {
+                                        name: assistantName,
+                                      })
+                                    : t('conversations.chats.reactionByYou')
+                                }
+                              >
+                                <span>{reaction.emoji ?? reaction.fallback}</span>
+                                {reaction.actor === 'assistant' ? (
+                                  <span
+                                    aria-hidden="true"
+                                    className="bg-brand size-1.5 rounded-full"
+                                  />
+                                ) : null}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        {isLeaving ? (
+                          <span
+                            role="status"
+                            className="text-muted-foreground flex h-4.5 items-center gap-1 px-1 text-[11px]"
+                          >
+                            <Clock
+                              aria-hidden="true"
+                              className="size-3 animate-pulse motion-reduce:animate-none"
+                            />
+                            {t('conversations.chats.sending')}
+                          </span>
+                        ) : (
+                          <time
+                            dateTime={last.createdAt ?? undefined}
+                            className="text-muted-foreground h-4.5 px-1 text-[11px] opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 pointer-coarse:opacity-100"
+                          >
+                            {time}
+                          </time>
+                        )}
+                      </li>
+                    )
+                  }
+                )}
+                {isOnTurn ? (
+                  <li>
+                    <MessageSteps
+                      work={turnWork}
+                      avatarPreset={avatarPreset}
+                      saying={
+                        doing && (isWriting || (!turnWork && doing !== 'thinking'))
+                          ? t(`common.assistant.expression.${isWriting ? 'talking' : doing}`)
+                          : undefined
                       }
                     />
-                    <span
-                      role="status"
-                      className="text-muted-foreground inline-flex items-center gap-1 px-1 text-[11px]"
-                    >
-                      <Clock
-                        aria-hidden="true"
-                        className="size-3 animate-pulse motion-reduce:animate-none"
-                      />
-                      {t('conversations.chats.sending')}
-                    </span>
                   </li>
                 ) : null}
                 {isWriting && draftText !== null ? (
@@ -1193,11 +1137,13 @@ export default function ChatsWorkspace({
                     />
                   </li>
                 ) : null}
-                {doing && statusState !== 'paused' ? (
-                  <li className="flex flex-col items-start">
-                    <TurnIndicator activity={doing} />
-                  </li>
-                ) : null}
+                {liveWorks
+                  .filter(({ work }) => work.source !== 'turn')
+                  .map(({ work }) => (
+                    <li key={work.source}>
+                      <MessageSteps work={work} avatarPreset={avatarPreset} />
+                    </li>
+                  ))}
               </ol>
             )}
           </div>
@@ -1221,10 +1167,12 @@ export default function ChatsWorkspace({
             channel pill (rich two-line proportions matching reference) */}
         {canSend && conversation ? (
           <div className="pointer-events-none absolute inset-x-4 bottom-6 flex justify-center sm:inset-x-8">
-            <div ref={composerRef} className="w-full max-w-2xl">
+            <div ref={composerRef} className="w-full max-w-[760px]">
               <ChatComposer
                 conversationId={conversation.id}
-                avatarPreset={isWelcoming ? null : (assistantSummary?.avatarPreset ?? null)}
+                avatarPreset={avatarPreset}
+                hasFace={!isWelcoming && assistantSummary !== undefined}
+                level={conversation.thinkingLevel}
                 status={statusState}
                 isWorking={doing !== null}
                 voiceAvailable={voiceAvailable}
@@ -1277,268 +1225,22 @@ export default function ChatsWorkspace({
 
       {/* Column 3: Assistant panel flush on the end edge */}
       {sideOpen ? (
-        <aside
-          aria-label={assistantName}
-          className="glass-regular border-border/70 hidden h-full w-[312px] shrink-0 flex-col rounded-none border-y-0 border-e-0 border-s lg:flex"
-        >
-          {/* Minimal header */}
-          <div className="flex items-center justify-end px-4 pt-3">
-            <button
-              type="button"
-              aria-label={isAr ? 'إغلاق اللوحة' : 'Close panel'}
-              onClick={() => setSideOpen(false)}
-              className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg transition-colors"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Identity hero */}
-          {assistantSummary && sideTab === 2 ? (
-            <MindHead
-              name={assistantName}
-              avatarPreset={assistantSummary.avatarPreset}
-              onMeet={
-                conversation?.kind === 'main' && welcome?.canMeet && !isWelcoming
-                  ? () => setIsMeetingAgain(true)
-                  : undefined
-              }
-            />
-          ) : assistantSummary ? (
-            <AssistantHero
-              name={assistantName}
-              avatarPreset={assistantSummary.avatarPreset}
-              status={statusState}
-              approvalWaiting={pendingApprovalsCount > 0}
-              draftText={draftText}
-              action={
-                <Link
-                  route="settings.assistant.show"
-                  aria-label={isAr ? 'تعديل المساعد' : 'Edit assistant'}
-                  title={isAr ? 'تعديل المساعد' : 'Edit assistant'}
-                  className="bg-background border-border/70 text-muted-foreground hover:text-foreground shadow-elevation-1 absolute bottom-1.5 end-1.5 flex size-7 items-center justify-center rounded-full border transition-all hover:scale-105"
-                >
-                  <Pencil className="size-3" aria-hidden="true" />
-                </Link>
-              }
-            />
-          ) : null}
-
-          {/* Refined slim segmented tabs */}
-          <div className="px-4 pb-4">
-            <div className="bg-muted/75 flex gap-1 rounded-xl p-1">
-              {SIDE_TABS.map(({ id, labelAr, labelEn, Icon }) => {
-                const active = sideTab === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setSideTab(id)}
-                    aria-label={isAr ? labelAr : labelEn}
-                    title={isAr ? labelAr : labelEn}
-                    className={cn(
-                      'relative flex h-8 flex-1 items-center justify-center rounded-lg transition-all',
-                      active
-                        ? 'bg-background text-foreground shadow-elevation-1'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
-                    {id === 1 && pendingApprovalsCount > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="bg-brand absolute top-1.5 end-2.5 size-1.5 rounded-full"
-                      />
-                    ) : null}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Scrollable tab content */}
-          <div className="border-border/50 flex flex-1 flex-col gap-5 overflow-y-auto border-t px-4 py-4">
-            {sideTab === 0 ? (
-              <>
-                <section className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
-                      {upcomingReminders.length > 0
-                        ? isAr
-                          ? `${upcomingReminders.length} مهام مجدولة`
-                          : `${upcomingReminders.length} scheduled`
-                        : isAr
-                          ? 'المهام المجدولة'
-                          : 'Scheduled tasks'}
-                    </h3>
-                    <Link
-                      route="tasks.index"
-                      className="text-brand text-xs font-medium hover:underline"
-                    >
-                      {isAr ? 'الكل' : 'See all'}
-                    </Link>
-                  </div>
-
-                  {upcomingReminders.length === 0 ? (
-                    <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
-                      <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
-                        <Clock className="size-4" aria-hidden="true" />
-                      </span>
-                      <p className="text-muted-foreground text-xs leading-snug">
-                        {isAr ? 'لا توجد مهام مجدولة حالياً.' : 'Nothing scheduled yet.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-2.5">
-                      {upcomingReminders.map((r) => {
-                        const RIcon = reminderIcon(r.recurrence)
-                        return (
-                          <div
-                            key={r.id}
-                            className="hover:bg-muted/45 -mx-2 flex items-start gap-3 rounded-md px-2 py-1.5 transition-colors"
-                          >
-                            <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
-                              <RIcon className="size-4" aria-hidden="true" />
-                            </span>
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <p
-                                dir="auto"
-                                className="text-foreground truncate text-[13px] leading-snug font-medium"
-                              >
-                                {r.body}
-                              </p>
-                              {r.nextFireAt ? (
-                                <p className="text-foreground/85 text-xs leading-snug font-semibold tabular-nums">
-                                  {formatDate(r.nextFireAt, locale, {
-                                    day: 'numeric',
-                                    month: 'short',
-                                    hour: 'numeric',
-                                    minute: '2-digit',
-                                  })}
-                                </p>
-                              ) : null}
-                              <p className="text-muted-foreground text-[11px]">
-                                {formatRecurrence(r.recurrence, isAr)}
-                              </p>
-                            </div>
-                          </div>
-                        )
-                      })}
-                      <Link
-                        route="tasks.index"
-                        className="text-brand pt-1 text-center text-xs font-medium hover:underline"
-                      >
-                        {isAr ? 'كل المهام المجدولة' : 'All scheduled tasks'}
-                      </Link>
-                    </div>
-                  )}
-                </section>
-
-                <section className="flex flex-col gap-3">
-                  {recentActivity.length === 0 ? (
-                    <>
-                      <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
-                        {isAr ? 'آخر النشاط' : 'Recent activity'}
-                      </h3>
-                      <div className="bg-muted/40 border-border/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
-                        <span className="bg-background/80 text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
-                          <Check className="size-4" aria-hidden="true" />
-                        </span>
-                        <p className="text-muted-foreground text-xs">
-                          {isAr ? 'لا يوجد نشاط حديث بعد.' : 'No activity yet.'}
-                        </p>
-                      </div>
-                    </>
-                  ) : (
-                    (() => {
-                      const sorted = [...recentActivity].sort((a, b) => {
-                        const at = a.occurredAt ? Date.parse(a.occurredAt) : 0
-                        const bt = b.occurredAt ? Date.parse(b.occurredAt) : 0
-                        return bt - at
-                      })
-                      const groups: { label: string; items: ChatSidebarActivity[] }[] = []
-                      for (const act of sorted) {
-                        const label = dayBucketLabel(act.occurredAt, locale, isAr)
-                        const last = groups[groups.length - 1]
-                        if (last && last.label === label) last.items.push(act)
-                        else groups.push({ label, items: [act] })
-                      }
-                      return groups.map((group) => (
-                        <div key={group.label} className="flex flex-col gap-2">
-                          <h3 className="text-foreground text-[14px] font-semibold tracking-tight">
-                            {group.label}
-                          </h3>
-                          <div className="flex flex-col gap-1">
-                            {group.items.map((act) => {
-                              const AIcon = activityIcon(act.action)
-                              return (
-                                <div
-                                  key={act.id}
-                                  className="hover:bg-muted/45 -mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors"
-                                >
-                                  <span className="bg-muted/75 text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
-                                    <AIcon className="size-4" aria-hidden="true" />
-                                  </span>
-                                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                    <p className="text-foreground truncate text-[13px] leading-snug font-medium">
-                                      {formatActivityAction(act.action, isAr)}
-                                    </p>
-                                    {act.occurredAt ? (
-                                      <p className="text-muted-foreground text-[11px] tabular-nums">
-                                        {formatDate(act.occurredAt, locale, { timeStyle: 'short' })}
-                                      </p>
-                                    ) : null}
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      ))
-                    })()
-                  )}
-                </section>
-              </>
-            ) : null}
-
-            {sideTab === 1 ? (
-              <section className="bg-muted/40 border-border/40 flex flex-col gap-3 rounded-xl border p-3.5">
-                <div className="flex items-start gap-2.5">
-                  <ShieldCheck
-                    className={cn(
-                      'mt-0.5 size-4 shrink-0',
-                      pendingApprovalsCount > 0 ? 'text-brand' : 'text-muted-foreground/70'
-                    )}
-                    aria-hidden="true"
-                  />
-                  <p className="text-foreground text-[13px] leading-snug font-medium">
-                    {pendingApprovalsCount > 0
-                      ? isAr
-                        ? `${pendingApprovalsCount} قرارات بانتظار موافقتك`
-                        : `${pendingApprovalsCount} waiting for approval`
-                      : isAr
-                        ? 'لا توجد موافقات معلّقة.'
-                        : 'All caught up — nothing pending.'}
-                  </p>
-                </div>
-                <Link
-                  route="tasks.index"
-                  className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'w-full')}
-                >
-                  {isAr ? 'عرض في المهام' : 'Review in Tasks'}
-                </Link>
-              </section>
-            ) : null}
-
-            {sideTab === 2 ? (
-              <AssistantMind
-                name={assistantName}
-                documents={assistantDocuments}
-                memory={memorySummary}
-              />
-            ) : null}
-          </div>
-        </aside>
+        <AssistantPanel
+          name={assistantName}
+          avatarPreset={assistantSummary ? avatarPreset : null}
+          status={statusState}
+          draftText={draftText}
+          documents={assistantDocuments}
+          memory={memorySummary}
+          approvalsCount={pendingApprovalsCount}
+          reminders={upcomingReminders}
+          onMeet={
+            conversation?.kind === 'main' && welcome?.canMeet && !isWelcoming
+              ? () => setIsMeetingAgain(true)
+              : undefined
+          }
+          onClose={() => setSideOpen(false)}
+        />
       ) : null}
     </div>
   )

@@ -3,12 +3,10 @@ import MessageMarkdown from '~/components/chats/message_markdown'
 import { cn } from '~/lib/utils'
 
 /**
- * The one message-bubble shell (K089, UI-02): stored messages and the
- * live-streamed draft render through this same component so the two can
- * never drift apart visually. Assistant text goes through
- * MessageMarkdown (K088); user text stays plain with `dir="auto"`.
- * Cards, reply quotes and reaction chips are composed by the workspace
- * through the `header`/`footer` slots.
+ * The one message shell (K089, UI-02): stored messages and the live-streamed draft
+ * render through it, so the two can never drift apart. The user's words sit in a soft
+ * bubble, and the assistant's are plain text on the page, through MessageMarkdown (K088).
+ * Cards and reply quotes are composed by the workspace through `header` and `footer`.
  */
 export default function ChatBubble({
   isUser,
@@ -26,17 +24,15 @@ export default function ChatBubble({
   return (
     <div
       className={cn(
-        'max-w-[82%] rounded-xl px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-300 motion-reduce:transition-none sm:max-w-[74%]',
-        isUser
-          ? 'bg-brand/15 text-foreground rounded-ee-[6px]'
-          : 'bg-muted text-foreground rounded-es-[6px]',
+        'text-foreground text-base leading-[1.75] [overflow-wrap:anywhere] transition-shadow duration-300 motion-reduce:transition-none',
+        isUser ? 'bg-muted max-w-[min(35rem,82%)] rounded-[22px] px-4.5 py-2' : 'w-full rounded-lg',
         highlighted && 'ring-brand/60 ring-2'
       )}
     >
       {header ?? null}
       {text ? (
         isUser ? (
-          <p dir="auto" className="break-words whitespace-pre-wrap">
+          <p dir="auto" className="whitespace-pre-wrap">
             {text}
           </p>
         ) : (

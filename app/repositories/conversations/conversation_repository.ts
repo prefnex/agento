@@ -1,5 +1,6 @@
 import type { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import type { ThinkingLevel } from '#contracts/ai_gateway'
 import Conversation from '#models/conversation'
 
 function isUniqueViolation(error: unknown): boolean {
@@ -188,6 +189,20 @@ export default class ConversationRepository {
       .whereRaw(`COALESCE(last_message_at, created_at) < now() - interval '24 hours'`)
       .orderBy('createdAt', 'asc')
       .orderBy('id', 'asc')
+  }
+
+  /** P005 ACC-54. Returns false when the user has no such chat to write in. */
+  async setThinkingLevel(
+    userId: string,
+    conversationId: string,
+    thinkingLevel: ThinkingLevel
+  ): Promise<boolean> {
+    const rows = await Conversation.query()
+      .withScopes((s) => s.forUser(userId))
+      .where('id', conversationId)
+      .whereIn('kind', ['main', 'side'])
+      .update({ thinkingLevel })
+    return Number(rows[0] ?? 0) === 1
   }
 
   async touchLastMessageAt(

@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import { Link } from '@adonisjs/inertia/react'
 import { parseAvatarPreset } from '#theme/avatar_parts'
 import type { AssistantStatusState } from '~/components/assistant/assistant_avatar'
 import AssistantCharacter from '~/components/assistant/assistant_character'
@@ -42,7 +43,7 @@ export default function AssistantHero({
   status: AssistantStatusState
   approvalWaiting: boolean
   draftText: string | null
-  /** Sits on the character's edge (the edit link). */
+  /** At the end of the row (closing the panel). */
   action?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -58,23 +59,22 @@ export default function AssistantHero({
       : t(`common.assistant.status.${status}`)
 
   return (
-    <div className="flex flex-col items-center gap-2.5 px-5 pb-5 text-center">
-      <div className="relative">
-        <AssistantCharacter
-          expression={expression}
-          size={144}
-          preset={preset}
-          label={t('common.assistant.avatar.label')}
-          onPoke={poke}
-        />
-        {action}
-      </div>
-      <div className="flex flex-col items-center gap-1.5">
-        <p className="text-foreground text-[17px] font-semibold tracking-tight">{name}</p>
-        <span className="bg-muted/70 text-muted-foreground inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-[11px] font-medium">
+    <div className="flex items-center gap-4 ps-5 pe-3 pt-5 pb-4">
+      <AssistantCharacter
+        expression={expression}
+        size={104}
+        preset={preset}
+        label={t('common.assistant.avatar.label')}
+        onPoke={poke}
+      />
+      <div className="min-w-0 flex-1">
+        <h2 dir="auto" className="truncate text-[22px] leading-snug font-semibold">
+          {name}
+        </h2>
+        <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
           <span
             className={cn(
-              'inline-block size-1.5 rounded-full',
+              'size-1.5 rounded-full',
               status === 'paused' || expression === 'approval' || expression === 'problem'
                 ? 'bg-warning'
                 : status === 'working' || working.has(expression)
@@ -82,9 +82,16 @@ export default function AssistantHero({
                   : 'bg-success'
             )}
           />
-          <span>{label}</span>
-        </span>
+          {label}
+        </p>
+        <Link
+          route="settings.assistant.show"
+          className="text-brand inline-flex min-h-9 items-center text-[15px] hover:underline"
+        >
+          {t('conversations.panel.look')}
+        </Link>
       </div>
+      {action}
     </div>
   )
 }

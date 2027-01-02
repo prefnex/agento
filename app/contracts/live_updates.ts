@@ -1,3 +1,5 @@
+import type { MessageWork, WorkSource } from '#contracts/message_work'
+
 /**
  * Live site updates (T108 RT-07): the broadcast surface services use to
  * tell an open dashboard page that something changed, without knowing
@@ -45,6 +47,9 @@ export abstract class LiveUpdates {
    * sent (RT-03); an open screen reads its own data again.
    */
   accountChanged(_userId: string, _area: string): void {}
+
+  /** What the assistant has done so far for the next message, or null when it is over (RT-10). */
+  conversationWork(_userId: string, _conversationId: string, _work: LiveWork): void {}
 
   /** A device has a command to read (T306 DC-20). Never what it says. */
   deviceCommand(_userId: string, _commandId: string): void {}
@@ -112,6 +117,14 @@ export type AccountChangedEvent = {
   area: string
 }
 
+/** A turn and a session on the computer can run at once in one chat. */
+export type LiveWork = { source: WorkSource; work: MessageWork | null }
+
+export type ConversationWorkEvent = {
+  type: 'conversation.work'
+  conversationId: string
+} & LiveWork
+
 export type DeviceCommandEvent = {
   type: 'device.command'
   commandId: string
@@ -123,6 +136,7 @@ export type LiveUpdateEvent =
   | AssistantChangedEvent
   | AssistantExpressionEvent
   | AccountChangedEvent
+  | ConversationWorkEvent
   | DeviceCommandEvent
 
 export function liveChannelForUser(userId: string): string {

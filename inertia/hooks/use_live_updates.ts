@@ -2,11 +2,19 @@ import { useEffect } from 'react'
 import { usePage, router as inertiaRouter } from '@inertiajs/react'
 import { Transmit } from '@adonisjs/transmit-client'
 import type { AssistantClip } from '~/lib/assistant_expression'
+import type { MessageWork } from '~/lib/work_steps'
 
 /** Mirrors `app/contracts/live_updates.ts` (K089/K091, T108). */
 export type LiveUpdateEvent =
   | { type: 'conversation.draft'; conversationId: string; taskId: string; text: string }
   | { type: 'conversation.changed'; conversationId: string }
+  | {
+      type: 'conversation.work'
+      conversationId: string
+      source: MessageWork['source']
+      /** Null when it is over: what is kept of it comes with the message. */
+      work: MessageWork | null
+    }
   | { type: 'assistant.changed' }
   | { type: 'account.changed'; area: string }
   | { type: 'assistant.expression'; source: 'activity'; expression: AssistantClip | null }

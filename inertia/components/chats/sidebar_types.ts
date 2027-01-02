@@ -1,3 +1,10 @@
+export type ChatSidebarReminder = {
+  id: string
+  body: string
+  nextFireAt: string | null
+  recurrence: string | null
+}
+
 export type ChatSidebarDocument = {
   kind: 'soul' | 'style'
   excerpt: string
@@ -17,6 +24,7 @@ export type ChatSidebarMemory = {
     commitment: number
     preference: number
   }
+  known: string[]
   latest: {
     id: string
     content: string
