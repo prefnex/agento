@@ -175,6 +175,9 @@ const ATTACHMENT_TERMINAL_STATUSES: Record<string, true> = {
   failed: true,
 }
 
+/** A slow provider reads a picture in 20 to 30 seconds. Without it the reply asks for it again. */
+const LONGEST_ATTACHMENT_WAIT_MS = 45_000
+
 function attachmentStatus(message: {
   attachmentSummary?: Record<string, unknown> | null
 }): string | null {
@@ -3427,7 +3430,7 @@ export default class AssistantRunService {
   }
 
   /**
-   * K051 R6: bounded (~10s) wait for chat-attachment understanding
+   * K051 R6: bounded wait for chat-attachment understanding
    * to reach a terminal status. Only real ingest stubs (file_id
    * stamped, non-terminal status) wait; legacy shapes proceed at
    * once. On timeout the turn proceeds with the pending marker.
@@ -3446,7 +3449,7 @@ export default class AssistantRunService {
     if (!pending.some(isWaiting)) {
       return pending
     }
-    const deadlineMs = Date.now() + 10_000
+    const deadlineMs = Date.now() + LONGEST_ATTACHMENT_WAIT_MS
     let current = pending
     while (Date.now() < deadlineMs) {
       await new Promise((resolve) => setTimeout(resolve, 500))
