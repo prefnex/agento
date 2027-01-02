@@ -88,10 +88,12 @@ export interface ChatReactionChip {
   fallback: string
 }
 
-/** The file of a message. Only its name is kept (ACC-33). */
+/** The file of a message. Only a picture is kept, others leave their name (ACC-33). */
 export interface ChatAttachment {
   name: string
   isImage: boolean
+  /** To load it with, as a vault file. */
+  pictureId: string | null
 }
 
 /** Plain enriched message row produced by the chats read service (K042, K083, K084). */

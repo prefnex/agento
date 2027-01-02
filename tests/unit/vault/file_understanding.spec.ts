@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test } from '@japa/runner'
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import ExcelJS from 'exceljs'
 import AiGateway, {
@@ -552,6 +553,45 @@ test.group('K051 chat attachments and deep search (FIL-20/21, ENC-42)', (group) 
         ),
       ChatAttachmentExpiredException
     )
+  })
+
+  test('FIL-23: a picture stays as long as its message, outside the vault', async ({
+    assert,
+    cleanup,
+  }) => {
+    const harness = await makeHarness(cleanup)
+    const user = await makeUser('fil23-picture@test.local')
+    const actor = { userId: user.id, via: 'dashboard' as const }
+    harness.downloader.files.set('tg-shot.png', PNG_1X1)
+    const { message, conversations } = await makeFileMessage(user, 'shot.png')
+    const attachment = {
+      userId: user.id,
+      messageId: message.id,
+      fileId: 'tg-shot.png',
+      fileName: 'shot.png',
+      mimeType: 'image/png',
+    }
+    await harness.understanding.understandChatAttachment(attachment)
+    await harness.understanding.cleanupChatAttachmentTemp([message.id])
+
+    const stored = await conversations.findMessageForUser(user.id, message.id)
+    const summary = stored?.attachmentSummary as Record<string, unknown>
+    assert.equal(summary.status, 'ready')
+    const pictureId = String(summary.picture_id)
+    const opened = await harness.vault.preview(actor, pictureId)
+    assert.deepEqual(await collect(opened.stream), PNG_1X1)
+    assert.lengthOf(await harness.vault.listFiles(actor), 0)
+
+    // A job that runs again keeps the same one.
+    await harness.understanding.understandChatAttachment(attachment)
+    assert.lengthOf(await VaultFile.query().where('user_id', user.id), 1)
+
+    assert.equal(await harness.vault.purgeChatPictures(), 0)
+    await db.transaction((trx) =>
+      conversations.deleteMessagesInTransaction(user.id, [message.id], trx)
+    )
+    assert.equal(await harness.vault.purgeChatPictures(), 1)
+    await assert.rejects(() => harness.vault.preview(actor, pictureId))
   })
 
   test('temp sweeper deletes expired chat temp files', async ({ assert, cleanup }) => {

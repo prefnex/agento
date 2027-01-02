@@ -16,6 +16,7 @@ import { sweepEmbeddingDriftJob } from '#jobs/maintenance/sweep_embedding_drift_
 import { rotateVaultKeyJob } from '#jobs/vault/rotate_vault_key_job'
 import { memoryExtractionJob } from '#jobs/memory/memory_extraction_job'
 import { sweepExpiredMemoryImportsJob } from '#jobs/maintenance/sweep_expired_memory_imports_job'
+import { purgeChatPicturesJob } from '#jobs/vault/purge_chat_pictures_job'
 import { purgeExpiredVaultJob } from '#jobs/vault/purge_expired_job'
 import { reconcileVaultOrphansJob } from '#jobs/vault/reconcile_orphans_job'
 import { downloadAllVaultJob } from '#jobs/vault/download_all_job'
@@ -81,6 +82,7 @@ export const jobDefinitions: JobDefinition[] = [
   rotateVaultKeyJob,
   memoryExtractionJob,
   sweepExpiredMemoryImportsJob,
+  purgeChatPicturesJob,
   purgeExpiredVaultJob,
   reconcileVaultOrphansJob,
   downloadAllVaultJob,
@@ -136,6 +138,7 @@ try {
   await queue.schedule(sweepEmbeddingDriftJob.name, DAY_MS)
   await queue.schedule(sweepExpiredMemoryImportsJob.name, 60 * 60 * 1000)
   await queue.schedule(purgeExpiredVaultJob.name, DAY_MS)
+  await queue.schedule(purgeChatPicturesJob.name, 60 * 60 * 1000)
   await queue.schedule(reconcileVaultOrphansJob.name, DAY_MS)
   await queue.schedule(retentionPurgeJob.name, DAY_MS)
   await queue.schedule(temporaryPurgeJob.name, 60 * 60 * 1000)

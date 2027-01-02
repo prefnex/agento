@@ -1328,7 +1328,7 @@ export class VaultFileEmbeddingSchema extends BaseModel {
 }
 
 export class VaultFileSchema extends BaseModel {
-  static $columns = ['backendId', 'createdAt', 'deletedAt', 'draftExpiresAt', 'folderId', 'id', 'locationId', 'mediaKind', 'mimeType', 'name', 'origin', 'sizeBytes', 'status', 'storageKey', 'summaryEncrypted', 'understandingStatus', 'updatedAt', 'userId', 'userKeyId', 'wrappedFileKey'] as const
+  static $columns = ['backendId', 'createdAt', 'deletedAt', 'draftExpiresAt', 'folderId', 'id', 'locationId', 'mediaKind', 'messageId', 'mimeType', 'name', 'origin', 'sizeBytes', 'status', 'storageKey', 'summaryEncrypted', 'understandingStatus', 'updatedAt', 'userId', 'userKeyId', 'wrappedFileKey'] as const
   $columns = VaultFileSchema.$columns
   @column()
   declare backendId: string | null
@@ -1346,6 +1346,8 @@ export class VaultFileSchema extends BaseModel {
   declare locationId: string | null
   @column()
   declare mediaKind: string | null
+  @column()
+  declare messageId: string | null
   @column()
   declare mimeType: string
   @column()

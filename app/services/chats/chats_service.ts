@@ -77,7 +77,12 @@ export function chatAttachment({
     return null
   }
   const type = attachmentSummary?.mime_type
-  return { name, isImage: typeof type === 'string' && type.startsWith('image/') }
+  const pictureId = attachmentSummary?.picture_id
+  return {
+    name,
+    isImage: typeof type === 'string' && type.startsWith('image/'),
+    pictureId: typeof pictureId === 'string' ? pictureId : null,
+  }
 }
 
 export interface ChatHistoryPage {

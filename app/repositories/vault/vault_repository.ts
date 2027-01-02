@@ -26,6 +26,8 @@ export interface CreateVaultFileData {
   wrappedFileKey: Buffer
   origin: VaultFileOrigin
   draftExpiresAt: DateTime | null
+  /** The message a chat picture belongs to. */
+  messageId?: string | null
 }
 
 export interface ListVaultFilesOptions {
@@ -137,6 +139,7 @@ export default class VaultRepository {
         origin: data.origin,
         status: 'pending_upload',
         draftExpiresAt: data.draftExpiresAt,
+        messageId: data.messageId ?? null,
         deletedAt: null,
       },
       { client: trx }
@@ -174,6 +177,7 @@ export default class VaultRepository {
       // stay listed so the UI can show their honest state (VLT-16/17);
       // `pending_upload` rows stay invisible until their bytes land.
       .whereIn('status', ['available', 'missing', 'transferring'])
+      .whereNot('origin', 'chat')
       .orderBy('created_at', 'desc')
     if (options.trashed) {
       query.whereNotNull('deleted_at')
@@ -270,6 +274,7 @@ export default class VaultRepository {
     return VaultFile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where({ status: 'available' })
+      .whereNot('origin', 'chat')
       .whereNull('deleted_at')
       .orderBy('created_at', 'asc')
       .exec()
@@ -367,6 +372,7 @@ export default class VaultRepository {
       .withScopes((scope) => scope.forUser(userId))
       .where('location_id', locationId)
       .whereIn('status', ['available', 'missing', 'transferring'])
+      .whereNot('origin', 'chat')
       .whereNull('deleted_at')
       .count('* as total')
       .first()
@@ -382,6 +388,7 @@ export default class VaultRepository {
     return VaultFile.query({ client: trx })
       .withScopes((scope) => scope.forUser(userId))
       .where({ location_id: locationId, status: 'available' })
+      .whereNot('origin', 'chat')
       .whereNull('deleted_at')
       .orderBy('created_at', 'asc')
       .exec()
@@ -538,6 +545,23 @@ export default class VaultRepository {
       .whereNotNull('draft_expires_at')
       .where('draft_expires_at', '<', now.toSQL() as string)
       .orderBy('draft_expires_at', 'asc')
+      .exec()
+  }
+
+  findChatPicture(userId: string, messageId: string): Promise<VaultFile | null> {
+    return VaultFile.query()
+      .withScopes((scope) => scope.forUser(userId))
+      .where('message_id', messageId)
+      .first()
+  }
+
+  /** Chat pictures whose message is gone. */
+  listChatPicturesWithoutMessage(): Promise<VaultFile[]> {
+    return VaultFile.query()
+      .whereNotNull('message_id')
+      .whereNotExists((message) => {
+        message.from('messages').whereColumn('messages.id', 'vault_files.message_id')
+      })
       .exec()
   }
 

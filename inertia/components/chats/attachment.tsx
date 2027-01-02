@@ -14,8 +14,8 @@ export function UploadProgress({ percent }: { percent: number | null }) {
 }
 
 /**
- * The file of a message: the picture itself while this page still has it, and
- * its name after that (ACC-33).
+ * The file of a message: a picture as itself, and any other file, or a picture
+ * that could not be kept, as its name (ACC-33).
  */
 export default function Attachment({
   name,

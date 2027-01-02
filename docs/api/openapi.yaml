@@ -3681,13 +3681,17 @@ components:
             - $ref: '#/components/schemas/Card'
             - type: 'null'
         attachment:
-          description: The file the user sent. Only its name is kept, so there is nothing to download.
+          description: The file the user sent. Only a picture is kept; any other file leaves its name.
           type: [object, 'null']
-          required: [name, isImage]
+          required: [name, isImage, pictureId]
           additionalProperties: false
           properties:
             name: { type: string }
             isImage: { type: boolean }
+            pictureId:
+              description: For `/vault/files/{id}/preview`. `null` until it is kept, and when it is not.
+              type: [string, 'null']
+              format: uuid
         replyTo:
           description: The message this one answers.
           type: [object, 'null']

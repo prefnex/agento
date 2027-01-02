@@ -100,10 +100,13 @@ test.group('Web chat endpoint (K089)', (group) => {
     assert.equal(summary.file_name, 'note.txt')
     assert.equal(summary.source, 'upload')
 
-    const { messages: shown } = await (
-      await app.container.make(ChatsService)
-    ).getHistoryPage(user.id, main.id, null)
-    assert.deepEqual(shown[0].attachment, { name: 'note.txt', isImage: false })
+    const chats = await app.container.make(ChatsService)
+    const { messages: shown } = await chats.getHistoryPage(user.id, main.id, null)
+    assert.deepEqual(shown[0].attachment, {
+      name: 'note.txt',
+      isImage: false,
+      pictureId: null,
+    })
 
     const understanding = await app.container.make(FileUnderstandingService)
     try {

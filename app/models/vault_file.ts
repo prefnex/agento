@@ -1,7 +1,7 @@
 import { column, scope } from '@adonisjs/lucid/orm'
 import { VaultFileSchema } from '#database/schema'
 
-export const VAULT_FILE_ORIGINS = ['user', 'generated', 'draft'] as const
+export const VAULT_FILE_ORIGINS = ['user', 'generated', 'draft', 'chat'] as const
 export type VaultFileOrigin = (typeof VAULT_FILE_ORIGINS)[number]
 
 /** K051 understanding pipeline state (FIL-22); orthogonal to `status`. */

@@ -1,6 +1,6 @@
 /**
- * The server deletes a picture after the reply (P005 ACC-33), so the chat shows
- * it from here, until the page is loaded again.
+ * The server keeps a picture a little after it is sent (P005 ACC-33), so this page
+ * shows its own copy, and does not load it again.
  */
 export interface SentPicture {
   conversationId: string

@@ -54,6 +54,7 @@ import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
+import { urlFor } from '~/client'
 import { useTranslation } from '~/hooks/use_translation'
 import { formatDate } from '~/lib/format'
 import { dropPicture, keepPicture, picturesOf, type SentPicture } from '~/lib/sent_pictures'
@@ -1072,8 +1073,16 @@ export default function ChatsWorkspace({
                         ) : null}
                         {message.attachment ? (
                           <Attachment
-                            {...message.attachment}
-                            url={pictures.get(message.id) ?? null}
+                            name={message.attachment.name}
+                            isImage={message.attachment.isImage}
+                            url={
+                              pictures.get(message.id) ??
+                              (message.attachment.pictureId
+                                ? urlFor('vault.files.preview', {
+                                    id: message.attachment.pictureId,
+                                  })
+                                : null)
+                            }
                           />
                         ) : null}
                       </>
