@@ -1,0 +1,19 @@
+{
+  "nav": {
+    "admin": "Fixture admin",
+    "settings": "Fixture settings",
+    "contextual": "Fixture contextual"
+  },
+  "admin": {
+    "title": "Fixture admin page",
+    "description": "Neutral extension admin contribution."
+  },
+  "settings": {
+    "title": "Fixture settings page",
+    "description": "Neutral extension settings contribution."
+  },
+  "contextual": {
+    "title": "Fixture contextual page",
+    "description": "Neutral extension contextual contribution."
+  }
+}

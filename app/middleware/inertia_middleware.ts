@@ -26,6 +26,7 @@ import UpdateCheckService, {
 } from '#services/system/update_check_service'
 import { stashThemeResolution } from '#theme/request_theme'
 import AssistantIdeasService from '#services/tasks/assistant_ideas_service'
+import WebExtensions, { type WebExtensionPage } from '#contracts/extensions/web_extensions'
 
 export type SystemProblemsData = {
   count: number
@@ -198,6 +199,40 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     }
 
     /**
+     * K152: enabled packages' settings/contextual entries (EXT-17) ride
+     * shared props so the settings shell and host pages render them
+     * without importing package code. Empty by default; a failure never
+     * breaks the page.
+     */
+    let extensionSettingsEntries: WebExtensionPage[] = []
+    let extensionContextualEntries: WebExtensionPage[] = []
+    if (sharedUser) {
+      try {
+        const webExtensions = await ctx.containerResolver.make(WebExtensions)
+        const actor = { userId: sharedUser.id, via: 'dashboard' as const }
+        const rawSettingsEntries = await webExtensions.settingsEntries(actor)
+        extensionSettingsEntries = rawSettingsEntries.map((e) => ({
+          ...e,
+        }))
+        const rawContextualEntries = await webExtensions.contextualEntries(actor)
+        extensionContextualEntries = rawContextualEntries.map((e) => ({
+          ...e,
+        }))
+        const namespaces = new Set<string>()
+        for (const entry of [...extensionSettingsEntries, ...extensionContextualEntries]) {
+          namespaces.add(entry.labelKey.split('.')[0])
+          for (const namespace of entry.translationNamespaces ?? []) namespaces.add(namespace)
+        }
+        for (const namespace of namespaces) {
+          Object.assign(messages, messagesForLocale(locale, namespace))
+        }
+      } catch {
+        extensionSettingsEntries = []
+        extensionContextualEntries = []
+      }
+    }
+
+    /**
      * K054: the open-ideas count rides on every authenticated page so
      * the rail item shows its badge (pull, not interruptive). Guests
      * get no count; a database failure falls back to undefined.
@@ -275,6 +310,8 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       assistantSummary: ctx.inertia.always(assistantSummary),
       ideasCount: ctx.inertia.always(ideasCount),
       settingsData: ctx.inertia.always(settingsData),
+      extensionSettingsEntries: ctx.inertia.always(extensionSettingsEntries),
+      extensionContextualEntries: ctx.inertia.always(extensionContextualEntries),
       systemProblems: ctx.inertia.always(systemProblems),
       availableUpdate: ctx.inertia.always(availableUpdate),
     }

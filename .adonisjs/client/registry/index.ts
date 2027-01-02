@@ -2258,6 +2258,12 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"channels"],[0,"telegram"],[1,"id"]],
     types: placeholder as Registry['api.v1.settings.channels.destroy']['types'],
   },
+  'extensions.page.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/extensions/:key',
+    tokens: [[0,"extensions"],[1,"key"]],
+    types: placeholder as Registry['extensions.page.show']['types'],
+  },
 } as const satisfies Record<string, AdonisEndpoint>
 
 export { routes }

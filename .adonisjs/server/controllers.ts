@@ -113,6 +113,9 @@ export const controllers = {
     Connections: () => import('#controllers/connections/connections_controller'),
   },
   Dashboard: () => import('#controllers/dashboard_controller'),
+  extensions: {
+    WebExtensionPage: () => import('#controllers/extensions/web_extension_page_controller'),
+  },
   feed: {
     Feed: () => import('#controllers/feed/feed_controller'),
   },

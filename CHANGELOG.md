@@ -3,6 +3,15 @@
 All notable changes to Agento (`core`) are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `app/contracts/extensions/web_extensions.ts` (`WebExtensions`, `WebExtensionPage`, `WebExtensionTranslationSource`) (EXT-17, EPG-01..03): enabled packages contribute Inertia pages, settings/contextual entries and `ar`/`en` translations at build time; the default (`EmptyWebExtensions`) contributes nothing.
+- Generic signed-in route `extensions.page.show` (`/extensions/:key`) gating extension pages server-side per actor.
+
+### Changed
+- `AdminExtensionPage` gained an optional `routeParams` field (additive, EXT-30); `AdminExtensions` (EXT-05) is otherwise unchanged.
+
 ## [0.1.0-beta.2] — Deploy fixes
 
 ### Fixed

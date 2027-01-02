@@ -9,7 +9,7 @@ import ExtensionsProvider from '#providers/extensions_provider'
 import { parseExtensionPackages } from '#config/extensions'
 
 test.group('Extension points and loader (K010)', () => {
-  test('AC1: the five contracts exist with no plan, price or Cloud wording', async ({ assert }) => {
+  test('AC1: the six contracts exist with no plan, price or Cloud wording', async ({ assert }) => {
     const dir = app.makePath('app/contracts/extensions')
     const entries = await readdir(dir)
     const files = entries.sort()
@@ -20,6 +20,7 @@ test.group('Extension points and loader (K010)', () => {
       'resource_limits.ts',
       'usage_gate.ts',
       'usage_recorder.ts',
+      'web_extensions.ts',
     ])
 
     const forbidden = /\b(plan|plans|price|pricing|billing|subscription|cloud)\b/i
@@ -108,7 +109,7 @@ test.group('Extension points and loader (K010)', () => {
     )
   })
 
-  test('AC6: CHANGELOG.md records the five extension contracts', async ({ assert }) => {
+  test('AC6: CHANGELOG.md records the six extension contracts', async ({ assert }) => {
     const changelog = await readFile(app.makePath('CHANGELOG.md'), 'utf8')
     for (const contract of [
       'UsageGate',
@@ -116,6 +117,7 @@ test.group('Extension points and loader (K010)', () => {
       'RegistrationGate',
       'ResourceLimits',
       'AdminExtensions',
+      'WebExtensions',
     ]) {
       assert.include(changelog, contract)
     }

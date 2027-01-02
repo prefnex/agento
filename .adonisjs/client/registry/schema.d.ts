@@ -4883,6 +4883,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/settings/channel_settings_controller').default['destroy']>>>
     }
   }
+  'extensions.page.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/extensions/:key'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { key: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/extensions/web_extension_page_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/extensions/web_extension_page_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/extensions/web_extension_page_controller').default['show']>>>
+    }
+  }
 }
 
 export namespace Route {

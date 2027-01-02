@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Form } from '@adonisjs/inertia/react'
+import { Form, Link } from '@adonisjs/inertia/react'
 import { Head, usePage } from '@inertiajs/react'
 import {
   Activity,
@@ -12,6 +12,7 @@ import {
   Shield,
   ShieldCheck,
   User,
+  Puzzle,
   X,
 } from 'lucide-react'
 import AssistantAvatar from '~/components/assistant/assistant_avatar'
@@ -200,6 +201,20 @@ export default function SettingsShell({
             <Icon aria-hidden="true" className="size-4 shrink-0" />
             {t(labelKey)}
           </button>
+        ))}
+
+        {/* K152: enabled packages' settings entries (EXT-17) link to their
+            own pages; absent when no package is enabled. */}
+        {(page.props.extensionSettingsEntries ?? []).map((entry) => (
+          <Link
+            key={entry.key}
+            route={entry.routeName as 'extensions.page.show'}
+            routeParams={(entry.routeParams ?? { key: entry.key }) as { key: string }}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <Puzzle aria-hidden="true" className="size-4 shrink-0" />
+            {t(entry.labelKey)}
+          </Link>
         ))}
       </nav>
 

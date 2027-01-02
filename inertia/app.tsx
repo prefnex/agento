@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { TuyauProvider } from '@adonisjs/inertia/react'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
+import { extensionPages } from 'virtual:agento-web-extensions'
 import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Agento'
@@ -92,11 +93,22 @@ function LocaleSync({
 createInertiaApp({
   title: (title) => (title ? `${title} - ${currentProductName}` : currentProductName),
   resolve: async (name) => {
-    const page = await resolvePageComponent(
-      `./pages/${name}.tsx`,
-      import.meta.glob<{ default: ResolvedComponent }>('./pages/**/*.tsx')
-    )
-    return page.default
+    try {
+      const page = await resolvePageComponent(
+        `./pages/${name}.tsx`,
+        import.meta.glob<{ default: ResolvedComponent }>('./pages/**/*.tsx')
+      )
+      return page.default
+    } catch {
+      /**
+       * Enabled extension packages contribute pages at build time through
+       * the Vite virtual module (EPG-01); empty when none is enabled.
+       */
+      const loader = extensionPages[name]
+      if (!loader) throw new Error(`Page component not found: ${name}`)
+      const page = await loader()
+      return page.default as ResolvedComponent
+    }
   },
   setup({ el, App, props }) {
     const initialProps = props.initialPage.props as {

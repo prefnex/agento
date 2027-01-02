@@ -406,6 +406,11 @@ export interface ApiDefinition {
     decide: typeof routes['approvals.decide']
     withdraw: typeof routes['approvals.withdraw']
   }
+  extensions: {
+    page: {
+      show: typeof routes['extensions.page.show']
+    }
+  }
   app: {
     authorize: typeof routes['app.authorize'] & {
       store: typeof routes['app.authorize.store']

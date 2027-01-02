@@ -1,5 +1,6 @@
 import app from '@adonisjs/core/services/app'
 import { defineConfig, formatters, loaders } from '@adonisjs/i18n'
+import ExtensionTranslationsLoader from '#services/i18n/extension_translations_loader'
 
 const i18nConfig = defineConfig({
   defaultLocale: 'en',
@@ -22,6 +23,12 @@ const i18nConfig = defineConfig({
     loaders.fs({
       location: app.languageFilesPath(),
     }),
+
+    /**
+     * Enabled extension packages' `lang/` directories (EPG-02, EXT-17).
+     * Contributes nothing when `EXTENSIONS` is unset.
+     */
+    () => new ExtensionTranslationsLoader(),
   ],
 })
 

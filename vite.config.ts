@@ -2,12 +2,19 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import adonisjs from '@adonisjs/vite/client'
+import { webExtensionsVitePlugin } from './app/services/extensions/web_extension_sources.js'
 
 export default defineConfig({
   plugins: [
     tailwindcss(),
     react(),
     adonisjs({ entryPoints: ['inertia/app.tsx'], reload: ['resources/views/**/*.edge'] }),
+    /**
+     * Compiles enabled extension packages' Inertia pages into this same
+     * app (EPG-01). With `EXTENSIONS` unset the virtual module is empty,
+     * so the public build imports no extension asset (EPG-01, EPG-03).
+     */
+    webExtensionsVitePlugin(),
   ],
 
   /**

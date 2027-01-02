@@ -1101,6 +1101,21 @@ router
   .use(middleware.verifiedEmail())
   .use(middleware.requireTwoFactor())
 
+/**
+ * Enabled packages' pages (EPG-02, EXT-17): one generic signed-in route;
+ * the `WebExtensions` contribution and this gate decide per actor whether
+ * the key exists at all, so unauthorized deep links are refused here.
+ */
+router
+  .get('/extensions/:key', [controllers.extensions.WebExtensionPage, 'show'])
+  .as('extensions.page.show')
+  .where('key', /^[a-z][a-z0-9_]*$/)
+  .use(middleware.auth())
+  .use(middleware.requireActiveAccount())
+  .use(middleware.verifiedEmail())
+  .use(middleware.requireTwoFactor())
+  .use(middleware.requireTerms())
+
 // Pages the app opens in the browser (T109 API-20, API-21). A visitor who
 // has to sign in first is brought back, so `rememberReturn` runs before `auth`.
 router

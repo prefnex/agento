@@ -169,7 +169,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             {extensionPages.map((extensionPage) => (
               <Link
                 key={extensionPage.key}
-                route={extensionPage.routeName as 'admin.instance.show'}
+                route={extensionPage.routeName as 'extensions.page.show'}
+                routeParams={
+                  (extensionPage.routeParams ?? { key: extensionPage.key }) as { key: string }
+                }
                 className={cn(
                   'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
                   'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',

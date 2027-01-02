@@ -4,16 +4,19 @@ import type { ApplicationService } from '@adonisjs/core/types'
 import UsageGate from '#contracts/extensions/usage_gate'
 import UsageRecorder from '#contracts/extensions/usage_recorder'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
+import WebExtensions from '#contracts/extensions/web_extensions'
 import RegistrationGate from '#contracts/extensions/registration_gate'
 import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage_gate'
 import GatewayUsageRecorder from '#integrations/extensions/defaults/gateway_usage_recorder'
 import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
+import EmptyWebExtensions from '#integrations/extensions/defaults/empty_web_extensions'
 import InstanceSettingRegistrationGate from '#integrations/extensions/defaults/instance_setting_registration_gate'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import ResourceLimits from '#contracts/extensions/resource_limits'
 import InstanceSettingResourceLimits from '#integrations/extensions/defaults/instance_setting_resource_limits'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import extensionsConfig from '#config/extensions'
+import i18nManager from '@adonisjs/i18n/services/main'
 
 export interface ExtensionProviderInstance {
   migrationsPaths?: readonly string[]
@@ -61,6 +64,7 @@ export default class ExtensionsProvider {
     this.app.container.singleton(UsageGate, () => new AllowAllUsageGate())
     this.app.container.singleton(UsageRecorder, () => new GatewayUsageRecorder())
     this.app.container.singleton(AdminExtensions, () => new EmptyAdminExtensions())
+    this.app.container.singleton(WebExtensions, () => new EmptyWebExtensions())
     this.app.container.singleton(RegistrationGate, async () => {
       const registrationSettings = await this.app.container.make(RegistrationSettingsService)
       return new InstanceSettingRegistrationGate(registrationSettings)
@@ -106,6 +110,15 @@ export default class ExtensionsProvider {
       if (paths.length > 0) {
         this.registerMigrationPaths(paths)
       }
+    }
+
+    if (this.packages.length > 0) {
+      /**
+       * Enabled packages may have bound a `WebExtensions` implementation
+       * (EXT-17) whose translation sources only exist after their boot;
+       * reload so both locales resolve them on a hard reload (EPG-02).
+       */
+      await i18nManager.reloadTranslations()
     }
   }
 
