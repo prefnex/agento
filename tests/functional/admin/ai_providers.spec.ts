@@ -3,6 +3,7 @@ import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { TOTP } from 'otpauth'
 import User from '#models/user'
+import ActivityLog from '#models/activity_log'
 import AiFunctionModel from '#models/ai_function_model'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
@@ -513,6 +514,36 @@ test.group('Admin AI providers (K037)', (group) => {
     await choose(null, null)
     assert.isNull(await AiFunctionModel.find('embedding'))
   })
+  test('admin chooses who does the work in a voice conversation, and it is logged (K129)', async ({
+    assert,
+    client,
+  }) => {
+    const admin = await createAdmin('ai-worker@test.local')
+    const session = await authSessionFor(admin)
+    const choose = (worker: string) =>
+      client
+        .put('/admin/ai-providers/voice-worker')
+        .withSession(session)
+        .json({ worker })
+        .withCsrfToken()
+        .redirects(0)
+    const shown = async () => {
+      const page = await client.get('/admin/ai-providers').withSession(session).withInertia()
+      return (page.inertiaProps as { voiceWorker: string }).voiceWorker
+    }
+
+    assert.equal(await shown(), 'assistant')
+    await choose('anyone')
+    assert.equal(await shown(), 'assistant')
+    await choose('direct')
+    assert.equal(await shown(), 'direct')
+    const logged = await ActivityLog.query().where('action', 'voice_worker.updated')
+    assert.deepEqual(
+      logged.map(({ userId, params }) => [userId, params]),
+      [[admin.id, { worker: 'direct' }]]
+    )
+  })
+
   test('admin chooses a voice model and one of the voices it has (K125)', async ({
     assert,
     client,

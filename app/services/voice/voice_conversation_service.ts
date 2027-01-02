@@ -15,7 +15,10 @@ import { assistantDocumentTexts } from '#services/personalization/assistant_docu
 import { isWelcomeRunning } from '#services/personalization/welcome'
 import type PersonalizationService from '#services/personalization/personalization_service'
 import type RealtimeVoiceService from '#services/voice/realtime_voice_service'
+import type VoiceSettingsService from '#services/settings/voice_settings_service'
 import { spokenLanguage, type EarlierMessage } from '#services/voice/spoken_language'
+import type SpokenToolsService from '#services/conversations/spoken_tools_service'
+import { USE_TOOL, type SpokenTools } from '#services/conversations/spoken_tools_service'
 import VoiceConversation from '#services/voice/voice_conversation'
 
 const TICKET_KIND = 'voice_ticket'
@@ -64,7 +67,9 @@ export default class VoiceConversationService {
     private recipients: UserRecipientService,
     private personalization: PersonalizationService,
     private prompts: PromptAssembler,
-    private documents: AssistantDocumentService
+    private documents: AssistantDocumentService,
+    private settings: VoiceSettingsService,
+    private spokenTools: SpokenToolsService
   ) {}
 
   /** Test seam: shorter waits. */
@@ -106,12 +111,16 @@ export default class VoiceConversationService {
     const { userId } = actor
 
     let deviceTimer: NodeJS.Timeout | undefined
+    let tools: SpokenTools | null = null
     const conversation = new VoiceConversation(
       { userId, conversationId },
       link,
       {
         store: (role, text) => this.webChat.storeSpoken(actor, conversationId, role, text),
         ask: (messageId, signal) => this.ask(actor, conversationId, messageId, signal),
+        use: async (call, request) =>
+          (await tools?.use(call, request)) ?? { error: 'unknown_tool' },
+        saidAll: async (said) => tools?.close(said),
       },
       this.times.idleMs,
       () => {
@@ -119,7 +128,8 @@ export default class VoiceConversationService {
         this.open.delete(userId)
         const stored = conversation.whenFinished().finally(() => this.closing.delete(stored))
         this.closing.add(stored)
-      }
+      },
+      ASSISTANT_TOOL
     )
     this.open.set(userId, conversation)
     if (deviceId) {
@@ -132,7 +142,7 @@ export default class VoiceConversationService {
       }, DEVICE_CHECK_MS)
     }
 
-    void this.start(actor, conversationId, conversation)
+    void this.start(actor, conversationId, conversation, (opened) => (tools = opened))
     return conversation
   }
 
@@ -145,22 +155,24 @@ export default class VoiceConversationService {
   private async start(
     actor: Actor,
     conversationId: string,
-    conversation: VoiceConversation
+    conversation: VoiceConversation,
+    onTools: (tools: SpokenTools) => void
   ): Promise<void> {
     try {
       const earlier = await this.webChat.recentWords(actor, conversationId, EARLIER_MESSAGES)
-      const { locale, instructions, voice, directions, language } = await this.instructions(
-        actor.userId,
+      const { locale, instructions, voice, directions, language, tools } = await this.instructions(
+        actor,
         conversationId,
         earlier
       )
+      if (tools) onTools(tools)
       conversation.begin(
         await this.voice.open(actor, {
           instructions,
           language,
           voice,
           directions,
-          tools: [this.assistantTool(locale)],
+          tools: tools?.tools ?? [this.assistantTool(locale)],
           assistantTool: ASSISTANT_TOOL,
           onEvent: (event) => conversation.receive(event),
           onRefused: () => conversation.end('allowance'),
@@ -203,7 +215,7 @@ export default class VoiceConversationService {
   }
 
   private async instructions(
-    userId: string,
+    actor: Actor,
     conversationId: string,
     earlier: readonly EarlierMessage[]
   ): Promise<{
@@ -213,31 +225,46 @@ export default class VoiceConversationService {
     voice: string | null
     directions: string
     language: string | undefined
+    /** Only when the voice model does the work itself (LVC-06). */
+    tools: SpokenTools | null
   }> {
-    const [recipient, profile, presets, ownTexts] = await Promise.all([
+    const { userId } = actor
+    const [recipient, profile, presets, ownTexts, worker] = await Promise.all([
       this.recipients.findRecipientById(userId),
       this.personalization.getOrProvisionProfile(userId),
       this.personalization.listEnabledPresets(),
       this.documents.storedTexts(userId),
+      this.settings.getWorker(),
     ])
     // An Arabic chat is spoken to in Arabic, whatever the screens are in (LVC-11).
     const language = spokenLanguage(recipient?.locale ?? 'en', earlier)
     const locale = language ?? recipient?.locale ?? 'en'
-    const system = this.prompts.assemble({
-      assistantName: profile.assistantName,
-      documents: assistantDocumentTexts(ownTexts, profile, presets, locale),
-      spoken: true,
-      locale,
-      timezone: recipient?.timezone ?? 'UTC',
-    })
+    const timezone = recipient?.timezone ?? 'UTC'
+    const tools =
+      worker === 'direct'
+        ? await this.spokenTools.open(actor, conversationId, { locale, timezone })
+        : null
+    const system =
+      tools?.systemText ??
+      this.prompts.assemble({
+        assistantName: profile.assistantName,
+        documents: assistantDocumentTexts(ownTexts, profile, presets, locale),
+        spoken: true,
+        locale,
+        timezone,
+      })
     const i18n = i18nManager.locale(locale)
     const directions = i18n.t('common.assistant.voice.manner')
     const lines = [
       system,
-      i18n.t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL }),
+      tools
+        ? i18n.t('common.assistant.voice.directInstructions', {
+            use: USE_TOOL,
+          })
+        : i18n.t('common.assistant.voice.instructions', { tool: ASSISTANT_TOOL }),
       directions,
     ]
-    if (isWelcomeRunning(profile.welcome, conversationId)) {
+    if (!tools && isWelcomeRunning(profile.welcome, conversationId)) {
       lines.push(i18n.t('common.assistant.voice.welcome', { tool: ASSISTANT_TOOL }))
     }
     if (earlier.length > 0) {
@@ -247,7 +274,14 @@ export default class VoiceConversationService {
         lines.push(`${who}: ${JSON.stringify(said.slice(0, EARLIER_CHARACTERS))}`)
       }
     }
-    return { locale, instructions: lines.join('\n'), voice: profile.voice, directions, language }
+    return {
+      locale,
+      instructions: lines.join('\n'),
+      voice: profile.voice,
+      directions,
+      language,
+      tools,
+    }
   }
 
   private assistantTool(locale: string): AiToolDefinition {

@@ -477,7 +477,7 @@ test.group('AI model catalog service (K037)', (group) => {
 
     const catalog = await service.listCatalog()
 
-    const resource = AdminAiProvidersTransformer.fromCatalog(catalog, [], true, [])
+    const resource = AdminAiProvidersTransformer.fromCatalog(catalog, [], 'assistant', true, [])
 
     const data = new AdminAiProvidersTransformer(resource).toObject()
 

@@ -2751,6 +2751,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['chooseFunctionModel']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'admin.aiProviders.chooseVoiceWorker': {
+    methods: ["PUT"]
+    pattern: '/admin/ai-providers/voice-worker'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/ai/ai_provider_validators').chooseVoiceWorkerValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/ai/ai_provider_validators').chooseVoiceWorkerValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['chooseVoiceWorker']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['chooseVoiceWorker']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin/ai_providers_controller').default['chooseVoiceWorker']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'admin.aiProviders.fetchModels': {
     methods: ["POST"]
     pattern: '/admin/ai-providers/:id/fetch-models'

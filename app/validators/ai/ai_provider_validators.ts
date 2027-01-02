@@ -2,6 +2,7 @@ import vine from '@vinejs/vine'
 import { AI_CAPABILITIES } from '#models/ai_model'
 import { AI_FUNCTIONS } from '#models/ai_function_model'
 import { AI_PROVIDER_PRESETS } from '#contracts/ai_gateway'
+import { VOICE_WORKERS } from '#services/settings/voice_settings_service'
 
 /** SDK provider ids with a shipped AI SDK package (AI-06, AI-07): adding another
  * provider later is a new package, a new entry here, and a catalog row. */
@@ -59,6 +60,11 @@ export const chooseFunctionModelValidator = vine.create({
   fallbackModelId: vine.string().uuid().nullable(),
   // Sent to the provider as it is.
   voice: vine.string().trim().minLength(1).maxLength(100).nullable().optional(),
+})
+
+/** Who does the work in a voice conversation (P005 ACC-41). */
+export const chooseVoiceWorkerValidator = vine.create({
+  worker: vine.enum(VOICE_WORKERS),
 })
 
 /** AIM-09: the ID is sent to the provider as it is, so it holds no spaces. */

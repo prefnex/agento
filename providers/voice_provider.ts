@@ -9,6 +9,8 @@ import WebChatService from '#services/conversations/web_chat_service'
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import PersonalizationService from '#services/personalization/personalization_service'
 import RealtimeVoiceService from '#services/voice/realtime_voice_service'
+import VoiceSettingsService from '#services/settings/voice_settings_service'
+import SpokenToolsService from '#services/conversations/spoken_tools_service'
 import VoiceConversationService from '#services/voice/voice_conversation_service'
 
 /** Live voice conversations of the web process (T308). */
@@ -28,7 +30,9 @@ export default class VoiceProvider {
           await resolver.make(UserRecipientService),
           await resolver.make(PersonalizationService),
           await resolver.make(PromptAssembler),
-          await resolver.make(AssistantDocumentService)
+          await resolver.make(AssistantDocumentService),
+          await resolver.make(VoiceSettingsService),
+          await resolver.make(SpokenToolsService)
         )
     )
   }

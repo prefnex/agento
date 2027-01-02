@@ -273,6 +273,7 @@ export interface ApiDefinition {
       update: typeof routes['admin.aiProviders.update']
       destroy: typeof routes['admin.aiProviders.destroy']
       chooseFunctionModel: typeof routes['admin.aiProviders.chooseFunctionModel']
+      chooseVoiceWorker: typeof routes['admin.aiProviders.chooseVoiceWorker']
       fetchModels: typeof routes['admin.aiProviders.fetchModels']
       addModel: typeof routes['admin.aiProviders.addModel']
       updateModel: typeof routes['admin.aiProviders.updateModel']

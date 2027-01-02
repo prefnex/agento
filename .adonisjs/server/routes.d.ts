@@ -215,6 +215,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.chooseFunctionModel': { paramsTuple: [ParamValue]; params: {'function': ParamValue} }
+    'admin.aiProviders.chooseVoiceWorker': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.fetchModels': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.addModel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
@@ -766,6 +767,7 @@ export type ScannedRoutes = {
     'assistant.files.updateMemory': { paramsTuple?: []; params?: {} }
     'assistant.files.update': { paramsTuple: [ParamValue]; params: {'kind': ParamValue} }
     'admin.aiProviders.chooseFunctionModel': { paramsTuple: [ParamValue]; params: {'function': ParamValue} }
+    'admin.aiProviders.chooseVoiceWorker': { paramsTuple?: []; params?: {} }
     'api.v1.conversations.thinking.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.v1.feed.update': { paramsTuple?: []; params?: {} }
     'api.v1.settings.security.screen_control.update': { paramsTuple?: []; params?: {} }

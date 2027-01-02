@@ -102,6 +102,8 @@ export interface AdminFunctionModels {
 export interface AdminAiProvidersResource {
   providers: AdminAiProviderResource[]
   functions: AdminFunctionModels[]
+  /** Who does the work in a voice conversation (P005 ACC-41). */
+  voiceWorker: string
   mailConfigured: boolean
   extensionPages: AdminExtensionPage[]
 }
@@ -109,6 +111,8 @@ export interface AdminAiProvidersResource {
 export interface AdminAiProvidersData {
   providers: AdminAiProviderResource[]
   functions: AdminFunctionModels[]
+  /** Who does the work in a voice conversation (P005 ACC-41). */
+  voiceWorker: string
   mailConfigured: boolean
   extensionPages: AdminExtensionPage[]
 }
@@ -181,6 +185,7 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
         ...entry,
         options: entry.options.map((option) => ({ ...option, voices: [...option.voices] })),
       })),
+      voiceWorker: this.resource.voiceWorker,
       mailConfigured: this.resource.mailConfigured,
       extensionPages: this.resource.extensionPages.map((page) => ({ ...page })),
     }
@@ -189,6 +194,7 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
   static fromCatalog(
     catalog: Array<{ provider: AiProviderCatalogRow; models: AiModelCatalogRow[] }>,
     functions: FunctionModelsRow[],
+    voiceWorker: string,
     mailConfigured: boolean,
     extensionPages: readonly AdminExtensionPage[]
   ): AdminAiProvidersResource {
@@ -205,6 +211,7 @@ export default class AdminAiProvidersTransformer extends BaseTransformer<AdminAi
           voices: Array.isArray(model.voices) ? (model.voices as string[]) : [],
         })),
       })),
+      voiceWorker,
       mailConfigured,
       extensionPages: extensionPages.map((page) => ({ ...page })),
     }

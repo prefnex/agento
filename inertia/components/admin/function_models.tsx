@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import { AudioLines, Database, Eye, MessageSquare, Mic, Volume2 } from 'lucide-react'
+import { AudioLines, Database, Eye, MessageSquare, Mic, Volume2, Wrench } from 'lucide-react'
 import { GroupedList, GroupedListRow } from '~/components/common/grouped_list'
 import {
   AlertDialog,
@@ -242,13 +242,63 @@ function FunctionRow({
   )
 }
 
+const VOICE_WORKERS = ['assistant', 'direct'] as const
+
+/** Who does the work in a voice conversation: the assistant, or the voice model (P005 ACC-41). */
+function VoiceWorkerRow({ value }: { value: string }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const texts = 'admin.aiProviders.functions.voices.worker'
+  const items = VOICE_WORKERS.map((id) => ({ value: id, label: t(`${texts}.${id}.label`) }))
+  return (
+    <GroupedListRow className="flex-col items-stretch lg:flex-row lg:items-center">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <Wrench className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-foreground text-sm font-medium">{t(`${texts}.label`)}</span>
+          <span className="text-muted-foreground text-xs">{t(`${texts}.${value}.hint`)}</span>
+        </div>
+      </div>
+      <div className="w-full lg:w-[32rem]">
+        <Select
+          value={value}
+          onValueChange={(worker) => {
+            if (!worker || worker === value) return
+            setBusy(true)
+            router.put(
+              '/admin/ai-providers/voice-worker',
+              { worker },
+              { preserveScroll: true, onFinish: () => setBusy(false) }
+            )
+          }}
+          items={items}
+          disabled={busy}
+        >
+          <SelectTrigger aria-label={t(`${texts}.label`)}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </GroupedListRow>
+  )
+}
+
 /** Which model serves each function, and its fallback (P020 AIM-11). */
 export default function FunctionModels({
   functions,
   group,
+  voiceWorker,
 }: {
   functions: FunctionEntry[]
   group: 'text' | 'voice'
+  voiceWorker: string
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState<string | null>(null)
@@ -290,6 +340,7 @@ export default function FunctionModels({
               onChoose={(choice) => choose(entry, choice)}
             />
           ))}
+        {group === 'voice' ? <VoiceWorkerRow value={voiceWorker} /> : null}
       </GroupedList>
 
       <AlertDialog
