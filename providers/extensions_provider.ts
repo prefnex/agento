@@ -20,6 +20,8 @@ import ResourceLimits from '#contracts/extensions/resource_limits'
 import InstanceSettingResourceLimits from '#integrations/extensions/defaults/instance_setting_resource_limits'
 import ResourcePolicy from '#contracts/extensions/resource_policy'
 import InstanceSettingResourcePolicy from '#integrations/extensions/defaults/instance_setting_resource_policy'
+import ProviderPolicy from '#contracts/extensions/provider_policy'
+import InstanceProviderPolicy from '#integrations/extensions/defaults/instance_provider_policy'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import extensionsConfig from '#config/extensions'
 import i18nManager from '@adonisjs/i18n/services/main'
@@ -97,6 +99,9 @@ export default class ExtensionsProvider {
       const store = await this.app.container.make(InstanceSettingStoreService)
       return new InstanceSettingResourcePolicy(store)
     })
+    // EXT-16: standalone default keeps the instance owner's provider
+    // choices, activation and response policy unchanged.
+    this.app.container.singleton(ProviderPolicy, () => new InstanceProviderPolicy())
   }
 
   async boot(): Promise<void> {

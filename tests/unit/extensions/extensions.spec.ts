@@ -16,6 +16,7 @@ test.group('Extension points and loader (K010)', () => {
 
     assert.deepEqual(files, [
       'admin_extensions.ts',
+      'provider_policy.ts',
       'registration_gate.ts',
       'registration_lifecycle.ts',
       'resource_limits.ts',
