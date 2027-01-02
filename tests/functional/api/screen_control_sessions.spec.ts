@@ -776,6 +776,80 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.equal(await stateOf(other), 'gave_up')
   })
 
+  test('P026 SCN-19: the steps of one reply run in order, each checked, until the screen is another one', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const image = { screen: 1, width: 800, height: 600, mimeType: 'image/jpeg', data: PICTURE }
+    let window: string | undefined = 'notes'
+    const device = playDevice(cleanup, client, token, run.commands, ({ action }) => {
+      if (action.type === 'press') window = 'Save As'
+      return { status: 'done', image, window }
+    })
+    const write: Reply = {
+      calls: [
+        ['click', { x: 300, y: 300, note: 'In the text' }],
+        ['type', { text: TYPED, note: 'Writing the notes' }],
+        ['press', { keys: ['ctrl', 's'] }],
+        ['click', { x: 20, y: 20 }],
+      ],
+    }
+    const finish: Reply = { calls: [['done', { success: true, summary: 'Saved.' }]] }
+    const since = () => run.gateway.seen.splice(0)
+    const checksOf = (seen: ReturnType<typeof since>) =>
+      seen.filter(({ kind }) => kind === 'check').map(({ input }) => JSON.stringify(input.messages))
+
+    // One round of thinking, and one check for the click with its text.
+    const first = await run.start(deviceId)
+    run.gateway.session = [write, finish]
+    await run.loop.run(first.id)
+    const seen = since()
+    assert.deepEqual(
+      device.taken.splice(0).map((command) => [command.action.type, command.group?.index]),
+      [
+        ['screenshot', undefined],
+        ['zoom', undefined],
+        ['click', 0],
+        ['type', 1],
+        ['press', 2],
+        ['screenshot', undefined],
+      ]
+    )
+    const checks = checksOf(seen)
+    assert.lengthOf(checks, 2)
+    assert.include(checks[0], TYPED)
+    // The save dialog came up, so the last click waits for another look.
+    const thoughts = seen.filter(({ kind }) => kind === 'session')
+    assert.lengthOf(thoughts, 2)
+    assert.include(JSON.stringify(thoughts[1].input.messages), 'Not taken: look at the screen')
+
+    // When both together are not normal, or the window has no name, the text has its own check.
+    for (const unsure of ['doubt', 'no name']) {
+      window = unsure === 'doubt' ? 'notes' : undefined
+      run.gateway.checks =
+        unsure === 'doubt'
+          ? [{ verdict: 'forbidden', target: 'a password', sameTarget: false }]
+          : []
+      const session = await run.start(deviceId)
+      run.gateway.session = [{ calls: write.calls!.slice(0, 2) }, finish]
+      await run.loop.run(session.id)
+      assert.lengthOf(checksOf(since()), unsure === 'doubt' ? 3 : 2)
+    }
+
+    // What the user sees of the group has no typed text in it.
+    const session = await run.start(deviceId)
+    device.taken.splice(0)
+    run.gateway.session = [write, finish]
+    await run.loop.run(session.id)
+    await device.stop()
+    const shown = device.taken.find(({ action }) => action.type === 'click')!.group
+    assert.deepEqual(shown!.steps[1], { type: 'type', note: 'Writing the notes' })
+    assert.notInclude(JSON.stringify(shown), TYPED)
+  })
+
   const SEND = { verdict: 'sensitive', target: 'Send, to Sara', sameTarget: true }
   const clickSend: Reply = { calls: [['click', { x: 700, y: 500 }]] }
   const finish: Reply = { calls: [['done', { success: true, summary: 'Finished.' }]] }
@@ -844,6 +918,40 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.notInclude(
       run.jobs.map(({ name }) => name),
       'assistant.turn.resume'
+    )
+  })
+
+  test('P026 SCN-19: a step that needs approval, or fails, ends its group', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await sending(cleanup, client)
+    const type: [string, Record<string, unknown>] = ['type', { text: 'More' }]
+    run.gateway.session = [
+      { calls: [...clickSend.calls!, ['press', { keys: ['enter'] }], type] },
+      finish,
+    ]
+    run.gateway.checks = [SEND, SEND]
+    const running = run.loop.run(run.session.id)
+    const approval = await run.asked(1)
+    await run.decide(approval.id, 'approve')
+    await running
+    assert.equal(await stateOf(run.session), 'completed')
+    assert.notInclude(run.actions(), 'press')
+    await run.device.stop()
+
+    const { token, deviceId } = await run.signInDevice('Desktop')
+    const other = await run.start(deviceId)
+    const device = playDevice(cleanup, client, token, run.commands, ({ action }) =>
+      action.type === 'open_app' ? { status: 'refused', reason: 'app_not_found' } : undefined
+    )
+    run.gateway.session = [{ calls: [['open_app', { name: 'Nothing' }], type] }, finish]
+    await run.loop.run(other.id)
+    await device.stop()
+    assert.notInclude(
+      device.taken.map(({ action }) => action.type),
+      'type'
     )
   })
 

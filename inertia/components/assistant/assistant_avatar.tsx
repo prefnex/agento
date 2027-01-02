@@ -17,6 +17,22 @@ const sizePx = { sm: 28, md: 36, lg: 56 } as const
 
 export type AssistantAvatarSize = keyof typeof sizePx
 
+/** What is on his mind while he works: brows from the middle of each eye, and a mouth. */
+const MOODS = {
+  calm: { mouth: 'M44 65.5q6 5 12 0' },
+  think: { brows: ['M-4.5 -11q4 -2.5 8 -1', 'M-3.5 -15q4 -2.5 8 0'], mouth: 'M46 67.5q4 -1.5 8 0' },
+  read: { mouth: 'M46 67q4 2 8 0' },
+  act: { brows: ['M-4.5 -11l8.5 .7', 'M4.5 -11l-8.5 .7'], mouth: 'M44.5 66q7 4.5 12 -2' },
+  ask: {
+    brows: ['M-4.5 -12q4 -3.5 8 -1', 'M-3.5 -13q4 -2.5 8 1'],
+    mouth: 'M48.5 67.5a1.5 1.9 0 1 0 3 0a1.5 1.9 0 1 0 -3 0z',
+  },
+  stuck: { brows: ['M-4.5 -10l8 -3', 'M4.5 -10l-8 -3'], mouth: 'M45 68.5q5 -4 10 0' },
+  glad: { mouth: 'M43 64q7 9 14 0z' },
+} satisfies Record<string, { brows?: [string, string]; mouth: string }>
+
+export type AssistantMood = keyof typeof MOODS
+
 /** Where the face picture sits in the 720 render the look is measured on. */
 const FACE = { x: 72, y: 64.8, size: 576 }
 const percent = (value: number) => `${(value / FACE.size) * 100}%`
@@ -63,6 +79,7 @@ export default function AssistantAvatar({
   talking = false,
   hasHat = true,
   eyes = 'open',
+  mood,
   gaze,
   label,
   className,
@@ -75,6 +92,8 @@ export default function AssistantAvatar({
   hasHat?: boolean
   /** Shut when he sleeps, two arcs when he is glad. */
   eyes?: 'open' | 'closed' | 'happy'
+  /** Without one he only smiles. */
+  mood?: AssistantMood
   /** How far his eyes turn, on the 100 wide face. */
   gaze?: { x: number; y: number }
   label?: string
@@ -96,6 +115,8 @@ export default function AssistantAvatar({
     { src: hat, x: hatTurn, y: 0 },
   ]
   const eyesAt = eyewear ? EYES_IN_LENSES : EYES
+  const feeling: { brows?: [string, string]; mouth: string } | undefined = mood && MOODS[mood]
+  const look = mood === 'glad' ? 'happy' : eyes
   const clipId = useId()
   const px = typeof size === 'number' ? size : sizePx[size]
 
@@ -135,13 +156,13 @@ export default function AssistantAvatar({
                 <path d={domeClip} />
               </clipPath>
             )}
-            {status === 'paused' || eyes !== 'open' ? (
+            {status === 'paused' || look !== 'open' ? (
               <g fill="none" stroke={characterInk.flat} strokeWidth="3.4" strokeLinecap="round">
                 {[-1, 1].map((side) => (
                   <path
                     key={side}
                     d={
-                      status !== 'paused' && eyes === 'happy'
+                      status !== 'paused' && look === 'happy'
                         ? 'M-5.5 2q5.5 -6 11 0'
                         : 'M-5.5 0q5.5 5 11 0'
                     }
@@ -158,6 +179,20 @@ export default function AssistantAvatar({
                   <ellipse cx={50 - eyesAt.out} cy={eyesAt.y} rx="4.2" ry="6.6" />
                   <ellipse cx={50 + eyesAt.out} cy={eyesAt.y} rx="4.2" ry="6.6" />
                 </g>
+                {/* Glasses cover the place of brows. */}
+                {!eyewear &&
+                  feeling?.brows?.map((brow, index) => (
+                    <path
+                      key={brow}
+                      d={brow}
+                      transform={`translate(${50 + (index ? 1 : -1) * eyesAt.out} ${eyesAt.y})`}
+                      fill="none"
+                      stroke={characterInk.flat}
+                      strokeOpacity=".8"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                    />
+                  ))}
               </g>
             )}
             {talking ? (
@@ -171,8 +206,8 @@ export default function AssistantAvatar({
               />
             ) : (
               <path
-                d="M45 65.5q5 4.6 10 0"
-                fill="none"
+                d={feeling?.mouth ?? 'M45 65.5q5 4.6 10 0'}
+                fill={mood === 'glad' || mood === 'ask' ? characterInk.flat : 'none'}
                 stroke={characterInk.flat}
                 strokeWidth="2.8"
                 strokeLinecap="round"

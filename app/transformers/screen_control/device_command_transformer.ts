@@ -3,6 +3,14 @@ import type { DeviceCommand } from '#contracts/screen_control'
 
 export default class DeviceCommandTransformer extends BaseTransformer<DeviceCommand> {
   toObject() {
-    return this.pick(this.resource, ['id', 'sessionId', 'expiresAt', 'action', 'view', 'note'])
+    return this.pick(this.resource, [
+      'id',
+      'sessionId',
+      'expiresAt',
+      'action',
+      'view',
+      'note',
+      'group',
+    ])
   }
 }
