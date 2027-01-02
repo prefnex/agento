@@ -5,6 +5,7 @@ import UsageGate from '#contracts/extensions/usage_gate'
 import UsageRecorder from '#contracts/extensions/usage_recorder'
 import UsageLifecycle from '#contracts/extensions/usage_lifecycle'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
+import InstanceAdministration from '#contracts/extensions/instance_administration'
 import WebExtensions from '#contracts/extensions/web_extensions'
 import RegistrationGate from '#contracts/extensions/registration_gate'
 import RegistrationLifecycle from '#contracts/extensions/registration_lifecycle'
@@ -12,6 +13,10 @@ import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage
 import GatewayUsageRecorder from '#integrations/extensions/defaults/gateway_usage_recorder'
 import DelegatingUsageLifecycle from '#integrations/extensions/defaults/delegating_usage_lifecycle'
 import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
+import StandaloneInstanceAdministration from '#integrations/extensions/defaults/standalone_instance_administration'
+import InstanceAccountsService from '#services/account/instance_accounts_service'
+import StorageBackendsService from '#services/vault/storage_backends_service'
+import SystemHealthService from '#services/system/system_health_service'
 import EmptyWebExtensions from '#integrations/extensions/defaults/empty_web_extensions'
 import InstanceSettingRegistrationGate from '#integrations/extensions/defaults/instance_setting_registration_gate'
 import InstanceSettingRegistrationLifecycle from '#integrations/extensions/defaults/instance_setting_registration_lifecycle'
@@ -88,6 +93,13 @@ export default class ExtensionsProvider {
       )
     })
     this.app.container.singleton(AdminExtensions, () => new EmptyAdminExtensions())
+    this.app.container.singleton(InstanceAdministration, async (resolver) => {
+      return new StandaloneInstanceAdministration(
+        await resolver.make(InstanceAccountsService),
+        await resolver.make(StorageBackendsService),
+        await resolver.make(SystemHealthService)
+      )
+    })
     this.app.container.singleton(WebExtensions, () => new EmptyWebExtensions())
     this.app.container.singleton(RegistrationGate, async () => {
       const registrationSettings = await this.app.container.make(RegistrationSettingsService)

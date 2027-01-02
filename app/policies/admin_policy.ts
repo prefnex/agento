@@ -11,4 +11,9 @@ export default class AdminPolicy extends BasePolicy {
   manageInstance(user: AuthorizerUser) {
     return user.role === 'instance_admin' && user.status === 'active'
   }
+
+  /** K183: basic account administration (list/add/suspend) — same owner rule. */
+  manageAccounts(user: AuthorizerUser) {
+    return user.role === 'instance_admin' && user.status === 'active'
+  }
 }

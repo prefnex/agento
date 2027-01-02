@@ -542,6 +542,33 @@ router
       .use(middleware.requireTerms())
       .use(middleware.admin())
     router
+      .patch('/admin/storage-backends/primary', [controllers.admin.StorageBackends, 'setPrimary'])
+      .as('admin.storageBackends.primary.update')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .get('/admin/accounts', [controllers.admin.InstanceAccounts, 'show'])
+      .as('admin.accounts.show')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/accounts', [controllers.admin.InstanceAccounts, 'store'])
+      .as('admin.accounts.store')
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/accounts/:id/suspend', [controllers.admin.InstanceAccounts, 'suspend'])
+      .as('admin.accounts.suspend')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
+      .post('/admin/accounts/:id/restore', [controllers.admin.InstanceAccounts, 'restore'])
+      .as('admin.accounts.restore')
+      .where('id', router.matchers.uuid())
+      .use(middleware.requireTerms())
+      .use(middleware.admin())
+    router
       .patch('/admin/storage-backends/limits', [controllers.admin.StorageBackends, 'updateLimits'])
       .as('admin.storageBackends.limits.update')
       .use(middleware.requireTerms())

@@ -1,7 +1,7 @@
 import { Exception } from '@adonisjs/core/exceptions'
 
 export type AccountStateCode =
-  'ACCOUNT_CLOSED' | 'TERMS_ACCEPTANCE_REQUIRED' | 'TWO_FACTOR_MANDATORY'
+  'ACCOUNT_CLOSED' | 'ACCOUNT_SUSPENDED' | 'TERMS_ACCEPTANCE_REQUIRED' | 'TWO_FACTOR_MANDATORY'
 
 /**
  * The account must leave a state before the API serves it (T109 API-04).

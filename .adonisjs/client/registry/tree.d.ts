@@ -206,11 +206,20 @@ export interface ApiDefinition {
     }
     storageBackends: {
       show: typeof routes['admin.storageBackends.show']
+      primary: {
+        update: typeof routes['admin.storageBackends.primary.update']
+      }
       limits: {
         update: typeof routes['admin.storageBackends.limits.update']
       }
       store: typeof routes['admin.storageBackends.store']
       update: typeof routes['admin.storageBackends.update']
+    }
+    accounts: {
+      show: typeof routes['admin.accounts.show']
+      store: typeof routes['admin.accounts.store']
+      suspend: typeof routes['admin.accounts.suspend']
+      restore: typeof routes['admin.accounts.restore']
     }
     goalCategories: {
       show: typeof routes['admin.goalCategories.show']

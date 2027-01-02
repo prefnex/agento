@@ -16,6 +16,7 @@ export default class StorageBackendTransformer extends BaseTransformer<StorageBa
       'weight',
       'capacityBytes',
       'usedBytes',
+      'isPrimary',
       'createdAt',
     ])
   }

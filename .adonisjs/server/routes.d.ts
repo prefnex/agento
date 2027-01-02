@@ -114,6 +114,11 @@ export type ScannedRoutes = {
     'admin.connectors.limits.update': { paramsTuple?: []; params?: {} }
     'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.primary.update': { paramsTuple?: []; params?: {} }
+    'admin.accounts.show': { paramsTuple?: []; params?: {} }
+    'admin.accounts.store': { paramsTuple?: []; params?: {} }
+    'admin.accounts.suspend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.accounts.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -220,6 +225,7 @@ export type ScannedRoutes = {
     'admin.aiProviders.addModel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.aiProviders.updateModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
     'admin.aiProviders.deleteModel': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'modelId': ParamValue} }
+    'extensions.page.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'app.authorize': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'app.authorize.store': { paramsTuple?: []; params?: {} }
@@ -412,6 +418,7 @@ export type ScannedRoutes = {
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'admin.connectors.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.accounts.show': { paramsTuple?: []; params?: {} }
     'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
     'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
@@ -435,6 +442,7 @@ export type ScannedRoutes = {
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'extensions.page.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'app.authorize': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
@@ -507,6 +515,7 @@ export type ScannedRoutes = {
     'connections.oauth.callback': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'admin.connectors.show': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.show': { paramsTuple?: []; params?: {} }
+    'admin.accounts.show': { paramsTuple?: []; params?: {} }
     'admin.goalCategories.show': { paramsTuple?: []; params?: {} }
     'privacy.forgetPreview': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'terms.accept.show': { paramsTuple?: []; params?: {} }
@@ -530,6 +539,7 @@ export type ScannedRoutes = {
     'admin.appearance.show': { paramsTuple?: []; params?: {} }
     'admin.assistantPresets.show': { paramsTuple?: []; params?: {} }
     'admin.aiProviders.show': { paramsTuple?: []; params?: {} }
+    'extensions.page.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'app.authorize': { paramsTuple?: []; params?: {} }
     'connections.oauth.start': { paramsTuple: [ParamValue]; params: {'connector': ParamValue} }
     'api.v1.instance.show': { paramsTuple?: []; params?: {} }
@@ -627,6 +637,9 @@ export type ScannedRoutes = {
     'connections.permissions.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.connectors.credentials.clear': { paramsTuple?: []; params?: {} }
     'vault.supportOpen.store': { paramsTuple?: []; params?: {} }
+    'admin.accounts.store': { paramsTuple?: []; params?: {} }
+    'admin.accounts.suspend': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'admin.accounts.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.storageBackends.store': { paramsTuple?: []; params?: {} }
     'privacy.forgetItem': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'privacy.forgetTopic': { paramsTuple?: []; params?: {} }
@@ -789,6 +802,7 @@ export type ScannedRoutes = {
     'admin.connectors.credentials.update': { paramsTuple?: []; params?: {} }
     'admin.connectors.enabled.update': { paramsTuple?: []; params?: {} }
     'admin.connectors.limits.update': { paramsTuple?: []; params?: {} }
+    'admin.storageBackends.primary.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.limits.update': { paramsTuple?: []; params?: {} }
     'admin.storageBackends.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'admin.goalCategories.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

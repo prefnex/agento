@@ -17,7 +17,9 @@ import InstanceSettingStoreService from '#services/settings/instance_setting_sto
 import {
   VAULT_MANAGED_QUOTA_SETTING_KEY,
   VAULT_MAX_FILE_SIZE_SETTING_KEY,
+  VAULT_PRIMARY_BACKEND_SETTING_KEY,
 } from '#services/vault/vault_service'
+import VaultInvalidOperationException from '#exceptions/vault/vault_invalid_operation_exception'
 
 export interface VaultLimits {
   maxFileSizeBytes: number | null
@@ -32,6 +34,8 @@ export interface StorageBackendResource {
   weight: number
   capacityBytes: number | null
   usedBytes: number
+  /** K183 (FS-11): this row is the one explicitly chosen primary backend. */
+  isPrimary: boolean
   createdAt: string
 }
 
@@ -59,7 +63,8 @@ export interface UpdateStorageBackendInput {
 
 async function toResource(
   backend: StorageBackend,
-  vault: VaultRepository
+  vault: VaultRepository,
+  primaryBackendId: string | null = null
 ): Promise<StorageBackendResource> {
   return {
     id: backend.id,
@@ -69,6 +74,7 @@ async function toResource(
     weight: backend.weight,
     capacityBytes: backend.capacityBytes === null ? null : Number(backend.capacityBytes),
     usedBytes: await vault.backendUsageBytes(backend.id),
+    isPrimary: primaryBackendId !== null && backend.id === primaryBackendId,
     createdAt: backend.createdAt.toISO() ?? backend.createdAt.toJSDate().toISOString(),
   }
 }
@@ -90,7 +96,48 @@ export default class StorageBackendsService {
 
   async list(): Promise<StorageBackendResource[]> {
     const backends = await this.backends.listAll()
-    return Promise.all(backends.map((backend) => toResource(backend, this.vault)))
+    const primaryBackendId = await this.getPrimaryBackendId()
+    return Promise.all(backends.map((backend) => toResource(backend, this.vault, primaryBackendId)))
+  }
+
+  /** The explicitly chosen primary managed backend id (K183), or null. */
+  async getPrimaryBackendId(): Promise<string | null> {
+    const row = await this.settings.read(VAULT_PRIMARY_BACKEND_SETTING_KEY)
+    return typeof row?.value.backendId === 'string' && row.value.backendId
+      ? row.value.backendId
+      : null
+  }
+
+  /**
+   * Chooses the single primary managed backend (K183, FS-11): the
+   * backend must exist and be `active`; the choice is one instance
+   * setting, so exactly one primary exists at a time and every other
+   * backend row (and the files referencing it) is preserved.
+   */
+  async setPrimaryBackend(actor: Actor, backendId: string): Promise<void> {
+    await db.transaction(async (trx) => {
+      const backend = await this.backends.findById(backendId, trx)
+      if (!backend) {
+        throw new StorageBackendNotFoundException()
+      }
+      if (backend.status !== 'active') {
+        throw new VaultInvalidOperationException(
+          'Only an active storage backend can be the primary backend.'
+        )
+      }
+      await this.settings.upsert(VAULT_PRIMARY_BACKEND_SETTING_KEY, { backendId }, null, trx)
+      await this.activity.append(
+        actor,
+        {
+          action: 'admin.storage_backend_primary_set',
+          service: 'vault',
+          decisionSource: 'instance_admin',
+          result: 'success',
+          params: { backendId: backend.id, kind: backend.kind },
+        },
+        trx
+      )
+    })
   }
 
   async countActive(): Promise<number> {

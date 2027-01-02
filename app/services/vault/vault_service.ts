@@ -59,6 +59,8 @@ export const VAULT_FILE_EXTRACT_JOB_NAME = 'vault.file.extract'
 export const VAULT_MAX_FILE_SIZE_SETTING_KEY = 'vault_max_file_size_bytes'
 /** Instance setting holding the managed-quota cap (`{ bytes }`, K049). */
 export const VAULT_MANAGED_QUOTA_SETTING_KEY = 'vault_managed_quota_bytes'
+/** Instance setting holding the chosen primary managed backend (`{ backendId }`, K183, FS-11). */
+export const VAULT_PRIMARY_BACKEND_SETTING_KEY = 'vault_primary_backend_id'
 /** Default per-file cap when the setting row is absent (100 MiB). */
 export const DEFAULT_VAULT_MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024
 
@@ -1134,6 +1136,19 @@ export default class VaultService {
     }
     if (eligible.length === 0) {
       throw new VaultNoBackendAvailableException()
+    }
+    // K183 (FS-11): an explicitly chosen primary backend wins for new
+    // managed files while it is active with headroom. Files already
+    // on other backends keep resolving through their own backendId,
+    // so legacy multi-backend files stay downloadable.
+    const primaryRow = await this.settings.read(VAULT_PRIMARY_BACKEND_SETTING_KEY)
+    const primaryId =
+      typeof primaryRow?.value.backendId === 'string' ? primaryRow.value.backendId : null
+    if (primaryId && eligible.some((entry) => entry.id === primaryId)) {
+      const primary = candidates.find((candidate) => candidate.id === primaryId)
+      if (primary) {
+        return primary
+      }
     }
     const totalWeight = eligible.reduce((sum, entry) => sum + entry.weight, 0)
     let ticket = randomInt(totalWeight)

@@ -37,6 +37,12 @@ export default class ApiAccountStateMiddleware {
       throw new AccountStateException('ACCOUNT_CLOSED')
     }
 
+    // K183: a suspended account gets no normal API access even if a
+    // token somehow survives device revocation.
+    if (!allow.includes('ACCOUNT_SUSPENDED') && user.status === 'suspended') {
+      throw new AccountStateException('ACCOUNT_SUSPENDED')
+    }
+
     if (
       !allow.includes('EMAIL_NOT_VERIFIED') &&
       !user.emailVerifiedAt &&

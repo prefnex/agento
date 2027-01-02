@@ -674,6 +674,36 @@ const routes = {
     tokens: [[0,"admin"],[0,"storage-backends"]],
     types: placeholder as Registry['admin.storageBackends.show']['types'],
   },
+  'admin.storageBackends.primary.update': {
+    methods: ["PATCH"],
+    pattern: '/admin/storage-backends/primary',
+    tokens: [[0,"admin"],[0,"storage-backends"],[0,"primary"]],
+    types: placeholder as Registry['admin.storageBackends.primary.update']['types'],
+  },
+  'admin.accounts.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/admin/accounts',
+    tokens: [[0,"admin"],[0,"accounts"]],
+    types: placeholder as Registry['admin.accounts.show']['types'],
+  },
+  'admin.accounts.store': {
+    methods: ["POST"],
+    pattern: '/admin/accounts',
+    tokens: [[0,"admin"],[0,"accounts"]],
+    types: placeholder as Registry['admin.accounts.store']['types'],
+  },
+  'admin.accounts.suspend': {
+    methods: ["POST"],
+    pattern: '/admin/accounts/:id/suspend',
+    tokens: [[0,"admin"],[0,"accounts"],[1,"id"],[0,"suspend"]],
+    types: placeholder as Registry['admin.accounts.suspend']['types'],
+  },
+  'admin.accounts.restore': {
+    methods: ["POST"],
+    pattern: '/admin/accounts/:id/restore',
+    tokens: [[0,"admin"],[0,"accounts"],[1,"id"],[0,"restore"]],
+    types: placeholder as Registry['admin.accounts.restore']['types'],
+  },
   'admin.storageBackends.limits.update': {
     methods: ["PATCH"],
     pattern: '/admin/storage-backends/limits',
@@ -1309,6 +1339,12 @@ const routes = {
     pattern: '/admin/ai-providers/:id/models/:modelId',
     tokens: [[0,"admin"],[0,"ai-providers"],[1,"id"],[0,"models"],[1,"modelId"]],
     types: placeholder as Registry['admin.aiProviders.deleteModel']['types'],
+  },
+  'extensions.page.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/extensions/:key',
+    tokens: [[0,"extensions"],[1,"key"]],
+    types: placeholder as Registry['extensions.page.show']['types'],
   },
   'app.authorize': {
     methods: ["GET","HEAD"],
@@ -2263,12 +2299,6 @@ const routes = {
     pattern: '/api/v1/settings/channels/telegram/:id',
     tokens: [[0,"api"],[0,"v1"],[0,"settings"],[0,"channels"],[0,"telegram"],[1,"id"]],
     types: placeholder as Registry['api.v1.settings.channels.destroy']['types'],
-  },
-  'extensions.page.show': {
-    methods: ["GET","HEAD"],
-    pattern: '/extensions/:key',
-    tokens: [[0,"extensions"],[1,"key"]],
-    types: placeholder as Registry['extensions.page.show']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 
