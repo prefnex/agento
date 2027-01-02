@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import AiGateway, {
   aiProviderServes,
@@ -9,6 +10,7 @@ import AiGateway, {
 } from '#contracts/ai_gateway'
 import AiRouting from '#contracts/ai_routing'
 import UsageGate from '#contracts/extensions/usage_gate'
+import ResourcePolicy, { policyAllowsFeature } from '#contracts/extensions/resource_policy'
 import AiUnavailableException from '#exceptions/ai/ai_unavailable_exception'
 import UsageRefusedException from '#exceptions/extensions/usage_refused_exception'
 import VoiceRefusedException from '#exceptions/voice/voice_refused_exception'
@@ -36,8 +38,16 @@ export default class RealtimeVoiceService {
   constructor(
     private gateway: AiGateway,
     private routing: AiRouting,
-    private gate: UsageGate
+    private gate: UsageGate,
+    // Optional so existing manual constructions keep working; the
+    // container always supplies the bound policy (EXT-14).
+    private resourcePolicy?: ResourcePolicy
   ) {}
+
+  private async policyFor(actor: Actor) {
+    const policy = this.resourcePolicy ?? (await app.container.make(ResourcePolicy))
+    return policy.forActor(actor)
+  }
 
   /** Whether a voice conversation can be held, so the button can be offered (ACC-42). */
   async isAvailable(): Promise<boolean> {
@@ -55,6 +65,12 @@ export default class RealtimeVoiceService {
 
   /** Refuses when the user may not hold a voice conversation now (LVC-08). */
   async assertAllowed(actor: Actor): Promise<void> {
+    // K150 (EXT-14): feature access and a zero duration cap refuse
+    // before the allowance gate is consulted.
+    const policy = await this.policyFor(actor)
+    if (!policyAllowsFeature(policy, 'voice') || policy.maxVoiceSeconds === 0) {
+      throw new VoiceRefusedException('feature_disabled')
+    }
     const decision = await this.gate.check({ actor, operation: 'voice' })
     if (!decision.allowed) {
       throw new VoiceRefusedException(decision.reasonCode)
@@ -92,12 +108,24 @@ export default class RealtimeVoiceService {
         logger.use('app').warn({ err: error, userId: actor.userId }, 'Voice allowance check failed')
       }
     }, gateIntervalMs)
+    // K150 (EXT-14): the actor's voice duration cap closes the
+    // session when it expires, whatever entry point opened it.
+    const policy = await this.policyFor(actor).catch(() => null)
+    let durationTimer: NodeJS.Timeout | undefined
+    if (policy && policy.maxVoiceSeconds !== null && policy.maxVoiceSeconds > 0) {
+      durationTimer = setTimeout(async () => {
+        clearInterval(timer)
+        onRefused('voice_duration_limit')
+        await session.close().catch(() => undefined)
+      }, policy.maxVoiceSeconds * 1000)
+    }
 
     // The gateway completes each attempt once through the lifecycle
     // (EXT-15), so this wrapper records nothing itself: recording the
     // session outcome here as well would count one attempt twice.
     const outcome = session.outcome.then(async (result) => {
       clearInterval(timer)
+      if (durationTimer) clearTimeout(durationTimer)
       return result
     })
     return { ...session, outcome }

@@ -12,6 +12,10 @@ import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import ResourceLimits from '#contracts/extensions/resource_limits'
+import ResourcePolicy, {
+  policyAllowsFeature,
+  tightestLimit,
+} from '#contracts/extensions/resource_policy'
 import type VaultFile from '#models/vault_file'
 import type VaultFolder from '#models/vault_folder'
 import type { VaultFileOrigin, VaultMediaKind } from '#models/vault_file'
@@ -182,6 +186,7 @@ export default class VaultService {
     private vaultKeys: VaultKeyService,
     private settings: InstanceSettingStoreService,
     private resourceLimits: ResourceLimits,
+    private resourcePolicy: ResourcePolicy,
     private activity: ActivityService,
     private outbox: OutboxService,
     private authTokens: AuthTokenService,
@@ -238,20 +243,70 @@ export default class VaultService {
     return this.resolver.defaultLocalBackend()
   }
 
-  async maxFileSizeBytes(): Promise<number> {
+  /**
+   * The per-file cap: the instance cap (or its 100 MiB default)
+   * tightened by the actor's policy cap when an actor is given
+   * (K150, EXT-14). The no-actor form keeps the instance reading
+   * the admin settings screens use.
+   */
+  async maxFileSizeBytes(actor?: Actor): Promise<number> {
     const row = await this.settings.read(VAULT_MAX_FILE_SIZE_SETTING_KEY)
     const bytes = row?.value.bytes
-    return typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0
-      ? Math.floor(bytes)
-      : DEFAULT_VAULT_MAX_FILE_SIZE_BYTES
+    const instanceCap =
+      typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0
+        ? Math.floor(bytes)
+        : DEFAULT_VAULT_MAX_FILE_SIZE_BYTES
+    if (!actor) {
+      return instanceCap
+    }
+    const policy = await this.resourcePolicy.forActor(actor)
+    return tightestLimit(instanceCap, policy.maxFileSizeBytes) ?? instanceCap
   }
 
-  /** Managed usage + quota in one read (the §3.9 usage meter). */
+  /**
+   * Managed usage + quota in one read (the §3.9 usage meter): the
+   * hosted quota is the tightest of `ResourceLimits.maxStorageBytes`
+   * (EXT-04) and the actor's policy hosted cap (K150, EXT-14).
+   * External (personal-drive) bytes never enter `usedBytes`.
+   */
   async usageFor(actor: Actor): Promise<{ usedBytes: number; quotaBytes: number | null }> {
-    const limits = await this.resourceLimits.forActor(actor)
+    const [limits, policy] = await Promise.all([
+      this.resourceLimits.forActor(actor),
+      this.resourcePolicy.forActor(actor),
+    ])
     return {
       usedBytes: await this.vault.managedUsageBytes(actor.userId),
-      quotaBytes: limits.maxStorageBytes,
+      quotaBytes: tightestLimit(limits.maxStorageBytes, policy.maxHostedStorageBytes),
+    }
+  }
+
+  /** K150: a policy without the files feature refuses new uploads (reads stay open). */
+  private async assertUploadAllowed(actor: Actor, declaredSizeBytes: number): Promise<void> {
+    const policy = await this.resourcePolicy.forActor(actor)
+    if (!policyAllowsFeature(policy, 'files')) {
+      try {
+        await db.transaction(async (trx) => {
+          await this.activity.append(
+            actor,
+            {
+              action: 'vault_file.upload_refused',
+              decisionSource: actor.via === 'job' ? 'automatic' : 'user',
+              result: 'rejected',
+              service: 'vault',
+              params: { reason: 'feature_disabled', sizeBytes: declaredSizeBytes },
+            },
+            trx
+          )
+        })
+      } catch (error) {
+        logger
+          .use('app')
+          .warn(
+            { errName: error instanceof Error ? error.name : 'UnknownError' },
+            'Vault refusal activity failed'
+          )
+      }
+      throw new VaultInvalidOperationException('File uploads are not available for this account.')
     }
   }
 
@@ -280,7 +335,8 @@ export default class VaultService {
       }
     }
 
-    const maxFileSize = await this.maxFileSizeBytes()
+    await this.assertUploadAllowed(actor, input.declaredSizeBytes)
+    const maxFileSize = await this.maxFileSizeBytes(actor)
     if (input.declaredSizeBytes > maxFileSize) {
       throw new VaultFileTooLargeException()
     }
@@ -402,6 +458,9 @@ export default class VaultService {
     }
     const { usedBytes, quotaBytes } = await this.usageFor({ userId, via: 'job' })
     if (quotaBytes !== null && usedBytes + bytes.length > quotaBytes) {
+      return null
+    }
+    if (bytes.length > (await this.maxFileSizeBytes({ userId, via: 'job' }))) {
       return null
     }
     // Always with us: the user's own Drive gets only what they put in the vault.

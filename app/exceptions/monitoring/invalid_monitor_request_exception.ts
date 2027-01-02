@@ -13,6 +13,7 @@ export type InvalidMonitorReason =
   | 'invalid_standing_approval'
   | 'source_unavailable'
   | 'over_limit'
+  | 'feature_disabled'
   | 'not_active'
 
 /**
@@ -39,6 +40,7 @@ export default class InvalidMonitorRequestException extends Exception {
       invalid_standing_approval: 'That standing approval is not available.',
       source_unavailable: 'That kind of watch is not available yet.',
       over_limit: 'The active monitor limit for this instance is reached.',
+      feature_disabled: 'Monitoring is not available for this account.',
       not_active: 'Only an active monitor can be changed.',
     }
     super(message ?? defaults[reason], { code: 'INVALID_MONITOR_REQUEST', status: 422 })

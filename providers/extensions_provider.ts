@@ -18,6 +18,8 @@ import InstanceSettingRegistrationLifecycle from '#integrations/extensions/defau
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import ResourceLimits from '#contracts/extensions/resource_limits'
 import InstanceSettingResourceLimits from '#integrations/extensions/defaults/instance_setting_resource_limits'
+import ResourcePolicy from '#contracts/extensions/resource_policy'
+import InstanceSettingResourcePolicy from '#integrations/extensions/defaults/instance_setting_resource_policy'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import extensionsConfig from '#config/extensions'
 import i18nManager from '@adonisjs/i18n/services/main'
@@ -88,6 +90,12 @@ export default class ExtensionsProvider {
     this.app.container.singleton(ResourceLimits, async () => {
       const store = await this.app.container.make(InstanceSettingStoreService)
       return new InstanceSettingResourceLimits(store)
+    })
+    // Resolved lazily at first use, like the caps above, so an enabled
+    // package can replace this binding during its own registration.
+    this.app.container.singleton(ResourcePolicy, async () => {
+      const store = await this.app.container.make(InstanceSettingStoreService)
+      return new InstanceSettingResourcePolicy(store)
     })
   }
 

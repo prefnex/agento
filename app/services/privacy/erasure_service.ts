@@ -28,6 +28,7 @@ import ReauthService from '#services/account/reauth_service'
 import UserRecipientService from '#services/account/user_recipient_service'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import type { Actor } from '#services/actor'
+import ResourcePolicy, { tightestLimit } from '#contracts/extensions/resource_policy'
 import InvalidEraseConfirmationException from '#exceptions/privacy/invalid_erase_confirmation_exception'
 import InvalidRetentionChoiceException from '#exceptions/privacy/invalid_retention_choice_exception'
 import ErasureNotFoundException from '#exceptions/privacy/erasure_not_found_exception'
@@ -209,7 +210,8 @@ export default class ErasureService {
     private monitors: MonitorService,
     private feeds: FeedService,
     private connections: ConnectionService,
-    private spaces: SpaceService
+    private spaces: SpaceService,
+    private resourcePolicy: ResourcePolicy
   ) {}
 
   /**
@@ -255,12 +257,28 @@ export default class ErasureService {
     return { options, defaultDays }
   }
 
+  /**
+   * K150 (EXT-14): the actor's retention cap — the policy value is
+   * an upper bound on whatever retention the instance offers, so
+   * `null` (forever) and choices above the cap are refused.
+   */
+  private async retentionCapFor(actor: Actor): Promise<number | null> {
+    const policy = await this.resourcePolicy.forActor(actor)
+    return policy.maxRetentionDays
+  }
+
   /** PRV-07: only one of the instance's options, `null` (forever) included. */
   async chooseRetention(actor: Actor, days: number | null, locale: string): Promise<void> {
     const options = await this.retentionOptions()
     if (!options.includes(days)) {
       throw new InvalidRetentionChoiceException(
         i18nManager.locale(locale).t('settings.privacy.retention.invalidChoice')
+      )
+    }
+    const cap = await this.retentionCapFor(actor)
+    if (cap !== null && (days === null || days > cap)) {
+      throw new InvalidRetentionChoiceException(
+        i18nManager.locale(locale).t('settings.privacy.retention.overLimit')
       )
     }
     await this.theme.setRetentionDays(actor, days)
@@ -641,7 +659,12 @@ export default class ErasureService {
     let messages = 0
     let users = 0
     for (const userId of userIds) {
-      const effective = stored.get(userId) ?? defaultDays
+      const storedDays = stored.get(userId) ?? defaultDays
+      // K150 (EXT-14): the actor's cap bounds the purge cutoff too —
+      // a stored forever/above-cap choice purges at the cap, never
+      // looser; with no cap the instance behaviour is unchanged.
+      const cap = await this.retentionCapFor({ userId, via: 'job' })
+      const effective = tightestLimit(storedDays, cap)
       if (effective === null) {
         continue
       }
