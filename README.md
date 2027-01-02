@@ -85,6 +85,7 @@ Requirements: **Node 24**, **PostgreSQL 18 + pgvector**, **Redis** (`appendonly 
 ## Health Check & Upgrading
 
 - **Health endpoint:** `GET /health` verifies PostgreSQL and Redis reachability (`200` when healthy, `503` when degraded).
+- **Readiness endpoint:** `GET /ready` returns `200` only while the process accepts new work; a draining process (after SIGTERM) answers `503` so load balancers stop routing to it, while in-flight requests finish and `/health` keeps answering.
 - **Upgrading (with the installer CLI):**
   ```bash
   sudo agento update

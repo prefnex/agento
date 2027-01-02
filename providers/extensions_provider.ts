@@ -23,6 +23,14 @@ import InstanceSettingResourcePolicy from '#integrations/extensions/defaults/ins
 import ProviderPolicy from '#contracts/extensions/provider_policy'
 import InstanceProviderPolicy from '#integrations/extensions/defaults/instance_provider_policy'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
+import RuntimeState from '#contracts/extensions/runtime_state'
+import LocalRuntimeState from '#integrations/extensions/defaults/local_runtime_state'
+import {
+  isPortableSessionDriver,
+  parseProcessRole,
+  processRuntime,
+} from '#services/system/process_runtime_service'
+import env from '#start/env'
 import extensionsConfig from '#config/extensions'
 import i18nManager from '@adonisjs/i18n/services/main'
 
@@ -102,6 +110,13 @@ export default class ExtensionsProvider {
     // EXT-16: standalone default keeps the instance owner's provider
     // choices, activation and response policy unchanged.
     this.app.container.singleton(ProviderPolicy, () => new InstanceProviderPolicy())
+    // Local process readiness/role state (EXT-19): the default reports
+    // this process's own runtime; a package may replace it wholesale.
+    processRuntime.configure({
+      role: parseProcessRole(env.get('PROCESS_ROLE')),
+      sessionPortable: isPortableSessionDriver(env.get('SESSION_DRIVER')),
+    })
+    this.app.container.singleton(RuntimeState, () => new LocalRuntimeState())
   }
 
   async boot(): Promise<void> {

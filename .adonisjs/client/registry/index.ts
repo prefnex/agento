@@ -38,6 +38,12 @@ const routes = {
     tokens: [[0,"health"]],
     types: placeholder as Registry['health']['types'],
   },
+  'readiness': {
+    methods: ["GET","HEAD"],
+    pattern: '/ready',
+    tokens: [[0,"ready"]],
+    types: placeholder as Registry['readiness']['types'],
+  },
   'telegram.webhook': {
     methods: ["POST"],
     pattern: '/telegram/webhook',

@@ -36,11 +36,27 @@ export default await Env.create(new URL('../', import.meta.url), {
   DB_PASSWORD: Env.schema.string.optional(),
   DB_DATABASE: Env.schema.string(),
 
+  // Process role and graceful drain (SO-01, SO-13). PROCESS_ROLE unset
+  // means web; DRAIN_TIMEOUT_MS bounds how long SIGTERM waits for
+  // in-flight HTTP/queue work before the process exits anyway (OPS-21).
+  PROCESS_ROLE: Env.schema.enum.optional(['web', 'worker', 'all'] as const),
+  DRAIN_TIMEOUT_MS: Env.schema.number.optional(),
+
+  // Trusted reverse proxies (SO-11): comma-separated proxy addresses or
+  // ranges whose X-Forwarded-For/Proto headers the app believes. Unset
+  // trusts nobody, so a direct client cannot spoof its address.
+  TRUSTED_PROXIES: Env.schema.string.optional(),
+
   // Queue (Redis)
   REDIS_HOST: Env.schema.string({ format: 'host' }),
   REDIS_PORT: Env.schema.number(),
   REDIS_PASSWORD: Env.schema.secret.optional(),
   REDIS_DB: Env.schema.number(),
+  // BullMQ key prefix (SO-40). Unset keeps the long-standing `bull`
+  // prefix so already-queued work stays reachable across a rolling
+  // deploy; set `{agento}` (cluster hash tag) only when the queue
+  // drains empty, or every peer switches together.
+  QUEUE_PREFIX: Env.schema.string.optional(),
   WORKER_QUEUES: Env.schema.string.optional(),
 
   // Dedicated exec Redis (K068-Q1=A, EX-12): the isolated-execution

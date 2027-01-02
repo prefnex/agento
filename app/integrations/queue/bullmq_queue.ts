@@ -6,6 +6,21 @@ import queueConfig, { QUEUE_NAMES } from '#config/queue'
 import type { QueueConfig, QueueName } from '#config/queue'
 import { DeferredJobError, PermanentJobError, type JobDefinition } from '#jobs/define_job'
 import { TransientChannelError } from '#contracts/channel_sender'
+import { processRuntime } from '#services/system/process_runtime_service'
+
+/**
+ * Stable scheduler id for a singleton scheduled job (SO-04): the job
+ * name itself. Every process registering the same schedule upserts the
+ * same scheduler, so one occurrence exists across all workers and a
+ * replayed registration updates it instead of duplicating the tick.
+ */
+export function scheduledJobSchedulerId(jobName: string): string {
+  const schedulerId = jobName.trim()
+  if (!schedulerId) {
+    throw new Error('Scheduled job name must not be empty')
+  }
+  return schedulerId
+}
 
 /**
  * The data every job is enqueued with: the payload version it was written
@@ -382,7 +397,7 @@ export default class BullmqQueue {
     await this.waitForQueueReady(queue)
 
     return queue.upsertJobScheduler(
-      jobName,
+      scheduledJobSchedulerId(jobName),
       { every: everyMs },
       {
         name: jobName,
@@ -413,6 +428,7 @@ export default class BullmqQueue {
 
       const connection = this.createConnection()
       const worker = new Worker<QueuePayload>(queueName, this.processor, {
+        prefix: this.config.prefix,
         connection,
         concurrency: this.config.queues[queueName].concurrency,
         limiter: this.config.queues[queueName].limiter,
@@ -465,7 +481,10 @@ export default class BullmqQueue {
 
     let queue = this.queues.get(queueName)
     if (!queue) {
-      queue = new Queue<QueuePayload>(queueName, { connection: this.getQueueConnection() })
+      queue = new Queue<QueuePayload>(queueName, {
+        prefix: this.config.prefix,
+        connection: this.getQueueConnection(),
+      })
       this.queues.set(queueName, queue)
     }
     return queue
@@ -502,6 +521,7 @@ export default class BullmqQueue {
 
     const attempt = (job.attemptsMade ?? 0) + 1
     const maxAttempts = job.opts.attempts ?? 1
+    const releaseJob = processRuntime.trackJob()
     try {
       await definition.handle(validatedData, {
         version,
@@ -527,6 +547,8 @@ export default class BullmqQueue {
         throw new UnrecoverableError(`Job "${job.name}" failed permanently`)
       }
       throw error
+    } finally {
+      releaseJob()
     }
   }
 

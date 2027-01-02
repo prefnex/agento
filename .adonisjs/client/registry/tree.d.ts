@@ -7,6 +7,7 @@ export interface ApiDefinition {
   unsubscribe: typeof routes['unsubscribe']
   home: typeof routes['home']
   health: typeof routes['health']
+  readiness: typeof routes['readiness']
   telegram: {
     webhook: typeof routes['telegram.webhook']
   }

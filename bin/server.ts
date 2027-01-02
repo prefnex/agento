@@ -34,8 +34,34 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.booting(async () => {
       await import('#start/env')
     })
-    app.listen('SIGTERM', () => app.terminate())
-    app.listenIf(app.managedByPm2, 'SIGINT', () => app.terminate())
+    /**
+     * Graceful drain (SO-13, OPS-21): on SIGTERM the process first stops
+     * accepting new intake — `/ready` answers 503 so the load balancer
+     * leaves rotation — then waits (bounded by DRAIN_TIMEOUT_MS) for the
+     * HTTP requests already in hand to finish, and only then terminates.
+     * `/health` keeps answering liveness throughout.
+     */
+    let draining = false
+    const drainAndTerminate = async () => {
+      if (draining) {
+        return
+      }
+      draining = true
+      try {
+        const [{ processRuntime }, { default: env }] = await Promise.all([
+          import('#services/system/process_runtime_service'),
+          import('#start/env'),
+        ])
+        processRuntime.beginDrain()
+        await processRuntime.waitForIdle(env.get('DRAIN_TIMEOUT_MS') ?? 25_000)
+      } catch {
+        // Draining must never block exit: a failed drain falls through
+        // to the normal terminate path below.
+      }
+      await app.terminate()
+    }
+    app.listen('SIGTERM', () => void drainAndTerminate())
+    app.listenIf(app.managedByPm2, 'SIGINT', () => void drainAndTerminate())
   })
   .httpServer()
   .start()

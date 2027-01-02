@@ -16,6 +16,16 @@ export const QUEUE_NAMES = [
 export type QueueName = (typeof QUEUE_NAMES)[number]
 
 /**
+ * Resolve the BullMQ key prefix (SO-40). Unset keeps the long-standing
+ * `bull` prefix, so jobs already queued stay reachable during a rolling
+ * deploy; switching to the `{agento}` cluster hash tag is a deliberate
+ * cutover done with the queue drained (or every peer at once).
+ */
+export function resolveQueuePrefix(raw: string | undefined): string {
+  return raw?.trim() ? raw.trim() : 'bull'
+}
+
+/**
  * Parse the WORKER_QUEUES environment variable into the list of queues a
  * worker process should serve. Unset or empty serves all queues.
  *
@@ -56,6 +66,7 @@ export function parseWorkerQueues(raw: string | undefined): QueueName[] {
 const redisPassword = env.get('REDIS_PASSWORD')
 
 const queueConfig = {
+  prefix: resolveQueuePrefix(env.get('QUEUE_PREFIX')),
   connection: {
     host: env.get('REDIS_HOST'),
     port: env.get('REDIS_PORT'),
@@ -95,7 +106,8 @@ const queueConfig = {
   >,
 }
 
-export type QueueConfig = Omit<typeof queueConfig, 'queues' | 'connection'> & {
+export type QueueConfig = Omit<typeof queueConfig, 'queues' | 'connection' | 'prefix'> & {
+  prefix?: string
   /**
    * Redis connection. `username`/`tls` stay optional: the main queue
    * connection never sets them, while the dedicated exec connection

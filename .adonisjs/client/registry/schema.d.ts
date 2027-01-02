@@ -73,6 +73,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/health_controller').default['index']>>>
     }
   }
+  'readiness': {
+    methods: ["GET","HEAD"]
+    pattern: '/ready'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/readiness_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/readiness_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/readiness_controller').default['index']>>>
+    }
+  }
   'telegram.webhook': {
     methods: ["POST"]
     pattern: '/telegram/webhook'

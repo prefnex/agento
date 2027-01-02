@@ -39,6 +39,11 @@ router.get('/', [controllers.Home, 'index']).as('home')
 // for Docker HEALTHCHECK, systemd, reverse proxies, and install.sh.
 router.get('/health', [controllers.Health, 'index']).as('health')
 
+// Readiness probe (SO-13): separate from liveness — answers 503 while this
+// process drains so the load balancer leaves rotation before exit, while
+// /health above keeps reporting liveness until the process actually stops.
+router.get('/ready', [controllers.Readiness, 'index']).as('readiness')
+
 // Telegram webhook (CH-13): machine endpoint outside the session/auth
 // groups below; CSRF-exempt via shield exceptRoutes, authenticated by
 // the Telegram secret token header inside the ingest service.

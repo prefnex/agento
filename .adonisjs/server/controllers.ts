@@ -135,6 +135,7 @@ export const controllers = {
   privacy: {
     Erasure: () => import('#controllers/privacy/erasure_controller'),
   },
+  Readiness: () => import('#controllers/readiness_controller'),
   schedule: {
     Schedule: () => import('#controllers/schedule/schedule_controller'),
   },
