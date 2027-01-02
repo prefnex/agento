@@ -65,8 +65,8 @@ async function recordEnqueues(): Promise<{ calls: EnqueueCall[]; restore: () => 
   }
 }
 
-async function waitForEnqueue(calls: EnqueueCall[]): Promise<void> {
-  for (let attempt = 0; attempt < 200 && calls.length === 0; attempt++) {
+async function waitForEnqueue(calls: EnqueueCall[], least = 1): Promise<void> {
+  for (let attempt = 0; attempt < 200 && calls.length < least; attempt++) {
     const { promise, resolve } = Promise.withResolvers<void>()
     setTimeout(resolve, 5)
     await promise
@@ -204,6 +204,29 @@ test.group('WebChatService.sendFile (K090)', (group) => {
     return { tmpPath, fileName: name, mimeType: 'text/plain', size: bytes.length }
   }
 
+  test('files of one message: only the last one starts the reply soon (ACC-51)', async ({
+    assert,
+  }) => {
+    const service = await app.container.make(WebChatService)
+    const conversations = await app.container.make(ConversationService)
+    const user = await makeUser('webchat-files@test.local')
+    const main = await conversations.getOrProvisionMain(user.id)
+    const upload = await writeUpload('note.txt', Buffer.from('one of two', 'utf8'))
+    const recorder = await recordEnqueues()
+    try {
+      await service.sendFile(actorFor(user), main.id, upload, { hasMore: true })
+      await service.sendFile(actorFor(user), main.id, upload, { caption: 'الاتنين دول' })
+      const turns = () => recorder.calls.filter(({ jobName }) => jobName === 'assistant.turn')
+      await waitForEnqueue(recorder.calls, 4)
+      assert.deepEqual(
+        turns().map(({ options }) => options.delay),
+        [60_000, 250]
+      )
+    } finally {
+      recorder.restore()
+    }
+  })
+
   test('stores the file message, persists temp bytes, enqueues extract then the debounced turn', async ({
     assert,
   }) => {
@@ -216,7 +239,9 @@ test.group('WebChatService.sendFile (K090)', (group) => {
     const recorder = await recordEnqueues()
 
     try {
-      const message = await service.sendFile(actorFor(user), main.id, upload, '  اقرأ ده  ')
+      const message = await service.sendFile(actorFor(user), main.id, upload, {
+        caption: '  اقرأ ده  ',
+      })
       await waitForEnqueue(recorder.calls)
 
       assert.equal(message.inputType, 'file')

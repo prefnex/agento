@@ -129,6 +129,10 @@ router
               .where('id', router.matchers.uuid())
               .use(assistantMessageLimiter)
             router
+              .put('/conversations/:id/thinking', [chats.Conversations, 'updateThinking'])
+              .as('conversations.thinking.update')
+              .where('id', router.matchers.uuid())
+            router
               .post('/conversations/:id/voice', [voice.VoiceConversations, 'store'])
               .as('conversations.voice.store')
               .where('id', router.matchers.uuid())

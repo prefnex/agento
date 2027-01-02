@@ -1,4 +1,5 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type { ThinkingLevel } from '#contracts/ai_gateway'
 
 /** One containing space of the conversation (K071 chip, SPC-03). */
 export interface ChatConversationSpace {
@@ -17,6 +18,7 @@ export interface ChatConversationResource {
   channel: string | null
   channelDisplayName: string | null
   linked: boolean
+  thinkingLevel: ThinkingLevel
   spaces: ChatConversationSpace[]
 }
 
@@ -27,6 +29,7 @@ export type ChatConversationData = {
   channel: string | null
   channelDisplayName: string | null
   linked: boolean
+  thinkingLevel: ThinkingLevel
   spaces: ChatConversationSpace[]
 }
 
@@ -40,6 +43,7 @@ export default class ChatConversationTransformer extends BaseTransformer<ChatCon
       'channel',
       'channelDisplayName',
       'linked',
+      'thinkingLevel',
       'spaces',
     ])
   }

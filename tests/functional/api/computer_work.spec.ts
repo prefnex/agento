@@ -51,7 +51,7 @@ class ScriptedGateway extends AiGateway {
 
   async generateText(input: AiGenerateTextInput): Promise<AiGenerateTextResult> {
     const kind = input.tools?.[0]?.name ?? 'picture'
-    this.seen.push({ kind, input: structuredClone(input) })
+    this.seen.push({ kind, input: structuredClone({ ...input, onThinking: undefined }) })
     const reply = (calls: Call[], text = '') => ({
       text,
       toolCalls: calls.map(([name, args]) => ({ id: randomUUID(), name, args })),

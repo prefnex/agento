@@ -1,3 +1,6 @@
+import type { ThinkingLevel } from '#contracts/ai_gateway'
+import type { MessageWork } from '#contracts/message_work'
+import { sealWork } from '#services/conversations/message_work_seal'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
@@ -65,6 +68,8 @@ export interface AppendMessageInput {
    * are accepted as stubs; state resolution is display-side (K042).
    */
   card?: Record<string, unknown> | null
+  /** What the assistant did for it. Stored encrypted (AG-20). */
+  work?: MessageWork | null
 }
 
 export interface HistoryOptions {
@@ -293,6 +298,17 @@ export default class ConversationService {
     return conversation
   }
 
+  /** How hard the assistant thinks in one chat (P005 ACC-54). */
+  async setThinkingLevel(
+    userId: string,
+    conversationId: string,
+    level: ThinkingLevel
+  ): Promise<void> {
+    if (!(await this.conversations.setThinkingLevel(userId, conversationId, level))) {
+      throw new ConversationNotFoundException()
+    }
+  }
+
   /**
    * Non-throwing twin of {@link getConversationForUser} (K069 spaces,
    * OVR-24): another module's ownership check reads null for
@@ -515,6 +531,7 @@ export default class ConversationService {
               : (input.content ?? null),
           attachmentSummary: input.attachmentSummary ?? null,
           card,
+          work: input.work ? sealWork(actor.userId, input.work) : null,
         },
         client
       )
@@ -981,6 +998,11 @@ export default class ConversationService {
     trx?: TransactionClientContract
   ): Promise<boolean> {
     return this.runRepository.transitionStep(userId, stepId, from, patch, trx)
+  }
+
+  /** The notes of a session's steps live with its message from now on (T306 DC-19). */
+  forgetStepNotes(userId: string, taskId: string, trx: TransactionClientContract): Promise<void> {
+    return this.runRepository.forgetStepNotes(userId, taskId, trx)
   }
 
   /** Updates one step row's outcome (K053 runner). */

@@ -8,7 +8,10 @@ import VoiceConversationService from '#services/voice/voice_conversation_service
 import ChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import ChatMessageTransformer from '#transformers/chats/chat_message_transformer'
 import ChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
-import { chatHistoryQueryValidator } from '#validators/chats/chat_validators'
+import {
+  chatHistoryQueryValidator,
+  thinkingLevelValidator,
+} from '#validators/chats/chat_validators'
 
 @inject()
 export default class ConversationsController {
@@ -31,6 +34,13 @@ export default class ConversationsController {
     const conversationId = await this.chats.startSideChat(actor)
     response.status(201)
     return serialize({ conversationId })
+  }
+
+  async updateThinking({ auth, bouncer, params, request, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const { level } = await request.validateUsing(thinkingLevelValidator)
+    await this.chats.setThinkingLevel(auth.getUserOrFail().id, params.id, level)
+    return response.noContent()
   }
 
   async sidebar({ auth, bouncer, serialize }: HttpContext) {

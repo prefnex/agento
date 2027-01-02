@@ -12,10 +12,12 @@ export const webChatTextValidator = vine.create({
 /**
  * Caption riding on a web-chat file (K090): same rule as the text
  * message when present; the file itself is checked by content in the
- * service, never by this schema (ACC-33).
+ * service, never by this schema (ACC-33). `hasMore` says other files of
+ * the same message follow (ACC-51).
  */
 export const webChatFileValidator = vine.create({
   caption: vine.string().trim().minLength(1).maxLength(4096).optional(),
+  hasMore: vine.boolean().optional(),
 })
 
 /** The app names each message, so a repeated request stores it once (T109 API-33). */
@@ -28,5 +30,6 @@ export const appChatTextValidator = vine.create({
 
 export const appChatFileValidator = vine.create({
   caption: vine.string().trim().minLength(1).maxLength(4096).optional(),
+  hasMore: vine.boolean().optional(),
   clientMessageId: clientMessageId(),
 })

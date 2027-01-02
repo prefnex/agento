@@ -3,11 +3,11 @@ import { FILE_SHAPES } from '~/components/assistant/assistant_files'
 /** What he is made of: a drop that beats like a heart, half full and swaying. */
 export function SoulArt() {
   return (
-    <svg viewBox="0 0 96 80" aria-hidden="true" className="mind-art h-20 w-24 overflow-visible">
-      <circle className="mind-ring" cx="48" cy="42" r="30" />
-      <circle className="mind-ring" cx="48" cy="42" r="30" />
+    <svg viewBox="0 0 96 80" aria-hidden="true" className="mind-art h-24 w-29 overflow-visible">
+      <circle className="mind-ring" cx="48" cy="40" r="34" />
+      <circle className="mind-ring" cx="48" cy="40" r="34" />
       <g className="mind-heart">
-        <svg x="18" y="10" width="60" height="60" viewBox="0 0 24 24">
+        <svg x="10" y="0" width="76" height="76" viewBox="0 0 24 24">
           <clipPath id="mind-drop">
             <path d={FILE_SHAPES.soul} />
           </clipPath>
@@ -37,7 +37,7 @@ export function SoulArt() {
 /** How he talks: three dots while he thinks of it, then a smile. */
 export function StyleArt() {
   return (
-    <svg viewBox="0 0 96 80" aria-hidden="true" className="mind-art h-20 w-24 overflow-visible">
+    <svg viewBox="0 0 96 80" aria-hidden="true" className="mind-art h-24 w-29 overflow-visible">
       <path
         className="mind-echo mind-fill-soft"
         d="M66 12h10a9 9 0 0 1 0 18h-1l-5 5v-5h-4a9 9 0 0 1 0 -18Z"
@@ -77,7 +77,7 @@ const LINKS = [
 ] as const
 
 /** A kind he remembers more of is a bigger light; one with nothing is an empty ring. */
-const nodeSize = (count: number) => 7 + Math.min(9, Math.sqrt(count) * 2.2)
+const nodeSize = (count: number) => 9 + Math.min(9, Math.sqrt(count) * 2.2)
 
 /** What he remembers: lights that lead to one another, a thought running between them. */
 export function MemoryArt({ counts }: { counts: readonly number[] }) {
@@ -101,7 +101,7 @@ export function MemoryArt({ counts }: { counts: readonly number[] }) {
             <circle cx={x} cy={y} r={nodeSize(count)} className="mind-fill" />
           </g>
         ) : (
-          <circle key={x} cx={x} cy={y} r="7" className="mind-empty" />
+          <circle key={x} cx={x} cy={y} r="8" className="mind-empty" />
         )
       })}
     </svg>

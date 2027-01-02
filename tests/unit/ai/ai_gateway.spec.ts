@@ -307,6 +307,41 @@ test.group('AI gateway (K037)', (group) => {
     assert.isTrue(rows[1].fallbackUsed)
   })
 
+  test('a refused thinking level is tried lower, then remembered (AI-09)', async ({ assert }) => {
+    const user = await createUser('gateway-levels@test.local')
+    const provider = await createProvider()
+    await createModel(provider.id, {
+      modelKey: 'thinks',
+      capabilities: ['chat', 'reasoning'],
+      priority: 2,
+    })
+    const record: FakeCallerCall[] = []
+    const gateway = makeGateway(
+      new Map([['thinks', { streamChunks: ['ok'], refusesLevels: ['max'] }]]),
+      record
+    )
+    const ask = async () => {
+      const { textStream } = await gateway.streamText({
+        userId: user.id,
+        messages: [{ role: 'user', content: 'Hi' }],
+        thinking: 'max',
+      })
+      let text = ''
+      for await (const chunk of textStream) text += chunk
+      return text
+    }
+
+    assert.equal(await ask(), 'ok')
+    assert.equal(await ask(), 'ok')
+    assert.deepEqual(
+      record.map(({ thinking }) => thinking),
+      ['max', 'high', 'high']
+    )
+    const rows = await UsageRecord.query().where('userId', user.id)
+    assert.lengthOf(rows, 2)
+    assert.isFalse(rows.some(({ fallbackUsed }) => fallbackUsed))
+  })
+
   test('embed resolves an embedding model and records embedding usage', async ({ assert }) => {
     const user = await createUser('gw-embed@test.local')
     const provider = await createProvider()

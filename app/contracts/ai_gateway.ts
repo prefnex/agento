@@ -255,7 +255,17 @@ export interface AiGenerateTextResult extends AiCallOutcome {
   toolCalls: readonly AiToolCall[]
 }
 
-export interface AiStreamTextInput extends AiGenerateTextInput {}
+/** How hard a model thinks before it answers (P005 ACC-54), lowest first. */
+export const THINKING_LEVELS = ['low', 'medium', 'high', 'max'] as const
+
+export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+
+export interface AiStreamTextInput extends AiGenerateTextInput {
+  /** Reaches only a model that reasons. One that refuses it answers without it (AI-09). */
+  thinking?: ThinkingLevel
+  /** The model's thinking as it comes, apart from its words. Not every model sends it. */
+  onThinking?: (text: string) => void
+}
 
 export interface AiStreamTextResult {
   /** Text chunks; fallback still applies until the first chunk is yielded. */

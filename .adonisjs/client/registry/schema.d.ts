@@ -359,6 +359,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['storeMessage']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'chats.thinking.update': {
+    methods: ["PUT"]
+    pattern: '/chats/:id/thinking'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/chats/chat_validators').thinkingLevelValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/chats/chat_validators').thinkingLevelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['updateThinking']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['updateThinking']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/chats/chats_controller').default['updateThinking']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'chats.voice.store': {
     methods: ["POST"]
     pattern: '/chats/:id/voice'
@@ -3100,6 +3113,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/messages_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.conversations.thinking.update': {
+    methods: ["PUT"]
+    pattern: '/api/v1/conversations/:id/thinking'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/chats/chat_validators').thinkingLevelValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/chats/chat_validators').thinkingLevelValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['updateThinking']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['updateThinking']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/v1/chats/conversations_controller').default['updateThinking']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api.v1.conversations.voice.store': {

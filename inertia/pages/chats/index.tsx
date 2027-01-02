@@ -1,13 +1,11 @@
 import { Head } from '@inertiajs/react'
 import AppFullBleedLayout from '~/layouts/app_full_bleed'
-import ChatsWorkspace, {
-  type ChatHistoryPage,
-  type ChatSidebarActivity,
-  type ChatSidebarReminder,
-} from '~/components/chats/chats_workspace'
+import ChatsWorkspace, { type ChatHistoryPage } from '~/components/chats/chats_workspace'
 import type {
+  ChatSidebarActivity,
   ChatSidebarDocument,
   ChatSidebarMemory,
+  ChatSidebarReminder,
   ChatWelcome,
 } from '~/components/chats/sidebar_types'
 import { useTranslation } from '~/hooks/use_translation'

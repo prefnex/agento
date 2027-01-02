@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react'
 import { Form, Link } from '@adonisjs/inertia/react'
-import { OpenHead, fileName, type AssistantFile } from '~/components/assistant/assistant_files'
+import { OpenHead } from '~/components/assistant/assistant_files'
 import { MemoryArt, SoulArt, StyleArt } from '~/components/assistant/mind_art'
 import type { ChatSidebarDocument, ChatSidebarMemory } from '~/components/chats/sidebar_types'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -11,37 +10,13 @@ import { cn } from '~/lib/utils'
 
 const COUNTED = ['fact', 'person', 'commitment', 'preference'] as const
 
-function FileTile({
-  file,
-  counts = [],
-  className,
-  children,
-}: {
-  file: AssistantFile
-  counts?: readonly number[]
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <Link
-      route="assistant.files.show"
-      routeParams={{ file }}
-      data-mind={file}
-      className={cn(
-        'mind-tile press border-border shadow-elevation-1 focus-visible:ring-ring flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border p-4 outline-none focus-visible:ring-2',
-        className
-      )}
-    >
-      <span className="flex justify-center py-1">
-        {file === 'soul' && <SoulArt />}
-        {file === 'style' && <StyleArt />}
-        {file === 'memory' && <MemoryArt counts={counts} />}
-      </span>
-      <bdi className="text-mind text-xs font-semibold tracking-wider">{fileName(file)}</bdi>
-      {children}
-    </Link>
-  )
-}
+const TILE =
+  'mind-tile press focus-visible:ring-ring focus-visible:ring-offset-background flex min-w-0 gap-3 overflow-hidden rounded-2xl px-5 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
+
+/** A ready-made choice opens with "Personality: serious", and the card already says which. */
+const sayingOf = (excerpt: string) => excerpt.replace(/^[^:.]{1,20}:\s*/, '')
+/** As long as a ready-made choice: one or two words, said large. */
+const SHORT = 20
 
 /** Takes the place of the assistant's portrait while the panel shows what is in his head. */
 export function MindHead({
@@ -100,30 +75,65 @@ export default function AssistantMind({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid w-full grid-cols-2 gap-3">
-        {documents.map((document) => (
-          <FileTile key={document.kind} file={document.kind}>
-            <span dir="auto" className="line-clamp-4 flex-1 text-sm leading-relaxed">
-              {document.excerpt}
-            </span>
-            <span className="text-muted-foreground text-xs">{history(document)}</span>
-          </FileTile>
-        ))}
-        <FileTile file="memory" counts={counts} className="col-span-2">
-          <span className="grid grid-cols-4">
-            {COUNTED.map((type, index) => (
-              <span
-                key={type}
-                className="text-muted-foreground flex min-w-0 flex-col items-center text-center text-xs"
+      <div className="flex flex-col gap-3">
+        {documents.map((document) => {
+          const saying = sayingOf(document.excerpt)
+          const Art = document.kind === 'soul' ? SoulArt : StyleArt
+          return (
+            <div key={document.kind} data-mind={document.kind} className="mind-under">
+              <Link
+                route="assistant.files.show"
+                routeParams={{ file: document.kind }}
+                className={cn(TILE, 'items-center')}
               >
-                <span className="text-foreground text-xl font-semibold tabular-nums">
-                  {formatNumber(counts[index], locale)}
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="text-[15px] font-semibold text-white/85">
+                    {t(`conversations.mind.${document.kind}`)}
+                  </span>
+                  <span
+                    dir="auto"
+                    className={
+                      saying.length <= SHORT
+                        ? 'text-[26px] leading-tight font-bold'
+                        : 'line-clamp-3 text-base leading-relaxed font-medium'
+                    }
+                  >
+                    {saying}
+                  </span>
+                  <span className="text-[13px] text-white/85">{history(document)}</span>
                 </span>
-                {t(`conversations.mind.${type}`)}
-              </span>
-            ))}
-          </span>
-        </FileTile>
+                <span className="-me-1 shrink-0">
+                  <Art />
+                </span>
+              </Link>
+            </div>
+          )
+        })}
+        <div data-mind="memory" className="mind-under">
+          <Link
+            route="assistant.files.show"
+            routeParams={{ file: 'memory' }}
+            className={cn(TILE, 'flex-col')}
+          >
+            <span className="text-[15px] font-semibold text-white/85">
+              {t('conversations.mind.memory')}
+            </span>
+            <MemoryArt counts={counts} />
+            <span className="grid grid-cols-4">
+              {COUNTED.map((type, index) => (
+                <span
+                  key={type}
+                  className="flex min-w-0 flex-col items-center text-center text-[13px] text-white/85"
+                >
+                  <span className="text-[26px] leading-tight font-bold text-white tabular-nums">
+                    {formatNumber(counts[index], locale)}
+                  </span>
+                  {t(`conversations.mind.${type}`)}
+                </span>
+              ))}
+            </span>
+          </Link>
+        </div>
       </div>
 
       {waiting ? (

@@ -508,6 +508,18 @@ export default class RunRepository {
     return updated > 0
   }
 
+  async forgetStepNotes(
+    userId: string,
+    taskId: string,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await TaskStep.query({ client: trx })
+      .withScopes((scope) => scope.forUser(userId))
+      .where('taskId', taskId)
+      .whereRaw(`input->>'note' IS NOT NULL`)
+      .update({ input: trx.raw(`input - 'note'`) })
+  }
+
   /** Updates one step row's outcome (terminal status, attempt, error). */
   async updateStep(
     userId: string,

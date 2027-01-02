@@ -48,6 +48,19 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
   )
 }
 
+/** A dialog that is the whole page, such as a picture at its full size. */
+function DialogLayer({ className, ...props }: DialogPrimitive.Popup.Props) {
+  return (
+    <DialogPortal>
+      <DialogPrimitive.Popup
+        data-slot="dialog-layer"
+        className={cn('fixed inset-0 z-50 outline-none', className)}
+        {...props}
+      />
+    </DialogPortal>
+  )
+}
+
 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -97,6 +110,7 @@ export {
   Dialog,
   DialogTrigger,
   DialogContent,
+  DialogLayer,
   DialogHeader,
   DialogTitle,
   DialogDescription,

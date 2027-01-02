@@ -7,7 +7,10 @@ import { pageMessages } from '#services/i18n/page_messages'
 import ChatSummaryTransformer from '#transformers/chats/chat_summary_transformer'
 import ChatConversationTransformer from '#transformers/chats/chat_conversation_transformer'
 import ChatMessageTransformer from '#transformers/chats/chat_message_transformer'
-import { chatHistoryQueryValidator } from '#validators/chats/chat_validators'
+import {
+  chatHistoryQueryValidator,
+  thinkingLevelValidator,
+} from '#validators/chats/chat_validators'
 import { webChatTextValidator, webChatFileValidator } from '#validators/conversations/web_chat'
 import WebChatService, {
   acceptsWebMessages,
@@ -106,6 +109,13 @@ export default class ChatsController {
     return response.redirect().toRoute('chats.show', { id })
   }
 
+  async updateThinking({ auth, bouncer, params, request, response }: HttpContext) {
+    await bouncer.with(AccountPolicy).authorize('manageOwnAccount')
+    const { level } = await request.validateUsing(thinkingLevelValidator)
+    await this.chats.setThinkingLevel(auth.getUserOrFail().id, params.id, level)
+    return response.redirect().back()
+  }
+
   /**
    * Send a text message from the site (K089, PRV-08): validates, hands
    * the text to {@link WebChatService} (which refuses anything but the
@@ -147,7 +157,7 @@ export default class ChatsController {
         mimeType: uploadedMimeType(file),
         size: file.size,
       },
-      payload.caption ?? null
+      payload
     )
     return response.redirect().back()
   }

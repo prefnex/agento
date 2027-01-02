@@ -122,7 +122,7 @@ const note = {
   type: 'string',
   maxLength: MAX_NOTE,
   description:
-    "What you see and why you do this, in one short sentence for the user, in the user's language. Never a text you type.",
+    'What you do now, for the user who watches, in their language: at most 8 words, sure and plain ("Saving it as notes.md"). Never a text you type.',
 }
 
 function readNote(value: unknown): string | undefined {
@@ -163,7 +163,7 @@ const { round } = Math
 const SESSION_TOOLS: readonly SessionTool[] = [
   tool(
     'screenshot',
-    'Look at a whole screen again. Every other action already shows you the screen after it.',
+    'Look at a whole screen again. You already get the screen after your last action.',
     object({ screen: { type: 'integer', description: 'The screen number, from 1.' } }, []),
     async (args) => {
       const { screen } = await screenshotArgs.validate(args)

@@ -429,7 +429,7 @@ export class ConnectionSchema extends BaseModel {
 }
 
 export class ConversationSchema extends BaseModel {
-  static $columns = ['channelIdentityId', 'createdAt', 'id', 'kind', 'lastMessageAt', 'title', 'userId'] as const
+  static $columns = ['channelIdentityId', 'createdAt', 'id', 'kind', 'lastMessageAt', 'thinkingLevel', 'title', 'userId'] as const
   $columns = ConversationSchema.$columns
   @column()
   declare channelIdentityId: string | null
@@ -441,6 +441,8 @@ export class ConversationSchema extends BaseModel {
   declare kind: string
   @column.dateTime()
   declare lastMessageAt: DateTime | null
+  @column()
+  declare thinkingLevel: string
   @column()
   declare title: string | null
   @column()
@@ -691,7 +693,7 @@ export class MessageReactionSchema extends BaseModel {
 }
 
 export class MessageSchema extends BaseModel {
-  static $columns = ['attachmentSummary', 'card', 'channel', 'content', 'conversationId', 'createdAt', 'externalMessageId', 'id', 'inputType', 'replyQuote', 'replyToMessageId', 'role', 'userId'] as const
+  static $columns = ['attachmentSummary', 'card', 'channel', 'content', 'conversationId', 'createdAt', 'externalMessageId', 'id', 'inputType', 'replyQuote', 'replyToMessageId', 'role', 'userId', 'work'] as const
   $columns = MessageSchema.$columns
   @column()
   declare attachmentSummary: any | null
@@ -719,6 +721,8 @@ export class MessageSchema extends BaseModel {
   declare role: string
   @column()
   declare userId: string
+  @column()
+  declare work: string | null
 }
 
 export class MonitorSchema extends BaseModel {

@@ -74,6 +74,8 @@ export interface StepCheckInput {
   readonly session: ScreenControlSession
   readonly goal: string
   readonly action: DeviceAction
+  /** What is typed right after a click, into the same place. Then the answer is about both. */
+  readonly typedNext?: string
   readonly picture: Picture
   /** What is under the pointer, for a step that has a place (see closeUpArea). */
   readonly closeUp?: Picture | null
@@ -163,6 +165,7 @@ export default class StepCheck {
     session,
     goal,
     action,
+    typedNext,
     picture,
     closeUp,
     locale,
@@ -174,6 +177,11 @@ export default class StepCheck {
       `The screenshot is ${picture.width}x${picture.height}.`,
       `Write target in ${locale === 'ar' ? 'Arabic' : 'English'}.`,
     ]
+    if (typedNext !== undefined) {
+      lines.push(
+        `Right after it, this is typed there: ${JSON.stringify(typedNext)}. Answer for both together: normal only when the click lands on a place to write a draft in, and both are normal.`
+      )
+    }
     if (approvedTarget) {
       lines.push(`The person approved this step on: ${JSON.stringify(approvedTarget)}`)
     }
@@ -197,15 +205,15 @@ export default class StepCheck {
     const answer = await verdictArgs.validate(call?.name === VERDICT_TOOL.name ? call.args : {})
     return {
       verdict: answer.verdict,
-      target: readable(answer.target, action),
+      target: readable(answer.target, action.type === 'type' ? action.text : typedNext),
       isSameTarget: Boolean(approvedTarget) && answer.sameTarget === true,
     }
   }
 }
 
 /** One short line, without what was typed in case the model repeated it (DC-21). */
-function readable(target: string, action: DeviceAction): string | null {
+function readable(target: string, typed: string | undefined): string | null {
   const line = target.replace(/[\s\p{C}]+/gu, ' ').trim()
-  const isLeaking = action.type === 'type' && line.includes(action.text.trim())
+  const isLeaking = typed !== undefined && line.includes(typed.trim())
   return !line || isLeaking ? null : line.slice(0, MAX_TARGET_LENGTH)
 }

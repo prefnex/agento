@@ -30,6 +30,7 @@ import {
   type AiTokenUsage,
   type AiToolCall,
   type AiToolDefinition,
+  type ThinkingLevel,
 } from '#contracts/ai_gateway'
 import type { AiCapability } from '#models/ai_model'
 import {
@@ -64,6 +65,8 @@ export interface AiSdkCaller {
     messages: AiGatewayMessage[]
     tools?: readonly AiToolDefinition[]
     sessionId?: string
+    thinking?: ThinkingLevel
+    onThinking?: (text: string) => void
   }): AiSdkStreamHandle
   embed(request: {
     modelKey: string
@@ -762,9 +765,11 @@ const defaultGuardedFetch = createGuardedFetch()
  * and then the answer, and they are two paragraphs.
  */
 async function* joinTexts(
-  parts: AsyncIterable<{ readonly type: string; readonly text?: string }>
+  parts: AsyncIterable<{ readonly type: string; readonly text?: string }>,
+  onThinking?: (text: string) => void
 ): AsyncGenerator<string> {
   let hasText = false
+  let hasThinking = false
   let isNext = false
   for await (const part of parts) {
     if (part.type === 'text-start') {
@@ -773,6 +778,11 @@ async function* joinTexts(
       yield isNext ? `\n\n${part.text}` : part.text
       hasText = true
       isNext = false
+    } else if (part.type === 'reasoning-start' && hasThinking) {
+      onThinking?.('\n\n')
+    } else if (part.type === 'reasoning-delta' && part.text) {
+      onThinking?.(part.text)
+      hasThinking = true
     }
   }
 }
@@ -807,7 +817,7 @@ export function createAiSdkCaller(
       }
     },
 
-    streamText({ modelKey, messages, tools, sessionId }) {
+    streamText({ modelKey, messages, tools, sessionId, thinking, onThinking }) {
       const split = splitSystemMessages(messages)
       const sdkTools = toSdkTools(tools)
       const result = streamText({
@@ -816,10 +826,15 @@ export function createAiSdkCaller(
         ...(split.instructions !== undefined ? { instructions: split.instructions } : {}),
         ...(sdkTools !== undefined ? { tools: sdkTools } : {}),
         headers: sessionHeaders(providerInput, sessionId),
+        ...(thinking ? { reasoning: thinking } : {}),
+        // Gemini sends its thinking only when it is asked to.
+        ...(thinking && providerInput.sdkProvider === 'google'
+          ? { providerOptions: { google: { thinkingConfig: { includeThoughts: true } } } }
+          : {}),
         abortSignal: AbortSignal.timeout(AI_GENERATION_TIMEOUT_MS),
       })
       return {
-        textStream: joinTexts(result.stream),
+        textStream: joinTexts(result.stream, onThinking),
         usage: result.usage.then(toTokenUsage),
         // The SDK exposes the collected calls as a completion promise
         // like `usage`; normalize both shapes (array or promise) here.

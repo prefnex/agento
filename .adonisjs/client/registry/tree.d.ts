@@ -54,6 +54,9 @@ export interface ApiDefinition {
     messages: {
       store: typeof routes['chats.messages.store']
     }
+    thinking: {
+      update: typeof routes['chats.thinking.update']
+    }
     voice: {
       store: typeof routes['chats.voice.store']
     }
@@ -523,6 +526,9 @@ export interface ApiDefinition {
         messages: {
           index: typeof routes['api.v1.conversations.messages.index']
           store: typeof routes['api.v1.conversations.messages.store']
+        }
+        thinking: {
+          update: typeof routes['api.v1.conversations.thinking.update']
         }
         voice: {
           store: typeof routes['api.v1.conversations.voice.store']

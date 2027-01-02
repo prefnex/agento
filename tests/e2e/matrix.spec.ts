@@ -42,6 +42,7 @@ const PRIVATE = contractRoutes().filter((route) => !PUBLIC.includes(route))
 /** A valid body, where the endpoint reads it before it looks for the row. */
 const BODIES: Record<string, object> = {
   'POST /conversations/{id}/messages': { text: 'hi', clientMessageId: randomUUID() },
+  'PUT /conversations/{id}/thinking': { level: 'high' },
   'POST /approvals/{id}/decide': { decision: 'approve' },
   'PATCH /goals/{id}': { title: 'x' },
   'PATCH /reminders/{id}': { body: 'x' },

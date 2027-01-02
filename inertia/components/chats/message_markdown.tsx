@@ -1,10 +1,11 @@
 import Markdown, { type Components } from 'react-markdown'
 import { isSafeMarkdownUrl } from '~/components/chats/markdown_url'
+import { sideOf } from '~/lib/text_side'
 
 const markdownComponents: Components = {
-  p({ children }) {
+  p({ node, children }) {
     return (
-      <p dir="auto" className="leading-relaxed whitespace-pre-wrap">
+      <p dir={sideOf(node)} className="leading-[1.75] whitespace-pre-wrap">
         {children}
       </p>
     )
@@ -15,69 +16,72 @@ const markdownComponents: Components = {
   em({ children }) {
     return <em className="italic">{children}</em>
   },
-  ul({ children }) {
+  ul({ node, children }) {
     return (
-      <ul dir="auto" className="list-disc space-y-1 ps-5">
+      <ul dir={sideOf(node)} className="list-disc space-y-1 ps-5">
         {children}
       </ul>
     )
   },
-  ol({ children }) {
+  ol({ node, children }) {
     return (
-      <ol dir="auto" className="list-decimal space-y-1 ps-5">
+      <ol dir={sideOf(node)} className="list-decimal space-y-1 ps-5">
         {children}
       </ol>
     )
   },
   li({ children }) {
     // Without a direction of its own: the list finds its side from this text, and its marks follow.
-    return <li className="leading-relaxed">{children}</li>
+    return <li className="leading-[1.75]">{children}</li>
   },
-  h1({ children }) {
+  h1({ node, children }) {
     return (
-      <h1 dir="auto" className="text-base font-semibold text-foreground">
+      <h1 dir={sideOf(node)} className="text-lg font-semibold text-foreground">
         {children}
       </h1>
     )
   },
-  h2({ children }) {
+  h2({ node, children }) {
     return (
-      <h2 dir="auto" className="text-base font-semibold text-foreground">
+      <h2 dir={sideOf(node)} className="text-lg font-semibold text-foreground">
         {children}
       </h2>
     )
   },
-  h3({ children }) {
+  h3({ node, children }) {
     return (
-      <h3 dir="auto" className="text-sm font-semibold text-foreground">
+      <h3 dir={sideOf(node)} className="text-base font-semibold text-foreground">
         {children}
       </h3>
     )
   },
-  h4({ children }) {
+  h4({ node, children }) {
     return (
-      <h4 dir="auto" className="text-sm font-semibold text-foreground">
+      <h4 dir={sideOf(node)} className="text-base font-semibold text-foreground">
         {children}
       </h4>
     )
   },
-  h5({ children }) {
+  h5({ node, children }) {
     return (
-      <h5 dir="auto" className="text-sm font-semibold text-foreground">
+      <h5 dir={sideOf(node)} className="text-base font-semibold text-foreground">
         {children}
       </h5>
     )
   },
-  h6({ children }) {
+  h6({ node, children }) {
     return (
-      <h6 dir="auto" className="text-sm font-semibold text-foreground">
+      <h6 dir={sideOf(node)} className="text-base font-semibold text-foreground">
         {children}
       </h6>
     )
   },
-  blockquote({ children }) {
+  blockquote({ node, children }) {
     return (
-      <blockquote dir="auto" className="border-s-2 border-border ps-3 text-muted-foreground">
+      <blockquote
+        dir={sideOf(node)}
+        className="border-s-2 border-border ps-3 text-muted-foreground"
+      >
         {children}
       </blockquote>
     )
@@ -87,15 +91,13 @@ const markdownComponents: Components = {
   },
   pre({ children }) {
     return (
-      <pre className="overflow-x-auto rounded-md border border-border bg-background/70 p-3 font-mono text-xs leading-relaxed [&_code]:rounded-none [&_code]:bg-transparent [&_code]:p-0">
+      <pre className="overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm leading-[1.75] [&_code]:rounded-none [&_code]:bg-transparent [&_code]:p-0">
         {children}
       </pre>
     )
   },
   code({ children }) {
-    return (
-      <code className="rounded-sm bg-background/70 px-1 py-0.5 font-mono text-xs">{children}</code>
-    )
+    return <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-sm">{children}</code>
   },
   a({ href, children }) {
     if (!isSafeMarkdownUrl(href)) {
@@ -115,14 +117,14 @@ const markdownComponents: Components = {
 }
 
 /**
- * Renders untrusted assistant Markdown inside a chat bubble (T107, K088):
+ * Renders untrusted assistant Markdown in the chat (T107, K088):
  * - No `rehype-raw`, no `dangerouslySetInnerHTML` — raw HTML never executes (MDR-02).
  * - Only `http`, `https`, and `mailto` links are clickable (MDR-03).
  * - Styled exclusively with design-system tokens and RTL logical properties (MDR-06).
  */
 export default function MessageMarkdown({ text }: { text: string }) {
   return (
-    <div dir="auto" className="min-w-0 space-y-2 break-words">
+    <div dir="auto" className="min-w-0 space-y-3 break-words">
       <Markdown
         components={markdownComponents}
         urlTransform={(url) => (isSafeMarkdownUrl(url) ? url : '')}

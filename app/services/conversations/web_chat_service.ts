@@ -17,7 +17,11 @@ import VaultService from '#services/vault/vault_service'
 import FileTypeMismatchException from '#exceptions/vault/file_type_mismatch_exception'
 import UnsupportedFileTypeException from '#exceptions/vault/unsupported_file_type_exception'
 import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
-import { assistantTurnJob, WEB_BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
+import {
+  assistantTurnJob,
+  MORE_FILES_WAIT_MS,
+  WEB_BURST_DEBOUNCE_MS,
+} from '#jobs/conversations/assistant_turn_job'
 import ConversationNotFoundException from '#exceptions/conversations/conversation_not_found_exception'
 import type { Actor } from '#services/actor'
 
@@ -197,7 +201,8 @@ export default class WebChatService {
     actor: Actor,
     conversationId: string,
     messageId: string,
-    trx: TransactionClientContract
+    trx: TransactionClientContract,
+    delay = WEB_BURST_DEBOUNCE_MS
   ): Promise<void> {
     await this.outbox.add(
       actor.userId,
@@ -209,7 +214,7 @@ export default class WebChatService {
         deviceId: actor.deviceId,
       },
       trx,
-      { delay: WEB_BURST_DEBOUNCE_MS }
+      { delay }
     )
   }
 
@@ -255,8 +260,16 @@ export default class WebChatService {
     actor: Actor,
     conversationId: string,
     file: WebChatUploadFile,
-    caption?: string | null,
-    clientMessageId?: string
+    {
+      caption,
+      clientMessageId,
+      hasMore = false,
+    }: {
+      caption?: string | null
+      clientMessageId?: string
+      /** Others follow it, and the reply is to all of them (ACC-51). */
+      hasMore?: boolean
+    } = {}
   ): Promise<Message> {
     await this.emailVerification.assertVerifiedForUser(actor.userId)
     const conversation = await this.loadWebConversation(actor, conversationId)
@@ -339,7 +352,13 @@ export default class WebChatService {
         trx,
         { attempts: 2, jobId: `chat-extract-${message.id}` }
       )
-      await this.queueTurn(actor, conversation.id, message.id, trx)
+      await this.queueTurn(
+        actor,
+        conversation.id,
+        message.id,
+        trx,
+        hasMore ? MORE_FILES_WAIT_MS : undefined
+      )
       return message
     })
   }

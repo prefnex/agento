@@ -101,6 +101,7 @@ test.group('Chats read presenter (K042)', () => {
       replyTo: null,
       reactions: [],
       attachment: null,
+      work: null,
     })
     assert.notProperty(data, 'userId')
   })

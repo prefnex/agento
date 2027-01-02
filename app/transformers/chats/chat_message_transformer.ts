@@ -1,4 +1,5 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
+import type { MessageWork, WorkSource } from '#contracts/message_work'
 import type { ApprovalPreview } from '#contracts/approval_preview'
 import type { ApprovalDetail } from '#services/approvals/approval_details'
 import type { ApprovalOutcome } from '#services/approvals/approval_outcome'
@@ -104,8 +105,26 @@ export interface ChatMessageResource {
   createdAt: string | null
   card: ChatCardResource | null
   attachment?: ChatAttachment | null
+  work?: MessageWork | null
   replyTo?: ChatReplyRef | null
   reactions?: ChatReactionChip[]
+}
+
+export type ChatWorkStepData = {
+  kind: 'thinking' | 'tool' | 'device'
+  name: string | null
+  detail: string | null
+  characters?: number
+  status: 'running' | 'done' | 'failed'
+  seconds: number | null
+}
+
+/** What the assistant did for the message, to open under it (ACC-52, ACC-53). */
+export type ChatWorkData = {
+  source: WorkSource
+  status: 'running' | 'done' | 'failed' | 'stopped'
+  seconds: number
+  steps: ChatWorkStepData[]
 }
 
 export type ChatMessageData = {
@@ -115,6 +134,7 @@ export type ChatMessageData = {
   createdAt: string | null
   card: ChatCardData | null
   attachment: ChatAttachment | null
+  work: ChatWorkData | null
   replyTo: ChatReplyRef | null
   reactions: ChatReactionChip[]
 }
@@ -126,6 +146,9 @@ export default class ChatMessageTransformer extends BaseTransformer<ChatMessageR
       ...this.pick(this.resource, ['id', 'role', 'content', 'createdAt']),
       card: this.resource.card ? { ...this.resource.card } : null,
       attachment: this.resource.attachment ? { ...this.resource.attachment } : null,
+      work: this.resource.work
+        ? { ...this.resource.work, steps: this.resource.work.steps.map((step) => ({ ...step })) }
+        : null,
       replyTo: this.resource.replyTo ? { ...this.resource.replyTo } : null,
       reactions: this.resource.reactions ? this.resource.reactions.map((r) => ({ ...r })) : [],
     }
