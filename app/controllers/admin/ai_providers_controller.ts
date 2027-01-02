@@ -6,11 +6,13 @@ import { pageMessages } from '#services/i18n/page_messages'
 import MailSettingsService from '#services/settings/mail_settings_service'
 import FunctionModelService from '#services/ai/function_model_service'
 import ModelCatalogService from '#services/ai/model_catalog_service'
+import VoiceSettingsService from '#services/settings/voice_settings_service'
 import type { Actor } from '#services/actor'
 import AdminAiProvidersTransformer from '#transformers/admin/ai_providers_transformer'
 import {
   addAiModelValidator,
   chooseFunctionModelValidator,
+  chooseVoiceWorkerValidator,
   createAiProviderValidator,
   updateAiProviderValidator,
   updateAiModelValidator,
@@ -22,6 +24,7 @@ export default class AiProvidersController {
   constructor(
     private catalog: ModelCatalogService,
     private functionModels: FunctionModelService,
+    private voiceSettings: VoiceSettingsService,
     private mailSettings: MailSettingsService,
     private adminExtensions: AdminExtensions
   ) {}
@@ -33,11 +36,18 @@ export default class AiProvidersController {
   private async buildAdminProps(actor: Actor, i18n: I18n) {
     const catalog = await this.catalog.listCatalog()
     const functions = await this.functionModels.list(catalog)
+    const voiceWorker = await this.voiceSettings.getWorker()
     const mail = await this.mailSettings.readPublic()
     const pages = await this.adminExtensions.pages(actor)
 
     const data = new AdminAiProvidersTransformer(
-      AdminAiProvidersTransformer.fromCatalog(catalog, functions, mail.configured, pages)
+      AdminAiProvidersTransformer.fromCatalog(
+        catalog,
+        functions,
+        voiceWorker,
+        mail.configured,
+        pages
+      )
     ).toObject()
 
     return {
@@ -90,6 +100,13 @@ export default class AiProvidersController {
   async chooseFunctionModel(ctx: HttpContext) {
     const { params, ...choice } = await ctx.request.validateUsing(chooseFunctionModelValidator)
     await this.functionModels.choose(this.actor(ctx), params.function, choice)
+    ctx.session.flash('success', ctx.i18n.t('admin.saved'))
+    return ctx.response.redirect().back()
+  }
+
+  async chooseVoiceWorker(ctx: HttpContext) {
+    const { worker } = await ctx.request.validateUsing(chooseVoiceWorkerValidator)
+    await this.voiceSettings.chooseWorker(this.actor(ctx), worker)
     ctx.session.flash('success', ctx.i18n.t('admin.saved'))
     return ctx.response.redirect().back()
   }

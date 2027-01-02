@@ -483,7 +483,18 @@
         "voice": "Voice",
         "ownVoice": "The model's default voice",
         "typeVoice": "Voice name",
-        "voiceHint": "This model's provider doesn't list its voices, so type the name as its page writes it."
+        "voiceHint": "This model's provider doesn't list its voices, so type the name as its page writes it.",
+        "worker": {
+          "label": "Who does the work in a voice conversation",
+          "assistant": {
+            "label": "The assistant itself",
+            "hint": "The voice model only talks, and asks the assistant for every request. More accurate, and a little slower."
+          },
+          "direct": {
+            "label": "The voice model directly",
+            "hint": "The live conversation model uses the assistant's tools itself. Faster, and as accurate as the model is. Sensitive actions wait for the approval button either way."
+          }
+        }
       }
     },
     "modelsOn": "{enabled} of {total} on",

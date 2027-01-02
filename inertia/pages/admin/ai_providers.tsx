@@ -176,7 +176,7 @@ function setQueryParam(name: string, value: string) {
   window.history.replaceState(window.history.state, '', url.toString())
 }
 
-export default function AiProviders({ providers, functions }: Data.Admin.AiProviders) {
+export default function AiProviders({ providers, functions, voiceWorker }: Data.Admin.AiProviders) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>(
     () => TABS.find((entry) => entry === queryParam('tab')) ?? 'providers'
@@ -359,7 +359,11 @@ export default function AiProviders({ providers, functions }: Data.Admin.AiProvi
           />
 
           {tab !== 'providers' ? (
-            <FunctionModels functions={functions} group={tab === 'voice' ? 'voice' : 'text'} />
+            <FunctionModels
+              functions={functions}
+              group={tab === 'voice' ? 'voice' : 'text'}
+              voiceWorker={voiceWorker}
+            />
           ) : (
             <div className="flex flex-col gap-6">
               <ProviderList

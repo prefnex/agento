@@ -12,6 +12,7 @@ import type {
   VoiceLinkHandler,
 } from '#contracts/voice_link'
 import { pcmSeconds } from '#services/voice/pcm'
+import type { SpokenRequest } from '#services/conversations/spoken_tools_service'
 
 /** A provider may still change the text of a sentence for this long. */
 const TEXT_SETTLES_MS = 1500
@@ -24,6 +25,10 @@ export interface VoiceConversationWork {
   store(role: 'user' | 'assistant', text: string): Promise<string>
   /** The assistant's answer to a stored message, or a sentence that says it is late. */
   ask(messageId: string, signal: AbortSignal): Promise<string>
+  /** Runs one of the assistant's tools for the voice model itself (LVC-17). */
+  use(call: AiToolCall, request: SpokenRequest): Promise<unknown>
+  /** Everything that was said is stored, and no ordinary turn answered any of it. */
+  saidAll(said: { userMessageIds: string[]; answerId: string | null }): Promise<void>
 }
 
 /** One thing the user said, on its way to becoming text. */
@@ -78,6 +83,9 @@ export default class VoiceConversation implements VoiceLinkHandler {
   private quietSince = Date.now()
   private userSpeaking = false
   private asking = 0
+  private asked = false
+  private answerId: string | null = null
+  private tools = new Set<Promise<void>>()
 
   private answering = false
   private said: string[] = []
@@ -91,7 +99,9 @@ export default class VoiceConversation implements VoiceLinkHandler {
     private link: VoiceLink,
     private work: VoiceConversationWork,
     idleMs: number,
-    private onEnd: () => void
+    private onEnd: () => void,
+    /** The tool that asks the assistant. Any other is one of the assistant's own. */
+    private assistantTool: string
   ) {
     this.timer = setInterval(
       () => {
@@ -139,7 +149,17 @@ export default class VoiceConversation implements VoiceLinkHandler {
     await this.session?.close()
     await this.session?.outcome
     this.keepAnswer()
+    await Promise.all(this.tools)
     await this.chain
+    if (this.asked) return
+    const userMessageIds = this.sentences.flatMap(({ messageId }) => messageId ?? [])
+    await this.work
+      .saidAll({ userMessageIds, answerId: this.answerId })
+      .catch((error: unknown) =>
+        logger
+          .use('app')
+          .error({ err: error, ...this.owner }, 'A voice conversation was not closed')
+      )
   }
 
   receive(event: RealtimeVoiceEvent): void {
@@ -177,8 +197,14 @@ export default class VoiceConversation implements VoiceLinkHandler {
       case 'tool-call':
         this.settle()
         this.answering = true
-        this.calledTool = true
-        this.askAssistant(event.call)
+        if (event.call.name === this.assistantTool) {
+          this.calledTool = true
+          this.askAssistant(event.call)
+        } else {
+          // Only "one moment" comes before a tool. What comes after is the answer.
+          this.said = []
+          this.useTool(event.call)
+        }
         break
       case 'answer-done':
         this.settle()
@@ -232,15 +258,44 @@ export default class VoiceConversation implements VoiceLinkHandler {
     this.calledTool = false
     if (keeps) {
       this.next(async () => {
-        await this.work.store('assistant', text)
+        this.answerId = await this.work.store('assistant', text)
       })
     }
   }
 
+  private works(on: boolean): void {
+    this.asking += on ? 1 : -1
+    if (this.asking === (on ? 1 : 0)) this.shows({ type: 'working', on })
+    if (!on) this.quietSince = Date.now()
+  }
+
+  /** At once, and beside what is being stored: the user waits for the answer. */
+  private useTool(call: AiToolCall): void {
+    const sentence = this.sentences.at(-1)
+    const stored = this.chain
+    this.works(true)
+    const used = this.work
+      .use(call, {
+        sentence: this.sentences.length,
+        messageId: async () => {
+          await stored
+          return sentence?.messageId ?? null
+        },
+      })
+      .then((output) => {
+        if (!this.finished) this.session?.answerTool(call.id, call.name, output)
+      })
+      .finally(() => {
+        this.works(false)
+        this.tools.delete(used)
+      })
+    this.tools.add(used)
+  }
+
   private askAssistant(call: AiToolCall): void {
     const sentence = this.sentences.at(-1)
-    this.asking += 1
-    if (this.asking === 1) this.shows({ type: 'working', on: true })
+    this.asked = true
+    this.works(true)
     this.next(async () => {
       try {
         // The user's own words when there are any, and not the model's version.
@@ -257,9 +312,7 @@ export default class VoiceConversation implements VoiceLinkHandler {
         else this.repeats = true
         this.session?.answerTool(call.id, call.name, { reply })
       } finally {
-        this.asking -= 1
-        if (this.asking === 0) this.shows({ type: 'working', on: false })
-        this.quietSince = Date.now()
+        this.works(false)
       }
     })
   }

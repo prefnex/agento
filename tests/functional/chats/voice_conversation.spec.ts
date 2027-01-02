@@ -23,6 +23,17 @@ import UsageGate from '#contracts/extensions/usage_gate'
 import InMemoryApiStateStore from '#integrations/queue/in_memory_api_state_store'
 import InMemoryConversationLockStore from '#integrations/queue/in_memory_conversation_lock_store'
 import VoiceSocketServer, { VOICE_SOCKET_PATH } from '#integrations/voice/voice_socket_server'
+import { LoadToolsTool } from '#agent/tools/load_tools'
+import AssistantToolRegistry from '#agent/tools/registry'
+import type { AssistantTool } from '#contracts/assistant_tool'
+import { PinnedToolsStore } from '#contracts/pinned_tools_store'
+import InMemoryPinnedToolsStore from '#integrations/queue/in_memory_pinned_tools_store'
+import Approval from '#models/approval'
+import Task from '#models/task'
+import TaskStep from '#models/task_step'
+import ApprovalService from '#services/approvals/approval_service'
+import AssistantRunService from '#services/conversations/assistant_run_service'
+import vine from '@vinejs/vine'
 import { assistantTurnJob, WEB_BURST_DEBOUNCE_MS } from '#jobs/conversations/assistant_turn_job'
 import AiModel from '#models/ai_model'
 import AiProvider from '#models/ai_provider'
@@ -36,6 +47,8 @@ import WebChatService from '#services/conversations/web_chat_service'
 import AssistantDocumentService from '#services/personalization/assistant_document_service'
 import WelcomeService from '#services/personalization/welcome_service'
 import PersonalizationService from '#services/personalization/personalization_service'
+import VoiceSettingsService from '#services/settings/voice_settings_service'
+import SpokenToolsService from '#services/conversations/spoken_tools_service'
 import { PCM_BYTES_PER_SECOND } from '#services/voice/pcm'
 import RealtimeVoiceService from '#services/voice/realtime_voice_service'
 import VoiceConversationService, {
@@ -199,7 +212,9 @@ test.group('Voice conversation (K126, T308)', (group) => {
       await app.container.make(UserRecipientService),
       await app.container.make(PersonalizationService),
       await app.container.make(PromptAssembler),
-      await app.container.make(AssistantDocumentService)
+      await app.container.make(AssistantDocumentService),
+      await app.container.make(VoiceSettingsService),
+      await app.container.make(SpokenToolsService)
     )
     service.setTimesForTesting({ pollMs: 20, ...times })
     app.container.swap(VoiceConversationService, () => service)
@@ -405,6 +420,121 @@ test.group('Voice conversation (K126, T308)', (group) => {
       ['assistant', 'text', 'عندك ميعاد الساعة خمسة.'],
       ['assistant', 'text', 'حاجة تانية؟'],
     ])
+  })
+
+  test('when the admin chose so the voice model works itself, and what is sensitive waits for the button (K129)', async ({
+    assert,
+    cleanup,
+  }) => {
+    const ran: string[] = []
+    const tool = (name: string, sensitive: boolean): AssistantTool => ({
+      name,
+      category: 'calendar',
+      description: name,
+      summary: name,
+      sensitive,
+      execution: 'inline',
+      parametersSchema: { type: 'object', properties: { day: { type: 'string' } } },
+      parametersValidator: vine.create({ day: vine.string() }),
+      async execute(_ctx, { day }) {
+        ran.push(`${name}:${day}`)
+        return { done: `${name}:${day}` }
+      },
+    })
+    const registry = new AssistantToolRegistry()
+    for (const one of [new LoadToolsTool(), tool('see_day', false), tool('clear_day', true)]) {
+      registry.register(one)
+    }
+    app.container.swap(AssistantToolRegistry, () => registry)
+    app.container.swap(PinnedToolsStore, () => new InMemoryPinnedToolsStore())
+    cleanup(() => {
+      app.container.restore(AssistantToolRegistry)
+      app.container.restore(PinnedToolsStore)
+    })
+    const voice = await setup(['realtime'])
+    cleanup(voice.stop)
+    const actor = { userId: voice.user.id, via: 'app' as const }
+    const settings = await app.container.make(VoiceSettingsService)
+    await settings.chooseWorker(actor, 'direct')
+
+    const { ticket } = await voice.service.createTicket(actor, voice.main.id, null)
+    const { got } = await call(ticket)
+    await waitUntil(() => got('ready').length === 1)
+    const { onEvent, tools } = voice.gateway.realtime!
+    assert.deepEqual(
+      tools?.map(({ name }) => name),
+      ['load_tools', 'use_tool', 'recall_memories']
+    )
+    // What is remembered stays out of a temporary chat (PRV-03).
+    const conversations = await app.container.make(ConversationService)
+    const temporary = await conversations.createTemporaryConversation(actor)
+    const spokenTools = await app.container.make(SpokenToolsService)
+    const apart = await spokenTools.open(actor, temporary.id, { locale: 'ar', timezone: 'UTC' })
+    assert.notInclude(JSON.stringify(apart.tools), 'recall_memories')
+
+    let calls = 0
+    const use = async (name: string, args: Record<string, unknown>) => {
+      onEvent({ type: 'tool-call', call: { id: `c${++calls}`, name, args } })
+      await waitUntil(() => voice.gateway.toolAnswers.length === calls)
+      return JSON.stringify(voice.gateway.toolAnswers.at(-1))
+    }
+    const says = (id: string, text: string) => {
+      onEvent({ type: 'user-silent' })
+      onEvent({ type: 'user-text', id, text })
+    }
+
+    says('a', 'عندي إيه بكرة؟')
+    onEvent({ type: 'assistant-text', text: 'لحظة أشوف' })
+    assert.include(await use('load_tools', { categories: ['calendar'] }), '"parameters"')
+    onEvent({ type: 'answer-done' })
+    const day = '{"day":"fri"}'
+    assert.include(await use('use_tool', { name: 'see_day', arguments: day }), 'see_day:fri')
+    assert.include(await use('use_tool', { name: 'made_up', arguments: day }), 'unknown_tool')
+    onEvent({ type: 'assistant-text', text: 'يومك فاضي' })
+    onEvent({ type: 'answer-done' })
+
+    says('b', 'امسح اليوم كله، موافق')
+    const clear = { name: 'clear_day', arguments: day }
+    assert.include(await use('use_tool', clear), 'waiting_for_approval')
+    // A second one can't push the first away, and reading goes on beside it.
+    assert.include(await use('use_tool', clear), 'another_approval_is_waiting')
+    assert.include(await use('use_tool', { name: 'see_day', arguments: day }), 'see_day:fri')
+    onEvent({ type: 'assistant-text', text: 'اضغط الزر' })
+    onEvent({ type: 'answer-done' })
+    assert.deepEqual(ran, ['see_day:fri', 'see_day:fri'])
+    assert.notInclude(queued, 'assistant.turn')
+
+    // The button works after the conversation has ended, and once.
+    await voice.service.endAll()
+    const task = await Task.query().where('userId', voice.user.id).firstOrFail()
+    assert.equal(task.status, 'waiting_approval')
+    const approval = await Approval.query().where('userId', voice.user.id).firstOrFail()
+    const approvals = await app.container.make(ApprovalService)
+    await approvals.decide({ userId: voice.user.id, via: 'dashboard' }, approval.id, 'approve', {
+      via: 'dashboard',
+    })
+    const runs = await app.container.make(AssistantRunService)
+    const resume = { taskId: task.id, approvalId: approval.id }
+    assert.equal(await runs.resumeParkedTurn(resume), 'completed')
+
+    const steps = await TaskStep.query().where('taskId', task.id).where('kind', 'tool')
+    assert.sameMembers(
+      steps.map(({ toolName }) => toolName),
+      ['load_tools', 'see_day', 'see_day', 'clear_day']
+    )
+    const words = await Message.query().where('conversationId', voice.main.id).whereNull('card')
+    assert.sameDeepMembers(
+      words.map(({ role, content }) => [role, content]),
+      [
+        ['user', 'عندي إيه بكرة؟'],
+        ['assistant', 'يومك فاضي'],
+        ['user', 'امسح اليوم كله، موافق'],
+        ['assistant', 'اضغط الزر'],
+        ['assistant', 'عندك ميعاد الساعة خمسة.'],
+      ]
+    )
+    await runs.resumeParkedTurn(resume)
+    assert.deepEqual(ran, ['see_day:fri', 'see_day:fri', 'clear_day:fri'])
   })
 
   test('a ticket opens one conversation once, for its owner, from a known page', async ({
