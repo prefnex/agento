@@ -1,5 +1,6 @@
 import type { ApplicationService } from '@adonisjs/core/types'
 import AiGateway from '#contracts/ai_gateway'
+import UsageLifecycle from '#contracts/extensions/usage_lifecycle'
 import AiRouting from '#contracts/ai_routing'
 import AiRoutingTable from '#integrations/ai/ai_routing_table'
 import AiSdkGateway from '#integrations/ai/ai_sdk_gateway'
@@ -104,7 +105,11 @@ export default class AiServiceProvider {
         async ({ userId, providerId, providerHost }) => {
           const secrets = await this.app.container.make(UserSecretService)
           return secrets.resolveByokForProvider(userId, providerId, providerHost)
-        }
+        },
+        // EXT-15: per-attempt admission/completion, resolved from the
+        // container so gate/recorder implementations bound by an
+        // extension package apply (the default delegates to them).
+        await resolver.make(UsageLifecycle)
       )
     })
     // The assistant tool registry (K039, AG-02): one process-wide

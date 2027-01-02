@@ -9,7 +9,7 @@ import ExtensionsProvider from '#providers/extensions_provider'
 import { parseExtensionPackages } from '#config/extensions'
 
 test.group('Extension points and loader (K010)', () => {
-  test('AC1: the seven contracts exist with no plan, price or Cloud wording', async ({
+  test('AC1: the eight contracts exist with no plan, price or Cloud wording', async ({
     assert,
   }) => {
     const dir = app.makePath('app/contracts/extensions')
@@ -22,6 +22,7 @@ test.group('Extension points and loader (K010)', () => {
       'registration_lifecycle.ts',
       'resource_limits.ts',
       'usage_gate.ts',
+      'usage_lifecycle.ts',
       'usage_recorder.ts',
       'web_extensions.ts',
     ])
@@ -117,6 +118,7 @@ test.group('Extension points and loader (K010)', () => {
     for (const contract of [
       'UsageGate',
       'UsageRecorder',
+      'UsageLifecycle',
       'RegistrationGate',
       'RegistrationLifecycle',
       'ResourceLimits',

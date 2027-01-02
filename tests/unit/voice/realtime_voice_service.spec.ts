@@ -16,6 +16,7 @@ import AiModelRepository from '#repositories/ai/ai_model_repository'
 import AiProviderRepository from '#repositories/ai/ai_provider_repository'
 import UsageRecordRepository from '#repositories/ai/usage_record_repository'
 import RealtimeVoiceService from '#services/voice/realtime_voice_service'
+import DelegatingUsageLifecycle from '#integrations/extensions/defaults/delegating_usage_lifecycle'
 import {
   FakeApiError,
   fakeCallerFactory,
@@ -80,13 +81,20 @@ async function setup(
     new AiModelRepository(),
     new AiFunctionModelRepository()
   )
+  const recorder = new KeptRecorder()
+  const gate = new ScriptedGate(decisions)
   const gateway = new AiSdkGateway(
     routing,
     new UsageRecordRepository(),
-    fakeCallerFactory(new Map(behaviors), calls)
+    fakeCallerFactory(new Map(behaviors), calls),
+    null,
+    null,
+    // K149 (EXT-15): the gateway admits/completes each attempt through
+    // the lifecycle delegating to this gate/recorder; the wrapper
+    // records nothing itself, so one session is still one record.
+    new DelegatingUsageLifecycle(gate, recorder)
   )
-  const recorder = new KeptRecorder()
-  const service = new RealtimeVoiceService(gateway, routing, new ScriptedGate(decisions), recorder)
+  const service = new RealtimeVoiceService(gateway, routing, gate)
   return { user, provider, createModel, calls, gateway, recorder, service }
 }
 

@@ -26,6 +26,7 @@ import OutboundDeliveryService from '#services/channels/outbound_delivery_servic
 import { DateMonitorSource } from '#services/monitoring/date_monitor_source'
 import type { MonitorSource, MonitorState } from '#contracts/monitor_source'
 import type { Actor } from '#services/actor'
+import type UsageLifecycle from '#contracts/extensions/usage_lifecycle'
 import MonitorNotFoundException from '#exceptions/monitoring/monitor_not_found_exception'
 import InvalidMonitorRequestException from '#exceptions/monitoring/invalid_monitor_request_exception'
 
@@ -161,7 +162,8 @@ export default class MonitorService {
     private reminders: ReminderService,
     private memories: MemoryService,
     private planning: TaskPlanningService,
-    private outbound: OutboundDeliveryService
+    private outbound: OutboundDeliveryService,
+    private lifecycle: UsageLifecycle
   ) {
     this.sources.set('date', new DateMonitorSource())
   }
@@ -177,6 +179,43 @@ export default class MonitorService {
 
   private now(): DateTime {
     return DateTime.fromJSDate(new Date(this.nowFn()))
+  }
+
+  /** The single completion signal for one admitted check (EXT-15). */
+  private async finishMonitorAttempt(
+    attemptId: string,
+    actor: Actor,
+    snapshot: Monitor,
+    startedAt: number,
+    outcome: 'succeeded' | 'failed'
+  ): Promise<void> {
+    try {
+      await this.lifecycle.after({
+        attemptId,
+        actor,
+        operation: 'monitor',
+        source: snapshot.kind,
+        taskId: null,
+        outcome,
+        providerId: snapshot.kind,
+        modelId: '',
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        providerCostUsd: 0,
+        durationMs: performance.now() - startedAt,
+        viaByok: false,
+        fallbackUsed: false,
+      })
+    } catch (error) {
+      logger.use('app').warn(
+        {
+          monitorId: snapshot.id,
+          errName: error instanceof Error ? error.name : 'UnknownError',
+        },
+        'Monitor usage lifecycle completion failed'
+      )
+    }
   }
 
   /**
@@ -807,10 +846,49 @@ export default class MonitorService {
       return expired ? 'expired' : 'skipped'
     }
 
+    // EXT-15: a monitor check is metered work even when its source is
+    // not a model. Admission runs before the source is touched, so a
+    // refusal makes zero upstream calls and the row stays due for a
+    // later occurrence; the attempt is completed once, after it.
+    const admission = await this.lifecycle.before({
+      actor,
+      operation: 'monitor',
+      source: snapshot.kind,
+      taskId: null,
+      providerId: snapshot.kind,
+      modelId: '',
+    })
+    if (!admission.allowed) {
+      await db.transaction(async (trx) => {
+        await this.activity.append(
+          actor,
+          {
+            action: 'monitor.check_refused',
+            decisionSource: 'automatic',
+            result: 'failed',
+            params: {
+              monitorId: snapshot.id,
+              kind: snapshot.kind,
+              reasonCode: admission.reasonCode,
+            },
+          },
+          trx
+        )
+      })
+      return 'skipped'
+    }
+    const attemptStartedAt = performance.now()
     let state: MonitorState
     try {
       state = await this.resolveState(snapshot, now, timezone)
     } catch (error) {
+      await this.finishMonitorAttempt(
+        admission.attemptId,
+        actor,
+        snapshot,
+        attemptStartedAt,
+        'failed'
+      )
       // K057-R2: fail the job so BullMQ backoff retries apply (the
       // row stays due on the same occurrence; the reconciler also
       // treats the failed job as absent). Never complete silently.
@@ -823,6 +901,13 @@ export default class MonitorService {
       )
       throw error
     }
+    await this.finishMonitorAttempt(
+      admission.attemptId,
+      actor,
+      snapshot,
+      attemptStartedAt,
+      'succeeded'
+    )
 
     const hash = this.stateHash(state.stateText)
     const changed = !this.hashEquals(snapshot.lastStateHash, hash)

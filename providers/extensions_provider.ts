@@ -3,12 +3,14 @@ import { fileURLToPath } from 'node:url'
 import type { ApplicationService } from '@adonisjs/core/types'
 import UsageGate from '#contracts/extensions/usage_gate'
 import UsageRecorder from '#contracts/extensions/usage_recorder'
+import UsageLifecycle from '#contracts/extensions/usage_lifecycle'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
 import WebExtensions from '#contracts/extensions/web_extensions'
 import RegistrationGate from '#contracts/extensions/registration_gate'
 import RegistrationLifecycle from '#contracts/extensions/registration_lifecycle'
 import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage_gate'
 import GatewayUsageRecorder from '#integrations/extensions/defaults/gateway_usage_recorder'
+import DelegatingUsageLifecycle from '#integrations/extensions/defaults/delegating_usage_lifecycle'
 import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
 import EmptyWebExtensions from '#integrations/extensions/defaults/empty_web_extensions'
 import InstanceSettingRegistrationGate from '#integrations/extensions/defaults/instance_setting_registration_gate'
@@ -65,6 +67,14 @@ export default class ExtensionsProvider {
   register(): void {
     this.app.container.singleton(UsageGate, () => new AllowAllUsageGate())
     this.app.container.singleton(UsageRecorder, () => new GatewayUsageRecorder())
+    // Resolved lazily at first use, so a package that binds its own
+    // gate/recorder after this provider delegates to those (EXT-15).
+    this.app.container.singleton(UsageLifecycle, async (resolver) => {
+      return new DelegatingUsageLifecycle(
+        await resolver.make(UsageGate),
+        await resolver.make(UsageRecorder)
+      )
+    })
     this.app.container.singleton(AdminExtensions, () => new EmptyAdminExtensions())
     this.app.container.singleton(WebExtensions, () => new EmptyWebExtensions())
     this.app.container.singleton(RegistrationGate, async () => {
