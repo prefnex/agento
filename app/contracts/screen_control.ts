@@ -215,6 +215,14 @@ export interface ScreenView {
   readonly height: number
 }
 
+/** Where a command is among the steps the assistant takes one after another (SCN-19). */
+export interface StepGroup {
+  /** From 0. */
+  readonly index: number
+  /** Never what is typed, only that something is. */
+  readonly steps: readonly { readonly type: DeviceAction['type']; readonly note?: string }[]
+}
+
 export interface DeviceCommand {
   readonly id: string
   readonly sessionId: string
@@ -224,6 +232,8 @@ export interface DeviceCommand {
   readonly view: ScreenView | null
   /** Why the assistant does it, for the user who watches (P026 SCN-12). Kept nowhere. */
   readonly note?: string
+  /** Shown to the same user, and kept nowhere either. Missing for a step by itself. */
+  readonly group?: StepGroup
 }
 
 export interface DeviceCommandResult {

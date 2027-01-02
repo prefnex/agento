@@ -4937,8 +4937,27 @@ components:
           {
             type: string,
             maxLength: 120,
-            description: 'What the assistant sees and why it does this, for the user who watches.',
+            description: 'What the assistant does and why, for the user who watches.',
           }
+        group:
+          type: object
+          description: Where the command is among steps taken one after another. Missing for a step by itself.
+          required: [index, steps]
+          additionalProperties: false
+          properties:
+            index: { type: integer, minimum: 0 }
+            steps:
+              type: array
+              minItems: 2
+              maxItems: 8
+              items:
+                type: object
+                required: [type]
+                additionalProperties: false
+                properties:
+                  type:
+                    enum: [screenshot, zoom, move, click, drag, scroll, type, press, wait, open_app]
+                  note: { type: string, maxLength: 120 }
 
     DeviceAction:
       description: Coordinates are pixels of `view`.
