@@ -14,8 +14,15 @@ export default class NewAccountController {
     private devices: DeviceService
   ) {}
 
-  async create({ inertia, i18n, session, response }: HttpContext) {
-    if (!(await this.accountService.isRegistrationAvailable())) {
+  async create({ inertia, i18n, request, session, response }: HttpContext) {
+    const rawToken = request.input('token')
+    const token = typeof rawToken === 'string' && rawToken.trim() ? rawToken.trim() : null
+    if (
+      !(await this.accountService.isRegistrationAvailable({
+        token,
+        locale: i18n.locale === 'ar' ? 'ar' : 'en',
+      }))
+    ) {
       const message = i18n.t('auth.registration.closed')
       session.flash(
         'error',
@@ -27,6 +34,7 @@ export default class NewAccountController {
     const legal = await this.legalSettings.getSettings()
 
     return inertia.render('auth/signup', {
+      token,
       ...pageMessages(i18n, 'auth'),
       legal: {
         minimumAge: legal.minimumAge,
@@ -52,6 +60,8 @@ export default class NewAccountController {
       timezone: payload.timezone,
       ageConfirmed: true,
       termsAccepted: Boolean(payload.termsAccepted),
+      token: payload.token ?? null,
+      via: 'dashboard',
     })
 
     if (result.status === 'pending_verification') {

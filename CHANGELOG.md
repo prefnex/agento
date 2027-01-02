@@ -6,6 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 ## [Unreleased]
 
 ### Added
+- `app/contracts/extensions/registration_lifecycle.ts` (`RegistrationLifecycle`, `RegistrationFormAvailabilityInput`, `RegistrationCompletionInput`, `RegistrationCreatedUser`) (EXT-13, EXT-30): transaction-aware completion after a new user is inserted (throwing rolls back creation) plus form-availability for admitted requests while ordinary registration is closed; the standalone default (`InstanceSettingRegistrationLifecycle`) keeps instance-setting behaviour and does nothing on completion. `RegistrationGate` (EXT-03) is unchanged.
 - `app/contracts/extensions/web_extensions.ts` (`WebExtensions`, `WebExtensionPage`, `WebExtensionTranslationSource`) (EXT-17, EPG-01..03): enabled packages contribute Inertia pages, settings/contextual entries and `ar`/`en` translations at build time; the default (`EmptyWebExtensions`) contributes nothing.
 - Generic signed-in route `extensions.page.show` (`/extensions/:key`) gating extension pages server-side per actor.
 

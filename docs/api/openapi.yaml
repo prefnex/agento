@@ -101,6 +101,10 @@ paths:
                   enum: [ar, en]
                   description: When missing, taken from `Accept-Language`.
                 timezone: { type: string, description: An IANA name. }
+                token:
+                  type: string
+                  maxLength: 1024
+                  description: Optional admission token, carried through account creation (EXT-13).
                 ageConfirmed: { const: true }
                 termsAccepted:
                   const: true

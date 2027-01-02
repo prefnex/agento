@@ -43,6 +43,8 @@ export const signupValidator = vine.withMetaData<{ requireTerms: boolean }>().cr
   locale: vine.enum(['ar', 'en'] as const).optional(),
   timezone: timezone(),
   ageConfirmed: vine.accepted(),
+  /** Optional admission token (EXT-13); carried through, never logged. */
+  token: vine.string().trim().maxLength(1024).optional(),
   termsAccepted: vine
     .accepted()
     .optional()

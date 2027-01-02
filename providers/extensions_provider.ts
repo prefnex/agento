@@ -6,11 +6,13 @@ import UsageRecorder from '#contracts/extensions/usage_recorder'
 import AdminExtensions from '#contracts/extensions/admin_extensions'
 import WebExtensions from '#contracts/extensions/web_extensions'
 import RegistrationGate from '#contracts/extensions/registration_gate'
+import RegistrationLifecycle from '#contracts/extensions/registration_lifecycle'
 import AllowAllUsageGate from '#integrations/extensions/defaults/allow_all_usage_gate'
 import GatewayUsageRecorder from '#integrations/extensions/defaults/gateway_usage_recorder'
 import EmptyAdminExtensions from '#integrations/extensions/defaults/empty_admin_extensions'
 import EmptyWebExtensions from '#integrations/extensions/defaults/empty_web_extensions'
 import InstanceSettingRegistrationGate from '#integrations/extensions/defaults/instance_setting_registration_gate'
+import InstanceSettingRegistrationLifecycle from '#integrations/extensions/defaults/instance_setting_registration_lifecycle'
 import RegistrationSettingsService from '#services/settings/registration_settings_service'
 import ResourceLimits from '#contracts/extensions/resource_limits'
 import InstanceSettingResourceLimits from '#integrations/extensions/defaults/instance_setting_resource_limits'
@@ -68,6 +70,10 @@ export default class ExtensionsProvider {
     this.app.container.singleton(RegistrationGate, async () => {
       const registrationSettings = await this.app.container.make(RegistrationSettingsService)
       return new InstanceSettingRegistrationGate(registrationSettings)
+    })
+    this.app.container.singleton(RegistrationLifecycle, async () => {
+      const registrationSettings = await this.app.container.make(RegistrationSettingsService)
+      return new InstanceSettingRegistrationLifecycle(registrationSettings)
     })
     this.app.container.singleton(ResourceLimits, async () => {
       const store = await this.app.container.make(InstanceSettingStoreService)

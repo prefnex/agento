@@ -42,6 +42,8 @@ export default class AuthController {
         timezone: payload.timezone,
         ageConfirmed: true,
         termsAccepted: Boolean(payload.termsAccepted),
+        token: payload.token ?? null,
+        via: 'app',
       },
       deviceMeta(ctx)
     )
