@@ -80,59 +80,60 @@ export default function AssistantMind({
           const saying = sayingOf(document.excerpt)
           const Art = document.kind === 'soul' ? SoulArt : StyleArt
           return (
-            <Link
-              key={document.kind}
-              route="assistant.files.show"
-              routeParams={{ file: document.kind }}
-              data-mind={document.kind}
-              className={cn(TILE, 'items-center')}
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <span className="text-[15px] font-semibold text-white/85">
-                  {t(`conversations.mind.${document.kind}`)}
+            <div key={document.kind} data-mind={document.kind} className="mind-under">
+              <Link
+                route="assistant.files.show"
+                routeParams={{ file: document.kind }}
+                className={cn(TILE, 'items-center')}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="text-[15px] font-semibold text-white/85">
+                    {t(`conversations.mind.${document.kind}`)}
+                  </span>
+                  <span
+                    dir="auto"
+                    className={
+                      saying.length <= SHORT
+                        ? 'text-[26px] leading-tight font-bold'
+                        : 'line-clamp-3 text-base leading-relaxed font-medium'
+                    }
+                  >
+                    {saying}
+                  </span>
+                  <span className="text-[13px] text-white/85">{history(document)}</span>
                 </span>
-                <span
-                  dir="auto"
-                  className={
-                    saying.length <= SHORT
-                      ? 'text-[26px] leading-tight font-bold'
-                      : 'line-clamp-3 text-base leading-relaxed font-medium'
-                  }
-                >
-                  {saying}
+                <span className="-me-1 shrink-0">
+                  <Art />
                 </span>
-                <span className="text-[13px] text-white/85">{history(document)}</span>
-              </span>
-              <span className="-me-1 shrink-0">
-                <Art />
-              </span>
-            </Link>
+              </Link>
+            </div>
           )
         })}
-        <Link
-          route="assistant.files.show"
-          routeParams={{ file: 'memory' }}
-          data-mind="memory"
-          className={cn(TILE, 'flex-col')}
-        >
-          <span className="text-[15px] font-semibold text-white/85">
-            {t('conversations.mind.memory')}
-          </span>
-          <MemoryArt counts={counts} />
-          <span className="grid grid-cols-4">
-            {COUNTED.map((type, index) => (
-              <span
-                key={type}
-                className="flex min-w-0 flex-col items-center text-center text-[13px] text-white/85"
-              >
-                <span className="text-[26px] leading-tight font-bold text-white tabular-nums">
-                  {formatNumber(counts[index], locale)}
+        <div data-mind="memory" className="mind-under">
+          <Link
+            route="assistant.files.show"
+            routeParams={{ file: 'memory' }}
+            className={cn(TILE, 'flex-col')}
+          >
+            <span className="text-[15px] font-semibold text-white/85">
+              {t('conversations.mind.memory')}
+            </span>
+            <MemoryArt counts={counts} />
+            <span className="grid grid-cols-4">
+              {COUNTED.map((type, index) => (
+                <span
+                  key={type}
+                  className="flex min-w-0 flex-col items-center text-center text-[13px] text-white/85"
+                >
+                  <span className="text-[26px] leading-tight font-bold text-white tabular-nums">
+                    {formatNumber(counts[index], locale)}
+                  </span>
+                  {t(`conversations.mind.${type}`)}
                 </span>
-                {t(`conversations.mind.${type}`)}
-              </span>
-            ))}
-          </span>
-        </Link>
+              ))}
+            </span>
+          </Link>
+        </div>
       </div>
 
       {waiting ? (
