@@ -37,6 +37,7 @@ import type {
 } from '~/components/chats/sidebar_types'
 import ApprovalCard from '~/components/chats/approval/approval_card'
 import MessageCard from '~/components/chats/message_card'
+import Attachment from '~/components/chats/attachment'
 import ChatBubble from '~/components/chats/chat_bubble'
 import LiveBubble from '~/components/chats/live_bubble'
 import ChatComposer, {
@@ -53,8 +54,10 @@ import { ReplyQuote } from '~/components/chats/reply_quote'
 import { badgeVariants } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
+import { urlFor } from '~/client'
 import { useTranslation } from '~/hooks/use_translation'
 import { formatDate } from '~/lib/format'
+import { dropPicture, keepPicture, picturesOf, type SentPicture } from '~/lib/sent_pictures'
 import { cn } from '~/lib/utils'
 import type { Data } from '@generated/data'
 
@@ -383,8 +386,15 @@ export default function ChatsWorkspace({
 
   // A message on its way, shown at once. The live reload can bring the stored one first.
   const [outgoing, setOutgoing] = useState<
-    (OutgoingMessage & { conversationId: string; afterId: string | null }) | null
+    | (OutgoingMessage & {
+        conversationId: string
+        afterId: string | null
+        percent: number | null
+      })
+    | null
   >(null)
+  // The form calls back with the functions it had when the sending started.
+  const sentPicture = useRef<SentPicture | null>(null)
   const newest = messages.at(-1)
   const sending =
     outgoing?.conversationId === openConversationId &&
@@ -399,18 +409,27 @@ export default function ChatsWorkspace({
   )
   const showSending = (message: OutgoingMessage) => {
     if (openConversationId) {
-      setOutgoing({
+      const sent = {
         ...message,
         conversationId: openConversationId,
         afterId: newest?.id ?? null,
-      })
+        percent: null,
+      }
+      sentPicture.current = sent
+      keepPicture(sent)
+      setOutgoing(sent)
       requestAnimationFrame(() => scrollToBottom('smooth'))
     }
   }
+  const showUploading = (percent: number) =>
+    setOutgoing((current) => current && { ...current, percent })
+  const pictures = picturesOf(openConversationId, messages)
   const settleSending = (isSent: boolean) => {
     setOutgoing(null)
     if (isSent) {
       begin()
+    } else if (sentPicture.current) {
+      dropPicture(sentPicture.current)
     }
   }
   const isWriting = draftText !== null && arrivingId === null
@@ -1038,16 +1057,36 @@ export default function ChatsWorkspace({
                   const bubble = {
                     isUser,
                     highlighted: highlightedId === message.id,
-                    header: message.replyTo ? (
-                      <ReplyQuote
-                        role={message.replyTo.role}
-                        excerpt={message.replyTo.excerpt}
-                        assistantName={assistantName}
-                        onJump={
-                          message.replyTo.id ? () => jumpToReply(message.replyTo?.id) : undefined
-                        }
-                      />
-                    ) : undefined,
+                    header: (
+                      <>
+                        {message.replyTo ? (
+                          <ReplyQuote
+                            role={message.replyTo.role}
+                            excerpt={message.replyTo.excerpt}
+                            assistantName={assistantName}
+                            onJump={
+                              message.replyTo.id
+                                ? () => jumpToReply(message.replyTo?.id)
+                                : undefined
+                            }
+                          />
+                        ) : null}
+                        {message.attachment ? (
+                          <Attachment
+                            name={message.attachment.name}
+                            isImage={message.attachment.isImage}
+                            url={
+                              pictures.get(message.id) ??
+                              (message.attachment.pictureId
+                                ? urlFor('vault.files.preview', {
+                                    id: message.attachment.pictureId,
+                                  })
+                                : null)
+                            }
+                          />
+                        ) : null}
+                      </>
+                    ),
                     footer: message.card ? (
                       <div className="mt-2">
                         <MessageCard card={message.card} />
@@ -1123,10 +1162,12 @@ export default function ChatsWorkspace({
                       text={sending.text}
                       header={
                         sending.fileName ? (
-                          <span className="flex items-center gap-1.5">
-                            <FileText aria-hidden="true" className="size-4 shrink-0" />
-                            <bdi className="min-w-0 truncate">{sending.fileName}</bdi>
-                          </span>
+                          <Attachment
+                            name={sending.fileName}
+                            isImage={sending.pictureUrl !== null}
+                            url={sending.pictureUrl}
+                            upload={{ percent: sending.percent }}
+                          />
                         ) : undefined
                       }
                     />
@@ -1189,6 +1230,7 @@ export default function ChatsWorkspace({
                 voiceAvailable={voiceAvailable}
                 lastMessage={newest ?? null}
                 onSending={showSending}
+                onUploading={showUploading}
                 onSettled={settleSending}
                 controls={composerControls}
               />

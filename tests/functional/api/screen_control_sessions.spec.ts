@@ -674,6 +674,38 @@ test.group('Screen control sessions (K114, P026)', (group) => {
     assert.equal(await stateOf(session), 'completed')
   })
 
+  test('P026 SCN-18: several windows of a program are never guessed between', async ({
+    assert,
+    client,
+    cleanup,
+  }) => {
+    const run = await setup(cleanup)
+    const { token, deviceId } = await run.signInDevice('Laptop')
+    const session = await run.start(deviceId)
+    const image = { screen: 1, width: 800, height: 600, mimeType: 'image/jpeg', data: PICTURE }
+    const windows = ['site - Visual Studio Code', 'notes - Visual Studio Code']
+    const player = playDevice(cleanup, client, token, run.commands, ({ action }) =>
+      action.type === 'open_app' && !('window' in action)
+        ? { status: 'refused', reason: 'several_windows', windows }
+        : { status: 'done', image }
+    )
+    run.gateway.session = [
+      { calls: [['open_app', { name: 'Code' }]] },
+      { calls: [['open_app', { name: 'Code', window: 'notes' }]] },
+      { calls: [['done', { success: true, summary: 'It is open.' }]] },
+    ]
+    await run.loop.run(session.id)
+    await player.stop()
+
+    const asked = run.gateway.seen.filter(({ kind }) => kind === 'session')
+    assert.include(JSON.stringify(asked[1].input.messages), windows[1])
+    assert.deepInclude(
+      player.taken.map(({ action }) => action),
+      { type: 'open_app', name: 'Code', window: 'notes' }
+    )
+    assert.equal(await stateOf(session), 'completed')
+  })
+
   test('a delay of minutes is one wait, and the screen is seen again before the next step', async ({
     assert,
     client,

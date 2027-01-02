@@ -13,6 +13,7 @@ export const deviceCommandResultValidator = vine.create({
     .regex(/^[a-z_]{1,60}$/)
     .optional(),
   window: vine.string().maxLength(200).optional(),
+  windows: vine.array(vine.string().maxLength(200)).maxLength(20).optional(),
   text: vine.string().maxLength(MAX_TEXT).optional(),
   folder: vine.string().maxLength(1000).optional(),
   sandboxed: vine.boolean().optional(),

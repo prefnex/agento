@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { appActor } from '#controllers/api/v1/app_actor'
 import InvalidWebChatFileException from '#exceptions/conversations/invalid_web_chat_file_exception'
+import { chatAttachment } from '#services/chats/chats_service'
 import WebChatService, { uploadedMimeType } from '#services/conversations/web_chat_service'
 import ChatMessageTransformer, {
   type ChatMessageResource,
@@ -17,6 +18,7 @@ function toResource(message: SentMessage): ChatMessageResource {
     content: message.content,
     createdAt: message.createdAt.toISO(),
     card: null,
+    attachment: chatAttachment(message),
   }
 }
 

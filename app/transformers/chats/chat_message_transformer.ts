@@ -88,6 +88,14 @@ export interface ChatReactionChip {
   fallback: string
 }
 
+/** The file of a message. Only a picture is kept, others leave their name (ACC-33). */
+export interface ChatAttachment {
+  name: string
+  isImage: boolean
+  /** To load it with, as a vault file. */
+  pictureId: string | null
+}
+
 /** Plain enriched message row produced by the chats read service (K042, K083, K084). */
 export interface ChatMessageResource {
   id: string
@@ -95,6 +103,7 @@ export interface ChatMessageResource {
   content: string | null
   createdAt: string | null
   card: ChatCardResource | null
+  attachment?: ChatAttachment | null
   replyTo?: ChatReplyRef | null
   reactions?: ChatReactionChip[]
 }
@@ -105,6 +114,7 @@ export type ChatMessageData = {
   content: string | null
   createdAt: string | null
   card: ChatCardData | null
+  attachment: ChatAttachment | null
   replyTo: ChatReplyRef | null
   reactions: ChatReactionChip[]
 }
@@ -115,6 +125,7 @@ export default class ChatMessageTransformer extends BaseTransformer<ChatMessageR
     return {
       ...this.pick(this.resource, ['id', 'role', 'content', 'createdAt']),
       card: this.resource.card ? { ...this.resource.card } : null,
+      attachment: this.resource.attachment ? { ...this.resource.attachment } : null,
       replyTo: this.resource.replyTo ? { ...this.resource.replyTo } : null,
       reactions: this.resource.reactions ? this.resource.reactions.map((r) => ({ ...r })) : [],
     }

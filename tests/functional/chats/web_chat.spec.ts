@@ -9,6 +9,7 @@ import ChannelIdentity from '#models/channel_identity'
 import Message from '#models/message'
 import DeviceService from '#services/account/device_service'
 import ConversationService from '#services/conversations/conversation_service'
+import ChatsService from '#services/chats/chats_service'
 import ErasureService from '#services/privacy/erasure_service'
 import FileUnderstandingService, {
   chatAttachmentTempPath,
@@ -98,6 +99,14 @@ test.group('Web chat endpoint (K089)', (group) => {
     const summary = (messages[0].attachmentSummary ?? {}) as Record<string, unknown>
     assert.equal(summary.file_name, 'note.txt')
     assert.equal(summary.source, 'upload')
+
+    const chats = await app.container.make(ChatsService)
+    const { messages: shown } = await chats.getHistoryPage(user.id, main.id, null)
+    assert.deepEqual(shown[0].attachment, {
+      name: 'note.txt',
+      isImage: false,
+      pictureId: null,
+    })
 
     const understanding = await app.container.make(FileUnderstandingService)
     try {

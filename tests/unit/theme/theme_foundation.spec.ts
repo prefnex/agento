@@ -41,6 +41,9 @@ test('AC1: no component in inertia/ uses a raw color', async ({ assert }) => {
     // brand_icons.tsx is a logo asset module: its fills are the
     // services' own brand colors (data), not theme tokens.
     if (file.endsWith('brand_icons.tsx')) continue
+    // The ink of the picture editor becomes part of the picture that is sent,
+    // so it must not change with the theme of who draws.
+    if (file.endsWith('image_marks.ts')) continue
     const source = await readFile(file, 'utf8')
     if (rawColor.test(source) || directional.test(source)) offenders.push(file)
   }

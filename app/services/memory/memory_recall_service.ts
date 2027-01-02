@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import VectorStore from '#contracts/vector_store'
+import type Memory from '#models/memory'
 import MemoryRepository from '#repositories/memory/memory_repository'
 import InstanceSettingStoreService from '#services/settings/instance_setting_store_service'
 import EmbeddingService from '#services/memory/embedding_service'
@@ -9,6 +10,8 @@ import EmbeddingService from '#services/memory/embedding_service'
 export const MEMORY_RECALL_SETTING_KEY = 'memory_recall_max'
 const DEFAULT_RECALL_MAX = 8
 const MAX_RECALL_CAP = 50
+/** The reply waits for recall, so a slow provider costs its half and no more. */
+const SEMANTIC_TIMEOUT_MS = 3000
 
 export interface RecalledMemory {
   id: string
@@ -28,8 +31,13 @@ export interface MemoryRecallOptions {
   limit?: number
 }
 
+function toRecalled({ id, type, content, source, sensitive }: Memory): RecalledMemory {
+  return { id, type, content, source, sensitive }
+}
+
 /**
- * Hybrid per-user recall (T201 VEC-03/07): the query is embedded and
+ * Hybrid per-user recall (T201 VEC-03/07). A user whose memories all fit
+ * in the limit gets them all, newest first. Otherwise the query is embedded and
  * searched exactly over the owner's vectors, and the same owner's
  * memories are full-text searched with 'simple' — both halves only ever
  * return confirmed rows (pending sensitive saves stay invisible until
@@ -43,12 +51,19 @@ export interface MemoryRecallOptions {
  */
 @inject()
 export default class MemoryRecallService {
+  private semanticTimeoutMs = SEMANTIC_TIMEOUT_MS
+
   constructor(
     private embeddingService: EmbeddingService,
     private vectorStore: VectorStore,
     private memoryRepository: MemoryRepository,
     private instanceSettings: InstanceSettingStoreService
   ) {}
+
+  /** Test seam: a shorter wait. */
+  setSemanticTimeoutForTesting(timeoutMs: number): void {
+    this.semanticTimeoutMs = timeoutMs
+  }
 
   /**
    * The recall bound (K043-R6): missing, non-numeric, non-integer, or
@@ -78,13 +93,21 @@ export default class MemoryRecallService {
       return []
     }
 
-    const semantic = await this.semanticHits(userId, query, limit)
-    const keyword = await this.vectorStore.searchByKeyword({
-      table: 'memory_embeddings',
-      ownerId: userId,
-      query,
-      limit,
-    })
+    // When all of them fit there is nothing to choose, so no provider is asked.
+    const all = await this.memoryRepository.listNewestConfirmedForUser(userId, limit + 1)
+    if (all.length <= limit) {
+      return all.map(toRecalled)
+    }
+
+    const [semantic, keyword] = await Promise.all([
+      this.semanticHitsInTime(userId, query, limit),
+      this.vectorStore.searchByKeyword({
+        table: 'memory_embeddings',
+        ownerId: userId,
+        query,
+        limit,
+      }),
+    ])
 
     const merged: string[] = []
     const seen = new Set<string>()
@@ -105,17 +128,7 @@ export default class MemoryRecallService {
     const byId = new Map(memories.map((memory) => [memory.id, memory]))
     return merged.flatMap((id) => {
       const memory = byId.get(id)
-      return memory
-        ? [
-            {
-              id: memory.id,
-              type: memory.type,
-              content: memory.content,
-              source: memory.source,
-              sensitive: memory.sensitive,
-            },
-          ]
-        : []
+      return memory ? [toRecalled(memory)] : []
     })
   }
 
@@ -153,19 +166,20 @@ export default class MemoryRecallService {
     const byId = new Map(memories.map((memory) => [memory.id, memory]))
     return semantic.flatMap((hit) => {
       const memory = byId.get(hit.recordId)
-      return memory
-        ? [
-            {
-              id: memory.id,
-              type: memory.type,
-              content: memory.content,
-              source: memory.source,
-              sensitive: memory.sensitive,
-              score: hit.score,
-            },
-          ]
-        : []
+      return memory ? [{ ...toRecalled(memory), score: hit.score }] : []
     })
+  }
+
+  private async semanticHitsInTime(userId: string, query: string, limit: number) {
+    let timer: NodeJS.Timeout | undefined
+    const tooLate = new Promise<[]>((resolve) => {
+      timer = setTimeout(() => resolve([]), this.semanticTimeoutMs)
+    })
+    try {
+      return await Promise.race([this.semanticHits(userId, query, limit), tooLate])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   private async semanticHits(

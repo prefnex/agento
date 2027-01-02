@@ -509,6 +509,10 @@ export default class FileUnderstandingService {
         await mergeSummary({ status: 'too_large' })
         return false
       }
+      const pictureId = await this.keepPicture(input, bytes)
+      if (pictureId) {
+        await mergeSummary({ picture_id: pictureId })
+      }
 
       const result = await this.withTimeout(
         (signal) =>
@@ -557,6 +561,31 @@ export default class FileUnderstandingService {
         await mergeSummary({ status }).catch(() => undefined)
       }
       throw error
+    }
+  }
+
+  /** A picture that can't be kept is still understood and answered. */
+  private async keepPicture(input: ChatAttachmentInput, bytes: Buffer): Promise<string | null> {
+    try {
+      const name = input.fileName ?? 'attachment'
+      const { kind, mimeType } = await this.extractor.sniff({
+        bytes,
+        fileName: name,
+        mimeType: input.mimeType,
+      })
+      if (kind !== 'image') {
+        return null
+      }
+      return await this.vault.keepChatPicture(input.userId, input.messageId, {
+        name,
+        mimeType,
+        bytes,
+      })
+    } catch (error) {
+      logger
+        .use('app')
+        .warn({ messageId: input.messageId, err: error }, 'The picture of a message was not kept')
+      return null
     }
   }
 

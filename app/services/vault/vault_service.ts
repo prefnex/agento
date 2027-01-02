@@ -7,6 +7,7 @@ import { once } from 'node:events'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
+import { Readable } from 'node:stream'
 import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -385,6 +386,76 @@ export default class VaultService {
   }
 
   /** Subtree listing for the §3.9 sub-sidebar (flat; the page nests). */
+  /**
+   * Keeps the picture of a message, encrypted as any vault file but not shown in
+   * the vault, and only for as long as the message (FIL-23). Null when there is no
+   * room for it: the chat then has its name.
+   */
+  async keepChatPicture(
+    userId: string,
+    messageId: string,
+    { name, mimeType, bytes }: { name: string; mimeType: string; bytes: Buffer }
+  ): Promise<string | null> {
+    const kept = await this.vault.findChatPicture(userId, messageId)
+    if (kept) {
+      return kept.status === 'available' ? kept.id : null
+    }
+    const { usedBytes, quotaBytes } = await this.usageFor({ userId, via: 'job' })
+    if (quotaBytes !== null && usedBytes + bytes.length > quotaBytes) {
+      return null
+    }
+    // Always with us: the user's own Drive gets only what they put in the vault.
+    const location = await this.ensureManagedLocation(userId)
+    const backend = await this.pickBackend(bytes.length)
+    const store = await this.resolver.resolve(backend)
+    const { keyId, rawKey } = await this.vaultKeys.activeKeyForUpload(userId)
+    const fileKey = new Uint8Array(randomBytes(FILE_KEY_BYTES))
+    const storageKey = randomBytes(18).toString('hex')
+    const row = await this.vault.createFile({
+      userId,
+      folderId: null,
+      backendId: backend.id,
+      locationId: location.id,
+      userKeyId: keyId,
+      name,
+      mimeType,
+      sizeBytes: bytes.length,
+      storageKey,
+      wrappedFileKey: await wrapFileKey(rawKey, fileKey),
+      origin: 'chat',
+      draftExpiresAt: null,
+      messageId,
+    })
+    try {
+      await store.putStream(storageKey, encryptVaultStream(fileKey, Readable.from([bytes])))
+    } catch (error) {
+      await store.delete(storageKey).catch(() => undefined)
+      await this.vault.deleteFileRow(userId, row.id).catch(() => undefined)
+      throw error
+    }
+    return (await this.vault.markAvailable(userId, row.id, bytes.length)) ? row.id : null
+  }
+
+  /** Bytes first, then the row, so a failed delete is tried again. */
+  async purgeChatPictures(): Promise<number> {
+    let purged = 0
+    for (const file of await this.vault.listChatPicturesWithoutMessage()) {
+      try {
+        const store = await this.backendForFile(file)
+        await store.delete(file.storageKey)
+      } catch (error) {
+        logger
+          .use('app')
+          .warn({ fileId: file.id, err: error }, 'Chat picture byte delete failed; row kept')
+        continue
+      }
+      if (await this.vault.deleteFileRow(file.userId, file.id)) {
+        purged++
+      }
+    }
+    return purged
+  }
+
   async listFolders(actor: Actor): Promise<VaultFolderResource[]> {
     const folders = await this.vault.listFolders(actor.userId)
     return folders.map(toFolderResource)
